@@ -9,7 +9,6 @@ let hindiMixedPrompt: [Int32] = [7, 4, 18, 89, 89, 5, 8, 11, 13, 15]
 /// the start of *each* clip, so a previous speaker cannot prime the next one.
 final class CachedFlex {
     private let preprocessor, encoder, fill, prompt, step: MLModel
-    private let state: MLState
     private let vocab: [String: String]
     private let promptIDs: MLMultiArray
 
@@ -24,7 +23,6 @@ final class CachedFlex {
         fill = try load(package, units: .cpuAndNeuralEngine, function: "fill")
         prompt = try load(package, units: .cpuAndNeuralEngine, function: "prompt")
         step = try load(package, units: .cpuAndNeuralEngine, function: "step")
-        state = step.makeState()
         preprocessor = try load(base.appendingPathComponent("Preprocessor.mlmodelc"), units: .cpuOnly)
         encoder = try load(base.appendingPathComponent("EncoderInt4.mlmodelc"), units: .cpuAndGPU)
         vocab = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: base.appendingPathComponent("vocab.json")))
@@ -52,7 +50,7 @@ final class CachedFlex {
         return winner
     }
 
-    private func prepare(_ samples: [Float]) throws -> MLMultiArray {
+    private func prepare(_ samples: [Float], state: MLState) throws -> MLMultiArray {
         guard !samples.isEmpty, samples.count <= 240000 else { throw FlexIssue.incompatible }
         let signal = try MLMultiArray(shape: [1, 240000], dataType: .float32)
         let buffer = signal.dataPointer.assumingMemoryBound(to: Float.self)
@@ -78,7 +76,9 @@ final class CachedFlex {
     }
 
     func transcribe(_ samples: [Float]) throws -> String {
-        let cross = try prepare(samples)
+        // Isolate every turn even if the previous decode ended abruptly.
+        let state = step.makeState()
+        let cross = try prepare(samples, state: state)
         var token = try next(prompt.prediction(from: inputs(["prompt_ids": promptIDs, "cross_mask": cross]), using: state))
         let input = try MLMultiArray(shape: [1, 1], dataType: .int32)
         let position = try MLMultiArray(shape: [1, 256, 1], dataType: .float16)

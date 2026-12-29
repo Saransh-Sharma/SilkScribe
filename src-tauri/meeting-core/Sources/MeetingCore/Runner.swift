@@ -125,7 +125,10 @@ func progress(_ done: Int64, _ total: Int64) {
                           "fallback": r.decoder_path != nil && name == "legacy",
                           "unclear_indices": unclear, "truncated_indices": truncated]
             } else { throw Failure.invalidInput }
-            let payload = try JSONSerialization.data(withJSONObject:["protocol":1,"result":result])
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            let payload = try JSONSerialization.data(withJSONObject:["protocol":1,"result":result,
+                "metrics":["peak_rss_bytes":usage.ru_maxrss]])
             FileHandle.standardOutput.write(payload)
         } catch {
             print(#"{"protocol":1,"error":"Local speech failed. Verify the audio and Core ML packages."}"#)

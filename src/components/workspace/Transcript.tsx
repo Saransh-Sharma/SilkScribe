@@ -607,11 +607,15 @@ export function Transcript({
   );
   const reviewItems = useMemo(() => {
     const pending = new Set(doc.review_sources);
-    return doc.segments.flatMap((segment,index) => {
-      const unclear = segment.text.includes("[Translation unclear. Check audio.]");
-      return unclear || pending.has(segment.id) ? [{segment,index,unclear}] : [];
+    return doc.segments.flatMap((segment, index) => {
+      const unclear = segment.text.includes(
+        "[Translation unclear. Check audio.]",
+      );
+      return unclear || pending.has(segment.id)
+        ? [{ segment, index, unclear }]
+        : [];
     });
-  }, [doc.review_sources,doc.segments]);
+  }, [doc.review_sources, doc.segments]);
   const visibleSegments = doc.segments.slice(
     segmentPage * 100,
     (segmentPage + 1) * 100,
@@ -1229,29 +1233,65 @@ export function Transcript({
           </div>
           {reviewItems.length > 0 && (
             <details className="ws-source-review">
-              <summary>{t("workspace.checkDetails")} · {reviewItems.length}</summary>
+              <summary>
+                {t("workspace.checkDetails")} · {reviewItems.length}
+              </summary>
               <ul>
-              {reviewItems.map(({segment,index,unclear}) => (
-                <li key={segment.id}>
-                  <button className="ws-timestamp" disabled={!doc.audio_path} onClick={() => { setTab("transcript");seek(segment.start); }}>
-                    {duration(segment.start)}
-                  </button>
-                  <span>{t(unclear ? "workspace.checkTranslation" : "workspace.checkClaim")}</span>
-                  <button className="ws-text-button" disabled={locked} onClick={() => {
-                    setSegmentPage(Math.floor(index/100));
-                    setTab("transcript");
-                    setEditing(true);
-                    requestAnimationFrame(() => {
-                      const field = document.getElementById(doc.id+"-"+segment.id)?.querySelector("textarea");
-                      field?.focus();
-                      field?.select();
-                    });
-                  }}>{t("workspace.editTranscript")}</button>
-                  {!unclear && <button className="ws-text-button" disabled={locked} onClick={() => change({...doc,review_sources:doc.review_sources?.filter(id => id !== segment.id)})}>
-                    {t("workspace.keepTurn")}
-                  </button>}
-                </li>
-              ))}
+                {reviewItems.map(({ segment, index, unclear }) => (
+                  <li key={segment.id}>
+                    <button
+                      className="ws-timestamp"
+                      disabled={!doc.audio_path}
+                      onClick={() => {
+                        setTab("transcript");
+                        seek(segment.start);
+                      }}
+                    >
+                      {duration(segment.start)}
+                    </button>
+                    <span>
+                      {t(
+                        unclear
+                          ? "workspace.checkTranslation"
+                          : "workspace.checkClaim",
+                      )}
+                    </span>
+                    <button
+                      className="ws-text-button"
+                      disabled={locked}
+                      onClick={() => {
+                        setSegmentPage(Math.floor(index / 100));
+                        setTab("transcript");
+                        setEditing(true);
+                        requestAnimationFrame(() => {
+                          const field = document
+                            .getElementById(doc.id + "-" + segment.id)
+                            ?.querySelector("textarea");
+                          field?.focus();
+                          field?.select();
+                        });
+                      }}
+                    >
+                      {t("workspace.editTranscript")}
+                    </button>
+                    {!unclear && (
+                      <button
+                        className="ws-text-button"
+                        disabled={locked}
+                        onClick={() =>
+                          change({
+                            ...doc,
+                            review_sources: doc.review_sources?.filter(
+                              (id) => id !== segment.id,
+                            ),
+                          })
+                        }
+                      >
+                        {t("workspace.keepTurn")}
+                      </button>
+                    )}
+                  </li>
+                ))}
               </ul>
             </details>
           )}

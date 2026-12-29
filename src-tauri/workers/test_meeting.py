@@ -63,3 +63,20 @@ class EnglishSafetyTests(unittest.TestCase):
             ('Naina said not only this', 'Naina also said this'),
         ]:
             self.assertEqual(checked_sentence(source, target), target)
+
+    def test_protect_numbers_modality_and_qualifiers(self):
+        for source, target in [
+            ('The delta is -300.', 'The delta is 300.'),
+            ('Meet on 5/12', 'Meet at 5:12'),
+            ('Total 3 lakh', 'Total 3 crore'),
+            ('I will email them', 'I emailed them'),
+            ('अगर approved, launch Monday', 'Launch Monday'),
+        ]:
+            self.assertEqual(checked_sentence(source, target), REVIEW)
+        self.assertEqual(checked_sentence('कुल १२', 'Total 12'), 'Total 12')
+        self.assertEqual(checked_sentence('I will send', 'I am going to send'), 'I am going to send')
+
+    def test_failed_turn_never_loses_other_english_lines(self):
+        with patch.object(meeting, 'translate_engine', return_value=lambda s:s):
+            result = meeting.run({'task':'translate','model_path':'.','lines':['hello','छोड़ें','goodbye']})
+        self.assertEqual(result,{'lines':['hello', REVIEW,'goodbye'],'unclear_indices':[1]})

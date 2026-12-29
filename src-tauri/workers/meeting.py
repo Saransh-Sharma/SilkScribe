@@ -18,9 +18,24 @@ NEGATIVE_STATE = re.compile(r"\b(?:pending|unable|unapproved|unconfirmed|unavail
 NEGATED_STATE = re.compile(r"\b(?:not|\w+n't)(?: been| yet| been yet)? (?:unfinished|unapproved|unconfirmed|unavailable|impossible)\b", re.I)
 
 
+# Keep signs, separators and units distinct. Do not parse a code, time or
+# date as a floating-point amount. Withhold a mismatch instead of guessing.
+QUANTITY = re.compile(r"[-+]?[$₹€£]?[-+]?[0-9]+(?:[.,:/-][0-9]+)*(?:%|\s*(?:lakhs?|crores?|million|billion|thousand|inr|usd|pm|am|kg|km|hours?|minutes?)\b)?", re.I)
+FUTURE = re.compile(r"\b(?:will|shall)\b|['’]ll\b|(?:करेंगे|करूंगा|करूँगा|भेजेंगे|भेजूंगा|भेजूँगा|विल)(?:\s|$)", re.I)
+CONDITION = re.compile(r"\b(?:if|unless|subject to|provided that|only after|depends on)\b|(?:अगर|यदि|तभी|बशर्ते)(?:\s|$)", re.I)
+def quantities(text):
+    numbers = text.translate(str.maketrans("०१२३४५६७८९−","0123456789-"))
+    return sorted(re.sub(r'\s+', '', v.lower()) for v in QUANTITY.findall(numbers))
+
 def checked_sentence(source, translated):
     source = source.replace('’', "'")
     target = translated.replace('’', "'")
+    if quantities(source) != quantities(target):
+        return REVIEW
+    if FUTURE.search(source) and not (FUTURE.search(target) or re.search(r"\bgoing to\b", target, re.I)):
+        return REVIEW
+    if CONDITION.search(source) and not (CONDITION.search(target) or re.search(r"\b(?:conditional|requires?|contingent)\b", target, re.I)):
+        return REVIEW
     if NEGATIVE.search(source):
         if NEGATED_STATE.search(target) or not (NEGATIVE.search(target) or NEGATIVE_STATE.search(target)):
             return REVIEW
@@ -192,20 +207,27 @@ def run(request):
     else:
         raise ValueError('Unknown task')
     lines = []
+    unclear = []
     for index,item in enumerate(items):
         value = process(item)
         if task == 'translate' and (re.search(r'[\u0900-\u097f]', value) or (item.strip() and not value)):
-            raise ValueError('Translation needs review')
+            value = REVIEW
+        if not value.strip() or REVIEW in value:
+            unclear.append(index)
         lines.append(value)
         print('PROGRESS', index+1, len(items), file=sys.stderr, flush=True)
-    return {'lines': lines}
+    return {'lines': lines, 'unclear_indices': unclear}
 
 
 if __name__ == '__main__':
     import multiprocessing
     multiprocessing.freeze_support()
     try:
-        print(json.dumps({'protocol':1, 'result':run(json.load(sys.stdin))}, ensure_ascii=False))
+        result = run(json.load(sys.stdin))
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        print(json.dumps({'protocol':1, 'result':result, 'metrics':{
+            'peak_rss_bytes':int(peak if sys.platform=='darwin' else peak*1024)}}, ensure_ascii=False))
     except Exception:
         print(json.dumps({'protocol':1, 'error':'Meeting inference failed. Verify the selected model and runtime, then retry.'}))
         sys.exit(1)

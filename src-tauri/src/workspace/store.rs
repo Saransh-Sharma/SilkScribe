@@ -875,7 +875,9 @@ impl Store {
                     bail!("Unknown speaker.");
                 }
             }
-            if old.text != new.text || old.speaker != new.speaker { doc.review_sources.remove(&old.id); }
+            if old.text != new.text || old.speaker != new.speaker {
+                doc.review_sources.remove(&old.id);
+            }
             transcript_changed |= old.text != new.text || old.speaker != new.speaker;
             old.text = new.text.clone();
             old.speaker = new.speaker.clone();
@@ -898,7 +900,7 @@ impl Store {
         }
         if let Some(pending) = edit.pending_review {
             let keep: std::collections::HashSet<_> = pending.into_iter().collect();
-            doc.review_sources.retain(|id|keep.contains(id));
+            doc.review_sources.retain(|id| keep.contains(id));
         }
         doc.automatic_names.retain(|id, name| {
             edit.speakers
@@ -1614,7 +1616,7 @@ mod tests {
         let source = d.notes.as_ref().unwrap().summary[0].evidence[0].clone();
         store.put(&d).unwrap();
         let make_edit = |doc: &Document| DocumentEdit {
-                pending_review: None,
+            pending_review: None,
             id: doc.id.clone(),
             expected_revision: doc.revision,
             title: doc.title.clone(),
@@ -1987,7 +1989,7 @@ mod tests {
         segments[0].text = "Ship Monday".into();
         segments[0].start = 999.0;
         let edit = DocumentEdit {
-                pending_review: None,
+            pending_review: None,
             turns: None,
             id: d.id.clone(),
             expected_revision: 0,

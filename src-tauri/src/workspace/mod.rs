@@ -1086,7 +1086,11 @@ fn assemble_passages(
             taken.extend(window.clone().map(|i| (doc.id.clone(), i)));
             let segments = doc.segments[window]
                 .iter()
-                .filter(|s| !s.text.contains(hinglish::REVIEW) && !doc.review_sources.contains(&s.id) && s.original_text != "[Redacted]")
+                .filter(|s| {
+                    !s.text.contains(hinglish::REVIEW)
+                        && !doc.review_sources.contains(&s.id)
+                        && s.original_text != "[Redacted]"
+                })
                 .collect::<Vec<_>>();
             if segments.is_empty() {
                 continue;

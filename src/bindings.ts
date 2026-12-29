@@ -1896,7 +1896,7 @@ export type DictionaryEntry =
  * Written as `write` whenever `heard` is said.
  */
 "replacement"
-export type Document = { notes_section?: NotesSection | null; attempt_id?: string; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; error: string | null; failed_stage: Stage | null; saved: boolean; audio_path: string | null; segments: Segment[]; speakers: Speaker[]; turns: SpeakerTurn[]; notes: Notes | null; notes_candidate?: Notes | null; original_turns?: SpeakerTurn[] | null; retry_stage?: Stage | null; options: JobOptions; revision: number; history_id: number | null; diarized: boolean; stage_errors?: StageError[]; 
+export type Document = { review_sources?: string[]; automatic_names?: Record<string,string>; audio_breaks?: number[] | null; notes_section?: NotesSection | null; attempt_id?: string; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; error: string | null; failed_stage: Stage | null; saved: boolean; audio_path: string | null; segments: Segment[]; speakers: Speaker[]; turns: SpeakerTurn[]; notes: Notes | null; notes_candidate?: Notes | null; original_turns?: SpeakerTurn[] | null; retry_stage?: Stage | null; options: JobOptions; revision: number; history_id: number | null; diarized: boolean; stage_errors?: StageError[]; 
 /**
  * Quick "You / Others" lines made while a meeting recorded. Shown until the
  * full transcript exists; processing never changes them.
@@ -1910,7 +1910,7 @@ consent?: ConsentRecord | null;
  * The Library folder it's filed in, by name; none for unfiled.
  */
 folder?: string | null; meeting_date?: number | null }
-export type DocumentEdit = { id: string; expected_revision: number; title: string; segments: Segment[]; speakers: Speaker[]; notes: Notes | null; turns?: SpeakerTurn[] | null; saved: boolean }
+export type DocumentEdit = { pending_review?: string[] | null; id: string; expected_revision: number; title: string; segments: Segment[]; speakers: Speaker[]; notes: Notes | null; turns?: SpeakerTurn[] | null; saved: boolean }
 /**
  * Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
  */
