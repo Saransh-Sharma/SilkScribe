@@ -1053,6 +1053,8 @@
     "chooseFiles": "Vybrat soubory…",
     "processing": "Zpracování",
     "setupNeeded": "Některé moduly ještě nejsou nastavené. Nahrajte teď a zpracujte později.",
+    "englishTranslation": "Překlad do angličtiny",
+    "recheckMemory": "Zkontrolovat znovu",
     "modelSetup": "Nastavit moduly",
     "working": "Práce…",
     "startRecording": "Začít nahrávat",
@@ -1158,7 +1160,7 @@
       "runtime": "Této verzi chybí součást, která je k tomu potřeba.",
       "fallback_download": "Automatické rozpoznání potřebuje pro některé jazyky Whisper large-v3. Stáhněte ho, nebo vyberte jazyk.",
       "language": "Tento modul daný jazyk nepodporuje. Vyberte jiný jazyk nebo modul.",
-      "memory": "Pro {{model}} není dost volné paměti. Zavřete některé aplikace, nebo vyberte menší modul pro poznámky."
+      "memory": "Pro {{model}} není dost volné paměti. Zavřete některé aplikace, nebo vyberte menší modul."
     },
     "newNotesReview": "Nové poznámky",
     "newNotesHelp": "Vaše současné poznámky jsou níže. Před nahrazením je porovnejte.",

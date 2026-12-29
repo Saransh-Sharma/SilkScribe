@@ -1,0 +1,65 @@
+import unittest
+from unittest.mock import patch
+import meeting
+from meeting import REVIEW, checked_sentence, decode_bounded, english_clause
+
+
+class BoundedSpeechTests(unittest.TestCase):
+    def test_retries_preserve_all_samples_in_order(self):
+        decoded = []
+
+        def decode(chunk):
+            if len(chunk) > 32000:
+                return None
+            decoded.extend(chunk)
+            return str(chunk[0])
+
+        samples = range(96001)
+        self.assertEqual(decode_bounded(samples, decode), '0 24000 48000 72000')
+        self.assertEqual(decoded, list(samples))
+
+    def test_never_accepts_partial_or_unbounded_decoding(self):
+        for size in (31000, 480000):
+            attempts = []
+            with self.assertRaisesRegex(ValueError, 'Truncated generation'):
+                decode_bounded(range(size), lambda chunk: attempts.append(len(chunk)))
+            self.assertLessEqual(len(attempts), 3)
+
+    def test_blank_speech_is_final(self):
+        self.assertEqual(decode_bounded(range(80000), lambda _: ''), '')
+
+
+class EnglishSafetyTests(unittest.TestCase):
+    def test_modal_scope_survives_english_speech_and_phonetic_subjects(self):
+        self.assertEqual(english_clause('वी cannot launch without security approval'),
+                         'We cannot launch without security approval')
+        self.assertEqual(english_clause('आई विल send them an estimate.'), 'I will send them an estimate.')
+        self.assertEqual(english_clause('We cannot launch.'), 'We cannot launch.')
+        self.assertIsNone(english_clause('We cannot launch कल'))
+        self.assertIsNone(english_clause('We will launch kal'))
+        self.assertIsNone(english_clause('Budget approve nahi hua'))
+
+    def test_defer_loading_and_keep_one_session_for_mixed_sentences(self):
+        with patch.object(meeting, 'load_translation', return_value=lambda _: 'The plan') as load:
+            translate = meeting.translate_engine('offline')
+            self.assertEqual(translate('We cannot start.'), 'We cannot start.')
+            load.assert_not_called()
+            self.assertEqual(translate('We will wait. योजना'), 'We will wait. The plan')
+            self.assertEqual(translate('योजना'), 'The plan')
+            load.assert_called_once_with('offline')
+
+    def test_only_the_suspect_sentence_requires_audio_review(self):
+        for source, target in [
+            ('वी cannot launch without security approval', 'V can launch without security approval'),
+            ('We can’t sign', 'We can sign'),
+            ('budget final नहीं है', "The budget hasn't been unfinished."),
+            ('budget final nahi hai', 'The budget is final'),
+            ('नॉट approved', 'Approved'),
+        ]:
+            self.assertEqual(checked_sentence(source, target), REVIEW)
+        for source, target in [
+            ('budget approve नहीं हुआ', "The budget hasn’t been approved"),
+            ('budget approve नहीं हुआ', 'The budget is pending'),
+            ('Naina said not only this', 'Naina also said this'),
+        ]:
+            self.assertEqual(checked_sentence(source, target), target)

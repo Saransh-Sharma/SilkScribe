@@ -1051,6 +1051,8 @@
     "chooseFiles": "选择文件…",
     "processing": "处理",
     "setupNeeded": "部分引擎尚未设置。现在录音，稍后处理。",
+    "englishTranslation": "翻译成英语",
+    "recheckMemory": "重新检查",
     "modelSetup": "设置引擎",
     "working": "处理中…",
     "startRecording": "开始录制",
@@ -1156,7 +1158,7 @@
       "runtime": "此版本缺少所需的组件。",
       "fallback_download": "对某些语言，自动检测需要 Whisper large-v3。请下载它，或选择一种语言。",
       "language": "此引擎不支持该语言。请选择其他语言或引擎。",
-      "memory": "可用内存不足以运行 {{model}}。请关闭一些应用，或选择较小的笔记引擎。"
+      "memory": "可用内存不足以运行 {{model}}。请关闭一些应用，或选择较小的引擎。"
     },
     "newNotesReview": "新笔记",
     "newNotesHelp": "你当前的笔记在下方。替换前请先比较。",

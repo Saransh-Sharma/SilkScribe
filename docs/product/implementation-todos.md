@@ -38,6 +38,18 @@ These checkboxes track delivered work and separate outstanding release checks. T
 - [x] Exercise the signed development app with a clean, isolated local library, a synthetic calendar and mixed-language audio.
 - [x] Verify the available bundled workers without network access. Track the final platform checks and merge on [PR #7](https://github.com/Saransh-Sharma/SilkScribe/pull/7).
 
+## Follow-up after merging PR #7
+
+- [x] Reconcile the model catalog and smoke commands with direct Nemotron downloads. Remove obsolete speaker dependencies.
+- [x] Test download cancellation and activation recovery, checkpoint identity, silence-aware splitting, load progress, memory admission and bounded retries.
+- [x] Verify alternate transcript comparisons, protected corrections, section undo and redo in native store and browser tests.
+- [x] In the ad-hoc signed desktop app reopen a synthetic Flex transcript, merge two speakers, undo, compare Maya on the saved audio, apply two changes, undo and reapply. The corrected budget line stayed protected. Memory admission offered Maya and held back Trelis.
+- [x] Add sentence-level checks for dropped negation, defer translation for clear English modal clauses and exclude flagged evidence from automatic notes, chat, recipes and accepted comparison changes. A marker remains in the editable transcript with the original playback position. This heuristic cannot catch all errors or recover words lost during recognition.
+- [x] Exercise Apple Vision on rendered call windows and verify changes to the selected source invalidate stale context.
+- [x] Add the [paired worker comparison](../../scripts/local-models/QUALIFICATION.md). The ten-minute synthetic Nemotron pass separated two voices. Local Rust checks passed 258 tests plus both opt-in tests. Worker and model tooling passed 39 and 17 tests.
+- [ ] Complete all three ten-minute ASR runs under controlled load. The first Flex run stopped at 9 of 148 clips after 16m32s with concurrent compilers and memory pressure. No valid ASR score was produced.
+- [x] Run platform checks and resolve packaging, privacy, translation and memory review findings on [PR #8](https://github.com/Saransh-Sharma/SilkScribe/pull/8). Verify final CI on the exact merge candidate in GitHub.
+
 ## Verification
 
 Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwright tests. One Rust test was ignored.

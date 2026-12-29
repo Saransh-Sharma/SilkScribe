@@ -59,27 +59,12 @@ unattributed. The optional ASR engines use 30-second windows. A separate local
 translation worker processes the resulting lines in memory before storage.
 Accuracy, especially for dates, names and crosstalk, needs human review.
 
-## Publish Community-1 (legacy worker only)
+## Speaker labels
 
-The official weights are gated. There is no HF login or token field in the app.
-A publisher with approved access runs:
+Nemotron 3 runs in MeetingCore. The app fetches the pinned Core ML files
+directly from Hugging Face and verifies their hashes before activation.
+The speaker smoke test uses mono 16 kHz WAV audio.
 
-```sh
-.build/local-runtime-speech/venv/bin/python scripts/local-models/prepare-community.py .build/community-1
-python3 scripts/local-models/manifest.py directory .build/community-1 community-1 \
-  --base-url https://YOUR-DOWNLOAD-SERVER/community-1/PINNED-REVISION \
-  --revision PINNED-REVISION --license CC-BY-4.0 \
-  --name 'pyannote Community-1' --purpose speakers \
-  --output .build/community-1-manifest.json
-```
-
-Upload the complete directory, preserving relative paths, then replace the
-`community-1` entry in `src-tauri/resources/local-models.json` with this generated
-manifest. The snapshot contains the segmentation, embedding, and pipeline
-configuration; do not upload just one checkpoint. Preserve the model's license
-and attribution. Validate offline pipeline loading before publishing.
-
-Other entries already pin anonymously accessible HF model artifacts and hashes.
 The MLX note weights are community conversions, and require accuracy validation
 against the upstream weights before quality claims. Memory figures in the
 catalog are conservative setup guidance, not benchmark results.
@@ -94,7 +79,6 @@ bun run lint
 bunx playwright test
 python3 scripts/local-models/smoke.py --task notes --download
 python3 scripts/local-models/smoke.py --task transcribe --audio /absolute/fixture.wav --download
-# After publishing and integrating the complete Community-1 manifest:
 python3 scripts/local-models/smoke.py --task diarize --audio /absolute/fixture.wav --download
 ```
 
@@ -122,7 +106,7 @@ and original words, and mark notes stale. Renaming is per recording only.
 
 ## Remaining release acceptance checks
 
-Community-1 requires the publisher bundle above. Test real microphone/system
+Test real microphone/system
 capture, permission revocation, device removal, sleep, and loudspeaker echo on
 hardware. Apple's voice processing is enabled for microphone capture, but echo
 quality has not been certified. Validate multi-hour recordings, full-precision
@@ -135,8 +119,7 @@ native-language review is still required.
 See [implementation status](IMPLEMENTATION-STATUS.md) for current counts. Packaged
 Qwen ASR/aligner, Qwen3.5-9B and Qwen3.6-27B notes pass basic inference with
 network access denied. These smoke tests do not establish meeting accuracy,
-quantization parity or multi-hour inference performance. Community-1 still needs
-the publisher's bundle. See [evaluation instructions](EVALUATION.md) for scoring
+quantization parity or multi-hour inference performance. See [evaluation instructions](EVALUATION.md) for scoring
 annotated local results and recording provenance.
 
 ```sh

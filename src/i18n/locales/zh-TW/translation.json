@@ -1051,6 +1051,8 @@
     "chooseFiles": "選擇檔案…",
     "processing": "處理",
     "setupNeeded": "部分引擎尚未設定。現在錄音，稍後處理。",
+    "englishTranslation": "翻譯成英文",
+    "recheckMemory": "重新檢查",
     "modelSetup": "設定引擎",
     "working": "處理中…",
     "startRecording": "開始錄製",
@@ -1156,7 +1158,7 @@
       "runtime": "此版本缺少所需的元件。",
       "fallback_download": "針對某些語言，自動偵測需要 Whisper large-v3。請下載它，或選擇一種語言。",
       "language": "此引擎不支援該語言。請選擇其他語言或引擎。",
-      "memory": "可用記憶體不足以執行 {{model}}。請關閉一些 App，或選擇較小的筆記引擎。"
+      "memory": "可用記憶體不足以執行 {{model}}。請關閉一些 App，或選擇較小的引擎。"
     },
     "newNotesReview": "新筆記",
     "newNotesHelp": "你目前的筆記在下方。替換前請先比較。",

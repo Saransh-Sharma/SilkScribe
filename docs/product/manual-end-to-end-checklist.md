@@ -1,32 +1,13 @@
 # Manual end-to-end handoff checklist — working draft
 
-Updated 15 September 2026. This is the handoff checklist being prepared for completion of the plan. It is not a declaration that implementation or release acceptance is complete. See [implementation status](workspace-implementation-status.md) for remaining software work and unverified behavior. Commands run from the repository root unless stated otherwise.
+Use [the qualification log](implementation-todos.md) for current status. Run commands from the repository root.
 
-## 1. Publisher action required: Community-1
+## 1. Verify direct downloads
 
-The application must not ask its users for a Hugging Face account. Only the publisher needs approved access to the official gated repository.
-
-- Accept the model's terms using the publisher's HF account. Supply a read token to the publisher process through `HF_TOKEN` or an existing HF login. Do not put credentials in a manifest, app resource, command transcript, or download URL.
-- Download the complete snapshot with the publisher script:
-
-```sh
-.build/local-runtime-speech/venv/bin/python scripts/local-models/prepare-community.py .build/community-1
-```
-
-- Read `.build/community-1/SOURCE.txt` and use its resolved revision below. Keep the entire directory, including configuration, dependent weights, license and attribution. Use an immutable directory on your server; do not overwrite a published revision.
-
-```sh
-python3 scripts/local-models/manifest.py directory .build/community-1 community-1 \
-  --base-url https://YOUR-DOWNLOAD-SERVER/community-1/PINNED-REVISION \
-  --revision PINNED-REVISION --license CC-BY-4.0 \
-  --name 'pyannote Community-1' --purpose speakers \
-  --output .build/community-1-manifest.json
-```
-
-- Upload the complete model directory preserving paths. Make the artifact URLs anonymously readable over HTTPS, without expiring tokens. Publish the generated manifest or supply its contents and URL for catalog integration.
-- Repository integration replaces the `community-1` entry in `src-tauri/resources/local-models.json` with the generated manifest. This can be completed by the implementation agent after the URL is supplied; it is not an end-user setup action.
-
-Expected result: a fresh machine without HF credentials can download every artifact and match every size/SHA-256 hash. The app's Speaker labels pack is installable. Until this step is done, Community-1 is not available end to end.
+- On a clean Apple silicon Mac select Indic-Transcribe Flex for meetings and check that Nemotron 3 and the English translation pack are included. Repeat for Maya and Trelis.
+- Interrupt the download, restart SilkScribe and resume. Verify each installed size and SHA-256 against `src-tauri/resources/local-models.json`.
+- Check that the app uses the pinned Hugging Face revisions without publisher hosting or account credentials. Review each pack's license and attribution.
+- Disable networking and run the installed engines. Check speaker turns, long English stretches, code switches and that English text alone reaches the library.
 
 ## 2. Build/release owner: credentials and packaging
 
@@ -112,4 +93,4 @@ Added after the 3 November hardening pass:
 
 Record results against the exact app build, model hashes/revisions, worker fingerprints, hardware, OS and test corpus. Fix failed acceptance cases before release. Accuracy, factuality, memory bounds and clean-machine behavior must not be inferred from tiny smoke tests or signature success.
 
-Required before claiming the complete plan is finished: close remaining software items in the implementation status, integrate and verify the real Community-1 bundle, complete the hardware/offline/quality matrix, and verify distribution packaging. Optional product-scope expansions such as bots, video imports and hosted inference are not part of this checklist.
+Required before claiming the complete plan is finished: close remaining software items in the implementation status, verify pinned Nemotron downloads and offline speaker separation, complete the hardware/offline/quality matrix, and verify distribution packaging. Optional product-scope expansions such as bots, video imports and hosted inference are not part of this checklist.

@@ -1,3 +1,11 @@
+import {
+  TranscriptVersions,
+  ReplacementHistory,
+  type ReviewControls,
+} from "./TranscriptVersions";
+import { captureMerge, revertMerge } from "./speakerUndo";
+import { WorkProgress } from "./WorkProgress";
+import type { WorkDetail } from "./progress";
 import { compactNotes } from "./setupStorage";
 import meetingI18n from "i18next";
 import { useEffect, useRef, useState, useMemo } from "react";
@@ -102,7 +110,9 @@ let focusedOpen = 0;
 export function Transcript({
   document: initial,
   progress,
+  progressDetail,
   onRecord,
+  onVersionChanged,
   inTrash,
   onBack,
   onUpdated,
@@ -114,7 +124,9 @@ export function Transcript({
 }: {
   document: Document;
   progress: number;
+  progressDetail?: WorkDetail;
   onRecord: (draft: Document) => void;
+  onVersionChanged: (doc: Document) => void;
   inTrash: boolean;
   /** Changes each time a document is opened, so focus moves into it once
    * per open rather than on every remount (stage changes remount). */
@@ -209,7 +221,9 @@ export function Transcript({
       });
   };
   const [merge, setMerge] = useState<{ from: string; to: string } | null>(null);
-  const [undoMerge, setUndoMerge] = useState<Document | null>(null);
+  const [undoMerge, setUndoMerge] = useState<ReturnType<
+    typeof captureMerge
+  > | null>(null);
   const [playbackPath, setPlaybackPath] = useState<string | null>(null);
   useEffect(() => {
     let current = true;
@@ -421,6 +435,30 @@ export function Transcript({
       }
     } catch (error) {
       toastError(t("workspace.errors.exportTranscript"), error);
+    }
+  };
+  const runReview: ReviewControls["run"] = async (mutation) => {
+    if (locked || conflict) return;
+    setResolving(true);
+    try {
+      if (!(await flush())) return;
+      await mutation(latest.current.revision);
+      const updated = await api.get(doc.id);
+      if (!mounted.current) return;
+      latest.current = updated;
+      setDoc(updated);
+      setJobOptions(updated.options);
+      setEvidence(null);
+      setEditing(false);
+      onVersionChanged(updated);
+      onUpdated();
+    } catch (error) {
+      toastError(
+        t("workspace.versions.updateError", "Could not update the review"),
+        error,
+      );
+    } finally {
+      if (mounted.current) setResolving(false);
     }
   };
   const resolveNotes = async (
@@ -958,34 +996,56 @@ export function Transcript({
           </button>
         </div>
       )}
+      {!inTrash &&
+        doc.source !== "dictation" &&
+        doc.stage === "complete" &&
+        doc.audio_path &&
+        doc.segments.length > 0 &&
+        !doc.segments.some((s) => s.original_text === "[Redacted]") && (
+          <TranscriptVersions
+            doc={doc}
+            locked={locked || conflict}
+            run={runReview}
+            seek={seek}
+            setup={() => {
+              void flush().then((ok) => ok && onSetupModels());
+            }}
+          />
+        )}
       {busy(doc.stage) && (
         <div className="ws-alert" role="status">
           {t(`workspace.stage.${doc.stage}`)}
           {["diarizing", "transcribing", "notes"].includes(doc.stage) && (
             <div>
-              {["indic-flex", "maya", "trelis"].includes(doc.options.model) &&
-              doc.stage !== "notes"
-                ? doc.stage === "diarizing"
-                  ? "Nemotron 3"
-                  : progress >= 0.75
-                    ? "English translation"
-                    : (
-                        {
-                          "indic-flex": "Indic-Transcribe Flex",
-                          maya: "Maya",
-                          trelis: "Trelis Whisper",
-                        } as Record<string, string>
-                      )[doc.options.model]
-                : doc.stage === "notes"
-                  ? doc.options.notes_model
-                  : doc.options.model}
-              {progress === 0 || progress === 0.75
-                ? " · Loading model…"
-                : " · " + Math.round(progress * 100) + "%"}
+              <WorkProgress
+                work={progressDetail}
+                progress={progress}
+                fallback={
+                  ["indic-flex", "maya", "trelis"].includes(
+                    doc.options.model,
+                  ) && doc.stage !== "notes"
+                    ? doc.stage === "diarizing"
+                      ? "Nemotron 3"
+                      : progress >= 0.75
+                        ? "English translation"
+                        : (
+                            {
+                              "indic-flex": "Indic-Transcribe Flex",
+                              maya: "Maya",
+                              trelis: "Trelis Whisper",
+                            } as Record<string, string>
+                          )[doc.options.model]
+                    : doc.stage === "notes"
+                      ? doc.options.notes_model
+                      : doc.options.model
+                }
+              />
               <progress
                 aria-label={meetingI18n.t("workspace.personal.localProcessing")}
                 max={1}
-                value={progress || undefined}
+                value={
+                  progressDetail?.done === 0 ? undefined : progress || undefined
+                }
               />
             </div>
           )}
@@ -1505,17 +1565,7 @@ export function Transcript({
             {undoMerge && (
               <button
                 onClick={() => {
-                  change({
-                    ...doc,
-                    speakers: undoMerge.speakers,
-                    segments: doc.segments.map((segment) => ({
-                      ...segment,
-                      speaker:
-                        undoMerge.segments.find((old) => old.id === segment.id)
-                          ?.speaker ?? null,
-                    })),
-                    turns: undoMerge.turns,
-                  });
+                  change(revertMerge(doc, undoMerge));
                   setUndoMerge(null);
                 }}
               >
@@ -1536,6 +1586,17 @@ export function Transcript({
             <UserNotes documentId={doc.id} onContentChange={setHasUserNotes} />
           )}
           <fieldset disabled={locked}>
+            {!inTrash &&
+              doc.source !== "dictation" &&
+              doc.stage === "complete" &&
+              doc.notes &&
+              !doc.notes_candidate && (
+                <ReplacementHistory
+                  doc={doc}
+                  locked={locked || conflict}
+                  run={runReview}
+                />
+              )}
             {doc.notes_candidate && (
               <section
                 className="ws-notes-candidate"
@@ -1575,6 +1636,35 @@ export function Transcript({
                       <p className="ws-meta">
                         {t("workspace.sectionReplacementHelp")}
                       </p>
+                      <details>
+                        <summary>
+                          {t(
+                            "workspace.versions.currentSection",
+                            "Compare with current {{section}}",
+                            { section: t(`workspace.${section}`) },
+                          )}
+                        </summary>
+                        {doc.notes?.[section].length ? (
+                          doc.notes[section].map((item, index) => (
+                            <p key={index} dir="auto">
+                              {item.text}
+                              {"owner" in item &&
+                                [item.owner, item.due]
+                                  .filter(Boolean)
+                                  .map((value, i) => (
+                                    <span key={i}> · {value}</span>
+                                  ))}
+                            </p>
+                          ))
+                        ) : (
+                          <p>
+                            {t(
+                              "workspace.versions.empty",
+                              "This section is empty.",
+                            )}
+                          </p>
+                        )}
+                      </details>
                       {doc.notes_candidate![section].map((item, index) => (
                         <div className="ws-note-preview" key={index}>
                           <p dir="auto">{item.text}</p>
@@ -2044,7 +2134,7 @@ export function Transcript({
         onCancel={() => setMerge(null)}
         onConfirm={() => {
           if (merge) {
-            setUndoMerge(doc);
+            setUndoMerge(captureMerge(doc, merge.from, merge.to));
             change({
               ...doc,
               speakers: doc.speakers.filter((s) => s.id !== merge.from),

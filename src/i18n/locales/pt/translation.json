@@ -1052,6 +1052,8 @@
     "chooseFiles": "Escolher arquivos…",
     "processing": "Processamento",
     "setupNeeded": "Alguns mecanismos ainda não estão configurados. Grave agora e processe depois.",
+    "englishTranslation": "Tradução para inglês",
+    "recheckMemory": "Verificar novamente",
     "modelSetup": "Configurar mecanismos",
     "working": "Trabalhando…",
     "startRecording": "Iniciar gravação",
@@ -1157,7 +1159,7 @@
       "runtime": "Falta nesta versão um componente necessário para isso.",
       "fallback_download": "A detecção automática precisa do Whisper large-v3 para alguns idiomas. Baixe-o ou escolha um idioma.",
       "language": "Este mecanismo não suporta esse idioma. Escolha outro idioma ou mecanismo.",
-      "memory": "Não há memória livre suficiente para {{model}}. Feche alguns apps ou escolha um mecanismo de anotações menor."
+      "memory": "Não há memória livre suficiente para {{model}}. Feche alguns apps ou escolha um mecanismo menor."
     },
     "newNotesReview": "Novas anotações",
     "newNotesHelp": "Suas anotações atuais estão abaixo. Compare antes de substituir.",

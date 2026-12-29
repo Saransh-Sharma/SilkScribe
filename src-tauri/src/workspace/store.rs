@@ -59,6 +59,10 @@ impl Store {
         super::snapshot::upgrade(&store, || store.initialize())?;
         store.recover_import_registrations()?;
         for mut doc in store.processing_documents()? {
+            if super::versions::running(&doc) {
+                super::versions::finish(&store, &doc.id, None)?;
+                continue;
+            }
             if doc.stage.active() || matches!(doc.stage, Stage::Recording | Stage::Paused) {
                 doc.failed_stage = Some(doc.stage.clone());
                 doc.stage = Stage::Interrupted;
@@ -130,6 +134,7 @@ impl Store {
         super::privacy::migrate(store)?;
         super::blocks::migrate(&store.conn()?)?;
         super::private_images::migrate(&store.conn()?)?;
+        super::versions::migrate(&store.conn()?)?;
         Ok(())
     }
     /// A word index over every transcript segment and the notes people typed,
@@ -755,6 +760,7 @@ impl Store {
         {
             bail!("Wait for processing to finish.");
         }
+        let previous = doc.notes.clone();
         let candidate = doc
             .notes_candidate
             .take()
@@ -805,6 +811,16 @@ impl Store {
             "UPDATE workspace_documents SET body=?2 WHERE id=?1",
             params![doc.id, serde_json::to_string(&doc)?],
         )?;
+        if accept {
+            super::versions::remember_notes(
+                &tx,
+                &doc.id,
+                doc.revision,
+                "undo",
+                previous,
+                expected_revision,
+            )?;
+        }
         tx.commit()?;
         Ok(doc)
     }

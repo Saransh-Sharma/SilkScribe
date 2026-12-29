@@ -89,6 +89,7 @@ test("screen consent loss clears the picker and requires explicit recovery", asy
             issue: revoked ? "Screen access suspended" : "",
             platform: enabled ? "Meet" : "",
             vision: enabled ? "Loading SmolVLM…" : "",
+            visionSeconds: enabled ? 73 : undefined,
           });
         },
       },
@@ -102,7 +103,21 @@ test("screen consent loss clears the picker and requires explicit recovery", asy
   ).toBeVisible();
   const progress = page.getByRole("progressbar", { name: "Loading SmolVLM…" });
   await expect(progress).toBeVisible();
-  await page.getByRole("button", { name: "Call window", exact: true }).click();
+  await expect(page.locator(".ws-screen").getByText("1:13")).toBeVisible();
+  const trigger = page.getByRole("button", {
+    name: "Call window",
+    exact: true,
+  });
+  await trigger.focus();
+  await trigger.press("Enter");
+  const picker = page.getByRole("group", {
+    name: "Choose your current meeting window.",
+  });
+  await expect(picker.getByRole("button").first()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(trigger).toBeFocused();
+  await expect(picker).toBeHidden();
+  await trigger.press("Enter");
   const row = page.getByRole("button", { name: "Synthetic call" });
   await expect(row).toBeVisible();
   await page.evaluate(() => Reflect.get(window, "revokeScreen")());

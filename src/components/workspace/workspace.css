@@ -319,7 +319,10 @@
   font-size: 11px;
   white-space: nowrap;
 }
-.ws-status > span {
+.ws-work-progress {
+  font-variant-numeric: tabular-nums;
+}
+.ws-status > span:first-child {
   width: 5px;
   height: 5px;
   border-radius: 50%;

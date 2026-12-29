@@ -463,16 +463,7 @@ fn remove_pack(app: &AppHandle, id: String) -> Result<(), String> {
     let root = crate::portable::app_data_dir(app)
         .map_err(|e| e.to_string())?
         .join("local-models");
-    for name in [
-        id.clone(),
-        format!(".{id}.download"),
-        format!(".{id}.previous"),
-    ] {
-        let path = root.join(name);
-        if path.exists() {
-            std::fs::remove_dir_all(path).map_err(|e| e.to_string())?;
-        }
-    }
+    packs::remove(&root, &id).map_err(|e| e.to_string())?;
     workspace.emit(app);
     Ok(())
 }

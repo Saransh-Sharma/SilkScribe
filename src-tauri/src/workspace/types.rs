@@ -202,9 +202,7 @@ impl Default for JobOptions {
         Self {
             model: "qwen3-asr".into(),
             language: "auto".into(),
-            // Off until the speakers pack ("community-1") is published: asking
-            // for it by default only produced a failed stage. The setup presets
-            // already default to off.
+            // Opt in to speaker labels. Mixed speech presets enable them automatically.
             speakers: false,
             notes_model: None,
             notes_template: None,

@@ -1051,6 +1051,8 @@
     "chooseFiles": "Chọn tệp…",
     "processing": "Xử lý",
     "setupNeeded": "Một số công cụ chưa được thiết lập. Hãy ghi ngay và xử lý sau.",
+    "englishTranslation": "Dịch sang tiếng Anh",
+    "recheckMemory": "Kiểm tra lại",
     "modelSetup": "Thiết lập công cụ",
     "working": "Đang xử lý…",
     "startRecording": "Bắt đầu ghi âm",
@@ -1156,7 +1158,7 @@
       "runtime": "Bản dựng này thiếu một thành phần cần thiết.",
       "fallback_download": "Tự nhận diện cần Whisper large-v3 cho một số ngôn ngữ. Hãy tải về, hoặc chọn một ngôn ngữ.",
       "language": "Công cụ này không hỗ trợ ngôn ngữ đó. Hãy chọn ngôn ngữ hoặc công cụ khác.",
-      "memory": "Không đủ bộ nhớ trống cho {{model}}. Hãy đóng bớt ứng dụng hoặc chọn công cụ ghi chú nhỏ hơn."
+      "memory": "Không đủ bộ nhớ trống cho {{model}}. Hãy đóng bớt ứng dụng hoặc chọn công cụ nhỏ hơn."
     },
     "newNotesReview": "Ghi chú mới",
     "newNotesHelp": "Ghi chú hiện tại ở bên dưới. Hãy so sánh trước khi thay thế.",

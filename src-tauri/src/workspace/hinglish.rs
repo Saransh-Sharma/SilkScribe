@@ -3,7 +3,14 @@
 use super::{packs, types::*, worker, Workspace};
 use anyhow::{bail, ensure, Result};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::io::Read;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+// The translation worker leaves this marker in the editable, timestamped
+// transcript. A flagged turn is never evidence for generated content.
+pub(super) const REVIEW: &str = "[Translation unclear. Check audio.]";
 
 pub fn supported(model: &str) -> bool {
     matches!(model, "indic-flex" | "maya" | "trelis")
@@ -58,12 +65,12 @@ pub(super) fn plan(
         if t.start >= duration {
             continue;
         }
-        events.push(((t.start * 16000.).round() as usize, 1, &t.speaker));
-        events.push((
-            (t.end.min(duration) * 16000.).round() as usize,
-            -1,
-            &t.speaker,
-        ));
+        let start = (t.start * 16000.).round() as usize;
+        let end = (t.end.min(duration) * 16000.).round() as usize;
+        if end > start {
+            events.push((start, 1, &t.speaker));
+            events.push((end, -1, &t.speaker));
+        }
     }
     events.sort();
     let mut active = BTreeMap::new();
@@ -77,7 +84,7 @@ pub(super) fn plan(
                 String::new()
             };
             while cursor < at {
-                let next = at.min(cursor + window);
+                let next = at.min(cursor.saturating_add(window));
                 clips.push(SpeakerTurn {
                     start: cursor as f64 / 16000.,
                     end: next as f64 / 16000.,
@@ -96,8 +103,139 @@ pub(super) fn plan(
     Ok(clips)
 }
 
+/// Keep only turn boundaries in a failed job. No ASR text, embeddings or
+/// screen observations can enter this file. The audio hash catches replacement
+/// with an equal-duration mix, including an interrupted redaction.
+fn turn_key(audio: &Path, model: &Path, runtime: &Path, cancel: &AtomicBool) -> Result<String> {
+    let mut hash = Sha256::new();
+    hash.update(b"nemotron-fast128-v1");
+    hash.update(worker::fingerprint(runtime)?);
+    hash.update(std::fs::read(model.join("installed.json"))?);
+    let mut file = std::fs::File::open(audio)?;
+    let mut buffer = vec![0; 128 * 1024];
+    loop {
+        ensure!(!cancel.load(Ordering::Relaxed), "Cancelled");
+        let n = file.read(&mut buffer)?;
+        if n == 0 {
+            break;
+        }
+        hash.update(&buffer[..n]);
+    }
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct TurnCheckpoint {
+    key: String,
+    turns: Vec<SpeakerTurn>,
+}
+
+fn cached_turns(path: &Path, key: &str, duration: f64) -> Option<Vec<SpeakerTurn>> {
+    if std::fs::metadata(path).ok()?.len() > 64 * 1024 * 1024 {
+        return None;
+    }
+    let cache: TurnCheckpoint = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    if cache.key != key || plan(&cache.turns, duration, usize::MAX).ok()?.is_empty() {
+        return None;
+    }
+    Some(cache.turns)
+}
+
+fn save_turns(path: &Path, key: &str, turns: &[SpeakerTurn]) -> Result<()> {
+    let partial = path.with_extension("turns-partial");
+    let file = std::fs::File::create(&partial)?;
+    serde_json::to_writer(&file, &json!({"key":key,"turns":turns}))?;
+    file.sync_all()?;
+    std::fs::rename(partial, path)?;
+    Ok(())
+}
+
+/// Search the last two seconds for a quiet 20 ms interval. Work in exact
+/// sample positions so adjacent pieces never claim the same audio.
+fn speech_clips(
+    audio: &Path,
+    turns: &[SpeakerTurn],
+    duration: f64,
+    window: usize,
+    cancel: &AtomicBool,
+) -> Result<Vec<SpeakerTurn>> {
+    let mut file = hound::WavReader::open(audio)?;
+    let spec = file.spec();
+    ensure!(
+        spec.sample_rate == 16000
+            && spec.channels == 1
+            && spec.sample_format == hound::SampleFormat::Float,
+        "Expected a normalized meeting recording"
+    );
+    const BLOCK: usize = 320;
+    ensure!(window >= 64000, "Speech window too short");
+    let mut spans: Vec<SpeakerTurn> = vec![];
+    for turn in plan(turns, duration, usize::MAX)? {
+        if let Some(last) = spans.last_mut() {
+            if !turn.speaker.is_empty() && last.speaker == turn.speaker && last.end == turn.start {
+                last.end = turn.end;
+                continue;
+            }
+        }
+        spans.push(turn);
+    }
+    let mut clips = Vec::new();
+    for span in spans {
+        let mut cursor = (span.start * 16000.).round() as usize;
+        let end = (span.end * 16000.).round() as usize;
+        ensure!(
+            end <= file.duration() as usize,
+            "Audio shorter than speaker turn"
+        );
+        while cursor < end {
+            ensure!(!cancel.load(Ordering::Relaxed), "Cancelled");
+            let mut boundary = end;
+            if end - cursor > window {
+                let limit = (cursor + window).min(end - 8000);
+                let left = limit - 32000;
+                file.seek(u32::try_from(left)?)?;
+                let mut samples = file.samples::<f32>();
+                let mut best = f64::INFINITY;
+                boundary = limit;
+                for start in (left..limit).step_by(BLOCK) {
+                    let mut energy = 0.;
+                    for _ in 0..BLOCK {
+                        let sample = samples
+                            .next()
+                            .ok_or_else(|| anyhow::anyhow!("Truncated meeting recording"))??;
+                        energy += f64::from(sample).powi(2);
+                    }
+                    if energy <= best {
+                        best = energy;
+                        boundary = start + BLOCK / 2;
+                    }
+                }
+            }
+            clips.push(SpeakerTurn {
+                start: cursor as f64 / 16000.,
+                end: boundary as f64 / 16000.,
+                speaker: span.speaker.clone(),
+            });
+            cursor = boundary;
+        }
+    }
+    Ok(clips)
+}
+
 pub(super) fn progress(doc: &Document, offset: f64, scale: f64) -> Value {
     json!({"version":2,"id":doc.id,"attempt_id":doc.attempt_id,"stage":doc.stage,"revision":doc.revision,"offset":offset,"scale":scale})
+}
+
+// This Core ML conversion has a shorter input than upstream Flex.
+// MeetingCore uses a fixed Hindi mixed prompt. Fail closed on incompatible packs.
+fn verify_flex(metadata: &Value) -> Result<()> {
+    ensure!(
+        metadata["sample_rate"] == 16000
+            && metadata["max_audio_samples"] == 240000
+            && metadata["prompts"]["b_hi_mixed"] == json!([7, 4, 18, 89, 89, 5, 8, 11, 13, 15]),
+        "Incompatible Flex model. Repair the Hindi mixed speech pack."
+    );
+    Ok(())
 }
 
 impl Workspace {
@@ -112,20 +250,53 @@ impl Workspace {
         let run = |r| worker::run(app, r, &self.child, &self.cancelled);
         let pack = |id: &str| packs::model_path(app, id);
         let asr = pack(&engine)?;
+        let flex = engine == "indic-flex";
+        if flex {
+            verify_flex(&serde_json::from_slice(&std::fs::read(
+                asr.join("metadata.json"),
+            )?)?)?;
+        }
         let translation = pack("indic-mt")?;
         let nemotron = pack("nemotron-3")?;
         doc.options.speakers = true;
         self.stage(app, doc, Stage::Diarizing, 0.)?;
-        let mut result = run(
-            json!({"protocol":1,"task":"nemotron","audio_path":audio,"model_path":nemotron,"progress_event":progress(doc,0.,1.)}),
+        let checkpoint = self
+            .store
+            .media
+            .join(format!("{}.turns-checkpoint", doc.id));
+        let key = turn_key(
+            audio,
+            &nemotron,
+            &worker::named_binary(app, "MeetingCore")?,
+            &self.cancelled,
         )?;
-        let turns: Vec<SpeakerTurn> = serde_json::from_value(result["turns"].take())?;
-        let flex = engine == "indic-flex";
-        let clips = plan(&turns, doc.duration, if flex { 240000 } else { 480000 })?;
+        let cached = cached_turns(&checkpoint, &key, doc.duration);
+        let resume = cached.is_some();
+        let turns = if let Some(turns) = cached {
+            turns
+        } else {
+            let mut result = run(
+                json!({"protocol":1,"task":"nemotron","audio_path":audio,"model_path":nemotron,"progress_event":progress(doc,0.,1.)}),
+            )?;
+            serde_json::from_value(result["turns"].take())?
+        };
+        let clips = speech_clips(
+            audio,
+            &turns,
+            doc.duration,
+            if flex { 240000 } else { 480000 },
+            &self.cancelled,
+        )?;
         ensure!(
             !clips.is_empty(),
             "No speech detected. Check the recording or try another engine."
         );
+        if !resume {
+            // A full disk must not prevent an otherwise usable transcript.
+            if save_turns(&checkpoint, &key, &turns).is_err() {
+                let _ = std::fs::remove_file(checkpoint.with_extension("turns-partial"));
+            }
+        }
         self.stage(app, doc, Stage::Transcribing, 0.)?;
         let mut decoded = run(
             json!({"protocol":1,"task":if flex{"flex"}else{engine.as_str()},"model_path":asr,"audio_path":audio,"clips":clips,"progress_event":progress(doc,0.,0.75)}),
@@ -182,6 +353,18 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reject_changed_flex_prompt_or_window_before_inference() {
+        let mut metadata = json!({"sample_rate":16000,"max_audio_samples":240000,
+            "prompts":{"b_hi_mixed":[7,4,18,89,89,5,8,11,13,15]}});
+        verify_flex(&metadata).unwrap();
+        metadata["max_audio_samples"] = json!(480000);
+        assert!(verify_flex(&metadata).is_err());
+        metadata["max_audio_samples"] = json!(240000);
+        metadata["prompts"]["b_hi_mixed"][6] = json!(9);
+        assert!(verify_flex(&metadata).is_err());
+        assert!(verify_flex(&Value::Null).is_err());
+    }
     fn turn(start: f64, end: f64, speaker: &str) -> SpeakerTurn {
         SpeakerTurn {
             start,
@@ -189,6 +372,67 @@ mod tests {
             speaker: speaker.into(),
         }
     }
+    #[test]
+    fn splits_at_a_pause_without_losing_audio_or_creating_a_token_tail() {
+        let dir = tempfile::tempdir().unwrap();
+        let audio = dir.path().join("mix.wav");
+        let spec = hound::WavSpec {
+            channels: 1,
+            sample_rate: 16000,
+            bits_per_sample: 32,
+            sample_format: hound::SampleFormat::Float,
+        };
+        let mut w = hound::WavWriter::create(&audio, spec).unwrap();
+        for i in 0..240032 {
+            w.write_sample(if (224000..225600).contains(&i) {
+                0f32
+            } else {
+                0.5f32
+            })
+            .unwrap();
+        }
+        w.finalize().unwrap();
+        let duration = 240032. / 16000.;
+        let turns = [turn(0., 8., "a"), turn(8., duration, "a")];
+        let clips =
+            speech_clips(&audio, &turns, duration, 240000, &AtomicBool::new(false)).unwrap();
+        assert_eq!(clips.len(), 2);
+        assert!((14.0..14.1).contains(&clips[0].end));
+        assert_eq!(clips[0].start, 0.);
+        assert_eq!(clips[0].end, clips[1].start);
+        assert_eq!(clips[1].end, duration);
+        assert!(speech_clips(&audio, &turns, duration, 240000, &AtomicBool::new(true)).is_err());
+    }
+
+    #[test]
+    fn turn_cache_requires_the_same_audio_runtime_and_model() {
+        use std::fs;
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let audio = root.join("input.wav");
+        let runtime = root.join("MeetingCore");
+        let path = root.join("job.turns-checkpoint");
+        fs::write(&runtime, "v1").unwrap();
+        fs::write(root.join("installed.json"), "pack1").unwrap();
+        fs::write(&audio, "1234").unwrap();
+        let key = || turn_key(&audio, root, &runtime, &AtomicBool::new(false)).unwrap();
+        let before = key();
+        save_turns(&path, &before, &[turn(0., 1., "s1")]).unwrap();
+        assert_eq!(cached_turns(&path, &key(), 1.).unwrap()[0].speaker, "s1");
+        assert!(cached_turns(&path, &key(), 0.3).is_none());
+        fs::write(&audio, "1235").unwrap();
+        assert!(cached_turns(&path, &key(), 1.).is_none());
+        fs::write(&audio, "1234").unwrap();
+        fs::write(root.join("installed.json"), "pack2").unwrap();
+        assert_ne!(before, key());
+        fs::write(root.join("installed.json"), "pack1").unwrap();
+        fs::write(&runtime, "v3-new").unwrap();
+        assert_ne!(before, key());
+        fs::write(&path, "{").unwrap();
+        assert!(cached_turns(&path, &before, 1.).is_none());
+        assert!(turn_key(&audio, root, &runtime, &AtomicBool::new(true)).is_err());
+    }
+
     #[test]
     fn split_without_duplicates_or_guessing_overlaps() {
         let clips = plan(&[turn(0., 32., "a"), turn(31., 40., "b")], 40., 240000).unwrap();

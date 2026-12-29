@@ -18,6 +18,7 @@ pub(crate) mod snapshot;
 pub(crate) mod store;
 pub mod templates;
 pub mod types;
+pub mod versions;
 mod worker;
 
 use anyhow::{bail, Context, Result};
@@ -305,8 +306,17 @@ impl Workspace {
         if matches!(doc.stage, Stage::Recording | Stage::Paused) {
             bail!("Stop the meeting first.");
         }
+        if doc.stage == Stage::Complete {
+            return Ok(());
+        }
         if self.active.lock().unwrap().as_deref() == Some(id) {
             self.cancelled.store(true, Ordering::Relaxed);
+            if versions::running(&doc) {
+                // The worker settles the proposal once it stops writing.
+                return Ok(());
+            }
+        } else if versions::running(&doc) {
+            return versions::finish(&self.store, id, None);
         }
         // A queued retry already says which stage it's redoing (e.g. Notes);
         // keep that so Retry after the cancel redoes the same work.
@@ -332,6 +342,9 @@ impl Workspace {
         let mut doc = self.store.get(id)?;
         if matches!(doc.stage, Stage::Recording | Stage::Paused) {
             bail!("Stop recording first.");
+        }
+        if versions::running(&doc) {
+            bail!("Wait for the transcript comparison to finish.");
         }
         if only_stage
             .as_ref()
@@ -455,7 +468,14 @@ impl Workspace {
             };
             if let Err(error) = this.process(&app, doc.clone()) {
                 let _guard = this.lock.lock().unwrap();
-                if let Ok(mut current) = this.store.get(&doc.id) {
+                if versions::running(&doc) {
+                    if versions::finish(&this.store, &doc.id, None).is_err() {
+                        log::warn!("Could not settle transcript comparison.");
+                        *this.active.lock().unwrap() = None;
+                        this.emit(&app);
+                        return;
+                    }
+                } else if let Ok(mut current) = this.store.get(&doc.id) {
                     // `cancel` already recorded the stage it stopped in.
                     if current.stage != Stage::Cancelled {
                         current.failed_stage = Some(current.stage.clone());
@@ -486,12 +506,22 @@ impl Workspace {
         }
         doc.stage = stage;
         doc.progress = progress;
-        self.store.put_processed(doc)?;
+        if versions::running(doc) {
+            self.store.update(&doc.id, |accepted| {
+                accepted.stage = doc.stage.clone();
+                accepted.progress = progress;
+            })?;
+        } else {
+            self.store.put_processed(doc)?;
+        }
         self.emit(app);
         Ok(())
     }
     fn process(&self, app: &tauri::AppHandle, mut doc: Document) -> Result<()> {
         self.store.begin_attempt(&mut doc)?;
+        if versions::running(&doc) {
+            versions::prepare(&self.store, &mut doc)?;
+        }
         self.emit(app);
         let notes_only = (doc.retry_stage == Some(Stage::Notes)
             || (doc.retry_stage.is_none() && doc.failed_stage == Some(Stage::Notes)))
@@ -695,6 +725,19 @@ impl Workspace {
                     bail!("The engine returned broken timestamps. Try again.");
                 }
             }
+            if versions::running(&doc) {
+                let _guard = self.lock.lock().unwrap();
+                if self.cancelled.load(Ordering::Relaxed) {
+                    bail!("Cancelled");
+                }
+                versions::finish(&self.store, &doc.id, Some(&doc))?;
+                for suffix in ["qwen-checkpoint", "native-checkpoint", "turns-checkpoint"] {
+                    let _ = std::fs::remove_file(
+                        self.store.media.join(format!("{}.{}", doc.id, suffix)),
+                    );
+                }
+                return Ok(());
+            }
             if !doc.options.speakers {
                 coalesce_segments(&mut doc.segments);
             }
@@ -780,6 +823,15 @@ impl Workspace {
                     })
                     .collect();
                     screen::annotate(&screen_evidence, &doc.segments, &mut note_segments);
+                    // Annotate before filtering to keep the original segment indices.
+                    note_segments.retain(|line| {
+                        line["text"]
+                            .as_str()
+                            .is_some_and(|s| !s.contains(hinglish::REVIEW))
+                    });
+                    if note_segments.is_empty() {
+                        bail!("Review the flagged translation against the audio before generating notes.");
+                    }
                     // The person's own notes: the job keeps their points and
                     // adds cited detail from the transcript ("Enhance").
                     let user_notes = self.store.user_notes(&doc.id)?;
@@ -888,7 +940,12 @@ impl Workspace {
         }
         // Only discard recovery state after the complete document is durable.
         // Explicit note regeneration must start fresh after a successful run.
-        for suffix in ["notes-checkpoint", "qwen-checkpoint", "native-checkpoint"] {
+        for suffix in [
+            "notes-checkpoint",
+            "qwen-checkpoint",
+            "native-checkpoint",
+            "turns-checkpoint",
+        ] {
             if suffix == "notes-checkpoint"
                 && doc.stage_errors.iter().any(|e| e.stage == Stage::Notes)
             {
@@ -1014,7 +1071,13 @@ fn assemble_passages(
             }
             let window = index.saturating_sub(1)..(index + 2).min(doc.segments.len());
             taken.extend(window.clone().map(|i| (doc.id.clone(), i)));
-            let segments = &doc.segments[window];
+            let segments = doc.segments[window]
+                .iter()
+                .filter(|s| !s.text.contains(hinglish::REVIEW))
+                .collect::<Vec<_>>();
+            if segments.is_empty() {
+                continue;
+            }
             (
                 segments.first().map(|s| s.start),
                 segments
@@ -1372,6 +1435,23 @@ mod ask_tests {
             text: text.into(),
             created_at: 0,
         }
+    }
+
+    #[test]
+    fn ask_drops_unreviewed_translations_without_moving_neighbor_timestamps() {
+        let mut doc = Workspace::new_document(
+            "Design review".into(),
+            Source::Meeting,
+            JobOptions::default(),
+        );
+        doc.segments = vec![
+            segment("s0", 0.0, hinglish::REVIEW),
+            segment("s1", 5.0, "We ship Friday."),
+        ];
+        let documents = std::collections::HashMap::from([("m".to_string(), doc)]);
+        let passages = assemble_passages(vec![hit("s1", "")], &documents, 1);
+        assert_eq!(passages[0].text, "We ship Friday.");
+        assert_eq!(passages[0].start, Some(5.0));
     }
 
     #[test]

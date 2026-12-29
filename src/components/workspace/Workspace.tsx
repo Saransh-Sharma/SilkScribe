@@ -1,6 +1,12 @@
 import meetingI18n from "i18next";
 import { AdvancedSettings } from "../settings/advanced/AdvancedSettings";
-import { applyProgress, type ProgressEvent } from "./progress";
+import {
+  applyProgress,
+  mergeJobs,
+  type ActiveDocument,
+  type ProgressEvent,
+} from "./progress";
+import { WorkProgress } from "./WorkProgress";
 import {
   useCallback,
   useEffect,
@@ -237,9 +243,9 @@ export default function Workspace({
   }, [settings?.selected_model]);
   const [page, setPage] = useState("home");
   const [settingsPage, setSettingsPage] = useState<SettingsPageId>("dictation");
-  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [documents, setDocuments] = useState<ActiveDocument[]>([]);
   const [attention, setAttention] = useState<DocumentSummary[]>([]);
-  const [jobs, setJobs] = useState<DocumentSummary[]>([]);
+  const [jobs, setJobs] = useState<ActiveDocument[]>([]);
   const [importBatches, setImportBatches] = useState<
     import("@/bindings").ImportBatch[]
   >([]);
@@ -428,6 +434,7 @@ export default function Workspace({
         .then(setStorage)
         .catch(() => {});
   }, [page, settingsPage, packs]);
+  const [readinessCheck, setReadinessCheck] = useState(0);
   useEffect(() => {
     let current = true;
     setAssessment(null);
@@ -440,7 +447,7 @@ export default function Workspace({
     return () => {
       current = false;
     };
-  }, [options, packs]);
+  }, [options, packs, readinessCheck, create]);
   const [download, setDownload] = useState<{
     id: string;
     downloaded: number;
@@ -460,8 +467,8 @@ export default function Workspace({
         api.list("", "attention"),
       ]);
       if (ticket !== request.current) return;
-      setDocuments(items);
-      setJobs(activeJobs);
+      setDocuments((prev) => mergeJobs(prev, items));
+      setJobs((prev) => mergeJobs(prev, activeJobs));
       setAttention(needsAttention);
       setImportBatches(batches);
       setMore(items.length === 100);
@@ -998,7 +1005,7 @@ export default function Workspace({
     />
   );
 
-  const renderRows = (items: DocumentSummary[]) => (
+  const renderRows = (items: ActiveDocument[]) => (
     <div className="ws-document-list">
       {items.map((doc, index) => (
         <div key={doc.id}>
@@ -1046,14 +1053,9 @@ export default function Workspace({
                     doc.stage === "failed")
                     ? t("workspace.transcriptReadyWarning")
                     : t(`workspace.stage.${doc.stage}`)}
-                  {["transcribing", "diarizing", "notes"].includes(doc.stage) &&
-                    (doc.progress ? (
-                      <span>{Math.round(doc.progress * 100)}%</span>
-                    ) : (
-                      <span role="status">
-                        {meetingI18n.t("workspace.personal.loadingModel")}
-                      </span>
-                    ))}
+                  {["transcribing", "diarizing", "notes"].includes(
+                    doc.stage,
+                  ) && <WorkProgress progress={doc.progress} work={doc.work} />}
                 </span>
               )}
               <ArrowUpRight size={16} className="ws-row-arrow" />
@@ -1521,6 +1523,11 @@ export default function Workspace({
           )}
           {selected ? (
             <Transcript
+              onVersionChanged={(next) =>
+                setSelected((current) =>
+                  current?.id === next.id ? next : current,
+                )
+              }
               onRecord={(draft) => void beginMeeting(draft)}
               inTrash={page === "trash"}
               saveBarrier={saveBarrier}
@@ -1530,12 +1537,22 @@ export default function Workspace({
                 setSelected(null);
               }}
               key={`${selected.id}-${busy(selected.stage) ? selected.stage : "editable"}-${openAt ?? ""}`}
+              progressDetail={
+                jobs.find(
+                  (j) =>
+                    j.id === selected.id &&
+                    j.attempt_id === selected.attempt_id &&
+                    j.stage === selected.stage &&
+                    j.revision === selected.revision,
+                )?.work
+              }
               progress={
                 jobs.find(
                   (j) =>
                     j.id === selected.id &&
                     j.attempt_id === selected.attempt_id &&
-                    j.stage === selected.stage,
+                    j.stage === selected.stage &&
+                    j.revision === selected.revision,
                 )?.progress ?? selected.progress
               }
               document={selected}
@@ -1922,6 +1939,16 @@ export default function Workspace({
                       </li>
                     ))}
                   </ul>
+                  {assessment.issues.some(
+                    (issue) => issue.code === "memory",
+                  ) && (
+                    <button
+                      type="button"
+                      onClick={() => setReadinessCheck((v) => v + 1)}
+                    >
+                      {t("workspace.recheckMemory")}
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setReturnToSetup(create);

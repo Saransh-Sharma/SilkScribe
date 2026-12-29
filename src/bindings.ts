@@ -1228,6 +1228,22 @@ async workspaceRetry(id: string, notesOnly: boolean, notesModel: string | null, 
     else return { status: "error", error: e  as any };
 }
 },
+async workspaceTranscriptVersion(id: string, action: string, model: string | null, expectedRevision: number) : Promise<Result<TranscriptVersion | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_transcript_version", { id, action, model, expectedRevision }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceNoteReplacement(id: string, action: string, expectedRevision: number) : Promise<Result<string | null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_note_replacement", { id, action, expectedRevision }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Answers a question across meetings and notes, with citations.
  */
@@ -2074,6 +2090,10 @@ export type Stage = "recording" | "paused" | "queued" | "preparing" | "transcrib
 export type StageError = { stage: Stage; message: string }
 export type Stats = { count: number; skipped: number; duplicates: number; first: number | null; last: number | null }
 export type ThemePreference = "system" | "light" | "dark"
+export type TranscriptChange = { segment_id: string; start: number; before: string; after: string; kind: TranscriptMatch }
+export type TranscriptMatch = "replace" | "correction" | "unmatched_correction" | "unmatched" | "extra"
+export type TranscriptPhase = "queued" | "stopped" | "review" | "applied" | "undone"
+export type TranscriptVersion = { phase: TranscriptPhase; revision: number; model: string; previous_model: string; previous_language: string; changes: TranscriptChange[] }
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type WhisperAcceleratorSetting = "auto" | "cpu" | "gpu"
 export type WindowsMicrophonePermissionStatus = { supported: boolean; overall_access: PermissionAccess; device_access: PermissionAccess; app_access: PermissionAccess; desktop_app_access: PermissionAccess }

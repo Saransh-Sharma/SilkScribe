@@ -250,6 +250,18 @@ pub fn assess_steps(
         });
     }
     let available_memory_bytes = super::memory::available();
+    if transcription && matches!(speech_model, "maya" | "trelis") {
+        let estimate = packs::model_path(app, speech_model)
+            .ok()
+            .and_then(|path| super::memory::cold_estimate(&path));
+        if super::memory::admit(estimate.as_ref(), available_memory_bytes).is_err() {
+            issues.push(ReadinessIssue {
+                capability: "transcription".into(),
+                model: speech_model.into(),
+                code: "memory".into(),
+            });
+        }
+    }
     let notes_paths = options.notes_model.as_ref().and_then(|id| {
         Some((
             packs::model_path(app, id).ok()?,

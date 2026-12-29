@@ -3,7 +3,7 @@
 Examples: smoke.py --task notes --download
           smoke.py --task transcribe --audio /absolute/fixture.wav --download
 """
-import argparse, hashlib, json, pathlib, subprocess, urllib.request
+import argparse, hashlib, json, math, pathlib, subprocess, urllib.request
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 def install(pack, download=True):
     if not pack['artifacts']: raise ValueError('This pack has no published artifacts: ' + pack['id'])
@@ -27,8 +27,23 @@ def install(pack, download=True):
         temporary.replace(path)
     (root/'installed.json').write_text(json.dumps(pack))
     return str(root)
+def validate_turns(result):
+    # Nemotron returns overlapping intervals. Exclusive clips are assembled
+    # by the application and are intentionally absent from this protocol.
+    turns = result.get('turns')
+    if not isinstance(turns, list) or not turns:
+        raise ValueError("No speaker turns found in this fixture")
+    for turn in turns:
+        if not isinstance(turn, dict) or not isinstance(turn.get('speaker'), str) or not turn['speaker']:
+            raise ValueError("Missing speaker label")
+        start, end = turn.get('start'), turn.get('end')
+        if (not all(type(x) in (float, int) and math.isfinite(x) for x in (start, end))
+                or not 0 <= start < end):
+            raise ValueError("Invalid speaker turn time")
+
+
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--task',choices=['notes','transcribe','diarize'],required=True);p.add_argument('--download',action='store_true');p.add_argument('--notes-model',choices=['qwen3.5-9b','qwen3.6-27b'],default='qwen3.5-9b');p.add_argument('--section',choices=['summary','decisions','actions']);p.add_argument('--audio');p.add_argument('--step',action='store_true');p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float);p.add_argument('--runtime-root',type=pathlib.Path,default=ROOT/'src-tauri/resources/local-runtime');args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--task',choices=['notes','transcribe','diarize'],required=True);p.add_argument('--download',action='store_true');p.add_argument('--notes-model',choices=['qwen3.5-2b','qwen3.5-9b','qwen3.6-27b'],default='qwen3.5-9b');p.add_argument('--section',choices=['summary','decisions','actions']);p.add_argument('--audio');p.add_argument('--step',action='store_true');p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float);p.add_argument('--runtime-root',type=pathlib.Path,default=ROOT/'src-tauri/resources/local-runtime');args=p.parse_args()
     if args.section and args.task != 'notes': p.error('--section applies only to notes')
     packs={p['id']:p for p in json.loads((ROOT/'src-tauri/resources/local-models.json').read_text())}
     def model(id):
@@ -44,12 +59,13 @@ def main():
         request.update(audio_path=str(pathlib.Path(args.audio).resolve()))
         if args.task=='diarize':
             if args.start or args.end is not None: p.error('Diarization uses the full recording for consistent speaker identities')
-            request.update(model_path=model('community-1'))
+            request.update(task='nemotron', model_path=model('nemotron-3'))
+            binary=args.runtime_root/'MeetingCore/MeetingCore'
         else:
             request.update(model_path=model('qwen3-asr'),aligner_path=model('qwen3-aligner'),language='English')
-        request['start_seconds']=args.start
-        if args.end is not None:request['end_seconds']=args.end
-        binary=args.runtime_root/'speech-worker/speech-worker'
+            request['start_seconds']=args.start
+            if args.end is not None:request['end_seconds']=args.end
+            binary=args.runtime_root/'speech-worker/speech-worker'
     command=['/usr/bin/sandbox-exec','-p','(version 1) (allow default) (deny network*)',str(binary)]
     result=subprocess.run(command,input=json.dumps(request)+'\n',text=True,capture_output=True,timeout=900)
     label=args.notes_model if args.task=='notes' else args.task
@@ -60,8 +76,7 @@ def main():
     if 'error' in response:raise SystemExit(response['error'])
     if response.get('protocol') != 1 or not isinstance(response.get('result'), dict): raise SystemExit('Invalid worker protocol response')
     if args.task=='diarize':
-        for key in ('turns', 'exclusive'):
-            if not isinstance(response['result'].get(key), list): raise SystemExit('Missing diarization output: ' + key)
+        validate_turns(response['result'])
     if args.task=='transcribe':
         for segment in response['result'].get('segments',[]):
             midpoint=(segment['start']+segment['end'])/2

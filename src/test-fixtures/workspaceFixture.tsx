@@ -5,6 +5,8 @@ import { I18nextProvider, initReactI18next } from "react-i18next";
 import arabic from "@/i18n/locales/ar/translation.json";
 import translation from "@/i18n/locales/en/translation.json";
 import Workspace from "@/components/workspace/Workspace";
+import { reviewApi } from "@/components/workspace/reviewApi";
+import type { TranscriptVersion } from "@/bindings";
 import { api, type Document } from "@/components/workspace/api";
 import { Toaster } from "sonner";
 import { drafts, draftStorage } from "@/components/workspace/drafts";
@@ -114,7 +116,7 @@ let docs: Document[] = [
     duration: 2167,
     stage: "failed",
     progress: 0,
-    error: "Download pyannote Community-1 to identify speakers.",
+    error: "Download Nemotron 3 to identify speakers.",
     failed_stage: "diarizing",
     saved: false,
     audio_path: null,
@@ -432,10 +434,83 @@ api.edit = async (edit) =>
     await draftStorage.remove(d.id);
     return structuredClone(d);
   });
+const swaps = new Map<
+  string,
+  { action: string; previous: Document["notes"]; revision: number }
+>();
+reviewApi.notes = async (id, action, revision) => {
+  const entry = swaps.get(id);
+  if (!entry || entry.revision !== revision) return null;
+  if (action === "read") return entry.action;
+  const doc = docs.find((d) => d.id === id)!;
+  if (doc.revision !== revision || entry.action !== action)
+    throw new Error("Outdated replacement");
+  const previous = doc.notes;
+  doc.notes = entry.previous;
+  doc.revision++;
+  if (doc.notes) doc.notes.transcript_revision = doc.revision;
+  const next = action === "undo" ? "reapply" : "undo";
+  swaps.set(id, { action: next, previous, revision: doc.revision });
+  return next;
+};
+let comparison: TranscriptVersion | null = null;
+if (params.has("comparison")) docs[0].audio_path = "fixture-managed.wav";
+reviewApi.transcript = async (id, action, revision, model) => {
+  const doc = docs.find((d) => d.id === id)!;
+  if (action === "read") return structuredClone(comparison);
+  if (doc.revision !== revision) throw new Error("Stale comparison");
+  if (action === "discard") {
+    comparison = null;
+    return null;
+  }
+  if (action === "start") {
+    doc.attempt_id = "comparison-attempt";
+    comparison = {
+      model: model!,
+      phase: "review",
+      revision,
+      previous_model: doc.options.model,
+      previous_language: doc.options.language,
+      changes: [
+        {
+          kind: "replace",
+          segment_id: "s0",
+          before: doc.segments[0].text,
+          after: "Simplify the recording setup.",
+          start: 2,
+        },
+        {
+          kind: "unmatched_correction",
+          segment_id: "s1",
+          before: doc.segments[1].text,
+          after: "Mismatched speech",
+          start: 9,
+        },
+      ],
+    };
+    return structuredClone(comparison);
+  }
+  if (!comparison || revision !== comparison.revision)
+    throw new Error("Stale comparison");
+  const undo = action === "undo";
+  const first = doc.segments[0];
+  first.text = first.original_text = undo
+    ? comparison.changes[0].before
+    : comparison.changes[0].after;
+  doc.options.model = undo ? comparison.previous_model : comparison.model;
+  comparison.phase = undo ? "undone" : "applied";
+  comparison.revision = ++doc.revision;
+  return structuredClone(comparison);
+};
 api.resolveNotes = async (id, accept, revision, section = null) => {
   const d = docs.find((d) => d.id === id)!;
   if (revision !== d.revision) throw Error("Revision conflict");
   if (accept) {
+    swaps.set(id, {
+      action: "undo",
+      previous: structuredClone(d.notes),
+      revision: d.revision + 1,
+    });
     section = d.notes_candidate?.generated_section ?? section;
     if (section && d.notes)
       d.notes = {
@@ -463,8 +538,10 @@ api.runtime = async () => {
   return true;
 };
 api.assess = async () => ({
-  can_process: true,
-  issues: [],
+  can_process: !sessionStorage.getItem("fixture-memory"),
+  issues: sessionStorage.getItem("fixture-memory")
+    ? [{ capability: "transcription", code: "memory", model: "Maya" }]
+    : [],
   languages: ["English", "French", "Japanese"],
   timing: "aligned",
   transcription_model: "qwen3-asr",
