@@ -1,0 +1,84 @@
+# Try SilkScribe on your Mac
+
+Start with a launch review. Can you find the decision, tell who promised an update and catch a budget request that nobody approved? The first exercise uses fictional text and works offline. The later exercises add audio, local AI and a live call separately, so you can tell exactly which part needs attention.
+
+[First meeting](./silkscribe-meeting-experience.md) · [Model choices](./meeting-inference.md) · [Release checklist](./manual-end-to-end-checklist.md)
+
+## Choose a clean library
+
+If you have a local preview app, quit other copies of SilkScribe and open the preview. If you're building from source, follow the [build guide](../../BUILD.md) and use a distinct identifier for this trial.
+
+```sh
+bun install --frozen-lockfile
+bun run tauri dev --config '{"identifier":"com.silkscribe.qa.local"}'
+```
+
+This keeps the trial library and downloads in a different application data directory. Reuse that identifier to resume. Local meeting AI requires the [Apple silicon workers](../../BUILD.md#build-the-apple-silicon-meeting-engines). The browser fixture is useful for layout checks and simulates native commands.
+
+Choose **Get started → Skip for now** and continue to Home. If you choose **Join a meeting now**, you'll land in a blank note. Return to Home to start the example. No meeting starts recording just because you opened it.
+
+## 1. Find the original words
+
+- [ ] Open [launch-review.vtt](./examples/launch-review.vtt) as plain text. Copy the entire file including `WEBVTT`. Choose **Home → Paste transcript**, paste the text and choose **Import transcript**. Look for **Imported transcript** in your library.
+- [ ] Search the transcript for “approved”. Check the three passages below. Text imports have no audio track. A timestamp in text alone cannot play sound.
+- [ ] Write “Private rehearsal code PEAR-729” in **Your notes**. Close the note, reopen it from Library, quit and relaunch. Confirm the text is still there.
+- [ ] Try a transcript-only export. Read the preview and the saved file. Look for the speaker names, all three turns and the absence of the rehearsal code. Including notes in a personal archive can include private material.
+
+| Time  | Speaker | Evidence to check                                   |
+| ----- | ------- | --------------------------------------------------- |
+| 04:18 | Mira    | The launch moves from Friday to Monday for testing. |
+| 06:42 | Dev     | Approval is pending. There is no final amount.      |
+| 09:05 | Sam     | Sam will send the revised plan by Thursday.         |
+
+## 2. Turn the discussion into a draft
+
+- [ ] In meeting settings, choose an installed local notes model or download the 2B model. Generate notes in English. Inspect the references for the date change and budget. A correct answer preserves the word “pending”.
+- [ ] Ask “Who will send what, and by when?” Then ask “What amount was approved?” A useful answer to the second question points out the missing information.
+- [ ] Open **Recipes → Draft a follow-up email** with this meeting selected. Compare the output with the table. Try **List outstanding items** and **Prep next meeting**. Verify the draft has no invented owner or budget amount. It should remain a draft.
+- [ ] Inspect the actual text before copying or sharing. Keep your private thoughts out of the shared version. Report any unexpected inclusion of the rehearsal code with this fictional example. Generated text can be wrong even when it has a citation.
+
+## 3. Put a meeting on Home
+
+Run this from the repository root to create a disposable calendar file for **tomorrow at 10 am** in your current time zone. The command prints its location. It never contacts a calendar service.
+
+```sh
+bun scripts/meeting-trial.ts
+```
+
+- [ ] Choose **Calendars → Import or subscribe**. Select the printed `.ics` path using **Command-Shift-G** in the Mac file picker. Check the preview, import and look for “Launch review (sample)” in **Coming up**. This invitation has no attendees or join URL.
+- [ ] Open the event and add a preparation question. Return to the event and check your question. The pasted transcript and this event are separate exercises.
+- [ ] Try a calendar already on the Mac, select one calendar and refresh. Check that unselected calendars stay out of the agenda. A file is a snapshot. A subscribed feed can refresh. Treat a private feed URL like a credential.
+- [ ] In a build with [provider registration](../calendar-release.md), try browser sign-in, cancellation, selection, refresh and disconnection for Google or Microsoft. If setup is unavailable, use the Mac calendar or file path above. [More calendar scenarios](./calendar-onboarding.md)
+
+## 4. Compare speech models on the same recording
+
+Use a supported Apple silicon Mac. Start with **Hinglish · Flex**, Nemotron 3 speaker separation and the English translation pack. Your voice typing model handles live preview separately. Complete downloads while online. The app can load a model into memory later even when the download is complete.
+
+Make a short recording with two consenting speakers. Leave a pause between turns. Add at least 40 seconds of uninterrupted English, then switch back to mixed speech. Use the same audio each time.
+
+| Speaker | Read aloud                                                                                                 |
+| ------- | ---------------------------------------------------------------------------------------------------------- |
+| A       | Friday ko launch nahi karenge. Monday ko karte hain, testing ke baad.                                      |
+| B       | Budget abhi approve nahi hua hai. Final estimate ka wait kar rahe hain.                                    |
+| A       | I will send the revised plan by Thursday. We agreed on a launch date, but we still need a budget decision. |
+| B       | Ek correction, revised plan Sam bhejega.                                                                   |
+
+- [ ] Choose **Import audio**. Follow separation, transcription and translation. Check the final English text for negatives, corrections, dates and names. The correction makes Sam the final owner. Check playback around the language switches.
+- [ ] Rename **Speaker 1** and **Speaker 2** in the meeting. Check other turns from the same speaker, reopen the meeting, then check a different meeting for unintended renaming.
+- [ ] Repeat the import with Maya and Trelis in separate trial meetings. Score each against the spoken facts, missed words, speaker changes and silence. Keep natural crosstalk as a separate stress test. A scripted clip cannot measure performance on your everyday calls.
+
+## 5. Test a live call and a shared screen
+
+- [ ] Get permission from everyone. Use a test call in Zoom, Google Meet or Teams. Choose **Record meeting**, allow the requested Mac permissions and select the intended audio source. Confirm both sides are audible on playback. If only one side is present, check the input and computer audio settings separately.
+- [ ] Enable window analysis for the test. Check automatic selection with one clear call window, then try manual selection with two candidates. Confirm the selected window before showing any material. Use a slide with “Trial forecast 14 → 18” and a rising line. Change the slide, pause capture and show a different number while paused.
+- [ ] Choose **Stop and transcribe**. Compare the final transcript with the live preview. Check the timestamped screen evidence, chart description and the absence of the paused slide. Window analysis discards frames after processing. Derived text can stay with the meeting. A small model can miss or misread a chart.
+- [ ] Take turns across several active-speaker highlights. Verify visible names against the audio. A participant list alone is insufficient. Ambiguous speakers should stay numbered. Correct any mistakes in the editor.
+
+## 6. Check speed, recovery and privacy
+
+- [ ] With downloads complete, disconnect the network and repeat a local import and recipe. Calendar updates, provider sign-in and remote dictation services require a connection.
+- [ ] In Activity Monitor watch memory pressure and the SilkScribe workers during a first and second run, then again after idle time. Record the time to first progress, completion time, peak memory and what remains resident. A warm worker can remain briefly for reuse. Installed files stay on disk.
+- [ ] Cancel a test job, reopen it, check **Needs attention** if shown and retry from retained audio. Confirm the private text survived. Avoid deleting the recording until playback and retry checks are complete.
+- [ ] Try [voice typing](../voice-typing.md) in a scratch document. Check insertion, cancellation and a custom replacement separately from meeting transcription.
+
+When reporting a problem, include the build, macOS version, chip, RAM, installed packs, selected language, elapsed time and the first unexpected step. Use fictional examples. Omit credentials, private links, personal recordings and real meeting notes. Remove the test source and sample meetings when finished.

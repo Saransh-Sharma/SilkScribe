@@ -1,19 +1,48 @@
-# Transcript exports
+# Export a meeting
 
-JSON exports use `schema: "silkscribe.transcript"` and `version: 1`. They are a public exchange format, not a backup of the internal job record. They omit managed audio paths, runtime options, processing errors/checkpoints and unaccepted note candidates.
+Open the personal archive preview to choose the text and format. **The default includes the edited transcript and speaker labels. Notes starts off each time.** Turning on Notes can include your own private writing as well as generated material. An enhanced recap may reflect ideas from your notebook. Read the entire preview before saving or sharing a copy.
 
-- `title`, `source`, `created_at` (Unix seconds), `duration` (seconds): recording metadata.
-- `segments`: selected transcript turns with ID, start/end seconds, selected text, original text and nullable speaker ID. No word-level timing is implied.
-- `text_version`: `original` or `edited`, according to the export choice. Notes evidence retains saved source excerpts, independently of this choice.
-- `speakers`: per-recording IDs and editable names.
-- `overlapping_turns`: current overlap assignments. `original_overlapping_turns` retains provenance before corrections when available.
-- `notes`: summary, decisions and actions. Each item carries `sources`, a list of segment IDs, and `evidence`, its saved source excerpts (`segment_id`, text, nullable start/end and nullable `transcript_revision`). Owners and due dates may be null. An item with `origin: "user"` is a point the person wrote during the meeting and kept through Enhance: its `sources` may be empty. Items without `origin` were added by AI and always cite the transcript. `reviewed` records explicit user review; editing notes or transcript evidence clears this state. `notes_outdated` states whether notes precede the current transcript revision. Notes written with a template other than General carry `template` (for example `"standup"`) and `sections`: the template's own lists, in order, each with `id`, an English `title` and `items` shaped like summary items. Such templates may leave `decisions` empty. Both fields are absent for General notes, so version 1 readers are unaffected.
-- `user_notes`: present when the person wrote their own notes for the recording; their text as written.
-- `evidence`: the distinct saved source excerpts, with `id` identifying the transcript segment, text, timestamps and the revision at capture. The same segment ID can appear at different revisions after replacing one notes section; each note's own `evidence` selects the exact excerpt. Speaker IDs are null because excerpts do not claim historical speaker identity. This remains available for notes-only exports. Older notes without saved excerpts use the available transcript text with a null revision when original provenance cannot be established; no historical source text is fabricated.
-- `timing`: `segments` or `unavailable`. Legacy dictation cannot supply real segment timing; its evidence timestamps are null. Consumers must respect `timing` even if older segments contain placeholder numeric boundaries.
-- `consent`: for meetings recorded since November 2026, what was captured and how people were told: `capture` (`{"kind":"microphone"}`, `{"kind":"all_audio"}` or `{"kind":"app","bundle_id":"us.zoom.xos"}`), `reminder_shown_at` (Unix seconds, or null when the reminder was off) and `heads_up_copied_at` (Unix seconds for each copy of the heads-up message). Null for imports, dictations and older meetings. Markdown exports put the same record in one quoted line under the title.
+| Format | Use it for | Details to check |
+| --- | --- | --- |
+| Markdown | A readable meeting record | Can include your writing, generated notes and footnotes with source excerpts. |
+| JSON | Structured processing | Carries available timing, source revisions and selected metadata. Check the selected wording and evidence independently. |
+| TXT | A plain transcript | Includes start times where available. An opted-in export can include private text. Structured recap sections require Markdown or JSON. |
+| SRT and WebVTT | Subtitles | Require real timing. Exported cues preserve overlaps and do not include the private notebook. |
 
-Omitting speaker labels also omits overlap provenance and evidence speaker IDs. Omitting notes omits their evidence. Notes-only exports intentionally retain the short supporting excerpts; they never include unrelated transcript turns.
+A notes-only Markdown or JSON export can retain the short passages behind the recap. Excluding speaker labels removes structured assignments and overlap provenance. Names spoken aloud or written into the text may still appear. Choosing edited wording hides discarded transcript text from the segment payload. A previously saved citation can still quote an earlier revision when Notes is enabled.
+
+The [renderer](../../src-tauri/src/workspace/export.rs) rebuilds the output and compares its SHA-256 digest with the reviewed preview before writing. If the content changed, inspect a fresh preview. Exports omit managed audio paths, images, raw frames, runtime options, checkpoints and unaccepted note candidates. A saved file is independent of later library edits and deletions. For disaster recovery, follow the [library guide](./personal-library-recovery.md).
+
+## JSON field reference
+
+Transcript documents use `schema: "silkscribe.transcript"` and `version: 1`. A writing-only document exported without a transcript or generated recap can contain just `title` and `user_notes`. Handle that case before checking the schema.
+
+| Field | Interpretation |
+| --- | --- |
+| `title`, `source`, `created_at`, `duration` | Recording metadata. Creation uses Unix seconds. Duration uses seconds. |
+| `segments` | Selected turns with ID, start and end in seconds, selected text and nullable speaker ID. The original selection can include `original_text`. Edited segments omit that field. No word timing is implied. |
+| `text_version` | Either `original` or `edited`. This choice does not change the saved excerpts supporting notes. |
+| `speakers` | Per-meeting IDs and editable names. |
+| `overlapping_turns`, `original_overlapping_turns` | Current overlap assignments and provenance before corrections when available. |
+| `notes`, `notes_outdated` | Saved summary, decisions, actions and template sections when selected. The outdated flag indicates whether the notes predate the current transcript revision. |
+| `user_notes` | Private writing included only with the Notes option when present. |
+| `evidence` | Saved excerpts with transcript segment ID, text, timestamps and revision. Speaker IDs are null because an excerpt does not establish historical speaker identity. |
+| `timing` | Either `segments` or `unavailable`. Legacy dictation has null evidence timestamps. Respect this field even if a segment contains placeholder numbers. |
+| `consent` | Capture scope and reminder activity. Can be null for imports, dictation and older recordings. |
+
+### Read a note and its sources
+
+Each item carries `sources` containing segment IDs and `evidence` containing the exact saved excerpts. Each excerpt has a `segment_id`, text, nullable start and end, and nullable `transcript_revision`. The same segment can appear at multiple revisions across sections. Use the item's own excerpts to resolve the revision. Legacy notes may use the current transcript with a null revision where original provenance is unknown.
+
+Owners and due dates may be null. An item with `origin: "user"` came from private writing retained during enhancement and may have no sources. AI items cite the transcript. The `reviewed` state records explicit review and clears when notes or transcript evidence change.
+
+General notes omit `template` and `sections`. Other templates identify the type, such as `standup`, and supply ordered sections with `id`, an English `title` and `items` shaped like summary items. The decisions list can be empty.
+
+### Interpret capture metadata
+
+The `capture` object uses `{"kind":"microphone"}`, `{"kind":"all_audio"}` or an app identity such as `{"kind":"app","bundle_id":"us.zoom.xos"}`. The `reminder_shown_at` field contains Unix seconds or null. The `heads_up_copied_at` list records each copy in Unix seconds. Markdown can include the same record in a quoted line. A copy action cannot establish that participants received the message or agreed.
+
+## Timing and subtitle compatibility
 
 Markdown uses source footnotes containing supporting excerpts and actual timestamps when available. TXT includes segment start timestamps. SRT and VTT use preserved segment boundaries, omit empty/zero-duration turns, and are unavailable for legacy dictation without timestamps. Millisecond formatting is serialization precision, not a claim of millisecond alignment accuracy.
 

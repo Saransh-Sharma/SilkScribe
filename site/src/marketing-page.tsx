@@ -1,465 +1,364 @@
-import { useState, type KeyboardEvent } from "react";
-import { Check, Github, LockKeyhole, Mic, Sparkles, Copy, ArrowRight, ArrowDown } from "lucide-react";
+import { useState } from "react";
 import {
-  appBadges,
-  audienceCards,
-  beforeAfterExamples,
-  externalLinks,
-  finalTrustStrip,
-  heroDemo,
-  howItWorksSteps,
-  marketingScreenshots,
-  outputCards,
-  primaryDownloadHref,
-  primaryDownloadLabel,
-  privacyCards,
-  setupCards,
-} from "./content";
-import { ActionButton, InlinePill, SectionIntro, SiteFrame } from "./shared";
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  AudioLines,
+  BookOpen,
+  CalendarDays,
+  ChevronRight,
+  FileText,
+  Github,
+  LockKeyhole,
+  MessageCircle,
+  Mic,
+  NotebookPen,
+  Quote,
+  ScanText,
+  ShieldCheck,
+  SquareCheckBig,
+} from "lucide-react";
+import { Botijo } from "botijo/react";
+import { links, passages, recipes } from "./content";
+import { SiteFrame } from "./shared";
 
-const heroScreenshot = marketingScreenshots.hero;
-
-const TrustRail = () => (
-  <div className="trust-rail" data-hero aria-label="SilkScribe benefits">
-    {[
-      "Private by default",
-      "Works in any app",
-      "Runs locally",
-      "Open source",
-    ].map((item) => (
-      <span key={item}>
-        <Check aria-hidden="true" />
-        {item}
-      </span>
-    ))}
-  </div>
-);
-
-const HeroShowcase = () => (
-  <div className="hero-showcase" data-hero>
-    <div className="hero-showcase__inner">
-      <figure className="hero-showcase__product">
-        <img
-          src={heroScreenshot.src}
-          alt={heroScreenshot.alt}
-          width={heroScreenshot.width}
-          height={heroScreenshot.height}
-          loading="eager"
-          decoding="async"
-        />
-        <figcaption>{heroScreenshot.caption}</figcaption>
-      </figure>
-
-      <article className="hero-showcase__demo">
-        <div className="demo-block demo-block--spoken">
-          <span>Spoken thought</span>
-          <p>"{heroDemo.spoken}"</p>
-        </div>
-        <div className="demo-flow" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        <div className="demo-block demo-block--written">
-          <span>SilkScribe writes</span>
-          <p>{heroDemo.written}</p>
-        </div>
-        <small>Hold shortcut → speak → release</small>
-      </article>
-    </div>
-  </div>
-);
-
-const WorkflowSequence = () => (
-  <div className="workflow-sequence">
-    {howItWorksSteps.map((step, index) => (
-      <article className="workflow-step" key={step.title} data-reveal>
-        <span className="workflow-step__number">0{index + 1}</span>
-        <div>
-          <h3>{step.title}</h3>
-          <p>{step.description}</p>
-        </div>
-      </article>
-    ))}
-  </div>
-);
-
-const ExampleSwitcher = () => {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [copied, setCopied] = useState(false);
-
-  const activateTab = (
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ) => {
-    let nextIndex: number;
-    switch (event.key) {
-      case "ArrowLeft":
-      case "ArrowUp":
-        nextIndex = (index - 1 + beforeAfterExamples.length) % beforeAfterExamples.length;
-        break;
-      case "ArrowRight":
-      case "ArrowDown":
-        nextIndex = (index + 1) % beforeAfterExamples.length;
-        break;
-      case "Home":
-        nextIndex = 0;
-        break;
-      case "End":
-        nextIndex = beforeAfterExamples.length - 1;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    setActiveIndex(nextIndex);
-    event.currentTarget.parentElement
-      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
-      [nextIndex]?.focus();
-  };
-
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
+// Draw the two edges of a single sweep behind the sample window.
+function Silk() {
   return (
-    <div className="example-switcher premium-switcher" data-reveal>
-      <div
-        className="premium-switcher__tabs"
-        role="tablist"
-        aria-label="Before and after examples"
-      >
-        {beforeAfterExamples.map((example, index) => (
-          <button
-            className={`premium-switcher__tab ${index === activeIndex ? "is-active" : ""}`}
-            key={example.label}
-            type="button"
-            role="tab"
-            id={`example-tab-${index}`}
-            aria-controls={`example-tabpanel-${index}`}
-            aria-selected={index === activeIndex}
-            tabIndex={index === activeIndex ? 0 : -1}
-            onClick={() => setActiveIndex(index)}
-            onKeyDown={(event) => activateTab(event, index)}
-          >
-            {example.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="premium-switcher__stage-container">
-        {beforeAfterExamples.map((example, index) => (
-          <div
-            className={`premium-switcher__stage ${index === activeIndex ? "is-active" : ""}`}
-            key={example.label}
-            role="tabpanel"
-            id={`example-tabpanel-${index}`}
-            aria-labelledby={`example-tab-${index}`}
-            aria-hidden={index !== activeIndex}
-          >
-            {/* Left: You Say (Raw Speech) */}
-            <div className="premium-pane premium-pane--spoken">
-              <div className="premium-pane__header">
-                <div className="recording-indicator">
-                  <span className="dot"></span>
-                  <span className="label">You say</span>
-                </div>
-                <div className="equalizer">
-                  <span className="bar"></span>
-                  <span className="bar"></span>
-                  <span className="bar"></span>
-                  <span className="bar"></span>
-                </div>
-              </div>
-              <p className="premium-pane__content">"{example.spoken}"</p>
-            </div>
-
-            {/* Center: Magic Connector */}
-            <div className="premium-connector">
-              <div className="premium-connector__line">
-                <div className="premium-connector__pulse"></div>
-              </div>
-              <div className="premium-connector__icon-wrapper">
-                <Sparkles className="premium-connector__icon" size={18} />
-              </div>
-            </div>
-
-            {/* Right: SilkScribe Writes (Polished) */}
-            <div className="premium-pane premium-pane--written">
-              <div className="premium-pane__header">
-                <span className="label">
-                  <Sparkles size={16} aria-hidden="true" style={{ marginRight: 6, display: 'inline-block', verticalAlign: 'middle', opacity: 0.8 }} />
-                  SilkScribe writes
-                </span>
-                <button 
-                  className="copy-btn" 
-                  onClick={() => handleCopy(example.written)}
-                  aria-label="Copy polished text"
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  <span>{copied ? "Copied" : "Copy"}</span>
-                </button>
-              </div>
-              <p className="premium-pane__content premium-pane__content--animated">{example.written}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
-const ProductBento = () => (
-  <div className="product-bento">
-    <article className="bento-panel bento-panel--privacy" data-reveal>
-      <div className="bento-panel__icon">
-        <LockKeyhole aria-hidden="true" />
-      </div>
-      <span className="eyebrow">Privacy</span>
-      <h3>Your voice should not have to leave your Mac.</h3>
-      <p>
-        Voice contains unfinished thoughts, private notes, and work before it is
-        ready. SilkScribe is built around local-first transcription and clear
-        permissions.
-      </p>
-      <ul>
-        {privacyCards.map((card) => (
-          <li key={card.title}>{card.title}</li>
-        ))}
-      </ul>
-    </article>
-
-    <article className="bento-panel bento-panel--output" data-reveal>
-      <span className="eyebrow">Output quality</span>
-      <h3>Clean text, not raw transcript.</h3>
-      <div className="output-preview">
-        <span>Rough speech</span>
-        <p>
-          yeah this looks good but lets reduce the top padding before we ship
-        </p>
-        <span>Clean text</span>
-        <strong>
-          Yeah, this looks good. Let's reduce the top padding before we ship.
-        </strong>
-      </div>
-    </article>
-
-    <article className="bento-panel bento-panel--compact" data-reveal>
-      <span className="eyebrow">Vocabulary</span>
-      <h3>{outputCards[2].title}</h3>
-      <p>{outputCards[2].body}</p>
-      <div className="term-list" aria-label="Example custom terms">
-        <span>SilkScribe</span>
-        <span>Parakeet V3</span>
-        <span>Linear</span>
-      </div>
-    </article>
-
-    <article className="bento-panel bento-panel--compact" data-reveal>
-      <span className="eyebrow">Control</span>
-      <h3>History and paste modes</h3>
-      <p>
-        Recover recent dictations and choose how text is inserted into the
-        active app.
-      </p>
-      <div className="control-lines" aria-hidden="true">
-        <span />
-        <span />
-        <span />
-      </div>
-    </article>
-  </div>
-);
-
-const AudienceRows = () => (
-  <div className="audience-rows">
-    {audienceCards.map((card, index) => (
-      <article className="audience-row" key={card.title} data-reveal>
-        <span className="audience-row__index">0{index + 1}</span>
-        <div className="audience-row__copy">
-          <h3>{card.title}</h3>
-          <p>{card.body}</p>
-        </div>
-        <blockquote>"{card.example}"</blockquote>
-      </article>
-    ))}
-  </div>
-);
-
-export const MarketingPage = () => (
-  <SiteFrame page="marketing">
-    <section className="hero">
-      <div className="hero__copy">
-        <InlinePill>A quiet utility for people who write all day</InlinePill>
-        <p className="hero__eyebrow" data-hero>
-          Private voice typing for Mac
-        </p>
-        <h1 data-hero>Don't open another AI app. Just speak.</h1>
-        <p className="hero__body" data-hero>
-          Hold a shortcut, say what you mean, and SilkScribe writes polished
-          text inside the app you are already using.
-        </p>
-        <p className="hero__supporting" data-hero>
-          Mail, Notes, Slack, Cursor, Notion, Safari, Linear — wherever your
-          cursor is.
-        </p>
-        <div className="hero__actions" data-hero>
-          <ActionButton href={primaryDownloadHref}>
-            {primaryDownloadLabel}
-          </ActionButton>
-          <ActionButton href={externalLinks.github} tone="secondary" external>
-            View on GitHub
-          </ActionButton>
-        </div>
-        <TrustRail />
-      </div>
-      <HeroShowcase />
-    </section>
-
-    <section className="problem-section" data-reveal>
-      <div className="problem-section__intro">
-        <span className="eyebrow">The friction</span>
-        <h2>Typing is where good thoughts slow down.</h2>
-        <p>
-          You already know what you want to say. The slow part is turning it
-          into a clean message, note, prompt, update, or reply.
-        </p>
-      </div>
-      <div className="workflow-compare">
-        <div className="workflow-compare__row">
-          <span>Without SilkScribe</span>
-          <p>Think → type slowly → edit → copy → paste → continue</p>
-        </div>
-        <div className="workflow-compare__row workflow-compare__row--active">
-          <span>With SilkScribe</span>
-          <p>Think → speak → continue</p>
-        </div>
-      </div>
-    </section>
-
-    <section className="section-block" id="how-it-works">
-      <SectionIntro
-        eyebrow="How it works"
-        title="One shortcut. No new workspace."
-        body="SilkScribe works like a natural extension of your keyboard."
-      />
-      <WorkflowSequence />
-      <p className="section-closing" data-reveal>
-        It feels less like opening an app and more like adding a voice key to
-        your Mac.
-      </p>
-    </section>
-
-    <section className="section-block">
-      <SectionIntro
-        eyebrow="Before and after"
-        title="Say the messy version. Use the polished version."
-        body="SilkScribe is designed for real speech, not perfect dictation."
-      />
-      <ExampleSwitcher />
-    </section>
-
-    <section className="apps-section" data-reveal>
-      <div>
-        <span className="eyebrow">Works where you work</span>
-        <h2>Dictate into the apps you already use.</h2>
-      </div>
-      <div className="app-rail" aria-label="Supported app examples">
-        {appBadges.map((app) => (
-          <span key={app}>{app}</span>
-        ))}
-      </div>
-    </section>
-
-    <section className="section-block" id="privacy">
-      <SectionIntro
-        eyebrow="Private and practical"
-        title="Your voice stays close. Your output stays useful."
-        body="Local-first transcription and thoughtful cleanup belong in the same product."
-      />
-      <ProductBento />
-    </section>
-
-    <section className="section-block" id="use-cases">
-      <SectionIntro
-        eyebrow="Use cases"
-        title="For people who live in text fields."
-        body="Builders, managers, writers, and operators can use SilkScribe whenever a thought needs to become usable text."
-      />
-      <AudienceRows />
-    </section>
-
-    <section className="product-section">
-      <div className="product-section__media" data-reveal>
-        <div className="product-section__bezel">
-          <img
-            src={heroScreenshot.src}
-            alt="SilkScribe setup screen with guided Mac permissions."
-            width={heroScreenshot.width}
-            height={heroScreenshot.height}
-            loading="lazy"
-            decoding="async"
+    <svg
+      className="silk"
+      viewBox="0 0 1600 650"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="thread" x1="0" y1="0" x2="1" y2="0">
+          <stop stopColor="#a20d44" />
+          <stop offset=".23" stopColor="#f9ab76" />
+          <stop offset=".68" stopColor="#df91a1" />
+          <stop offset="1" stopColor="#b3154c" />
+        </linearGradient>
+      </defs>
+      {Array.from({ length: 68 }, (_, i) => {
+        const v = i / 67;
+        return (
+          <path
+            key={i}
+            fill="none"
+            stroke={i % 9 === 0 ? "#de9854" : "url(#thread)"}
+            strokeWidth={i % 9 === 0 ? 1.3 : 1}
+            opacity={0.22 + v * 0.32}
+            d={`M-30 ${75 + v * 252} C250 ${45 + v * 466} 260 ${590 - v * 258} 650 ${485 + v * 65} S1170 ${65 + v * 720} 1630 ${152 + v * 219}`}
           />
+        );
+      })}
+    </svg>
+  );
+}
+const modes = ["Notes", "Transcript", "Follow-up"] as const;
+type Mode = (typeof modes)[number];
+function Meeting() {
+  const [mode, setMode] = useState<Mode>("Notes");
+  const [selected, select] = useState(0);
+  const item = passages[selected];
+  return (
+    <section
+      id="meeting"
+      aria-label="Interactive example meeting"
+      className="meeting"
+    >
+      <div className="app-bar">
+        <span className="lights" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span>SilkScribe</span>
+        <span>
+          <LockKeyhole size={13} /> On this Mac
+        </span>
+      </div>
+      <div className="app-body">
+        <div className="document">
+          <div className="metadata">
+            <CalendarDays /> Tuesday, June 16 <span>·</span> 10:00 AM
+          </div>
+          <h2>Launch review</h2>
+          <div role="group" aria-label="Example meeting view" className="modes">
+            {modes.map((m) => (
+              <button
+                key={m}
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+          <div className="passages" aria-live="polite">
+            {mode === "Follow-up" ? (
+              <>
+                <h3>Draft for review</h3>
+                <p>{recipes[0].result}</p>
+                <button className="text-link" onClick={() => setMode("Notes")}>
+                  Check the notes <ArrowRight size={15} />
+                </button>
+              </>
+            ) : (
+              passages.map((line, i) => (
+                <button
+                  className="passage"
+                  aria-pressed={i === selected}
+                  onClick={() => select(i)}
+                  key={line.time}
+                >
+                  {mode === "Notes" ? (
+                    i === 2 ? (
+                      <SquareCheckBig />
+                    ) : (
+                      <FileText />
+                    )
+                  ) : (
+                    <Botijo name={line.who} animate={false} size={24} />
+                  )}
+                  <span>
+                    {mode === "Notes" ? (
+                      line.note
+                    ) : (
+                      <>
+                        <strong>{line.who}</strong> {line.text}
+                      </>
+                    )}
+                  </span>
+                  <time>{line.time}</time>
+                </button>
+              ))
+            )}
+          </div>
+        </div>
+        <div className="evidence" aria-live="polite" aria-atomic="true">
+          <div className="metadata">
+            <Quote /> Source passage
+          </div>
+          <div className="speaker">
+            <Botijo name={item.who} animate={false} size={36} />
+            <strong>{item.who}</strong>
+            <time>{item.time}</time>
+          </div>
+          <blockquote>“{item.text}”</blockquote>
+          <div className="wave" aria-hidden="true">
+            {Array.from({ length: 55 }, (_, i) => (
+              <i
+                key={i}
+                style={{
+                  height:
+                    10 +
+                    Math.abs(
+                      Math.sin(i * 0.41 + selected) * Math.cos(i * 0.82) * 83,
+                    ) +
+                    "%",
+                  background:
+                    i < 16 + selected * 10 ? "var(--wine)" : undefined,
+                }}
+              />
+            ))}
+          </div>
+          <p>
+            {mode === "Follow-up"
+              ? "A draft stays here until you choose to share it."
+              : "Select a passage to see where it came from."}
+          </p>
         </div>
       </div>
-      <div className="product-section__copy">
-        <span className="eyebrow">Mac utility</span>
-        <h2>Setup that feels clear from the first launch.</h2>
+    </section>
+  );
+}
+function Recipes() {
+  const [selected, setSelected] = useState(0);
+  const example = recipes[selected];
+  return (
+    <section className="recipes wrap section" id="recipes">
+      <div>
+        <div className="label">53 built-in recipes</div>
+        <h2>Start the next conversation.</h2>
         <p>
-          SilkScribe guides you through the permissions it needs and lets you
-          test the full speak-and-write flow before you rely on it.
+          Choose a meeting, a folder or a set of notes. Turn it into a draft you
+          can edit. Save your own recipe for the next time you need it.
         </p>
-        <ol className="setup-list">
-          {setupCards.map((card, index) => (
-            <li key={card.title} data-reveal>
-              <span>0{index + 1}</span>
-              <div>
-                <strong>{card.title}</strong>
-                <p>{card.body}</p>
-              </div>
-            </li>
+        <div className="choices" role="group" aria-label="Sample recipes">
+          {recipes.map((r, i) => (
+            <button
+              key={r.title}
+              onClick={() => setSelected(i)}
+              aria-pressed={i === selected}
+            >
+              {r.title}
+              <ChevronRight size={18} />
+            </button>
           ))}
-        </ol>
+        </div>
+      </div>
+      <div className="draft" aria-live="polite">
+        <div className="metadata">
+          <NotebookPen /> Example draft
+        </div>
+        <h3>{example.title}</h3>
+        <p>{example.result}</p>
+        <div className="metadata">
+          <BookOpen /> {example.scope} · {example.source}
+        </div>
       </div>
     </section>
-
-    <section className="open-source-section" id="open-source" data-reveal>
-      <span className="eyebrow">Open source</span>
-      <div>
-        <h2>Trust should be inspectable.</h2>
+  );
+}
+const features = [
+  [
+    CalendarDays,
+    "Start from your calendar",
+    "Open a note from an upcoming event. Use Apple Calendar, import an ICS file or subscribe to a feed. Configured builds also connect to Google and Microsoft.",
+  ],
+  [
+    AudioLines,
+    "Keep the conversation natural",
+    "Capture your mic and meeting audio without adding a bot. Jot down private thoughts alongside the live preview.",
+  ],
+  [
+    ScanText,
+    "Remember what was on screen",
+    "Choose a Zoom, Meet or Teams window. Optional local analysis reads shared text and looks for speaker cues. Frames are discarded after processing.",
+  ],
+  [
+    MessageCircle,
+    "Ask across meetings",
+    "Find the call where a deadline changed. Ask a follow-up and open the cited passage in your personal library.",
+  ],
+  [
+    ShieldCheck,
+    "Share the right version",
+    "Review speaker labels, correct a passage and preview your export. Private writing stays out of ordinary sharing by default.",
+  ],
+  [
+    Mic,
+    "Write anywhere by voice",
+    "Hold a shortcut to dictate into your active app. Keep a dictionary of names, phrases and replacements.",
+  ],
+] as const;
+export function MarketingPage() {
+  return (
+    <SiteFrame page="marketing">
+      <section className="hero">
+        <Silk />
+        <div className="hero-copy wrap">
+          <h1>
+            Meeting notes <em>you can check.</em>
+          </h1>
+          <p>
+            Turn calls into clear notes and follow-ups. Jump from a decision to
+            the exact words behind it. All on your Mac.
+          </p>
+          <div className="actions">
+            <a href="#get" className="button">
+              Get SilkScribe for Mac <ArrowDown size={18} />
+            </a>
+            <a href="#meeting" className="text-link">
+              Explore a meeting <ChevronRight size={18} />
+            </a>
+          </div>
+        </div>
+        <Meeting />
+        <div className="demo-caption">
+          Fictional meeting ·{" "}
+          <a href="./launch-review.vtt" download>
+            Download the sample transcript
+          </a>
+        </div>
+      </section>
+      <section className="section wrap" id="how-it-works">
+        <div className="label">Your personal meeting library</div>
+        <h2>From the first invite to the last detail.</h2>
+        <div className="features">
+          {features.map(([Icon, title, text]) => (
+            <article key={title}>
+              <Icon size={25} />
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section className="language" id="use-cases">
+        <div className="wrap section">
+          <div>
+            <div className="label">Hindi + English</div>
+            <h2>Switch languages mid-sentence.</h2>
+            <p>
+              Pick Indic-Transcribe Flex for Hinglish. After you stop or import
+              audio, SilkScribe separates speakers and writes the conversation
+              in English. Review uncertain passages against the recording.
+            </p>
+            <a className="text-link" href="support/#hinglish">
+              Set up a Hinglish meeting <ArrowRight size={17} />
+            </a>
+          </div>
+          <div className="translation">
+            <div className="metadata">
+              <Mic /> Spoken
+            </div>
+            <blockquote>
+              “Budget abhi approve nahi hua hai. I’ll send the estimate on
+              Thursday.”
+            </blockquote>
+            <div className="metadata">
+              <FileText /> Example English notes
+            </div>
+            <p>
+              Budget approval is pending. The speaker will send the estimate on
+              Thursday.
+            </p>
+          </div>
+        </div>
+      </section>
+      <Recipes />
+      <section className="privacy wrap section" id="privacy">
+        <div className="label">
+          <LockKeyhole size={16} /> Local by design
+        </div>
+        <h2>Your notes live on your Mac.</h2>
         <p>
-          Review the code, understand how SilkScribe handles meaningful access,
-          report issues, and help shape the roadmap.
+          Download the models you need, then transcribe, generate notes and ask
+          questions offline. Calendar connections, update checks and optional
+          cloud cleanup for dictation use the network.
         </p>
-      </div>
-      <ActionButton href={externalLinks.github} tone="secondary" external>
-        <Github aria-hidden="true" />
-        View on GitHub
-      </ActionButton>
-    </section>
-
-    <section className="final-cta" data-reveal>
-      <div>
-        <span className="eyebrow">Start speaking</span>
-        <h2>Stop typing every thought.</h2>
-        <p>
-          SilkScribe gives your Mac a private voice layer, so you can speak
-          naturally and keep working.
-        </p>
-      </div>
-      <div className="final-cta__actions">
-        <ActionButton href={primaryDownloadHref}>
-          {primaryDownloadLabel}
-        </ActionButton>
-        <ActionButton href={externalLinks.github} tone="secondary" external>
-          View on GitHub
-        </ActionButton>
-      </div>
-      <p className="final-cta__trust">{finalTrustStrip.join(" · ")}</p>
-    </section>
-  </SiteFrame>
-);
+        <a className="text-link" href="privacy/">
+          See what stays on your device <ArrowRight size={16} />
+        </a>
+      </section>
+      <section className="get" id="get">
+        <div className="wrap section">
+          <div className="label" id="open-source">
+            Open source · No SilkScribe account
+          </div>
+          <h2>Bring your next meeting.</h2>
+          <p>
+            For the full meeting experience, use an Apple silicon Mac with macOS
+            15 or later. Check the release notes for included features. The
+            latest meeting tools are available in the source build.
+          </p>
+          <div className="actions">
+            <a className="button" href={links.releases}>
+              <Github size={19} /> View Mac releases <ArrowUpRight size={16} />
+            </a>
+            <a className="text-link" href={links.guide}>
+              Build and test locally <ArrowRight size={17} />
+            </a>
+            {links.store && (
+              <a className="text-link" href={links.store}>
+                Mac App Store edition <ArrowUpRight size={17} />
+              </a>
+            )}
+          </div>
+        </div>
+      </section>
+    </SiteFrame>
+  );
+}

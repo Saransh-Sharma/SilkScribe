@@ -18,7 +18,10 @@ Use paths relative to the manifest and actual SHA-256 values for each file. Pres
 ```json
 {
   "kind": "annotated-benchmark",
-  "hardware": { "machine": "machine and OS build", "memory_bytes": 51539607552 },
+  "hardware": {
+    "machine": "machine and OS build",
+    "memory_bytes": 51539607552
+  },
   "cases": [
     {
       "id": "meeting-01",
@@ -49,13 +52,15 @@ Use one unique case ID per run. Include one audio and configuration file, and as
 
 Each case may combine tasks. Supply a worker envelope with `result` or its result object. Errors, fallback responses, missing task outputs, non-finite metrics, invalid recording bounds and duplicate speaker spans fail validation. All times are seconds on the original timeline.
 
-| Reference | Prediction | Measurement |
-| --- | --- | --- |
-| `text` | `segments` with text | [JiWER](https://jitsi.github.io/jiwer/cli/) WER and CER with whitespace normalization, retaining case and punctuation |
-| `words` with single-token text, start and end | Timed segments | MAE and p95 for matched word boundaries only. Phrases do not get invented timestamps |
-| `turns` with start, end, speaker | `turns` | [pyannote.metrics](https://pyannote.github.io/pyannote-metrics/reference.html?highlight=precision) DER with zero collar, overlap included and optimal recording-wide mapping |
-| `turns` and `speaker_words` with text, start, end and speaker | `turns` and timed, speaker-labeled `segments` | Concatenate by speaker using the same global DER mapping. Count unmapped words as insertions and missing reference words as deletions |
-| `segments` with unique id, text and optional private flag, optional `private_notes` string list, `facts` | `notes` or the complete notes object | Source validity, private content warnings, script checks, reviewed support and fact recall |
+| Reference                                                                                                | Prediction                                    | Measurement                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `text`                                                                                                   | `segments` with text                          | [JiWER](https://jitsi.github.io/jiwer/cli/) WER and CER with whitespace normalization, retaining case and punctuation                                                        |
+| `words` with single-token text, start and end                                                            | Timed segments                                | MAE and p95 for matched word boundaries only. Phrases do not get invented timestamps                                                                                         |
+| `turns` with start, end, speaker                                                                         | `turns`                                       | [pyannote.metrics](https://pyannote.github.io/pyannote-metrics/reference.html?highlight=precision) DER with zero collar, overlap included and optimal recording-wide mapping |
+| `turns` and `speaker_words` with text, start, end and speaker                                            | `turns` and timed, speaker-labeled `segments` | Concatenate by speaker using the same global DER mapping. Count unmapped words as insertions and missing reference words as deletions                                        |
+| `segments` with unique id, text and optional private flag, optional `private_notes` string list, `facts` | `notes` or the complete notes object          | Source validity, private content warnings, script checks, reviewed support and fact recall                                                                                   |
+
+For Nemotron, the worker envelope already has `result.turns`. A Flex smoke response contains `result.lines`. For text scoring, pair each line with its corresponding original clip and build a `segments` array. Preserve the raw response and request, including empty or truncated lines. Never infer word times from clip edges. Use the [paired runner](QUALIFICATION.md) for scripted recordings where the timeline, speaker labels, translation, English notes and evidence must stay aligned.
 
 Numeric diagnostics compare ordered literal quantities and multiset changes separately from WER. They include signs, decimals, common units, currency symbols, percentages, dates and times. Spelled-out numbers, semantic equivalents, locale-specific formatting and changed referents still require human review.
 

@@ -1,122 +1,54 @@
-# AGENTS.md
+# SilkScribe repository guide
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+SilkScribe is a local-first personal meeting notebook with voice typing. The desktop shell uses Tauri 2, Rust and React with TypeScript. Home puts upcoming and recent meetings first. A calendar connection, a microphone and a downloaded model are unnecessary for writing a private note.
 
-## Development Commands
+## Development commands
 
-**Prerequisites:**
+Install stable Rust, Bun, Node.js and the [platform prerequisites](BUILD.md). Run these commands from the repository root.
 
-- [Rust](https://rustup.rs/) (latest stable)
-- [Bun](https://bun.sh/) package manager
-
-**Core Development:**
-
-```bash
-# Install dependencies
-bun install
-
-# Run in development mode
-bun run tauri dev
-# If cmake error on macOS:
-CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri dev
-
-# Build for production
-bun run tauri build
-
-# Frontend only development
-bun run dev        # Start Vite dev server
-bun run build      # Build frontend (TypeScript + Vite)
-bun run preview    # Preview built frontend
+```sh
+bun install --frozen-lockfile
+bun run dev                 # Browser fixture on port 1420
+bun run tauri dev           # Desktop app, starts its own Vite process
+bun run build               # TypeScript and frontend production build
+bun run preview             # Built frontend only
+bun run site:dev            # Marketing website
+bun run build:site          # Prepare assets, type-check, build and prerender
+bun run preview:site
 ```
 
-**Model Setup (Required for Development):**
+Run one development server per port. For CMake compatibility, use `CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri dev`. Preview the [fictional meeting](http://localhost:1420/playwright/workspace-fixture.html) in a browser before testing the native app. Use a separate application identifier for storage tests. See [local testing](docs/product/local-testing.md).
 
-```bash
-# Create models directory
-mkdir -p src-tauri/resources/models
+The Silero VAD ships in `src-tauri/resources/models/`. Native dictation weights download through the app. On Apple silicon macOS 15 or later, see [meeting workers](scripts/local-models/README.md) for setup. `bun run local:runtime` builds the full set of executables. It can take substantial time and disk space. Select individual workers for focused tests. The packaged app downloads weights separately as needed.
 
-# Download required VAD model
-curl -o src-tauri/resources/models/silero_vad_v4.onnx https://blob.silkscribe.app/silero_vad_v4.onnx
-```
+For release builds see [the build CLI](docs/build-cli.md) and [Mac release checks](docs/direct-download-release.md). `bun run tauri build` uses the normal Tauri configuration. After replacing `Banner.png` or `Menu Bar Icon.png`, run `bun run brand:sync` and `bun run build`.
 
-**Branding Assets:**
+## Code map
 
-```bash
-# After replacing Banner.png and/or Menu Bar Icon.png in the repo root
-bun run brand:sync
-bun run build
-```
+| Area                          | Entry points                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Desktop and tray              | `src-tauri/src/lib.rs`, `main.rs`, `cli.rs`, `tray.rs` and `settings.rs`                                                     |
+| Meeting interface             | `src/App.tsx`, `src/components/workspace/Workspace.tsx`, `src/meeting-orb/` and `src/components/onboarding/`                 |
+| Meeting backend               | `src-tauri/src/workspace/mod.rs` schedules processing, `commands.rs` exposes actions and `types.rs` defines the shared data  |
+| Storage and recovery          | `workspace/store.rs`, `library.rs`, `privacy.rs`, `snapshot.rs`, `versions.rs` and `checkpoint.rs` under `src-tauri/src/`    |
+| Calendar and call suggestions | `src-tauri/src/calendar.rs`, `calendar/`, `call_watch.rs` and `meeting_orb.rs`                                               |
+| Recording and screen evidence | `src-tauri/swift/meeting_capture.swift`, `screen_context.swift` and `src-tauri/src/workspace/{capture,live,screen}.rs`       |
+| Speech and translation        | `src-tauri/meeting-core/`, `src-tauri/workers/meeting.py` and `src-tauri/src/workspace/hinglish.rs`                          |
+| Models and memory             | `src-tauri/resources/local-models.json` and `src-tauri/src/workspace/{packs,readiness,memory,worker}.rs`                     |
+| Notes and recipes             | `src-tauri/workers/worker.py` and `src-tauri/src/workspace/{grounding,recipes,templates}.rs`                                 |
+| Voice typing                  | `src-tauri/src/managers/`, `audio_toolkit/`, `shortcut/` and `commands/`, plus `src/overlay/` and `src/components/settings/` |
+| Frontend state                | `src/hooks/`, `src/stores/`, `src/components/workspace/api.ts` and generated `src/bindings.ts`                               |
+| Product and public site       | `docs/product/`, `site/` and the separate `vite.site.config.ts`                                                              |
 
-## Architecture Overview
+## Behavior to preserve
 
-SilkScribe is a cross-platform desktop speech-to-text application built with Tauri (Rust backend + React/TypeScript frontend).
+- Tauri manages shared native state. Commands request work, events report progress and the React editor consumes persisted, versioned results. Preserve cancellation, revision checks and the ability to recover earlier work.
+- Recording and importing have different permission needs. Capture starts explicitly. A live preview can use the current dictation engine. Final Hindi–English processing separates speakers with Nemotron 3, recognizes bounded turns with the chosen engine and translates locally to English. Preserve ambiguous passages for review.
+- Save personal writing independently of generated notes. Preserve source references through corrections, exclude unresolved claims from derived answers and keep private writing out of shared material by default. Recipes prepare drafts. Never silently send one.
+- Screen context is optional and restricted to the chosen call window. Discard frames after analysis. Respect pause, permission loss, target changes and manual speaker edits. Keep actual meeting content and credentials out of logs, tests and screenshots.
+- Local inference, connected calendars, optional remote dictation cleanup and external library access through MCP have different data boundaries. Describe those boundaries accurately in UI and docs.
+- Native dictation uses the selected speech engine, the audio manager, Silero voice activity detection and configured insertion behavior. A second launch routes control flags to the running instance. Settings use the Tauri store and reactive frontend state.
 
-### Core Components
+## Verification
 
-**Backend (Rust - src-tauri/src/):**
-
-- `lib.rs` - Main application entry point with Tauri setup, tray menu, and managers
-- `managers/` - Core business logic managers:
-  - `audio.rs` - Audio recording and device management
-  - `model.rs` - Whisper model downloading and management
-  - `transcription.rs` - Speech-to-text processing pipeline
-- `audio_toolkit/` - Low-level audio processing:
-  - `audio/` - Device enumeration, recording, resampling
-  - `vad/` - Voice Activity Detection using Silero VAD
-- `commands/` - Tauri command handlers for frontend communication
-- `shortcut.rs` - Global keyboard shortcut handling
-- `settings.rs` - Application settings management
-
-**Frontend (React/TypeScript - src/):**
-
-- `App.tsx` - Main application component with onboarding flow
-- `components/settings/` - Settings UI components
-- `components/model-selector/` - Model management interface
-- `hooks/` - React hooks for settings and model management
-- `lib/types.ts` - Shared TypeScript type definitions
-
-### Key Architecture Patterns
-
-**Manager Pattern:** Core functionality is organized into managers (Audio, Model, Transcription) that are initialized at startup and managed by Tauri's state system.
-
-**Command-Event Architecture:** Frontend communicates with backend via Tauri commands, backend sends updates via events.
-
-**Pipeline Processing:** Audio → VAD → Whisper → Text output with configurable components at each stage.
-
-### Technology Stack
-
-**Core Libraries:**
-
-- `whisper-rs` - Local Whisper inference with GPU acceleration
-- `cpal` - Cross-platform audio I/O
-- `vad-rs` - Voice Activity Detection
-- `rdev` - Global keyboard shortcuts
-- `rubato` - Audio resampling
-- `rodio` - Audio playback for feedback sounds
-
-**Platform-Specific Features:**
-
-- macOS: Metal acceleration for Whisper, accessibility permissions
-- Windows: Vulkan acceleration, code signing
-- Linux: OpenBLAS + Vulkan acceleration
-
-### Application Flow
-
-1. **Initialization:** App starts minimized to tray, loads settings, initializes managers
-2. **Model Setup:** First-run downloads preferred Whisper model (Small/Medium/Turbo/Large)
-3. **Recording:** Global shortcut triggers audio recording with VAD filtering
-4. **Processing:** Audio sent to Whisper model for transcription
-5. **Output:** Text pasted to active application via system clipboard
-
-### Settings System
-
-Settings are stored using Tauri's store plugin with reactive updates:
-
-- Keyboard shortcuts (configurable, supports push-to-talk)
-- Audio devices (microphone/output selection)
-- Model preferences (Small/Medium/Turbo/Large Whisper variants)
-- Audio feedback and translation options
-
-### Single Instance Architecture
-
-The app enforces single instance behavior - launching when already running brings the settings window to front rather than creating a new process.
+Run the relevant [checks](BUILD.md#verify-a-change) before handing off. The Rust export test regenerates `src/bindings.ts`. Use `bun run check:translations` after UI changes. Follow the [copy guide](docs/copy-style-guide.md) and [translation guide](CONTRIBUTING_TRANSLATIONS.md). Keep release evidence precise about what used fixtures, native hardware, model weights and signed installers.

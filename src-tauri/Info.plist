@@ -7,10 +7,10 @@
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.productivity</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
-    <string>SilkScribe shows your upcoming meetings, names your meeting notes after them, and reminds you to take notes. Your calendar stays on this Mac.</string>
+    <string>SilkScribe reads upcoming events from Calendar to show meeting reminders and name your notes. It does not edit events.</string>
     <key>NSCalendarsUsageDescription</key>
-    <string>SilkScribe shows your upcoming meetings, names your meeting notes after them, and reminds you to take notes. Your calendar stays on this Mac.</string>
+    <string>SilkScribe reads upcoming events from Calendar to show meeting reminders and name your notes. It does not edit events.</string>
     <key>NSMicrophoneUsageDescription</key>
-    <string>SilkScribe turns your voice into text on this Mac. It only listens while you're dictating or recording.</string>
+    <string>SilkScribe uses the microphone for voice typing and meeting recordings. The optional always-on setting keeps the microphone active between dictations.</string>
 </dict>
 </plist>

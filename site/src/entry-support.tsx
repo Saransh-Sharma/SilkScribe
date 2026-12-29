@@ -1,10 +1,3 @@
-import { hydrateRoot } from "react-dom/client";
-import "@fontsource/manrope/latin-400.css";
-import "@fontsource/manrope/latin-500.css";
-import "@fontsource/manrope/latin-600.css";
-import "@fontsource/manrope/latin-700.css";
-import "@fontsource/manrope/latin-800.css";
+import { mount } from "./mount";
 import { SupportPage } from "./support-page";
-import "./site.css";
-
-hydrateRoot(document.getElementById("root")!, <SupportPage />);
+mount(<SupportPage />);

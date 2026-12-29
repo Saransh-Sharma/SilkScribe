@@ -4,7 +4,7 @@ This local benchmark runs diarization, ASR, translation and full English notes a
 
 ## Reproduce on Apple silicon
 
-Prepare signed workers in `src-tauri/resources/local-runtime`, Python 3.10+, macOS voices Lekha and Rishi, ffmpeg and sufficient storage for selected packs. Review pack licences before downloading. The optional download step verifies sizes and SHA-256 values against pinned Hugging Face revisions. After installation, workers run serially in a network-denied macOS sandbox.
+Prepare [signed workers](README.md) in `src-tauri/resources/local-runtime`, Python 3.10+, macOS voices Lekha and Rishi, ffmpeg and sufficient storage for selected packs. Review pack licences before downloading. The optional download step verifies sizes and SHA-256 values against pinned Hugging Face revisions. After installation, workers run serially in a network-denied macOS sandbox.
 
 ```sh
 uv venv --python 3.13 .build/qualification/scorer
@@ -17,18 +17,18 @@ python3 -B "$runner" --download --synthesize
 "$scorer" -B "$report"
 ```
 
-The default uses all three ASR engines. Each produces a separate translation, summary, decisions and action items. Workers share the exact same diarization and clip plan. Run files stay in the ignored `.build/qualification` folder. Use `--run-id NAME` on runner and scorer for independent outputs under `runs/NAME`. Named and diagnostic runs copy the base recording and reference on first use unless `--synthesize` is requested. Use a new ID for each fresh trial. Never run concurrent trials in one output directory.
+The commands above create the base recording and reference. Save existing results before rerunning `--synthesize` in the same directory. The default uses all three ASR engines. Each produces a separate translation, summary, decisions and action items. Workers share the exact same diarization and clip plan. Run files stay in the ignored `.build/qualification` folder. Use `--run-id NAME` on runner and scorer for independent outputs under `runs/NAME`. Named and diagnostic runs copy the base recording and reference on first use unless `--synthesize` is requested. Use a new ID for each fresh trial. Never run concurrent trials in one output directory.
 
-| Option | Behavior |
-| --- | --- |
-| `--models flex` | Limit ASR engines. Accepts any unique subset of flex, maya and trelis |
-| `--diagnostic` | Full diarization then four budget slots only. Pass to both runner and scorer |
-| `--synthesize --swap-voices` | Reverse which voice speaks each script. Use a new run ID |
-| `--gap-ms 450 --silence-db -45` | Fixed planner defaults. Use zero gap for an unbridged control |
-| `--cached-flex` | Require the pinned indic-flex-kv decoder. Fail on fallback or wrong decoder |
-| `--preset offline` | Use nemotron-3-offline instead of the default fast128 pack |
-| `--compute-units cpuAndNeuralEngine` | Nemotron Core ML configuration. Other choices are all and cpuAndGPU. This selects allowed units, not actual placement |
-| `--resume` | Verify stage manifests and reuse unchanged dependencies. Omit for fresh timing |
+| Option                               | Behavior                                                                                                              |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `--models flex`                      | Limit ASR engines. Accepts any unique subset of flex, maya and trelis                                                 |
+| `--diagnostic`                       | Full diarization then four budget slots only. Pass to both runner and scorer                                          |
+| `--synthesize --swap-voices`         | Reverse which voice speaks each script. Use a new run ID                                                              |
+| `--gap-ms 450 --silence-db -45`      | Fixed planner defaults. Use zero gap for an unbridged control                                                         |
+| `--cached-flex`                      | Require the pinned indic-flex-kv decoder. Fail on fallback or wrong decoder                                           |
+| `--preset offline`                   | Use nemotron-3-offline instead of the default fast128 pack                                                            |
+| `--compute-units cpuAndNeuralEngine` | Nemotron Core ML configuration. Other choices are all and cpuAndGPU. Core ML decides where to run within those limits |
+| `--resume`                           | Verify stage manifests and reuse unchanged dependencies. Omit for fresh timing                                        |
 
 ### Rust clip plan
 
@@ -37,7 +37,7 @@ With the opt-in Rust test available, run the following from the repository root 
 ```sh
 python3 -B "$runner" --run-id rust --models flex --diarize-only
 fixture="$PWD/.build/qualification/runs/rust"
-SILKSCRIBE_FIXTURE_DIR="$fixture" cargo test --manifest-path src-tauri/Cargo.toml export_qualification_plan -- --ignored
+SILKSCRIBE_FIXTURE_DIR="$fixture" cargo test --manifest-path src-tauri/Cargo.toml --lib export_qualification_plan -- --ignored
 python3 -B "$runner" --run-id rust --models flex --resume --plan-json "$fixture/production-clips.json"
 "$scorer" -B "$report" --run-id rust
 ```
@@ -60,12 +60,25 @@ Version 2 writes stage markers atomically after success. Resume checks requests,
 
 Each trial starts fresh worker processes. This does not purge the OS file cache. The report sums one diarization, ASR, translation and notes call per engine only for complete, unreused runs with normal pressure at every sample. It excludes downloads, verification, planning and app overhead. Darwin peak RSS, memory footprint and worker device measurements are separate counters. Never sum their peaks. Three-second system pressure sampling can miss brief events.
 
-For performance claims alternate at least three fresh baseline and candidate runs on the same machine, audio and settings. Record every trial including pressure exclusions. Compare median durations and peak memory by stage plus whole-path totals. A 10× target requires a measured ratio of at least ten on that path, alongside preserved mixed and English accuracy, speaker attribution, complete critical facts and no new contradictions. Validate the app separately on consented meetings before changing defaults.
+For performance claims alternate at least five fresh baseline and candidate runs on the same machine, audio and settings. Record every trial including pressure exclusions. Compare median durations and peak memory by stage plus whole-path totals. A 10× target requires a measured ratio of at least ten on that path, alongside preserved mixed and English accuracy, speaker attribution, complete critical facts and no new contradictions. Validate [the app separately](APP-TIMING.md) on consented meetings before changing defaults.
 
-## Historical unmerged baseline on Apple M4, 24 GiB, macOS 26.5.1
+## Recorded synthetic observations on Apple M4, 24 GiB, macOS 26.5.1
 
-The 600-second 16 kHz mono PCM16 fixture used ffmpeg 9.1. Its SHA-256 was `6a070d46908142e305b54a7284230f5ab484d31d0ed113c8c7376cfa43faf049`. The 148 shared clips totaled 506.28 seconds and ranged from 0.32 to 6.96 seconds. None required a 15-second split or a search for a nearby pause.
+The 600-second 16 kHz mono PCM16 fixture used ffmpeg 9.1. Its SHA-256 was `6a070d46908142e305b54a7284230f5ab484d31d0ed113c8c7376cfa43faf049`. The 148 unbridged clips totaled 506.28 seconds and ranged from 0.32 to 6.96 seconds. None required a 15-second split or a search for a nearby pause.
 
 Nemotron found two voices. The recording-wide optimal mapping gave **6.90% DER** with pyannote.metrics 4.1, zero collar and overlap included. Against 543.08 seconds of synthesized turn spans, 37.14 seconds were missed, 0.34 seconds were false alarms and no time was attributed to the wrong voice. Reference spans include pauses inside each turn, so some measured misses may be silence.
 
 Replaying the saved turns against this PCM with the fixed planner and a −45 dBFS ceiling gave 148 calls at 0 ms, 115 at 300 ms and 75 at both 450 ms and 550 ms. The 450 ms plan processes 529.56 seconds with a longest clip of 13.58 seconds. Fewer invocations are a planning result. They establish neither wall-clock speedup nor transcription accuracy.
+
+### Production planner and packaged workers
+
+The Rust planner retained every sample of each original interval under its original speaker label in 75 requests, including the same 529.56 seconds of audio. A strict cached Flex probe repeated the first transcript identically when given turns A, B and A again. Repeatability checks state isolation. It cannot establish accuracy.
+
+The [development run](IMPLEMENTATION-STATUS.md) also compared two Nemotron configurations on that recording. The following single runs include worker startup. The machine was busy and reported memory pressure. Changing both the pack and the permitted compute units prevents isolating either effect.
+
+| Pack and allowed units | Duration |  Peak RSS |   DER |  Missed | False alarm | Wrong speaker |
+| ---------------------- | -------: | --------: | ----: | ------: | ----------: | ------------: |
+| fast128, all           |  53.65 s | 299.2 MiB | 6.90% | 37.14 s |      0.34 s |           0 s |
+| offline, CPU and GPU   |  26.17 s | 392.1 MiB | 6.66% | 35.78 s |      0.41 s |           0 s |
+
+The alternate pack remains benchmark-only. These durations cover diarization alone. The translation check retained a budget negation and a future commitment and withheld an incorrect Finance assignment for review. Another passage still got “support team” and “three customers” wrong without a flag. That failure matters for factual acceptance even when a transcript reads fluently.

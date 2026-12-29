@@ -1,89 +1,42 @@
-# SilkScribe presentation overhaul
+# The SilkScribe meeting experience
 
-> Historical note: this documents the July 14 presentation pass. The current design direction and release plan are defined in [`ui-ux-overhaul-execution-plan.md`](./ui-ux-overhaul-execution-plan.md).
+A useful meeting note makes it easy to answer three questions. What did I hear? What did I write down? What am I comfortable sharing? The editor keeps those answers connected while preserving the boundaries between them.
 
-## Intent
+## Walk through one meeting
 
-SilkScribe now presents itself as a warm native transcription instrument: compact, calm, status-led, keyboard-friendly, and precise. The visual language uses an ivory/forest/berry/gold palette, restrained depth, a single application scroller, and motion only where it communicates response or continuity.
+Follow a fictional launch review from the first reminder to a follow-up draft. Use [local testing](product/local-testing.md) for setup and the [visual system](../SilkDesign.md) for component details.
 
-This work is presentation-only. Tauri commands and events, Rust behavior, settings keys and defaults, generated bindings, persistence formats, onboarding completion rules, model selection rules, history behavior, platform conditions, and native window geometry remain unchanged.
+| Moment              | What the person sees                                           | What to verify                                                                                                                        |
+| ------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Before the call     | A calendar row with its title, time and a separate Join action | Opening the note keeps the call closed. A fresh installation can create a note with no calendar.                                      |
+| During the call     | A place to write, a live preview and a small recording control | Typing remains responsive. Pause and stop stay reachable. Computer audio and screen context have distinct choices.                    |
+| At a speaker change | A speaker label next to a timestamp and an avatar              | The label remains editable. A guess never takes precedence over a deliberate correction.                                              |
+| While processing    | A named stage and useful progress                              | Preparing a model can show elapsed time. Turn counts and audio duration appear only once measured. Keep the person’s notes available. |
+| Reviewing a change  | “Moved from Friday to Monday” with a source link               | Open the passage, listen if audio exists and return to the same place. Check who promised what by Thursday.                           |
+| Resolving ambiguity | A **Needs review** list of affected passages                   | Keeping one statement leaves other flags alone. Editing focuses the chosen turn. Confirm changes after reopening.                     |
+| Sharing             | A draft or export preview                                      | Confirm the audience sees only the intended material. Private text and manually attached images require careful review.               |
+| Next week           | A recent item, a folder or a question in Chat                  | Find the corrected date. Check which meetings and which revision supplied the answer.                                                 |
 
-## Surface and state inventory
+## Three different surfaces
 
-| Surface           | Reachable states covered                                                                                                                   |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Application shell | light, dark, RTL, sidebar selection, conditional Debug, narrow desktop composition, 200% zoom, keyboard focus                              |
-| Home              | permissions blocked, model missing, shortcut missing, ready, compact metrics, recent history                                               |
-| General           | shortcut, push-to-talk, microphone, mute, feedback, output, volume, language, theme, dependent controls                                    |
-| Models            | active, installed, available, downloading, extracting, switching, custom, unavailable, error, retry, cancel, delete                        |
-| Advanced / Debug  | conditional experiments, disclosures, selectable paths, technical settings                                                                 |
-| Post Processing   | disabled/enabled, providers, Apple Intelligence, custom URL, masked secret, model discovery/creation, prompt CRUD                          |
-| History           | search, filters, export menu, folder action, grouped rows, audio, copied, retrying, loading, empty, error, pagination                      |
-| Permission repair | missing permission, reason, system action, live detection, retry, onboarding and repair continuation                                       |
-| Onboarding        | welcome, microphone, accessibility, model resolving/downloading/extracting/activating/ready/error, practice lifecycle, persistence failure |
-| Recording overlay | recording, transcribing, processing, success, error, cancelled, GPU waveform, CSS fallback, reduced motion                                 |
-| Shared overlays   | dropdown collision, keyboard selection, Escape/outside click, focus restoration, dialog focus trap, toast layers                           |
+**Main window.** The agenda, recent list and question box share Home. Library handles deeper search and filing. Keep personal writing, generated notes and the transcript visually distinct. Use the space beside a claim to show its source. Keep the source text available when a recording has expired.
 
-## Visual and interaction decisions
+**Meeting orb.** Show the difference between an invitation to take notes, a recording in progress, a pause and a stopped meeting. The notice to participants is a reminder. People still need to ask for consent. Maintain keyboard access and avoid interrupting the call when a model finishes loading.
 
-- The previous floating website card and footer band were replaced with a full-window 240px navigation rail and one content scroller.
-- Content uses 20–24px gutters, compact page headers, deliberate 1180×820 recomposition, stable scrollbar behavior, and logical properties for RTL.
-- Model switching, updater/version, and support utilities live in the quiet sidebar footer.
-- Borders define most hierarchy. Shadows have four semantic levels and are reserved for actual elevation such as menus and dialogs.
-- All ordinary-screen ambient washes were removed. The restrained onboarding atmosphere retains a static speech-line motif.
-- Berry is the unmistakable selection/action color; forest communicates readiness; gold communicates recording energy; red is reserved for failure/destructive state.
-- Press response is 90ms, hover/menu response is 140–180ms, page/state continuity is 180–240ms, and onboarding/overlay morphs stay within 240–300ms. Reduced motion collapses these to 1ms or a short opacity change.
-- Dense rows do not stagger, float, or change geometry for transient feedback.
-- The recording overlay remains 300×84 in production, transparent, non-activating, always-on-top, event-compatible, and backed by the existing Pixi WebGPU/WebGL renderer with CSS fallback.
+**Voice typing indicator.** Show when dictation is listening, processing, unable to hear input or unable to clean up text. When dictation overlaps a meeting, communicate its effect on capture. The waveform supplements the state label. Keep a readable fallback if the graphics backend is unavailable.
 
-## Implementation progress
+## Where the behavior lives
 
-- [x] Semantic typography, spacing, optical radii, elevation, focus, state, layer, and motion tokens
-- [x] Native full-window shell, navigation, and integrated sidebar utilities
-- [x] Normalized settings rows, groups, buttons, dropdowns, disclosures, dialogs, and focus behavior
-- [x] Operational readiness Home surface and compact metrics/history continuation
-- [x] Settings, Models, Advanced, Debug, Post Processing, and History recomposition
-- [x] Sequential permission repair and compact progress-rail onboarding
-- [x] Stable model setup instrument and practice rehearsal presentation
-- [x] Interruptible recording overlay state morphs and accessible visible labels
-- [x] Deterministic presentation fixtures without production store/API changes
-- [x] Playwright discovery restricted to `*.spec.ts`
-- [x] Focused interaction, RTL, reduced-motion, model-state, history, onboarding, and overlay tests
+| Concern                              | Source                                                                                                                                                                            |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home, navigation, setup and progress | [Workspace](../src/components/workspace/Workspace.tsx), [Personal](../src/components/workspace/Personal.tsx), [WorkProgress](../src/components/workspace/WorkProgress.tsx)        |
+| Notes, review and version comparison | [Transcript](../src/components/workspace/Transcript.tsx), [Your notes](../src/components/workspace/UserNotes.tsx), [Versions](../src/components/workspace/TranscriptVersions.tsx) |
+| Evidence and drafts                  | [Note citations](../src/components/workspace/NoteCitations.tsx), [Chat](../src/components/workspace/AskPanel.tsx), [Recipes](../src/components/workspace/RecipesPage.tsx)         |
+| Window choice and private material   | [Screen context](../src/components/workspace/ScreenContext.tsx), [Meeting privacy](../src/components/workspace/MeetingPrivacy.tsx)                                                |
+| Secondary windows                    | [Meeting orb](../src/meeting-orb/), [Voice typing indicator](../src/overlay/), [Native placement](../src-tauri/src/overlay.rs)                                                    |
 
-## Baseline and capture evidence
+## Evidence for changes
 
-- Baseline frontend build, lint, translation validation, formatting, focused Bun onboarding tests, and `cargo check` passed before edits. Vite emitted the existing large-chunk advisory only.
-- The pre-edit Playwright run failed during discovery because Node attempted to import `bun:test` from `tests/onboardingModel.test.ts`. `testMatch` now limits Playwright to `*.spec.ts`.
-- The real Tauri app launched successfully before edits and initialized the Metal transcription backend.
-- macOS denied command-line screen capture because the host process did not have Screen & System Audio Recording permission. Browser fixtures are therefore the repeatable visual substitute for baseline and changed-state comparison; this limitation does not affect application permission handling.
-- Presentation fixtures intentionally contain no API keys, custom-provider secrets, user transcript data, or persisted settings.
+Use fictional material in screenshots. Show a claim and the exact supporting turn together. Demonstrate narrow and wide layouts, light and dark appearance, keyboard navigation, reduced motion, right-to-left labels and large text. Verify that a transient state never covers Stop, the selected passage or the exit from a dialog.
 
-## Risks and safeguards
-
-- Browser fixtures cannot validate the native transparent overlay against every physical desktop wallpaper. The overlay is tested over deterministic light and dark backdrops; a signed/native manual pass remains the final release check.
-- WebGPU availability varies by machine. The existing renderer retains WebGL and CSS fallback behavior, and hidden rendering remains dormant.
-- The full English catalog is loaded only by the fixture entry. Production localization continues to use the existing 17 locale catalogs with no schema or key changes.
-- No new framework, animation dependency, shader, binding generation, or backend surface was introduced.
-
-## Release verification checklist
-
-- Build, lint, translation parity, Playwright, focused Bun onboarding tests, formatting, and Rust checks
-- Light/dark, RTL, reduced motion, keyboard-only navigation, viewport collision, focus restoration, and 200% zoom
-- Native sizing, startup theme, permission repair, shortcut formatting, dialogs, transparent overlay placement, GPU/fallback rendering, and paste feedback
-- Model progress values, downloaded/total size, speed, ETA, cancellation/retry, history action names, and stable transient feedback geometry
-
-Exact command results and any environment substitutions are recorded in the delivery summary for the implementation run.
-
-## Implementation-run verification
-
-Completed on 2026-07-14:
-
-- `bun run build`: passed; the existing Vite chunk-size advisory remains unchanged.
-- `bun run lint`: passed.
-- `bun run check:translations`: passed for the English reference and all 16 translated catalogs (693 keys).
-- `bun run test:playwright`: 24 passed. In the Codex host, Bun temporarily prepends a Bun-as-Node shim; the run set `NODE=/opt/homebrew/bin/node` so Playwright used its supported Node runtime. The repository command and config remain portable.
-- `bun test tests/onboardingModel.test.ts`: 6 passed.
-- `bun run format:check`: passed, including `cargo fmt --check`.
-- `cargo check`: passed with Homebrew CMake on `PATH` and `CMAKE_POLICY_VERSION_MINIMUM=3.5`, matching the repository prerequisite note.
-- `git diff --check`: passed.
-- Browser screenshots were inspected for system light/dark at 1360×920; Home and model download at 1180×820; onboarding at 1180×640; and processing overlay at 420×160 over a dark backdrop.
+[Browser fixtures](../src/test-fixtures/) cover repeatable layout and interaction states. A signed Mac build is needed to test device routing, real calendar consent, screen access and native floating windows. Record the build, fixture, environment and any untested state in the [verification tracker](product/implementation-todos.md).

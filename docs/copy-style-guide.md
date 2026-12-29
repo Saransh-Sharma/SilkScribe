@@ -1,91 +1,72 @@
-# Copy style guide
+# Writing for SilkScribe
 
-How SilkScribe talks. Applies to `src/i18n/locales/en/translation.json`, the
-tray, overlay, toasts, and backend errors that reach the UI.
+SilkScribe is a personal meeting notebook for Mac. Lead with the moment someone wants to recover. “Did the launch move to Monday?” gives a reader a reason to open a citation. “AI-powered insights” gives them little to check.
 
-## Voice: warm, not wordy
+## A story to use across surfaces
 
-- Talk to the user as "you". Describe the outcome, not the mechanism: "Your
-  words appear wherever you're typing", not "Transcribed text is inserted at the
-  active cursor position".
-- Warmth goes where people feel something: onboarding, empty states, success
-  moments. Settings stay plain.
-- Labels are nouns or short verb phrases. Add a description only when it says
-  something the label can't.
-- Use macOS's own names for system things: Accessibility, System Settings,
-  Privacy & Security, Screen & System Audio Recording, Allow / Don't Allow.
+Use a fictional product pilot to demonstrate the difference between a proposal and a commitment.
 
-| Surface               | Tone                           | Length                             |
-| --------------------- | ------------------------------ | ---------------------------------- |
-| Onboarding titles     | warm, encouraging              | ≤ 6 words                          |
-| Onboarding body       | warm, one idea                 | 1 sentence, ≤ 15 words             |
-| Empty states          | warm + next action             | title ≤ 6 words, 1 sentence body   |
-| Success toasts        | light ("You're all set")       | ≤ 5 words                          |
-| Settings labels       | plain                          | ≤ 4 words                          |
-| Settings descriptions | plain, only if non-obvious     | 1 sentence, ≤ 14 words             |
-| Errors                | calm: what happened + what now | title ≤ 6 words, body ≤ 1 sentence |
-| Overlay, tray         | status words                   | 1–3 words                          |
+| Surface         | Example                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------- |
+| Home            | Product pilot · Today, 10 AM                                                              |
+| Your notes      | Ask whether Finance needs a revised estimate.                                             |
+| Transcript      | Sam · 0:06 · “We moved the launch from Friday to Monday. I’ll send the plan by Thursday.” |
+| Decision        | Launch moved from Friday to Monday.                                                       |
+| Action          | Sam will send the plan by Thursday.                                                       |
+| Chat            | “What changed since the last call?”                                                       |
+| Follow-up draft | “We’re aiming for Monday. Sam will send the plan by Thursday.”                            |
 
-## Rules
+Link the decision and action to Sam’s turn. Keep the question about Finance in personal writing. Use the same dates across screenshots and demos. Label fictional examples as samples where a reader could mistake them for measured results.
 
-1. **The app isn't the subject.** Use "we", the imperative, or the passive.
-   "Couldn't download the engine", not "SilkScribe couldn't download the
-   model". Say "SilkScribe" only where macOS shows it (permission prompts,
-   System Settings) and on welcome screens.
-2. **No label echo.** "Volume — Adjust the volume of audio feedback sounds"
-   becomes just "Volume".
-3. **One sentence.** Cut "Optionally", "Automatically", "This allows you to",
-   "Choose whether…".
-4. **Sentence case**, except proper nouns (Whisper, Parakeet, Apple
-   Intelligence, macOS) and tray menu items, which follow the macOS menu
-   convention (Title Case: "Check for Updates…", "Quit SilkScribe").
-5. **Periods** only on full sentences. Labels, buttons, titles, toast titles and
-   status words have none.
-6. **Ellipsis** is the single `…` character, used for progress ("Downloading…")
-   and for actions that open another step ("Choose files…"). Never `...`.
-7. **Buttons are verbs** that name the outcome: "Download", "Try again",
-   "Delete transcript". Never "OK" or "Yes".
-8. **Errors** read "Couldn't <verb> <thing>" as the title. The underlying
-   message goes on a second line (`toastError(t("…"), error)` in
-   `src/lib/utils/toastError.ts`), never spliced mid-sentence. No "Please".
-9. **Confirmations**: the title is a question naming the thing ("Delete Whisper
-   Small?"), the body gives the consequence in one sentence, and the confirm
-   button repeats the verb.
-10. **Contractions** (can't, you'll, we're). Curly apostrophes and quotes
-    (’ “ ”) in `translation.json`.
-11. **No marketing adjectives** in the UI: seamless, effortless, powerful.
-12. **Counts** use i18next plurals (`_one` / `_other`) and digits.
-13. **Shortcuts**: "Hold {{shortcut}}", with the shortcut formatted by
-    `formatKeyCombination`.
-14. **Accessible names stand alone.** An `aria-label` or input label must make
-    sense without the surrounding layout ("Speaker name", not "Name"; "Edit
-    transcript", not "Edit").
+## Product language
 
-## Glossary
+| Say             | Meaning                                                                                                   |
+| --------------- | --------------------------------------------------------------------------------------------------------- |
+| Home            | Upcoming meetings, recent work and a place to ask a question.                                             |
+| Your notes      | The person’s own writing. Preserve it through generation and review.                                      |
+| Live transcript | A preview during recording. Speaker assignments and wording can change after processing.                  |
+| Transcript      | Editable speech or supplied text. A timestamp is available only with source timing.                       |
+| Speaker 1       | A label for this meeting. Use a person’s name only when supported or confirmed.                           |
+| Screen context  | Optional observations from a selected call or presentation window.                                        |
+| Needs review    | A passage where a translation or generated detail needs a human check.                                    |
+| Template        | The structure of a meeting’s notes, such as Standup or Customer call.                                     |
+| Recipe          | A reusable instruction for producing a draft from selected material.                                      |
+| Chat            | Questions about a chosen set of sources. Name the scope near the question.                                |
+| Library         | Meetings, imports and dictations, with search and filing tools.                                           |
+| Voice typing    | The place to set up dictation. Use “dictate” for the action.                                              |
+| Engine          | A speech or notes engine people can download and select. Use exact model names in technical instructions. |
+| AI cleanup      | An optional change to dictated text. Identify a connected provider when relevant.                         |
 
-| Concept                        | Say                                      | Don't say                                       |
-| ------------------------------ | ---------------------------------------- | ----------------------------------------------- |
-| Speech-to-text model           | engine                                   | model, speech engine, local engine              |
-| Local LLM for notes            | notes engine (the feature is "AI notes") | notes model, local AI notes, local intelligence |
-| LLM behind AI cleanup          | model (it's the provider's term)         | —                                               |
-| macOS Accessibility permission | Accessibility                            | text access                                     |
-| System audio capture           | computer audio                           | system audio recording access                   |
-| Hotkey dictation               | dictation, dictate                       | transcription shortcut                          |
-| LLM rewrite of dictation       | AI cleanup                               | post-process, post-processing, refinement       |
-| Instruction for AI cleanup     | prompt                                   | prompt template                                 |
-| Saved item                     | transcript                               | transcription (as a noun), entry                |
-| Diarization                    | speakers, "Identify speakers"            | speaker separation, diarizing                   |
-| The list of transcripts        | Library                                  | history, archive                                |
-| Hotkey                         | shortcut                                 | hotkey, keybinding                              |
-| Floating recording pill        | recording indicator                      | overlay                                         |
+Keep **Join**, **Open note** and **Record meeting** distinct. A calendar connection supplies event information. Joining a call or copying a recording notice does not establish consent.
 
-## Changing copy
+## Promises and limits
 
-1. Edit `src/i18n/locales/en/translation.json`.
-2. Run `bun scripts/prune-locale-keys.ts` to drop now-stale translations from
-   the other locales (they fall back to English until retranslated).
-3. Run `bun run check:translations`.
+- Explain local processing by naming the operation. “Transcribe on your Mac after installing the engine” is useful. Avoid blanket claims about every network request.
+- Mention model downloads, optional connected calendars, external cleanup providers, sharing destinations and read-only MCP access where relevant. An authorized MCP client can read typed notes. Ordinary share previews have separate controls.
+- For Hindi–English meetings, describe switching languages naturally and reviewing English output. Keep the technical prompt setting in setup instructions. A mixed-language transcript example for users should use Latin script.
+- Explain that enabling screen analysis can retain timestamped text and speaker evidence after frames are discarded. An image deliberately pasted into a private note is a separate attachment.
+- Let the person make commitments. Prefer **Draft a follow-up email** and **Review draft**. A recipe prepares text for review. It never sends a message or creates a ticket on its own.
+- Keep the speaker’s level of certainty. “Needs an estimate” does not assign the work. “Waiting on approval” does not imply a yes. Preserve conditions, changed dates, amounts, units and attribution. If the source is unclear, offer review.
+- Describe performance only with the measured build, hardware, input length, engine, start and end points. A diarization run measures one stage. Leave synthetic examples and release claims clearly separated.
 
-Backend errors that reach the UI (`Err(String)` / `bail!` in `src-tauri/`) show
-as the detail line under a translated title, so write them as a short
-explanation that ends with what to do.
+## Interaction copy
+
+Use sentence case and short verbs. Repeat the object when a button must stand alone, including in an accessible name. Use the system’s spelling for **System Settings**, **Privacy & Security**, **Microphone** and **Accessibility**.
+
+| State       | Example copy                                              | Detail to keep                                                  |
+| ----------- | --------------------------------------------------------- | --------------------------------------------------------------- |
+| First visit | “Start with a note”                                       | Give a path that works without connecting a calendar.           |
+| Download    | “Downloading Indic-Transcribe Flex”                       | Show measured bytes or progress when available.                 |
+| Loading     | “Preparing the notes engine…”                             | Show elapsed time instead of a guessed percentage.              |
+| Low memory  | “Your recording is saved. Close some apps and try again.” | Confirm the recording is durable before saying this.            |
+| Review      | “Check this passage against the audio.”                   | Show timestamp, edit and keep options appropriate to the issue. |
+| Delete      | “Delete transcript?”                                      | Explain what is removed and whether recovery is available.      |
+
+Use the single ellipsis character for a continuing action. Keep periods for full sentences. Use a short translated error title and a separate actionable detail. Exclude paths, credentials and meeting content from public diagnostics. State the effect of enabling optional access before the person confirms it.
+
+## Editing and verification
+
+1. Edit the [English catalog](../src/i18n/locales/en/translation.json). Use i18next plural keys, named placeholders and the shared shortcut formatter. Keep visible labels and accessible names consistent.
+2. Review other locale catalogs for changed meanings. If using `bun scripts/prune-locale-keys.ts`, inspect the diff for removed translations. Run `bun run check:translations`.
+3. Check narrow windows, long names, right-to-left text, keyboard focus and a screen reader. Announce stage changes without reading every elapsed second.
+4. For website copy, check the homepage, support, privacy policy and social previews together. Use [Store-specific copy](app-store-metadata.md) for the sandboxed distribution.

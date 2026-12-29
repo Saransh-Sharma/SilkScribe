@@ -1,316 +1,71 @@
 # Contributing to SilkScribe
 
-Thank you for your interest in contributing to SilkScribe! This guide will help you get started with contributing to this open source speech-to-text application.
-
-## 📖 Philosophy
-
-SilkScribe aims to be the most forkable speech-to-text app. The goal is to create both a useful tool and a foundation for others to build upon—a well-patterned, simple codebase that serves the community. We prioritize:
-
-- **Simplicity**: Clear, maintainable code over clever solutions
-- **Extensibility**: Make it easy for others to fork and customize
-- **Privacy**: Keep everything local and offline
-- **Accessibility**: Free tooling that belongs in everyone's hands
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-Before you begin, ensure you have the following installed:
-
-- [Rust](https://rustup.rs/) (latest stable)
-- [Bun](https://bun.sh/) package manager
-- Platform-specific build tools (see [BUILD.md](BUILD.md))
-
-### Setting Up Your Development Environment
-
-1. **Fork the repository** on GitHub
-
-2. **Clone your fork**:
-
-   ```bash
-   git clone git@github.com:YOUR_USERNAME/SilkScribe.git
-   cd SilkScribe
-   ```
-
-3. **Add upstream remote**:
-
-   ```bash
-   git remote add upstream git@github.com:SilkScribe/SilkScribe.git
-   ```
-
-4. **Install dependencies**:
-
-   ```bash
-   bun install
-   ```
-
-5. **Download required models**:
-
-   ```bash
-   mkdir -p src-tauri/resources/models
-   curl -o src-tauri/resources/models/silero_vad_v4.onnx https://blob.silkscribe.app/silero_vad_v4.onnx
-   ```
-
-6. **Run in development mode**:
-   ```bash
-   bun run tauri dev
-   # On macOS if you encounter cmake errors:
-   CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri dev
-   ```
-
-For detailed platform-specific setup instructions, see [BUILD.md](BUILD.md).
-
-### Understanding the Codebase
-
-SilkScribe follows a clean architecture pattern:
-
-**Backend (Rust - `src-tauri/src/`):**
-
-- `lib.rs` - Main application entry point with Tauri setup
-- `managers/` - Core business logic (audio, model, transcription)
-- `audio_toolkit/` - Low-level audio processing (recording, VAD)
-- `commands/` - Tauri command handlers for frontend communication
-- `shortcut.rs` - Global keyboard shortcut handling
-- `settings.rs` - Application settings management
-
-**Frontend (React/TypeScript - `src/`):**
-
-- `App.tsx` - Main application component
-- `components/` - React UI components
-- `hooks/` - Reusable React hooks
-- `lib/types.ts` - Shared TypeScript types
-
-For more details, see the Architecture section in [README.md](README.md) or [AGENTS.md](AGENTS.md).
-
-## 🐛 Reporting Bugs
-
-### Before Submitting a Bug Report
-
-1. **Search existing issues** at [github.com/SilkScribe/SilkScribe/issues](https://github.com/SilkScribe/SilkScribe/issues)
-2. **Check discussions** at [github.com/SilkScribe/SilkScribe/discussions](https://github.com/SilkScribe/SilkScribe/discussions)
-3. **Try the latest release** to see if the issue has been fixed
-4. **Enable debug mode** (`Cmd/Ctrl+Shift+D`) to gather diagnostic information
-
-### Submitting a Bug Report
-
-When creating a bug report, please include:
-
-**System Information:**
-
-- App version (found in settings or about section)
-- Operating System (e.g., macOS 14.1, Windows 11, Ubuntu 22.04)
-- CPU (e.g., Apple M2, Intel i7-12700K, AMD Ryzen 7 5800X)
-- GPU (e.g., Apple M2 GPU, NVIDIA RTX 4080, Intel UHD Graphics)
-
-**Bug Details:**
-
-- Clear description of the bug
-- Steps to reproduce
-- Expected behavior
-- Actual behavior
-- Screenshots or logs if applicable
-- Information from debug mode if relevant
-
-Use the [Bug Report template](.github/ISSUE_TEMPLATE/bug_report.md) when creating an issue.
-
-## 💡 Suggesting Features
-
-We use GitHub Discussions for feature requests rather than issues. This keeps issues focused on bugs and actionable tasks while allowing more open-ended conversations about features.
-
-### Before Suggesting a Feature
-
-1. **Search existing discussions** at [github.com/SilkScribe/SilkScribe/discussions](https://github.com/SilkScribe/SilkScribe/discussions)
-2. **Check common feature requests**:
-   - [Post-processing / Editing Transcripts](https://github.com/SilkScribe/SilkScribe/discussions/168)
-   - [Keyboard Shortcuts / Hotkeys](https://github.com/SilkScribe/SilkScribe/discussions/211)
-
-### Submitting a Feature Request
-
-1. Go to [Discussions](https://github.com/SilkScribe/SilkScribe/discussions)
-2. Click "New discussion"
-3. Choose the appropriate category (Ideas, Feature Requests, etc.)
-4. Describe your feature idea including:
-   - The problem you're trying to solve
-   - Your proposed solution
-   - Any alternatives you've considered
-   - How it fits with SilkScribe's philosophy
-
-## 🔧 Making Code Contributions
-
-### Before You Start
-
-**This is critical:** Before writing any code, please do the following:
-
-1. **Search existing issues and PRs** - Check both open AND closed issues and pull requests. Someone may have already addressed this, or there may be a reason it was closed.
-   - [Open issues](https://github.com/SilkScribe/SilkScribe/issues)
-   - [Closed issues](https://github.com/SilkScribe/SilkScribe/issues?q=is%3Aissue+is%3Aclosed)
-   - [Open PRs](https://github.com/SilkScribe/SilkScribe/pulls)
-   - [Closed PRs](https://github.com/SilkScribe/SilkScribe/pulls?q=is%3Apr+is%3Aclosed)
-
-2. **If something was previously closed** - If you want to revisit a closed issue or PR, you need to:
-   - Provide a strong argument for why it should be reconsidered
-   - Gather community feedback first via [Discussions](https://github.com/SilkScribe/SilkScribe/discussions)
-   - Link to that discussion in your PR
-
-3. **Get community feedback for features** - PRs with demonstrated community interest are **much more likely to be merged**. Start a discussion, get feedback, and link to it in your PR. This helps ensure SilkScribe stays focused and useful for the most people without becoming bloated.
-
-Community feedback is essential to keeping SilkScribe the best it can be for everyone. It helps prioritize what matters most and prevents feature creep.
-
-### Development Workflow
-
-1. **Create a feature branch**:
-
-   ```bash
-   git checkout -b feature/your-feature-name
-   # or
-   git checkout -b fix/your-bug-fix
-   ```
-
-2. **Make your changes**:
-   - Write clean, maintainable code
-   - Follow existing code style and patterns
-   - Add comments for complex logic
-   - Keep commits focused and atomic
-
-3. **Test thoroughly**:
-   - Test on your target platform(s)
-   - Verify existing functionality still works
-   - Test edge cases and error conditions
-   - Use debug mode to verify audio/transcription behavior
-
-4. **Commit your changes**:
-
-   ```bash
-   git add .
-   git commit -m "feat: add your feature description"
-   # or
-   git commit -m "fix: describe the bug fix"
-   ```
-
-   Use conventional commit messages:
-   - `feat:` for new features
-   - `fix:` for bug fixes
-   - `docs:` for documentation changes
-   - `refactor:` for code refactoring
-   - `test:` for test additions/changes
-   - `chore:` for maintenance tasks
-
-5. **Keep your fork updated**:
-
-   ```bash
-   git fetch upstream
-   git rebase upstream/main
-   ```
-
-6. **Push to your fork**:
-
-   ```bash
-   git push origin feature/your-feature-name
-   ```
-
-7. **Create a Pull Request**:
-   - Go to the [SilkScribe repository](https://github.com/SilkScribe/SilkScribe)
-   - Click "New Pull Request"
-   - Select your fork and branch
-   - Fill out the PR template completely, including:
-     - Clear description of changes
-     - Links to related issues or discussions
-     - **Community feedback** (especially important for features)
-     - How you tested the changes
-     - Screenshots/videos if applicable
-     - Breaking changes (if any)
-
-   **Remember:** PRs with community support are prioritized. If you haven't already, start a [discussion](https://github.com/SilkScribe/SilkScribe/discussions) to gather feedback before or alongside your PR. It is not explicitly required to gather feedback, but it certainly helps your PR get merged faster.
-
-### AI Assistance Disclosure
-
-**AI-assisted PRs are welcome!** Use whatever tools help you contribute, just be upfront about it.
-
-In your PR description, please include:
-
-- Whether AI was used (yes/no)
-- Which tools were used (e.g., "Claude Code", "GitHub Copilot", "ChatGPT")
-- How extensively it was used (e.g., "generated boilerplate", "helped debug", "wrote most of the code")
-
-### Code Style Guidelines
-
-**Rust:**
-
-- Follow standard Rust formatting (`cargo fmt`)
-- Run `cargo clippy` and address warnings
-- Use descriptive variable and function names
-- Add doc comments for public APIs
-- Handle errors explicitly (avoid unwrap in production code)
-
-**TypeScript/React:**
-
-- Use TypeScript strictly, avoid `any` types
-- Follow React hooks best practices
-- Use functional components
-- Keep components small and focused
-- Use Tailwind CSS for styling
-
-**General:**
-
-- Write self-documenting code
-- Add comments for non-obvious logic
-- Keep functions small and single-purpose
-- Prioritize readability over cleverness
-
-### Testing Your Changes
-
-**Manual Testing:**
-
-- Run the app in development mode: `bun run tauri dev`
-- Test your changes with debug mode enabled
-- Verify on multiple platforms if possible
-- Test with different audio devices
-- Try various transcription scenarios
-
-**Building for Production:**
-
-```bash
-bun run tauri build
+SilkScribe is a personal meeting notebook with voice typing. A useful change helps someone capture an idea, find what was actually said or share the right part of a conversation. The recording, private writing and generated draft have different audiences. Keep those distinctions clear in code, tests and copy.
+
+## Start with a small example
+
+1. Search [issues](https://github.com/Saransh-Sharma/SilkScribe/issues) and [pull requests](https://github.com/Saransh-Sharma/SilkScribe/pulls), including closed work. Link earlier decisions and explain what changed if you revisit one. For larger features, gather feedback on the workflow before committing to a new interface.
+2. Fork the repository, then run the commands below with your GitHub username. See [BUILD.md](BUILD.md) for tools and native dependencies.
+
+```sh
+git clone git@github.com:YOUR_USERNAME/SilkScribe.git
+cd SilkScribe
+git remote add upstream https://github.com/Saransh-Sharma/SilkScribe.git
+git switch -c feature/your-change
+bun install --frozen-lockfile
+bun run dev
 ```
 
-Test the production build to ensure it works as expected.
+3. Open the [synthetic meeting](http://localhost:1420/playwright/workspace-fixture.html). Try editing a passage, reopening a citation and switching meetings during an operation. The fixture simulates the desktop bridge. Stop Vite before starting `bun run tauri dev`.
+4. For actual inference, audio, storage or permission work, follow the [native testing walkthrough](docs/product/local-testing.md). Use an isolated profile, fictional content and recordings you have permission to process.
 
-## 📝 Documentation Contributions
+## Where to make a change
 
-Documentation improvements are highly valued! You can contribute by:
+| Workflow                                            | Interface                                     | Native implementation                                                               |
+| --------------------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Home, meeting setup, transcript and editor          | `src/components/workspace/`                   | `src-tauri/src/workspace/`                                                          |
+| Calendar setup, reminders and joins                 | `src/components/workspace/` and onboarding    | `src-tauri/src/calendar.rs`, `calendar/` and `call_watch.rs` under `src-tauri/src/` |
+| Voice typing, shortcuts and audio devices           | `src/components/settings/` and `src/overlay/` | `src-tauri/src/managers/`, `audio_toolkit/` and `settings.rs`                       |
+| Meeting capture, local screen evidence and speakers | Workspace recording controls                  | `src-tauri/swift/`, `src-tauri/meeting-core/` and `workspace/screen.rs`             |
+| English translation, notes, chat and recipes        | Transcript, Notes, Chat and Recipes           | `src-tauri/workers/` and `workspace/{hinglish,grounding,recipes,worker}.rs`         |
+| Website, copy and product guides                    | `site/` and `docs/product/`                   | `scripts/prepare-site-assets.ts` and `scripts/prerender-site.tsx`                   |
 
-- Improving README.md, BUILD.md, or this CONTRIBUTING.md
-- Adding code comments and doc comments
-- Creating tutorials or guides
-- Improving error messages
-- Updating the project website content
+See [AGENTS.md](AGENTS.md) for more entry points and [the worker guide](scripts/local-models/README.md) for model packaging.
 
-## 🤝 Community Guidelines
+## What to protect
 
-- **Be respectful and inclusive** - We welcome contributors of all skill levels
-- **Be patient** - This is maintained by a small team, responses may take time
-- **Be constructive** - Focus on solutions and improvements
-- **Be collaborative** - Help others and share knowledge
-- **Search first** - Check existing issues/discussions before creating new ones
+- **Control over capture.** A reminder, a calendar link and an active recording are separate states. Verify permission denial, pause, stop, target loss and recovery. Keep raw window frames out of logs, fixtures and storage.
+- **Private writing.** Scope questions and recipes to the chosen sources. Check speaker corrections, redactions and subsequent edits against saved answers, citations and export previews. A draft should remain available for review without sending anything.
+- **Evidence.** Use stable, revision-aware source references. A valid passage ID can still support the wrong conclusion. Include examples with retractions, changed dates and uncertain owners. For Hindi–English speech, check the final English meaning and the speaker label separately.
+- **Resource use.** Preserve cancellation, progress, foreground capture and saved work. Avoid speculative model loads. Report actual device, model revision, input duration, pressure and cold or warm state for performance claims. See [timing instructions](scripts/local-models/APP-TIMING.md).
+- **Choice of network access.** Keep meeting inference local. Show when a download, connected calendar, external client or optional dictation cleanup provider is involved. Avoid background requests for features the person has not chosen.
 
-## 🎯 Good First Issues
+## Verify the change
 
-Look for issues labeled `good first issue` or `help wanted` if you're new to the project. These are typically:
+Use the [test commands](BUILD.md#verify-a-change) for the affected layers. Include a regression test with the failure case. Browser tests exercise the UI with fixtures. Native tests check persistence and business logic. A real Mac run is important for input devices, permissions and downloaded packs. Record any steps you could not exercise.
 
-- Well-defined and scoped
-- Good for learning the codebase
-- Mentor support available
+- **Rust** — Use explicit error handling, readable names, bounded inputs and documentation for public APIs. Run `cargo fmt` and Clippy in `src-tauri`. Regenerate `src/bindings.ts` from the Rust tests when commands or serialized types change.
+- **TypeScript** — Use strict types, focused functional components, hooks and existing UI patterns. Keep keyboard and screen reader access intact. Add interface text through [translations](CONTRIBUTING_TRANSLATIONS.md).
+- **Workers** — Run `bun run test:workspace-worker`. Rebuild changed worker bundles before native testing. Use [paired evaluation](scripts/local-models/QUALIFICATION.md) to compare model outputs on the same inputs.
+- **Website** — Run `bun run build:site`, then `bun run test:site`. Check the prerendered pages with `bun run preview:site`. Verify links, keyboard focus, mobile layouts and reduced motion. Follow the [copy guide](docs/copy-style-guide.md).
+- **Packaging** — Run `bun run test:build-cli` and `python3 -B -m unittest discover -s scripts/release -v`. Keep release secrets outside the repository.
 
-## 📞 Getting Help
+## Submit a pull request
 
-- **Discord**: Join our [Discord community](https://discord.com/invite/WVBeWsNXK4)
-- **Discussions**: Ask questions in [GitHub Discussions](https://github.com/SilkScribe/SilkScribe/discussions)
-- **Email**: Reach out at [contact@silkscribe.app](mailto:contact@silkscribe.app)
+Keep commits focused. Conventional prefixes include `feat:`, `fix:`, `docs:`, `refactor:`, `test:` and `chore:`. Stage the intended files only. Update your branch with upstream changes before submitting.
 
-## 📜 License
+```sh
+git fetch upstream
+git rebase upstream/main
+git push -u origin feature/your-change
+```
 
-By contributing to SilkScribe, you agree that your contributions will be licensed under the MIT License. See [LICENSE](LICENSE) for details.
+Open a [pull request](https://github.com/Saransh-Sharma/SilkScribe/pulls). Explain the user journey, link related feedback, document tests and any compatibility or migration effects, and include synthetic screenshots for visible changes. Disclose whether AI assisted the work, which tools you used and how much of the change they produced.
 
----
+## Report a problem or suggest an improvement
 
-**Thank you for contributing to SilkScribe!** Your efforts help make speech-to-text technology more accessible, private, and extensible for everyone.
+Include the build or commit, platform and OS, hardware, model names, reproduction steps, actual result and expected result. Say whether the problem occurred during capture, transcription, speaker detection, translation, note generation or export. For a feature request, explain the task and what makes it difficult today.
+
+Remove real meeting content, names, calendar links, provider tokens and local paths from diagnostics. Use a fictional reproduction whenever possible. Keep feedback specific and respectful. Changes to guides, translations, error messages and accessibility are welcome.
+
+Contributions to the application use the [MIT license](LICENSE). Models, runtimes and third-party assets retain their own licenses.

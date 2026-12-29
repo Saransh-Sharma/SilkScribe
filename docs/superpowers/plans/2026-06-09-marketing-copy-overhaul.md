@@ -1,43 +1,30 @@
-# SilkScribe Marketing Website Copy Overhaul Implementation Plan
+# SilkScribe website editorial brief
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+This file keeps the original planning link useful. The current product story begins with a personal meeting and follows the work someone does after the call.
 
-**Goal:** Replace the current implementation/support-oriented GitHub Pages copy with premium, workflow-first marketing copy for private Mac voice typing.
+## Show a specific outcome
 
-**Architecture:** Keep all work scoped to the GitHub Pages site. Use `site/src/content.ts` as the source of structured copy and keep page components responsible for rendering the new sections.
+A launch review starts with Friday as a proposal and ends with Monday as the decision. The plan is due Thursday. Show the reader how to recover that distinction, see the supporting words and prepare a follow-up. A fictional example gives people something to inspect before they download anything.
 
-**Tech Stack:** React, TypeScript, Vite, GitHub Pages, Bun.
+1. Introduce the Mac app with a clear example of a meeting note. Keep installation or local testing one action away.
+2. Show a personal note, a generated decision and the supporting transcript as visibly different things. Keep the private aside out of the draft.
+3. Demonstrate how Chat and Recipes use selected meetings. Link the draft to a source. Show the person reviewing it.
+4. Describe natural Hindi–English conversation, English notes, editable speaker labels and optional screen context. Name the compatible build and any required downloads.
+5. Show voice typing as a way to write the reply in another app. Explain connected cleanup when offered.
+6. Give the person a path to support, privacy, source code and the correct build.
 
----
+## Keep each page useful
 
-## Tasks
+| Page                                        | Reader’s question                                             |
+| ------------------------------------------- | ------------------------------------------------------------- |
+| [Home](../../../site/index.html)            | Can I find an answer in my own meetings and trust the source? |
+| [Support](../../../site/support/index.html) | What do I need to install, allow or change to make this work? |
+| [Privacy](../../../site/privacy/index.html) | What gets stored on my Mac, and when can content leave it?    |
 
-### Task 1: Guardrails
-- [x] Confirm existing dirty worktree contains unrelated app/backend changes.
-- [x] Keep implementation scoped to `site/**` and this plan document.
-- [x] Do not edit `src/**`, `src-tauri/**`, or `src/i18n/**`.
+Treat private notes, optional screen evidence, downloaded engines, calendar access, sharing, external cleanup and read-only client access as separate choices. Keep personal examples fictional. Avoid unsupported claims about release availability, accuracy, speed and universal device support.
 
-### Task 2: Content Model
-- [x] Add CTA fallback constants for App Store URL or GitHub Releases.
-- [x] Add structured arrays for hero proof points, how-it-works steps, examples, app badges, privacy cards, output cards, use cases, audience cards, setup cards, and trust strip.
-- [x] Rewrite support channels, FAQ, and nav copy to match the new tone.
+## Publishing check
 
-### Task 3: Homepage
-- [x] Replace hero copy with "Don't open another AI app. Just speak."
-- [x] Add before/after demo copy in the first viewport.
-- [x] Add problem, workflow, examples, app coverage, privacy, output quality, use case, Mac utility, open source, and final CTA sections.
-- [x] Remove App Store review and iOS companion positioning from the homepage.
+Run `bun run build:site` and `bun run preview:site`. Verify the generated pages and social metadata, keyboard navigation, narrow and wide layouts, reduced motion, relative links under the project path and the actual download destination. Check the source build instructions separately from the latest published release.
 
-### Task 4: Shared Shell And Support
-- [x] Update nav, header CTA, footer tagline, and footer description.
-- [x] Rewrite support page hero, FAQ intro, and known-limits language.
-- [x] Keep support utility intact for permissions, shortcuts, insertion, model setup, history/logs, email, and GitHub issues.
-
-### Task 5: SEO And CSS
-- [x] Update homepage and support metadata.
-- [x] Add CSS for the new card grids, app badges, before/after cards, and final CTA.
-- [x] Preserve the existing visual system and responsive breakpoints.
-
-### Task 6: Verification
-- [x] Run `bun run build:site`.
-- [x] Verify changed files are limited to site files and the plan document.
+Use the [copy guide](../../copy-style-guide.md) for wording, [Store metadata](../../app-store-metadata.md) for the sandboxed listing and [local testing guide](../../product/local-testing.md) for the development build.

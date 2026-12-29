@@ -1,174 +1,63 @@
-# Contributing Translations to SilkScribe
+# Translate the SilkScribe interface
 
-Thank you for helping translate SilkScribe! This guide explains how to add or improve translations.
+Help someone recognize what will be recorded, what stays private and what will be copied. Translate interface text in the desktop app. Changing the app language changes the interface independently of the language people speak. Hindi–English meetings use English for the final translated transcript and generated notes regardless of the interface locale.
 
-## Quick Start
+## Start with an existing locale
 
-1. Fork the repository
-2. Copy the English translation file to your language folder
-3. Translate the values (not the keys!)
-4. Submit a pull request
+[English](src/i18n/locales/en/translation.json) is the source. The repository includes 17 interface locales. [Language metadata](src/i18n/languages.ts) defines their names, order and direction. [The reviewed list](src/i18n/reviewed-languages.json) currently includes English only. To see the others, open **Settings** → **General**, find **Appearance**, enable **Preview languages** and choose the **App language**. Preview coverage and native review can differ.
 
-## File Structure
+| Locale                                        | Codes                        |
+| --------------------------------------------- | ---------------------------- |
+| English                                       | `en`                         |
+| Arabic, Czech, French, German, Italian        | `ar`, `cs`, `fr`, `de`, `it` |
+| Japanese, Korean, Polish, Portuguese, Russian | `ja`, `ko`, `pl`, `pt`, `ru` |
+| Spanish, Turkish, Ukrainian, Vietnamese       | `es`, `tr`, `uk`, `vi`       |
+| Simplified and Traditional Chinese            | `zh`, `zh-TW`                |
 
-Translation files are located in:
+1. Open `src/i18n/locales/<code>/translation.json`. Compare the relevant keys with English. Trace the key to its component if the action or audience is unclear.
+2. Translate values, preserving the nested keys, variable names, component markers and punctuation needed by the interface. For example, `{{model}}` must appear unchanged in every translation that uses it.
+3. Use natural, concise wording. Preserve product names, model identifiers, file extensions and keyboard labels. Keep **Stop and transcribe**, **Stop and save audio**, **Delete transcript** and **Keep transcript** distinct.
+4. For counts, supply the plural forms the language requires. The checker uses `Intl.PluralRules` and recognizes `_zero`, `_one`, `_two`, `_few`, `_many` and `_other`. Test zero, one and a larger number.
+5. Check [the writing guide](docs/copy-style-guide.md) and run the checks below.
 
-```
-src/i18n/locales/
-├── en/
-│   └── translation.json    # English (source)
-├── vi/
-│   └── translation.json    # Vietnamese
-├── fr/
-│   └── translation.json    # French
-└── [your-language]/
-    └── translation.json    # Your contribution!
-```
+## Add a new language
 
-## Adding a New Language
+Create a language folder with an appropriate locale code. This example uses Dutch.
 
-### Step 1: Create the Language Folder
-
-Create a new folder using the [ISO 639-1 language code](https://en.wikipedia.org/wiki/List_of_ISO_639-1_codes):
-
-```bash
-mkdir src/i18n/locales/[language-code]
+```sh
+mkdir -p src/i18n/locales/nl
+cp src/i18n/locales/en/translation.json src/i18n/locales/nl/translation.json
 ```
 
-Examples:
+Add an entry to `LANGUAGE_METADATA` in `src/i18n/languages.ts`.
 
-- `de` for German
-- `es` for Spanish
-- `ja` for Japanese
-- `zh` for Chinese
-- `ko` for Korean
-- `pt` for Portuguese
-
-### Step 2: Copy the English File
-
-```bash
-cp src/i18n/locales/en/translation.json src/i18n/locales/[language-code]/translation.json
+```ts
+nl: { name: "Dutch", nativeName: "Nederlands" },
 ```
 
-### Step 3: Translate the Values
+Set `direction: "rtl"` for right-to-left writing. The frontend discovers the JSON files automatically. Translate the copied values, adapt plurals and remove untranslated placeholders where English fallback is needed. Leave the locale in preview until a native speaker has reviewed the experience. After review, add its code to `src/i18n/reviewed-languages.json`. The tray matches the base language while the app checks exact locale codes. Check regional variants separately.
 
-Open the file and translate only the **values** (right side), not the keys (left side):
+## Change English source text
 
-```json
-{
-  "sidebar": {
-    "general": "General",      // ← Translate this value
-    "advanced": "Advanced",    // ← Translate this value
-    ...
-  }
-}
+Use `useTranslation()` and `t("key.path")` in React. When an existing English key changes, inspect the stale translations before committing. The pruning script compares with `HEAD` by default and can take another Git revision.
+
+```sh
+bun scripts/prune-locale-keys.ts --dry-run
+bun scripts/prune-locale-keys.ts
+git diff -- src/i18n/locales
 ```
 
-**Important:**
+Run pruning **before** adding fresh translations for changed keys. It removes stale keys and related plural families from other locales so the app can fall back to current English.
 
-- Keep all keys exactly the same
-- Preserve any `{{variables}}` in the text (e.g., `{{error}}`, `{{model}}`)
-- Keep the JSON structure and formatting intact
+## Verify and submit
 
-### Step 4: Register Your Language
-
-Edit `src/i18n/languages.ts` and add your language metadata:
-
-```typescript
-export const LANGUAGE_METADATA: Record<
-  string,
-  { name: string; nativeName: string }
-> = {
-  en: { name: "English", nativeName: "English" },
-  es: { name: "Spanish", nativeName: "Español" },
-  fr: { name: "French", nativeName: "Français" },
-  vi: { name: "Vietnamese", nativeName: "Tiếng Việt" },
-  de: { name: "German", nativeName: "Deutsch" }, // ← Add your language
-};
+```sh
+bun run check:translations
+bun run check:translations -- --strict-missing
+bun run lint
+bun run build
 ```
 
-### Step 5: Test Your Translation
+The strict check also reports missing translations. The automated checks cannot judge native phrasing. Use the [development app](BUILD.md) to inspect onboarding, calendar choices, download progress, review prompts, private notes, draft previews and the tray. Try narrow windows, longer meeting titles, mixed-direction text and keyboard navigation. Restart the native app after changing tray translations.
 
-1. Run the app: `bun run tauri dev`
-2. Go to Settings → General → App Language
-3. Select your language
-4. Verify all text displays correctly
-
-### Step 6: Submit a Pull Request
-
-1. Commit your changes
-2. Push to your fork
-3. Open a pull request with:
-   - Language name in the title (e.g., "Add German translation")
-   - Any notes about the translation
-
-## Improving Existing Translations
-
-Found a typo or better translation?
-
-1. Edit the relevant `translation.json` file
-2. Submit a PR with a brief description of the change
-
-## Translation Guidelines
-
-### Do:
-
-- Use natural, native-sounding language
-- Keep translations concise (UI space is limited)
-- Match the tone of the English text (friendly, clear)
-- Preserve technical terms when appropriate (e.g., "API", "GPU")
-
-### Don't:
-
-- Translate brand names (SilkScribe, Whisper.cpp, OpenAI)
-- Change or remove `{{variables}}`
-- Modify JSON keys
-- Add extra spaces or formatting
-
-### Handling Variables
-
-Some strings contain variables like `{{error}}` or `{{model}}`. Keep these exactly as-is:
-
-```json
-// English
-"downloadModel": "Failed to download model: {{error}}"
-
-// French (correct)
-"downloadModel": "Échec du téléchargement du modèle : {{error}}"
-
-// French (incorrect - don't translate the variable!)
-"downloadModel": "Échec du téléchargement du modèle : {{erreur}}"
-```
-
-### Handling Plurals
-
-Some languages have complex plural rules. For now, use a general form that works for all cases. We may add proper plural support in the future.
-
-## Questions?
-
-- Open an issue on GitHub
-- Join the discussion in existing translation PRs
-
-## Currently Supported Languages
-
-| Language   | Code | Status            |
-| ---------- | ---- | ----------------- |
-| English    | `en` | Complete (source) |
-| Chinese    | `zh` | Complete          |
-| French     | `fr` | Complete          |
-| German     | `de` | Complete          |
-| Japanese   | `ja` | Complete          |
-| Spanish    | `es` | Complete          |
-| Vietnamese | `vi` | Complete          |
-
-## Requested Languages
-
-We'd love help with:
-
-- Korean (`ko`)
-- Portuguese (`pt`)
-- And more!
-
----
-
-Thank you for making SilkScribe accessible to more people around the world!
+Open a [pull request](https://github.com/Saransh-Sharma/SilkScribe/pulls) with the locale code, affected screens, test results and review status. Use fictional meeting data in examples.

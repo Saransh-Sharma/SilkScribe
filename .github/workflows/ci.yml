@@ -76,6 +76,8 @@ jobs:
         run: |
           bunx playwright install --with-deps chromium
           bunx playwright test --reporter=line
+          bun run build:site
+          bun run test:site --reporter=line
 
       - name: Rust format
         working-directory: src-tauri

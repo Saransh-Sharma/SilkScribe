@@ -1,127 +1,57 @@
-# CLAUDE.md
+# SilkScribe development notes
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Read [AGENTS.md](AGENTS.md) for the current architecture and [BUILD.md](BUILD.md) for commands. SilkScribe opens on meetings. The persistent personal library, calendar links, speaker corrections, evidence review and draft-only outputs live alongside native dictation.
 
-## Development Commands
+## Development commands
 
-**Prerequisites:** [Rust](https://rustup.rs/) (latest stable), [Bun](https://bun.sh/)
-
-```bash
-# Install dependencies
-bun install
-
-# Run in development mode
+```sh
+bun install --frozen-lockfile
 bun run tauri dev
-# If cmake error on macOS:
+# For CMake compatibility on macOS
 CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri dev
 
-# Build for production
-bun run tauri build
-
-# Linting and formatting (run before committing)
-bun run lint              # ESLint for frontend
-bun run lint:fix          # ESLint with auto-fix
-bun run format            # Prettier + cargo fmt
-bun run format:check      # Check formatting without changes
+bun run lint
+bun run lint:fix
+bun run format
+bun run format:check
+bun run build
+bun run test:unit
+bun run test:workspace-worker
+bunx playwright test --workers=1
 ```
 
-**Fast Rust tests:** skip copying the bundled resources (gigabytes) with a config override:
+Run the native tests without copying large embedded resources.
 
-```bash
+```sh
 cd src-tauri && TAURI_CONFIG='{"bundle":{"resources":[]}}' CMAKE_POLICY_VERSION_MINIMUM=3.5 cargo test --lib
 ```
 
-This also regenerates `src/bindings.ts` (the `export_workspace_bindings` test).
+The `export_workspace_bindings` test regenerates `src/bindings.ts`. Include intentional changes with native API edits.
 
-**Model Setup (Required for Development):**
+Silero VAD is checked in. For actual local speech, English notes and screen interpretation, prepare [the native workers](scripts/local-models/README.md) and restart Tauri. Use [the local testing walkthrough](docs/product/local-testing.md) to distinguish an editor fixture from a live Mac workflow and a packaged inference run. See [the build CLI](docs/build-cli.md) before packaging.
 
-```bash
-mkdir -p src-tauri/resources/models
-curl -o src-tauri/resources/models/silero_vad_v4.onnx https://blob.silkscribe.app/silero_vad_v4.onnx
-```
+## Internationalization
 
-## Architecture Overview
-
-SilkScribe is a cross-platform desktop speech-to-text app built with Tauri 2.x (Rust backend + React/TypeScript frontend).
-
-### Backend Structure (src-tauri/src/)
-
-- `lib.rs` - Main entry point, Tauri setup, manager initialization
-- `managers/` - Core business logic:
-  - `audio.rs` - Audio recording and device management
-  - `model.rs` - Model downloading and management
-  - `transcription.rs` - Speech-to-text processing pipeline
-  - `history.rs` - Transcription history storage
-- `audio_toolkit/` - Low-level audio processing:
-  - `audio/` - Device enumeration, recording, resampling
-  - `vad/` - Voice Activity Detection (Silero VAD)
-- `commands/` - Tauri command handlers for frontend communication
-- `shortcut.rs` - Global keyboard shortcut handling
-- `settings.rs` - Application settings management
-
-### Frontend Structure (src/)
-
-- `App.tsx` - Main component with onboarding flow
-- `components/settings/` - Settings UI (35+ files)
-- `components/model-selector/` - Model management interface
-- `components/onboarding/` - First-run experience
-- `hooks/useSettings.ts`, `useModels.ts` - State management hooks
-- `stores/settingsStore.ts` - Zustand store for settings
-- `bindings.ts` - Auto-generated Tauri type bindings (via tauri-specta)
-- `overlay/` - Recording overlay window code
-
-### Key Patterns
-
-**Manager Pattern:** Core functionality organized into managers (Audio, Model, Transcription) initialized at startup and managed via Tauri state.
-
-**Command-Event Architecture:** Frontend → Backend via Tauri commands; Backend → Frontend via events.
-
-**Pipeline Processing:** Audio → VAD → Whisper/Parakeet → Text output → Clipboard/Paste
-
-**State Flow:** Zustand → Tauri Command → Rust State → Persistence (tauri-plugin-store)
-
-## Internationalization (i18n)
-
-All user-facing strings must use i18next translations. ESLint enforces this (no hardcoded strings in JSX).
-
-**Adding new text:**
-
-1. Add key to `src/i18n/locales/en/translation.json`
-2. Use in component: `const { t } = useTranslation(); t('key.path')`
-
-Write copy to [docs/copy-style-guide.md](docs/copy-style-guide.md) (voice, rules, glossary). After changing English text, run `bun scripts/prune-locale-keys.ts` so other locales fall back to the new English.
-
-**File structure:**
-
-```
-src/i18n/
-├── index.ts           # i18n setup
-├── languages.ts       # Language metadata
-└── locales/
-    ├── en/translation.json  # English (source)
-    ├── es/translation.json  # Spanish
-    ├── fr/translation.json  # French
-    └── vi/translation.json  # Vietnamese
-```
+Use i18next for user-facing desktop strings. ESLint checks JSX. Add keys to `src/i18n/locales/en/translation.json` and render them through `useTranslation()`. Follow [the copy guide](docs/copy-style-guide.md). When existing English changes, inspect `bun scripts/prune-locale-keys.ts --dry-run` and run `bun scripts/prune-locale-keys.ts` before entering new translations. Run `bun run check:translations`. See [the translation guide](CONTRIBUTING_TRANSLATIONS.md) for plural families, preview languages, right-to-left layouts and tray review.
 
 ## Code Style
 
-**Rust:**
+### Rust
 
 - Run `cargo fmt` and `cargo clippy` before committing
 - Handle errors explicitly (avoid unwrap in production)
 - Use descriptive names, add doc comments for public APIs
 
-**TypeScript/React:**
+### TypeScript and React
 
 - Strict TypeScript, avoid `any` types
 - Functional components with hooks
 - Tailwind CSS for styling
-- Path aliases: `@/` → `./src/`
+- The `@/` alias maps to `./src/`
 
 ## Commit Guidelines
 
-Use conventional commits:
+Use conventional commit prefixes.
 
 - `feat:` new features
 - `fix:` bug fixes
@@ -131,40 +61,40 @@ Use conventional commits:
 
 ## CLI Parameters
 
-SilkScribe supports command-line parameters on all platforms for integration with scripts, window managers, and autostart configurations.
+The desktop executable supports control flags for voice typing, window managers and autostart. The MCP entry point reads the library only after the person enables access. Check the permissions of the external client before sharing any personal data.
 
-**Implementation files:**
+### Implementation files
 
 - `src-tauri/src/cli.rs` - CLI argument definitions (clap derive)
 - `src-tauri/src/main.rs` - Argument parsing before Tauri launch
 - `src-tauri/src/lib.rs` - Applying CLI overrides (setup closure + single-instance callback)
 - `src-tauri/src/signal_handle.rs` - `send_transcription_input()` reusable function
 
-**Available flags:**
+### Available flags
 
-| Flag                     | Description                                                                                                                               |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `--toggle-transcription` | Toggle recording on/off on a running instance (via `tauri_plugin_single_instance`)                                                        |
-| `--toggle-post-process`  | Toggle recording with post-processing on/off on a running instance                                                                        |
-| `--cancel`               | Cancel the current operation on a running instance                                                                                        |
-| `--start-hidden`         | Launch without showing the main window (tray icon still visible)                                                                          |
-| `--no-tray`              | Launch without the system tray icon (closing window quits the app)                                                                        |
-| `--debug`                | Enable debug mode with verbose (Trace) logging                                                                                            |
-| `--mcp`                  | Serve the library to an AI app over MCP on stdin/stdout instead of starting the app (read-only; needs "Let AI apps read your library" on) |
+| Flag                     | Description                                                                                     |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `--toggle-transcription` | Toggle recording on/off on a running instance (via `tauri_plugin_single_instance`)              |
+| `--toggle-post-process`  | Toggle recording with post-processing on/off on a running instance                              |
+| `--cancel`               | Cancel the current operation on a running instance                                              |
+| `--start-hidden`         | Launch without showing the main window (tray icon still visible)                                |
+| `--no-tray`              | Launch without the system tray icon (closing window quits the app)                              |
+| `--debug`                | Enable debug mode with verbose (Trace) logging                                                  |
+| `--mcp`                  | Serve the library read-only over MCP on stdin/stdout when “Let AI apps read your library” is on |
 
-**Key design decisions:**
+### How the flags work
 
-- CLI flags are runtime-only overrides — they do NOT modify persisted settings
+- CLI overrides apply to the current run and preserve saved settings
 - Remote control flags (`--toggle-transcription`, `--toggle-post-process`, `--cancel`) work by launching a second instance that sends its args to the running instance via `tauri_plugin_single_instance`, then exits
 - `send_transcription_input()` in `signal_handle.rs` is shared between signal handlers and CLI to avoid code duplication
 - `CliArgs` is stored in Tauri managed state (`.manage()`) so it's accessible in `on_window_event` and other handlers
 
 ## Debug Mode
 
-Access debug features: `Cmd+Shift+D` (macOS) or `Ctrl+Shift+D` (Windows/Linux)
+Press `Cmd+Shift+D` on macOS or `Ctrl+Shift+D` on Windows and Linux to access debug features.
 
 ## Platform Notes
 
-- **macOS**: Metal acceleration, accessibility permissions required
-- **Windows**: Vulkan acceleration, code signing
-- **Linux**: OpenBLAS + Vulkan, limited Wayland support, overlay disabled by default
+- **macOS** uses Metal where supported. Text insertion may need Accessibility. Native meeting capture requires macOS 13+, window analysis 14+, and the Hindi–English workflow requires Apple silicon on macOS 15+ outside the Store build.
+- **Windows** uses Vulkan and has a separate code-signing path.
+- **Linux** uses Vulkan. Check shortcuts, insertion and overlays on the target display server.

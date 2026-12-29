@@ -1,80 +1,52 @@
-# Calendar setup and the first meeting
+# Bring your next meeting to Home
 
-[Meeting experience](./silkscribe-meeting-experience.md) · [Selected Home design](./silkscribe-home.html)
+An invitation can open the same page before, during and after the call. Write down a question in the morning, join from the agenda and keep the answer with your notes. Connect only the calendars you want. No SilkScribe account is required.
 
-A person can connect Google or Microsoft directly, choose calendars on the Mac, import a calendar or skip setup. They should reach a usable note even if a provider is down, their company blocks sign-in or the meeting has already started. The details below are the proposed experience.
+[First meeting](./silkscribe-meeting-experience.md) · [Test locally](./local-testing.md) · [Provider configuration](../calendar-release.md)
 
-## What first launch should feel like
+## Choose a path on first launch
 
-**First minute.** Imagine a call starts in two minutes. Choose Google, confirm a work calendar and see the next call. Open its note and type a question while the model downloads. If sign-in stalls, choose New note, then attach it to the calendar event later without losing a keystroke.
+- **You have a call now.** Choose **Join a meeting now**. This shortcut opens a note immediately. Use the invitation you already have to join the actual call. You can set up recording or a calendar later.
+- **You have a few minutes.** Choose **Get started**. Select a source below, review what it offers, choose calendars and reminders, then check the next event in **Coming up**. The example agenda on the welcome screen uses fictional meetings.
+- **You prefer to keep a manual schedule.** Choose **Skip for now**. Start from Home with a blank note or existing audio. Come back through **Calendars** on Home or **Settings → Meetings & notes** whenever you like.
+- **You only need dictation today.** Choose **Set up voice typing**. The voice shortcut has its own setup.
 
-| Screen | What the person sees | Behavior |
-|---|---|---|
-| Welcome | “Take notes on this Mac” with a sample agenda, Get started, and Join a meeting now. Voice typing has its own setup link. | Open a writable note immediately on the urgent path. Show recording readiness honestly. Allow audio capture before models are ready when the recording permissions and local storage are available. |
-| Add your calendar | “See upcoming calls and prepare notes in advance.” Offer Connect Google Calendar, Connect Microsoft Outlook, Use Calendars on this Mac, Import or subscribe, and Skip for now. | Explain that calendars are optional. Sign-in connects a provider to this Mac. No SilkScribe account. No microphone, screen or accessibility prompt here. |
-| Connect | Show the chosen provider and “Finish in your browser.” Keep Cancel, Try again, Choose another method and Continue without calendar visible. | Use the provider's account chooser. Keep any approved model download running with progress. Ignore stale callbacks after cancel. Restore the same setup step on return. |
-| Choose calendars | Show the account, calendar names and colors, primary calendar suggested, plus a clear selection count. Group shared calendars separately. | Show names before loading event content. Explain that provider consent may cover more calendars than SilkScribe selects. Ask for confirmation before syncing. Never select newly discovered calendars silently. |
-| Check the result | Preview the next two eligible events with date, local time, source and call service. Offer Change calendars, Add another account and Continue. | Zero meetings is valid. Distinguish “No upcoming calls” from “Couldn’t refresh.” Offer the next date, refresh and create note. Provide a clear way to remove an accidental account. |
-| Choose reminders | Preview the actual meeting prompt. Offer calendar reminders and detected-call prompts independently. | Ask for system notifications only if needed and chosen. Explain that a reminder never records. Default to one prompt per call. Honor existing choices after an upgrade. |
-| Ready | Open Home with the chosen agenda. If setup was skipped, show New note and Import with a dismissible Add calendar link. | A later connection uses the same screens in Settings → Calendars. No repeating onboarding. Keep download state visible without blocking typing. |
+## Choose how to bring in events
 
-**Other permissions.** Ask for the microphone and system audio in the recording flow, with a test and a plain explanation of missing audio. Explain the separate, optional visual analysis step before first use. Show the selected window and a persistent off control. Request Accessibility when setting up dictation into other apps. Calendar access never enables capture, joins calls, sends emails or changes events.
+| Source | Setup | When the schedule changes |
+| --- | --- | --- |
+| Calendars on this Mac | Allow macOS calendar access, then select individual calendars. macOS may call this Full Access. SilkScribe reads the calendars you select. | Refresh the source after the Mac receives changes. |
+| Google | Choose the Google connection in a configured build. Sign in through the system browser, review the requested calendar access and return to SilkScribe. | Use Refresh now for recent changes or Reconnect after access expires. |
+| Microsoft | Choose Microsoft and authorize the calendar read request. A work account may require administrator approval. | A revoked account can be reconnected without deleting your notes. |
+| Calendar file | Choose **Import or subscribe** and select an iCalendar `.ics` file. Review the preview before accepting it. The parser limits file size to 4 MiB and bounds recurrence expansion. | An imported file is a snapshot. Use **Reimport** with a new export. |
+| Subscription | Enter an HTTPS or webcal address. A private link can grant access to anyone who knows it. Keep it out of screenshots and support logs. | Refresh the feed or replace a rotated address. The importer requires a public destination, upgrades webcal to HTTPS and rejects redirects and embedded usernames. |
 
-**Accessibility and interruption.** Support keyboard-only setup and VoiceOver. Use text as well as color for providers, warnings and selection. Announce completed stages once. Restore focus after the browser returns. Back and relaunch preserve confirmed choices. An interrupted sign-in requires a fresh attempt. Large type and long account names must leave Skip and Cancel reachable.
+Direct Google and Microsoft connections require desktop OAuth clients in the build. If a connection says **Unavailable in this build**, use a Mac calendar or a file instead. Full Mac calendar integration requires a compatible desktop build. A successful file import does not test provider sign-in.
 
-## Connection choices
+## From invitation to meeting
 
-| Source | Setup and limits | Recovery |
-|---|---|---|
-| Google | Sign in with a personal or Workspace account. Request calendar list and event read scopes. Display the selected account and calendars before sync. | If the user allows only part of the request, show the missing access and retry only as needed. If a policy blocks it, offer an approved alternative or skip. |
-| Microsoft | Support personal Outlook and work or school Microsoft 365 accounts. Begin with delegated basic calendar read. Use structured online meeting fields when available. | A link stored only in the event body may be unavailable. Keep Open note available. Explain any extra read request separately. Handle admin approval, guest accounts, unavailable mailboxes and unsupported deployments explicitly. |
-| On this Mac | Use EventKit for iCloud, Exchange, CalDAV and other calendars already in Apple Calendar. Explain why macOS asks for Full Access even though SilkScribe only reads events. | For denied or write-only access, show Open System Settings and recheck on return. If the build lacks EventKit, keep other options available. |
-| Calendar file | Drop or choose an .ics file. Show source name, dates, event count, skipped records and duplicate count. Confirm Import. | This is a snapshot. Label it as such. Reimporting previews changes and updates matching occurrences. Do not change the file or Apple Calendar. Support single invites and multi-event exports. |
-| Subscription | Paste a private HTTPS or webcal feed link. Explain that the address can act like a password, name the host and show the last successful refresh. | Upgrade webcal to HTTPS where supported. Reject unsafe schemes and unsafe redirects. Mask the address and let users replace or remove it. Keep the last good data on transient failure. |
+1. Choose what appears on the agenda. Timed events with guests or a meeting link qualify automatically. **Include solo events** adds timed personal appointments. All-day events stay out of normal meeting prompts.
+2. Choose whether to see reminders and whether they show titles. You can mute reminders without removing the source. Avoid displaying sensitive titles on a shared screen.
+3. Open a meeting to add private questions. **Join** opens its validated link and brings up the prepared note. If there is no usable link, you can still take notes. Joining does not authorize recording.
+4. If several calls overlap, choose the right occurrence. A new occurrence of a recurring call gets its own page. Use recurring folder rules to keep the series together. A guest count is not evidence of attendance or speaker identity.
+5. After a reschedule, refresh before joining. Check the time and URL. Editing a meeting's personal date changes its place in the library without editing the provider's event.
 
-Never offer a password field for provider sign-in. A subscriber may instead add a feed in Apple Calendar and select it through the Mac path. A file or feed is untrusted data. Limit file size, recurrence expansion and time spent parsing. Ignore alarms, scripts, remote attachments and instructions in event text. Do not fetch linked resources.
+## Fix a connection
 
-## From the agenda to the note
+| Symptom | What to check |
+| --- | --- |
+| The agenda is empty | Check selected calendars, paused connections, the last successful refresh and the solo-event preference. Try a timed test invitation with a guest or a supported link. |
+| macOS granted write-only access | In **System Settings → Privacy & Security → Calendars**, grant Full Access if you want this connection. Return and choose **Check again**. |
+| The browser was closed or timed out | Retry from SilkScribe to get a fresh sign-in request. Check the account and requested permissions in the browser. |
+| The same invitation appears twice | Compare the source, occurrence time and calendar selection. Independently created events can have distinct IDs even with identical titles. Deselect an unwanted duplicate calendar if appropriate. |
+| The wrong call would open | Stop and refresh the active source. An old file can be out of date. SilkScribe rechecks the occurrence and link before opening it. |
+| One account stops refreshing | Check that source's status, connectivity and Keychain access. Reconnect the affected account. Other sources and authored notes remain independent. |
+| You no longer want a connection | **Pause** temporarily or choose **Disconnect** to remove its credentials and cached events from this Mac. Your notes and independently connected copies stay. Revoke provider-side access separately if needed. |
 
-- **Preparing.** Group by local day in Coming up. Use a provider mark, calendar color, time, title and attendee count. Show Join only for a supported, validated meeting link. Open note is always available. Choose a template, add private bullets or ask for a brief with citations to earlier local notes. Avoid creating empty notes for unused invitations.
-- **What qualifies.** Start with timed calls containing another attendee or a meeting link. Keep in-person meetings with guests. Exclude canceled, declined, all-day and focus blocks from prompts. Let users include solo events, mute a series or select an unlisted event manually. Hide sensitive titles in notifications by default. Treat private and free/busy-only events as unavailable for enrichment unless permitted.
-- **Duplicate invitations.** A Meet invitation arrives through Google, Mac Calendar and an .ics file. Show a single occurrence, one reminder and the same prepared note. Show contributing sources in details. Never merge on a title or recurring room URL alone. If unsure, keep separate and offer Link or Undo. Two real calls at the same time require a chooser with a New note option.
-- **At the start.** Offer Join, Open note and Start recording as separate actions. If detection follows a reminder, update the existing prompt. Snooze, dismiss for this occurrence or mute this calendar. Never interrupt an active recording with a new recording. Queue the next call quietly. A late join still finds the right occurrence.
-- **During.** Calendar invitees are candidate names. Distinguish invited, visible and heard. Repeated active-speaker evidence plus audio can identify a speaker within the meeting. Do not infer attendance from an invitation. An off-calendar call can be linked, unlinked or reassigned without changing text.
-- **After.** Preserve the user's title and notes. Show follow-ups as editable drafts inside SilkScribe. An invitation draft cannot create an event or notify anyone. Recurring meetings can suggest a folder and template but each occurrence gets a distinct note. A canceled event with a draft leaves that draft accessible.
-- **Changes.** When an event moves, move the reminder and keep the draft. On a series exception use the original occurrence identity. Show changes to the time or link while preserving the user's edits. Apply time zone and daylight-saving changes without duplicating or shifting all-day events.
+## How the local agenda works
 
-## Settings, privacy and failure states
+[Native calendar code](../../src-tauri/src/calendar.rs) shares normalized events between Home, reminders and recording setup. The working window spans seven days back and 30 days ahead. The [store](../../src-tauri/src/calendar/store.rs) keeps confirmed sources and bounded event data in `calendar-v1.json`. Matching occurrences collapse into one entry. An enabled direct source can supersede a stale file copy. Current-meeting matching looks up to five minutes ahead and abstains when more than one event qualifies.
 
-Give each connection an account label, provider, selected calendars, refresh status, last success time, Refresh now, Pause, Reconnect and Disconnect. Manage visibility and reminders per calendar. Provide a private notification mode. Preserve working accounts if another fails. Keep private calendars outside search, chat and recipes unless selected and in scope.
+[Provider sign-in](../../src-tauri/src/calendar/providers.rs) uses an authorization code, PKCE, state validation and a temporary loopback listener. Google requests calendar list and event read scopes. Microsoft requests offline access and `Calendars.ReadBasic`. The Mac Keychain holds refresh credentials and private feed addresses. The [React flow](../../src/components/workspace/CalendarFlow.tsx) displays connection state. A calendar refresh needs no language model.
 
-| State | Expected result |
-|---|---|
-| User signs in twice or chooses the wrong account | Reopen the existing connection by stable account ID. Reconnecting with a different identity requires an explicit add or switch. Never attach the old account's meetings automatically. |
-| No network, Mac sleeps or provider throttles | Render the local agenda immediately with a freshness label. Retry with backoff, respect retry hints and refresh on wake. Avoid replaying stale reminders. Never block recording. |
-| Access revoked or account removed | Stop refresh and reminders for that source. Hide restricted data. Show Reconnect or Remove for that account. Keep user-created notes. |
-| User disconnects | Explain exactly what stays. Remove local credentials, pending work, source events, invitee suggestions and reminders. Retain independently connected copies and authored notes. Offer provider revocation instructions separately. |
-| User changes calendars | Stop reading deselected calendars and remove their cached entries. Confirm the next event. Offer a way to inspect hidden events and fix a wrong association. |
-| No provider setup at release | Do not expose a broken sign-in button. Explain availability, keep local options usable and treat missing direct sign-in as an unresolved release requirement. |
-
-## Technical design to validate
-
-**Existing behavior.** [App.tsx](../../src/App.tsx) currently moves through dictation permissions, setup, shortcut and practice. [CalendarSettings](../../src/components/workspace/CalendarSettings.tsx) uses one connection flag. [Swift](../../src-tauri/swift/calendar.swift) reads all EventKit calendars, counts invitees and keys events partly by their current time. [Rust](../../src-tauri/src/calendar.rs) returns up to four events in 24 hours and chooses the latest start on overlap. Its reminder loop can mark several events as handled while displaying one. [Call detection](../../src-tauri/src/call_watch.rs) prompts independently.
-
-**Proposed boundaries.** Keep the existing local connection on upgrade without asking for access again. Add independent account, selected calendar, source event, canonical occurrence and note-link records in local storage. Let the native process own authentication and refresh. Give Home, search, reminders and recipes the same filtered calendar view. Avoid querying providers directly from a UI timer. Include the selected occurrence ID in [orb actions](../../src-tauri/src/meeting_orb.rs) and recording requests.
-
-**Direct sign-in.** Register desktop OAuth clients for each provider. Use the system browser, authorization code with PKCE, request state validation, exact redirect handling and single-use attempts. Store refresh credentials and private feed URLs in macOS Keychain. Keep tokens out of the webview, logs, crash reports, exports and model prompts. No backend relay is needed for this design. Verify provider registration, consent requirements and signed builds before promising availability. See [Google desktop OAuth](https://developers.google.com/identity/protocols/oauth2/native-app), [Microsoft authorization flow](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) and [native app redirects](https://www.rfc-editor.org/rfc/rfc8252).
-
-**Least access.** For Google use [calendar.calendarlist.readonly and calendar.events.readonly](https://developers.google.com/workspace/calendar/api/auth). For Microsoft test [Calendars.ReadBasic](https://learn.microsoft.com/en-us/graph/permissions-reference#calendarsreadbasic) on [calendarView](https://learn.microsoft.com/en-us/graph/api/calendar-list-calendarview?view=graph-rest-1.0), including Teams links, attendees, account types and shared calendar limitations. Ask for ongoing sign-in only for continued sync. Do not request mail, contacts or write access on this path. Verify [EventKit authorization](https://developer.apple.com/documentation/eventkit/accessing-the-event-store) separately for direct and App Store builds.
-
-**Sync and memory.** Propose a rolling seven days back and 30 days ahead, with older history fetched on request. Page through selected calendars, publish only complete updates and persist changes atomically. Rebuild just the affected source if a cursor expires. Use [Google sync](https://developers.google.com/workspace/calendar/api/guides/sync) with compatible query parameters or bounded refreshes and [Microsoft delta](https://learn.microsoft.com/en-us/graph/delta-query-events) where supported for the fixed date range. Renew windows as time advances. Honor feed validators. Use local timers for reminders and no always-on server.
-
-**Identity.** Retain provider IDs and source aliases. Reconcile recurring instances using series identity and the original occurrence time with zone information. Use [iCalendar UID and RECURRENCE-ID](https://www.rfc-editor.org/rfc/rfc5545.html#section-3.8.4.4) where available. The same UID can represent many dates. Account for exceptions, postponed occurrences, exclusions and cancellations. Test each provider's identifiers against moved events before trusting cross-source matches.
-
-**Resource use.** Calendar sync requires no language model. A calendar entry alone must never load transcription or vision models. A requested brief can load the notes model with progress. When someone joins a call, protect capture and the existing live preview first. Release an idle briefing model under pressure. Calendar sync and recipe generation must yield to audio capture.
-
-## Acceptance walkthrough
-
-Connect a test Google account, add a Microsoft account and select a Mac calendar that mirrors one of them. Import one invitation twice. Move a recurring call across a daylight-saving boundary. Confirm one agenda row, one prompt, one prepared note and the correct link. Disconnect the duplicate source, reconnect after revocation, then finish a call offline. Check that no personal text reached a provider and that starting without calendar access worked throughout.
-
-Repeat on a fresh install, an upgrade, a locked-down work account and with VoiceOver. Test expired sign-in, a canceled browser flow, a broken feed, an empty week, two simultaneous calls, a late cancellation and a user who never enables any integration. These are proposed tests. No accounts have been connected for this plan.
+For a release test, exercise consent, decline, cancellation, revocation and reconnection with authorized test accounts. Import the same recurring invitation through two sources, move one occurrence across a daylight-saving change, test a stale reminder and remove one source. Check the prepared note, active URL, reminder count and remaining source. See the [manual checklist](./manual-end-to-end-checklist.md).

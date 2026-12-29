@@ -1,53 +1,55 @@
 # macOS Direct Download Release
 
-SilkScribe direct-download releases use the normal Tauri configuration, not the Mac App Store configuration. The release workflow builds a universal macOS DMG, signs it with a Developer ID Application certificate, notarizes and staples the artifacts, and publishes a draft GitHub Release.
+The [tag workflow](../.github/workflows/release-macos.yml) uses the normal Tauri configuration to build a universal macOS app and DMG. It signs with Developer ID, notarizes, staples, verifies the packaged runtime and creates an **unpublished draft**. The host app has Apple silicon and Intel slices. MeetingCore and the packaged Python workers require Apple silicon. For a sandboxed build see [Mac App Store release](mac-app-store.md).
+
+## Before signing
+
+Use [the local walkthrough](product/local-testing.md) first. Run a recording and an import through the final transcript, English notes, timestamp review and export. Check that private writing remains private. With packs installed, repeat offline. Verify the [calendar configuration](calendar-release.md) for each sign-in provider intended to ship. The workflow accepts both calendar client IDs as repository variables and the optional Google installed-client exchange value as a secret.
 
 ## Required GitHub Secrets
 
-- `APPLE_CERTIFICATE`: Base64-encoded `.p12` export of the Developer ID Application certificate.
-- `APPLE_CERTIFICATE_PASSWORD`: Password used when exporting the `.p12`.
-- `KEYCHAIN_PASSWORD`: Temporary CI keychain password.
-- `APPLE_API_ISSUER`: App Store Connect API issuer ID.
-- `APPLE_API_KEY`: App Store Connect API key ID.
-- `APPLE_API_PRIVATE_KEY`: Contents of the App Store Connect `.p8` private key.
-- `TAURI_SIGNING_PRIVATE_KEY`: Tauri updater private key, as content or a path supported by Tauri.
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`: Optional password for the Tauri updater private key.
+| Secret                               | Purpose                                                                                  |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `APPLE_CERTIFICATE`                  | Base64-encoded Developer ID Application certificate and private key exported as a `.p12` |
+| `APPLE_CERTIFICATE_PASSWORD`         | Export password for the `.p12`                                                           |
+| `KEYCHAIN_PASSWORD`                  | Temporary CI keychain password                                                           |
+| `APPLE_API_ISSUER`, `APPLE_API_KEY`  | App Store Connect issuer and key IDs                                                     |
+| `APPLE_API_PRIVATE_KEY`              | App Store Connect `.p8` key contents                                                     |
+| `TAURI_SIGNING_PRIVATE_KEY`          | Tauri updater key matching the public key in `src-tauri/tauri.conf.json`                 |
+| `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Password if the updater private key is encrypted                                         |
 
-The updater public key in `src-tauri/tauri.conf.json` must match `TAURI_SIGNING_PRIVATE_KEY`. If the private key for the current public key is unavailable, generate a new Tauri signing key pair and update the public key before publishing the first release from this repository.
+Keep key material outside the repository. Existing clients verify updates against the public key shipped with their installed version. If the corresponding private key is unavailable, stop the upgrade rollout and resolve key continuity before distributing an update.
 
 ## Local Distribution Build
 
-Use the build CLI to validate credentials, create a universal build, notarize
-and staple it, verify it with Gatekeeper, and collect the result:
+Set the local [signing and notarization variables](build-cli.md#macos-distribution) first. The local CLI expects `APPLE_API_KEY_PATH` pointing to the private key file. Start on Apple silicon with [the worker prerequisites](../scripts/local-models/README.md) installed.
 
 ```bash
+bun install --frozen-lockfile
+rustup target add aarch64-apple-darwin x86_64-apple-darwin
+export APPLE_SIGNING_IDENTITY="Developer ID Application: Name (TEAMID)"
+bun run local:runtime
 bun run app:build -- doctor --mode distribution --arch universal
 bun run app:build -- rebuild --mode distribution --arch universal --bundles app,dmg
 ```
 
-Local artifacts are written to:
-
-```text
-artifacts/<version>/macos/universal/distribution/
-```
-
-See [build-cli.md](build-cli.md) for credential setup, built-in help topics,
-dry-run behavior, and troubleshooting.
+Inspect `artifacts/<version>/macos/universal/distribution/`. Verify [all six embedded components](../scripts/local-models/README.md#verify-distribution-builds) and the selected model downloads. Model weights install after launch.
 
 ## GitHub Release Command
 
-Set the same semantic version in `package.json`, `src-tauri/tauri.conf.json`, and `src-tauri/Cargo.toml`, then push a matching tag:
+Match the semantic version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`. Include any corresponding `src-tauri/Cargo.lock` changes in the release commit. Pushing the tag starts the release workflow. Only run this step for an approved release on the reviewed commit.
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+tag="v$(bun -p 'require("./package.json").version')"
+git tag "$tag"
+git push origin "$tag"
 ```
 
-The `Release macOS` workflow creates a draft release in `Saransh-Sharma/SilkScribe`. Review the uploaded DMG, updater archives, signatures, generated `latest.json`, and release notes before publishing the draft.
+The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. Review the uploaded DMG, updater archive, signature, generated `latest.json` and release notes before publication.
 
 ## Verification
 
-The workflow validates that the tag matches all app version fields, then verifies the signed app and stapled artifacts with:
+The workflow validates that the tag matches all app version fields, then verifies the signed app and stapled artifacts. Substitute the actual paths of the app and DMG for these examples.
 
 ```bash
 codesign --verify --deep --strict --verbose=2 SilkScribe.app
@@ -56,7 +58,7 @@ xcrun stapler validate SilkScribe.dmg
 spctl --assess --type execute --verbose=4 SilkScribe.app
 ```
 
-After publishing, confirm that the updater metadata is downloadable at:
+After publishing, confirm the updater metadata is available from this endpoint.
 
 ```text
 https://github.com/Saransh-Sharma/SilkScribe/releases/latest/download/latest.json
@@ -64,7 +66,7 @@ https://github.com/Saransh-Sharma/SilkScribe/releases/latest/download/latest.jso
 
 ## Before uploading
 
-The tag workflow now builds locally on its runner. The only upload command is [GitHub CLI draft creation](https://cli.github.com/manual/gh_release_create) after verification. A failed build, stale tag, missing worker, empty or oversized file, mismatched signature, or mismatched installed app stops the workflow before that command. The runner checks both Apple silicon and Intel slices of the host app. Embedded meeting workers still require Apple silicon.
+The tag workflow builds on its runner. The only GitHub Release upload command is [GitHub CLI draft creation](https://cli.github.com/manual/gh_release_create) after verification. A failed build, stale tag, missing worker, empty or oversized file, mismatched signature, or mismatched installed app stops the workflow before that command. The runner checks both Apple silicon and Intel slices of the host app. Embedded meeting workers still require Apple silicon.
 
 Run the offline staging tests without Apple credentials or a GitHub token.
 

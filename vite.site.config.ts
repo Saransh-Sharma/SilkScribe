@@ -4,7 +4,7 @@ import { resolve } from "path";
 
 export default defineConfig({
   root: resolve(__dirname, "site"),
-  base: process.env.SITE_BASE ?? "./",
+  base: process.env.SITE_BASE || "./",
   publicDir: resolve(__dirname, "site/public"),
   plugins: [react()],
   build: {

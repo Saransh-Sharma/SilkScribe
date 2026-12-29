@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import React from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToString } from "react-dom/server";
 import { MarketingPage } from "../site/src/marketing-page";
 import { PrivacyPage } from "../site/src/privacy-page";
 import { SupportPage } from "../site/src/support-page";
@@ -23,7 +23,7 @@ const renderDocument = async ({
   imagePath: string;
 }) => {
   const source = await readFile(filePath, "utf8");
-  const appMarkup = renderToStaticMarkup(app);
+  const appMarkup = renderToString(app);
   const pageUrl = siteUrl ? `${siteUrl}${pagePath}` : null;
   const ogImageUrl = siteUrl ? `${siteUrl}${imagePath}` : null;
 
@@ -40,15 +40,10 @@ const renderDocument = async ({
   }
 
   if (ogImageUrl) {
-    html = html
-      .replace(
-        /(<meta property="og:image" content=")([^"]+)(" \/>)/,
-        `$1${ogImageUrl}$3`,
-      )
-      .replace(
-        /(<meta name="twitter:image" content=")([^"]+)(" \/>)/,
-        `$1${ogImageUrl}$3`,
-      );
+    html = html.replace(
+      /((?:property="og:image"|name="twitter:image")\s+content=")[^"]*(")/g,
+      (_, prefix, suffix) => prefix + ogImageUrl + suffix,
+    );
   }
 
   await writeFile(filePath, html, "utf8");

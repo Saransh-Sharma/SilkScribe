@@ -1,11 +1,12 @@
 ---
 version: "alpha"
 name: "SilkScribe Product Design"
-description: "A Stitch-style design system for SilkScribe, a private on-device dictation and meeting-notes app for Mac with warm translucent surfaces, ruby primary actions and focus, gold highlights, soft panel depth, and compact settings workflows. Values mirror src/theme.css, which is the source of truth."
+description: "A personal meeting notebook for Mac. Warm paper, serif meeting titles, compact controls and a clear path from each decision to its source."
 sources:
-  stitchOverview: "https://stitch.withgoogle.com/docs/design-md/overview/"
-  stitchSpecification: "https://stitch.withgoogle.com/docs/design-md/specification/"
-  inspiration: "https://github.com/VoltAgent/awesome-design-md"
+  theme: "src/theme.css"
+  meetingLayout: "src/components/workspace/workspace.css"
+  personalLayout: "src/components/workspace/personal.css"
+  indicator: "src/overlay/RecordingOverlay.css"
 colors:
   primitive-green: "#2d705d"
   primitive-pink: "#a51f48"
@@ -35,7 +36,7 @@ colors:
   elevated: "rgba(255, 255, 255, 0.9)"
   text-primary: "#211b19"
   text-secondary: "#534a46"
-  text-tertiary: "#7b716c"
+  text-tertiary: "#6f6561"
   text-inverse: "#fffaf5"
   text-disabled: "#aba19c"
   border-subtle: "rgba(70, 48, 41, 0.075)"
@@ -65,57 +66,69 @@ colors:
   dark-action-primary-hover: "#da4c76"
   dark-action-primary-pressed: "#ad2c54"
 typography:
+  agenda-title:
+    fontFamily: "ui-serif, Georgia, serif"
+    fontSize: "26px"
+    fontWeight: 500
+    lineHeight: 1.25
+    letterSpacing: "-0.72px"
+  meeting-title:
+    fontFamily: "ui-serif, Georgia, serif"
+    fontSize: "31px"
+    fontWeight: 500
+    lineHeight: 1.2
+    letterSpacing: "-0.65px"
   display-lg:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "36px"
     fontWeight: 600
     lineHeight: 0.94
     letterSpacing: "-0.03em"
   display-md:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "32px"
     fontWeight: 600
     lineHeight: 1.1
     letterSpacing: "-0.03em"
   title-lg:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "20px"
     fontWeight: 700
     lineHeight: 1.25
     letterSpacing: "0"
   title-md:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "15px"
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: "0.01em"
   body-md:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "15px"
     fontWeight: 500
     lineHeight: 1.5
     letterSpacing: "0"
   body-sm:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "14px"
     fontWeight: 500
     lineHeight: 1.5
     letterSpacing: "0"
   label-sm:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "11px"
     fontWeight: 700
     lineHeight: 1.4
     letterSpacing: "0.22em"
     textTransform: "uppercase"
   caption:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "12px"
     fontWeight: 500
     lineHeight: 1.45
     letterSpacing: "0"
   button:
-    fontFamily: "Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif"
+    fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "14px"
     fontWeight: 600
     lineHeight: 1
@@ -144,11 +157,9 @@ spacing:
   "8": "32px"
   "10": "40px"
 shadows:
-  card: "0 10px 28px rgba(16, 11, 8, 0.1)"
-  lift: "0 14px 40px rgba(16, 11, 8, 0.14)"
-  dark-card: "0 10px 28px rgba(0, 0, 0, 0.35)"
-  dark-lift: "0 14px 40px rgba(0, 0, 0, 0.45)"
-  overlay-lift: "0 20px 50px rgba(10, 16, 4, 0.55), 0 6px 16px rgba(158, 95, 10, 0.08)"
+  card: "var(--ss-shadow-card)"
+  lift: "var(--ss-shadow-lift)"
+  overlay-lift: "var(--ov-shadow)"
 motion:
   press: "90ms"
   hover: "140ms"
@@ -204,345 +215,115 @@ components:
     width: "52px"
     height: "28px"
   sidebar:
-    backgroundColor: "{colors.surface-alt}"
+    backgroundColor: "color-mix(in srgb, var(--paper), #bda680 7%)"
     borderColor: "{colors.border-subtle}"
-    width: "218px"
-  dashboard-card:
+    width: "192px"
+  agenda:
     backgroundColor: "{colors.surface}"
     borderColor: "{colors.border-subtle}"
-    rounded: "{rounded.xl}"
-    shadow: "{shadows.card}"
-    padding: "20px"
+    rounded: "15px"
+    padding: "12px 16px"
+  home:
+    maxWidth: "700px"
+    padding: "20px 44px 0"
+  reading:
+    maxWidth: "800px"
   onboarding-shell:
     backgroundColor: "rgba(255, 255, 255, 0.9)"
     borderColor: "{colors.border-default}"
     rounded: "{rounded.onboarding-card}"
     shadow: "{shadows.lift}"
   recording-overlay:
-    backgroundColor: "#131e08"
-    textColor: "{colors.dark-text-1}"
-    borderColor: "rgba(254, 191, 43, 0.13)"
-    rounded: "{rounded.lg}"
-    width: "300px"
-    minHeight: "84px"
+    textColor: "var(--ov-ink)"
+    borderColor: "var(--ov-rim)"
+    rounded: "{rounded.pill}"
+    width: "220px"
+    height: "62px"
     shadow: "{shadows.overlay-lift}"
 ---
 
-# SilkScribe Design System
+# SilkScribe design system
 
-SilkScribe is a private, on-device app for dictation and meeting notes. Its design should feel native, private, calm, and efficient: one shortcut, one short burst of speech, one pasted result — and for meetings, a transcript and notes you can trust and check. The interface is not a generic SaaS dashboard and not a marketing canvas inside the product. It is a compact desktop utility with enough warmth to feel approachable and enough density to support repeated settings work.
+A person opens SilkScribe to prepare for a conversation, remember a decision or work out what to do next. Give the words room. Keep the tools that record, explain and share them close at hand.
 
-This file follows the plain-text `DESIGN.md` convention introduced by Google Stitch and the extended practical section structure popularized by `awesome-design-md`. Treat it as the visual companion to `AGENTS.md`: coding instructions live there, product visual intent lives here.
+A good test of a design is whether someone can find “the launch moved to Monday”, check who said it and draft a reply while keeping their own doubts private.
 
-## Visual Theme & Atmosphere
+## Start with the meeting
 
-SilkScribe's product UI is warm native utility. The app uses a warm ivory canvas, translucent white and cream panels, soft umber text, ruby primary actions and focus, and gold highlights. The result should feel like a polished macOS preference pane crossed with a focused transcription instrument.
+Home puts the upcoming agenda and recent meetings in a single reading column. A separate action opens each meeting note so a person can prepare before joining. A question box at the bottom connects the current agenda to earlier conversations.
 
-Core characteristics:
+| Surface      | First thing to find                   | Keep nearby                                                               |
+| ------------ | ------------------------------------- | ------------------------------------------------------------------------- |
+| Home         | The next event or a recent note       | Record meeting, Import audio, Paste transcript, New note, Search meetings |
+| Editor       | The title and the person’s writing    | Saved state, transcript, notes, filing, evidence and playback             |
+| Transcript   | Speaker, timestamp and exact words    | Review, edit, compare and source controls                                 |
+| Notes        | The decision and any commitments      | Supporting passages and section review                                    |
+| Chat         | The question and selected sources     | Citations, scope and privacy choice                                       |
+| Recipes      | The draft someone wants to produce    | Example, required inputs, scope, review and copy                          |
+| Library      | A meeting title, date or search match | Folders, People, Companies, Trash and recovery                            |
+| Voice typing | Shortcut, engine and readiness        | Microphone, dictionary, cleanup and recent dictations                     |
 
-- Warm ivory canvas with subtle berry and gold atmospheric glow.
-- Soft elevated panels with hairline borders and restrained shadows.
-- Compact, information-dense settings rows that remain easy to scan.
-- Forest-green primary action in light mode; gold primary action in dark mode.
-- Berry accent for active navigation, progress, selection, and emphasis.
-- Gold focus/highlight for affordances, onboarding glow, and recording energy.
-- Speech-specific visual language: waveform bars, pulsing progress, small status chips, and dark recording overlay.
-- Native desktop proportions: fixed sidebars, grouped rows, modest button heights, and predictable controls.
+Keep visible text and underlying scope in sync. A recipe about this week must signal when the week is empty. A draft that uses private notes needs a different sharing decision from a transcript-only answer.
 
-The product should never drift into flashy AI-product chrome. Avoid oversized hero sections, decorative card stacks, broad gradients, and promotional copy inside application surfaces.
+## Layout and rhythm
 
-## Color Palette & Roles
+[Workspace CSS](src/components/workspace/workspace.css) sets the base. [Personal layout](src/components/workspace/personal.css) applies the meeting-specific overrides. Use those files and the [theme](src/theme.css) as the implementation reference.
 
-| Token                      | Value                    | Use                                                                  |
-| -------------------------- | ------------------------ | -------------------------------------------------------------------- |
-| `{colors.canvas}`          | `#f7f5f1`                | App background behind translucent panels.                            |
-| `{colors.surface}`         | `rgba(255,255,255,0.72)` | Cards, settings groups, document panels.                             |
-| `{colors.surface-alt}`     | `rgba(240,237,231,0.7)`  | Sidebar, secondary panels, grouped row backgrounds, and quiet fills. |
-| `{colors.border-subtle}`   | `rgba(70,48,41,0.075)`   | Default low-contrast dividers and card outlines.                     |
-| `{colors.border-default}`  | `rgba(70,48,41,0.12)`    | Stronger panel borders and control outlines.                         |
-| `{colors.border-strong}`   | `rgba(70,48,41,0.22)`    | Scrollbar thumbs, disabled fills, strong separators.                 |
-| `{colors.text-primary}`    | `#211b19`                | Main text, headings, critical values.                                |
-| `{colors.text-secondary}`  | `#534a46`                | Secondary copy and readable descriptions.                            |
-| `{colors.text-tertiary}`   | `#7b716c`                | Captions, helper text, inactive labels.                              |
-| `{colors.brand-primary}`   | `#a51f48`                | Primary actions, focus rings, active navigation, selection.          |
-| `{colors.brand-highlight}` | `#d2a343`                | Glow, warning, readiness energy, progress blends.                    |
-| `{colors.success}`         | `#2d705d`                | Completed and ready states.                                          |
-| `{colors.danger}`          | `#b52a36`                | Destructive action, errors, failed states.                           |
-| `{colors.info}`            | `#9a7132`                | Warm informational accents.                                          |
+- **Navigation.** A warm tinted rail holds the wordmark, Record meeting, Import audio, navigation and settings. Its desktop width is 192 px. The personal layout reduces it to 165 px at 820 px and 132 px at 610 px. Let labels wrap and keep keyboard names meaningful when a control becomes compact.
+- **Home.** The centered column has a 700 px maximum width and 44 px side padding on a wide window. Group events by local day. Give the title the flexible track and let time wrap before dropping an action.
+- **Reading.** Use an 800 px maximum width. Keep the title prominent and filing controls compact. Allow folder names and toolbar controls to wrap. Preserve the cursor and scroll position through saves, evidence review and background processing.
+- **Density.** Use the shared spacing steps of 4, 8, 12, 16, 20, 24, 32 and 40 px. A thin divider separates adjacent rows. Reserve a filled panel for items that share a purpose, such as an agenda or a group of preferences.
+- **Depth.** Keep permanent content flat. Reserve stronger shadows for menus, tooltips and dialogs that sit above the current task.
 
-Dark mode inverts toward near-black ink surfaces: `{colors.dark-ink-0}` `#121010` canvas with translucent `{colors.dark-ink-1}` and `{colors.dark-ink-2}` panels. Text becomes warm parchment: `{colors.dark-text-1}` `#f7f1ed`, `{colors.dark-text-2}` `#d8ceca`, and `{colors.dark-text-3}` `#9d918c`. The primary action brightens to `{colors.dark-action-primary}` `#c83b66`.
+## Type and color
 
-Usage rules:
+Serif headings make a meeting read like a document. Use the system serif stack with Georgia as fallback for the agenda and reading title. The rest of the interface uses bundled Manrope and platform fallbacks. Use monospace for paths, shortcuts and diagnostics.
 
-- Use ruby (`{colors.brand-primary}`) for primary actions, focus and active states, never as a large decorative wash.
-- Use green only for success and readiness.
-- Use gold for focus, readiness glow, subtle ambient energy, and progress blends.
-- Use red only for actual failure or destructive behavior.
-- Do not invent blue or purple product accents. The marketing site has sibling colors, but product UI is governed by the tokens above.
+| Role                      | Reference                               | Reason                                              |
+| ------------------------- | --------------------------------------- | --------------------------------------------------- |
+| Meeting title             | 31 px, 500, 1.2 line height             | Keeps the document recognizable during edits        |
+| Agenda heading            | 26 px, 500, 1.25 line height            | Sets the day’s reading rhythm                       |
+| Workspace body            | 13 px, 1.55 line height at the shell    | Fits a full conversation without crowding labels    |
+| General interface         | 15 px, 500, 1.5 line height at the root | Gives settings and onboarding room for explanations |
+| Secondary time and status | 12 px where the layout calls for it     | Helps a reader scan dates, progress and provenance  |
 
-## Typography Rules
+Use semantic tokens in components. The front matter records the visual vocabulary. CSS resolves appearance, translucency and interaction states.
 
-SilkScribe uses Manrope (bundled with `@fontsource/manrope`), falling back to the platform stack:
+| Token                  | Light     | Dark      | Use                              |
+| ---------------------- | --------- | --------- | -------------------------------- |
+| `--ss-bg-canvas`       | `#f7f5f1` | `#121010` | Page                             |
+| `--ss-text-primary`    | `#211b19` | `#f7f1ed` | Text and titles                  |
+| `--ss-text-secondary`  | `#534a46` | `#d8ceca` | Explanations                     |
+| `--ss-text-tertiary`   | `#6f6561` | `#9d918c` | Timestamps and quiet labels      |
+| `--ss-brand-primary`   | `#a51f48` | `#d94d75` | Meeting actions, links and focus |
+| `--ss-action-primary`  | `#a51f48` | `#c83b66` | Shared primary controls          |
+| `--ss-state-success`   | `#2d705d` | `#62a68d` | Ready and complete               |
+| `--ss-brand-highlight` | `#d2a343` | `#d2a343` | Small highlights and progress    |
 
-`Manrope, 'SF Pro Text', -apple-system, 'Segoe UI', sans-serif`
+The active navigation row uses a quiet tinted background and stronger type. Pair error and review colors with plain text or a named icon. Check contrast on the composited background, including a dark window over a light desktop.
 
-Technical values use:
+## Controls and states
 
-`'SF Mono', 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace`
+**Capture.** Give recording, paused and stopped states distinct labels. A permission prompt should say which input it enables. Name the selected screen target and allow the person to change or stop analysis. Never put captured participant images into the speaker list.
 
-| Token                     |   Size | Weight | Line Height |  Tracking | Use                                                   |
-| ------------------------- | -----: | -----: | ----------: | --------: | ----------------------------------------------------- |
-| `{typography.display-lg}` | `36px` |    600 |      `0.94` | `-0.03em` | Onboarding and major product headlines.               |
-| `{typography.display-md}` | `32px` |    600 |       `1.1` | `-0.03em` | Dashboard page title and compact hero headings.       |
-| `{typography.title-lg}`   | `20px` |    700 |      `1.25` |       `0` | Feature card titles and important panel headings.     |
-| `{typography.title-md}`   | `15px` |    600 |      `1.35` |  `0.01em` | Setting titles, sidebar labels, card labels.          |
-| `{typography.body-md}`    | `15px` |    500 |       `1.5` |       `0` | Default prose and descriptions.                       |
-| `{typography.body-sm}`    | `14px` |    500 |       `1.5` |       `0` | Dense settings copy and secondary rows.               |
-| `{typography.caption}`    | `12px` |    500 |      `1.45` |       `0` | Helper text, compact status labels.                   |
-| `{typography.label-sm}`   | `11px` |    700 |       `1.4` |  `0.22em` | Uppercase section labels and eyebrows.                |
-| `{typography.button}`     | `14px` |    600 |         `1` |  `0.01em` | Buttons and command controls.                         |
-| `{typography.mono}`       | `12px` |    500 |      `1.45` |       `0` | Paths, keyboard bindings, logs, and technical values. |
+**People.** Use the [Botijo avatar component](src/components/workspace/Personal.tsx) alongside an editable speaker label. A 30 px avatar gives a turn a visual anchor. Its identity should survive a rename. Keep the name readable without animation and show only supported speaker cues.
 
-Typography principles:
+**Review.** Keep original text, personal writing and generated claims visually distinct. A citation opens the matching passage with enough context to judge it. Restore focus on close. In **Needs review**, a choice for one passage must leave unrelated items intact. Offer a timestamp jump only when source audio is available.
 
-- Keep headings firm but not loud. Use weight 600 or 700, not black weights.
-- Preserve compact labels for repeated settings surfaces.
-- Use uppercase only for section labels, not button text.
-- Do not scale type directly with viewport width. Use bounded responsive sizes or existing clamp patterns only when the surrounding component already uses them.
-- Keep letter spacing at `0` unless matching existing labels, buttons, or headline tracking.
+**Engine setup.** Show the engine name, current stage and one useful next step. Show measured download bytes, elapsed loading time, duration for speaker separation or completed turns for recognition and translation. A first load has no reliable completion estimate. Keep typing available while work proceeds.
 
-## Component Stylings
+**Inputs and actions.** Shared [buttons](src/components/ui/Button.tsx) use 36, 40 and 44 px minimum heights by size. The sidebar uses compact 34 px create actions. Use the shared focus treatment and a specific accessible name for each icon. Keep a visible label near selectors for input device, engine, template and export format.
 
-### App Shell and Sidebar
+**Settings.** Group related preferences in rows. A setting’s label names the behavior and its explanation describes the consequence. Keep a clear path back to an unfinished meeting setup after installing a missing engine.
 
-The app shell uses a fixed `240px` sidebar in `{colors.surface-alt}` with a right border in `{colors.border-subtle}`. The wordmark sits at the top, then grouped navigation sections. Active navigation uses berry-tinted background (`brand-secondary` at low opacity), a berry icon plate, and a subtle inset outline. Inactive navigation stays quiet until hover.
+## Sound and motion
 
-Do:
+Use short feedback for a completed gesture. [Meeting cues](src/components/workspace/meetingCues.ts) render Ruido audio locally and delegate playback to the native mixer. Respect the configured output, cancellation and recording state. Keep all important outcomes visible when audio is muted.
 
-- Keep navigation rows `44px` minimum height with `12px` icon plates.
-- Use lucide icons or existing SilkScribe brand marks.
-- Keep section labels uppercase, `11px`, and widely tracked.
+The [voice typing indicator](src/overlay/RecordingOverlay.css) starts with a 220 × 62 px pill inside a [400 × 116 native window](src-tauri/src/overlay.rs). Its painted light and dark surfaces remain visible over a changing desktop. Its size varies with the message. The [meeting orb](src/meeting-orb/MeetingOrb.tsx) is a separate window for a running call and its controls.
 
-Do not:
+Use the theme’s 90 ms press and 140 ms hover timings for shared controls. Transitions that communicate a change of state may use 240 ms. Under reduced motion, disable nonessential animation, keep speaker states legible and make navigation immediate.
 
-- Turn the sidebar into a marketing nav.
-- Add dense explanatory text inside nav rows.
+## Check a change
 
-### Home
-
-Home is a calm overview, not a dashboard of charts. It should answer: "Am I ready to dictate, what needs my attention, and what happened recently?" Dictation status and the shortcut come first, then items that need attention, then recent dictations, meetings and files.
-
-Use:
-
-- `{components.dashboard-card}` for welcome, readiness, stats, and recent history modules.
-- `20px` padding for dashboard cards.
-- `18px` to `26px` radii for larger dashboard blocks.
-- Gold and berry gradient accents sparingly in header cards and progress indicators.
-
-### Settings Groups and Rows
-
-Settings are the core repeated surface. They should be dense, aligned, and calm.
-
-Use `{components.settings-group}` for grouped panels and `{components.setting-row}` for individual settings. A typical row has:
-
-- Left side: title, optional inline description, or info tooltip trigger.
-- Right side: compact control aligned center.
-- Minimum row height `48px`.
-- `14px` horizontal padding and `12px` vertical padding.
-- Border dividers between grouped rows.
-
-Long explanations should live in tooltips or compact helper copy. Do not create nested cards inside settings groups.
-
-### Buttons
-
-Button variants:
-
-- Primary: ruby fill, light text, matching border, card shadow, hover lift.
-- Primary soft: berry text on low-opacity berry fill.
-- Secondary: cream fill, ink text, default border, hover to elevated white.
-- Danger: red fill, white text, hover red-deep.
-- Ghost: transparent, text-current, hover cream fill.
-
-Rules:
-
-- `sm`: `36px` minimum height, `12px` radius, `12px` horizontal padding.
-- `md`: `40px` minimum height, `14px` radius, `16px` horizontal padding.
-- `lg`: `44px` minimum height, `14px` radius, `20px` horizontal padding.
-- Use `active:scale(0.985)` style press feedback.
-- Use `focus-visible` rings with `{colors.action-focus}` at low opacity.
-
-### Inputs, Textareas, Selects, and Dropdowns
-
-Inputs use white elevated fills, default borders, `14px` radius, and `44px` minimum height. Placeholder text is tertiary. Focus uses berry border plus a gold-tinted ring.
-
-Dropdown menus:
-
-- Use `{colors.surface}` with `{shadows.lift}`.
-- Radius `14px` to `18px`.
-- Maximum height is constrained and scrollable.
-- Selected options use berry text or low-opacity berry fill.
-
-Path displays and technical fields use monospace captions and preserve selectable text.
-
-### Toggles and Sliders
-
-Toggles use a `52px` by `28px` pill track. Off state is elevated white/ink surface with a border. On state uses primary action fill, with the thumb switching to `{colors.on-primary}`. Preserve RTL-aware thumb movement.
-
-Sliders use primary fill for completed progress and a quiet elevated track for the remainder. Keep labels compact and aligned.
-
-### Badges, Tooltips, Alerts
-
-Badges use pill or small-radius geometry, never oversized tags. Tooltips use `{colors.surface}`, `{colors.border-default}`, `{rounded.md}`, compact `12px` text, and `{shadows.lift}`.
-
-Alerts:
-
-- Info: warm sand or gold tint.
-- Success: green tint (`{colors.success}`).
-- Danger: red text and low-opacity red background.
-- Keep alert copy short and directly actionable.
-
-### Onboarding Scene
-
-Onboarding is the most expressive product surface. It uses an atmospheric full-screen scene with ivory/cream gradients, subtle grid movement, berry/gold/green blurred orbs, and a large translucent white shell.
-
-Use:
-
-- Outer scene with warm radial gradients.
-- Main shell radius `36px`, border `{colors.border-default}`, `backdrop-blur-xl`, and `{shadows.lift}`.
-- Step cards with `18px` radius.
-- Active step: berry-tinted panel.
-- Complete step: green-tinted panel.
-- Upcoming step: cream panel and tertiary text.
-- Headlines with `display-lg`, tight line-height, and restrained weight.
-
-Do not reuse onboarding atmosphere in every settings view. It is a first-run and repair-flow treatment.
-
-### Model Selector and Download States
-
-Model controls are compact and status-driven. Use pill buttons for current model status and dropdown lists for alternatives. Download/extracting states should show progress, size, speed, and ETA when available, but keep the visual footprint compact.
-
-Use berry for active model selection and gold/berry gradients for progress bars. Error states use red with short recovery copy.
-
-### History Feed
-
-History is a work surface, not a gallery. Use grouped day panels with card shadows, bordered rows, compact timestamps, transcript previews, save/copy/delete actions, and audio controls when present.
-
-Rules:
-
-- Preserve scanability by grouping by day.
-- Keep empty states centered, warm, and brief.
-- Use icon buttons for repeated row actions.
-- Do not use large decorative cards for individual transcripts.
-
-### Recording Overlay and Waveform
-
-The recording overlay is a dark, compact floating instrument:
-
-- Width: `300px`.
-- Minimum height: `84px`.
-- Radius: `18px`.
-- Background: deep green-black vertical gradient.
-- Text: warm parchment.
-- Border: subtle gold.
-- Shadow: strong dark overlay lift.
-- Entry: scale from `0.96` and translate `6px`, fade in over `280ms`.
-
-Waveform surfaces use deep green-black panels with inset shadows and gold/berry/sand energy. The overlay should feel immediate and system-level, not like a dashboard card.
-
-## Layout Principles
-
-Base spacing scale:
-
-`4 / 8 / 12 / 16 / 20 / 24 / 32 / 40`
-
-Product layout rules:
-
-- Prefer grouped vertical stacks over loose cards.
-- Use `16px` to `24px` page gutters inside app content.
-- Use `12px` gaps for dense setting sections, `20px` to `24px` for dashboard panels.
-- Use `44px` as a comfortable minimum interactive row height and `48px` when a row contains description or a toggle.
-- Keep fixed-format controls stable with explicit min-height, width, or grid tracks.
-- Avoid nesting cards inside cards. Settings groups may contain rows; rows should not contain framed mini-cards unless the control itself demands it.
-
-Desktop app surfaces should optimize for repeated use. Marketing-style hero composition belongs to the website, not the app window.
-
-## Depth & Elevation
-
-SilkScribe uses soft warm elevation:
-
-| Level          | Treatment                                 | Use                                              |
-| -------------- | ----------------------------------------- | ------------------------------------------------ |
-| Canvas         | `{colors.canvas}` with subtle radial glow | App page background and onboarding scene floor.  |
-| Surface        | `{colors.surface}` with border            | Settings groups, dashboard cards, dropdowns.     |
-| Surface Alt    | `{colors.surface-alt}`                    | Sidebar, grouped backgrounds, inactive panels.   |
-| Card Shadow    | `{shadows.card}`                          | Default cards and row containers.                |
-| Lift Shadow    | `{shadows.lift}`                          | Hovered cards, dropdown menus, onboarding shell. |
-| Overlay Shadow | `{shadows.overlay-lift}`                  | Recording overlay only.                          |
-
-Hover lift should be subtle: `translateY(-0.5px)` or `translateY(-1px)` for controls, with a shadow change. Avoid large floating cards and deep stacked shadows.
-
-Dark mode uses the same hierarchy with darker ink surfaces and stronger black shadows.
-
-## Do's and Don'ts
-
-### Do
-
-- Do keep SilkScribe native, quiet, offline-first, and utility-focused.
-- Do use the existing CSS token names when implementing UI.
-- Do use ruby for primary actions, focus, active states and selections in both themes.
-- Do use gold for highlights and progress energy.
-- Do preserve compact settings rows and grouped panels.
-- Do use gold focus rings and clear `focus-visible` states.
-- Do preserve dark mode, reduced motion, and RTL-aware controls.
-- Do use waveform/progress motion only where it communicates recording, transcribing, loading, or completion.
-- Do use icons for repeated tools and row actions.
-
-### Don't
-
-- Don't redesign the product as a generic SaaS landing page.
-- Don't introduce blue or purple product accents from the marketing site.
-- Don't use berry or gold as full-page dominant color themes.
-- Don't add decorative orbs, grids, or cinematic hero treatments to ordinary settings screens.
-- Don't use oversized type inside compact panels.
-- Don't place cards inside cards.
-- Don't remove focus states or reduce touch targets below the established minimums.
-- Don't use animation as decoration when no state is changing.
-
-## Responsive Behavior
-
-SilkScribe is a desktop Tauri app, but its web surfaces still need responsive discipline.
-
-Breakpoints and behavior:
-
-| Range          | Behavior                                                                               |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `< 640px`      | Stack dense dashboard content, use one-column cards, preserve `44px` minimum controls. |
-| `640px-1024px` | Use two-column readiness/stat areas where space allows.                                |
-| `> 1024px`     | Full sidebar layout, dashboard panel grids, grouped settings with horizontal rows.     |
-
-Rules:
-
-- Keep text within containers at every width.
-- Collapse grid cards before reducing touch target size.
-- Preserve stable widths for controls such as toggles, model selectors, shortcut inputs, and icon buttons.
-- Use truncation for sidebar labels and long model names.
-- On RTL locales, use logical properties (`start`, `end`, `border-e`) and mirror toggle movement.
-- For `prefers-reduced-motion: reduce`, disable nonessential animation and reduce transitions to near-instant.
-
-## Agent Prompt Guide
-
-When generating SilkScribe UI, use this shorthand:
-
-> Build a warm native desktop utility UI for an offline-first speech-to-text app. Use ivory canvas `#f7f5f1`, translucent white/cream panels, ink text `#211b19`, ruby primary and focus `#a51f48`, gold highlight `#d2a343`, soft warm borders, `13-28px` radii, Manrope type, and compact grouped settings rows. Keep it calm, dense, accessible, dark-mode aware, and speech-specific with subtle waveform/progress motion only for active states.
-
-Preferred component defaults:
-
-- Page background: `{colors.canvas}` with subtle gold and berry radial atmosphere only at top-level app/onboarding surfaces.
-- Card: `{colors.surface}`, `{colors.border-subtle}`, `{rounded.lg}` or `{rounded.xl}`, `{shadows.card}`.
-- Primary button: `{colors.action-primary}`, `{colors.on-primary}`, `{rounded.md}`, `40px` min height.
-- Setting row: `48px` min height, title left, compact control right.
-- Focus: gold ring at 30-45 percent opacity.
-- Active/selected: berry-tinted background and berry text/icon.
-- Recording overlay: dark green-black, parchment text, gold border, compact waveform.
-
-If uncertain, choose the quieter option. SilkScribe should feel like a trustworthy tool that disappears into the user's writing flow.
+Read the [meeting walkthrough](docs/presentation-overhaul.md), [copy guide](docs/copy-style-guide.md) and [UX acceptance checklist](docs/ui-ux-overhaul-execution-plan.md). Test with long names, a missing engine, a silent microphone, a disconnected calendar, an unconfirmed speaker and a private note. Verify the experience with a keyboard, a screen reader and reduced motion. Use fictional content for design captures.

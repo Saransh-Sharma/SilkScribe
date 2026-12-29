@@ -2,15 +2,21 @@
 
 SilkScribe uses the system browser and an ephemeral IPv4 loopback callback. No SilkScribe backend handles credentials. The Mac Keychain holds the provider refresh token or private subscription URL under `app.silkscribe.calendar.v1`. The local application data directory holds `calendar-v1.json`, an atomic cache of selected calendar metadata and normalized events including join links. Treat the cache as private. The workspace database separately holds opaque event links, series keys, occurrence times and folder rules for notes the person has opened.
 
+## Test without provider credentials
+
+Start in onboarding or calendar settings. Skip connection to verify that private notes and unscheduled meetings still work. For a local test, create an `.ics` snapshot with a fictional title, a start time today, a recurring event and a single exception. Import it and open one occurrence. Write a note, change the invitation time in the same file and reimport it. Check that the prepared note survives. Reopen it after disconnecting the calendar.
+
+On Mac, also exercise an HTTPS subscription with a test feed and Apple Calendar in the direct build. A file is a snapshot. A subscription can refresh. A private feed URL can grant calendar access, so keep it out of screenshots, logs and checked-in fixtures. Opening a meeting link and starting capture are separate actions. Follow [the calendar walkthrough](product/calendar-onboarding.md) for the user journeys.
+
 ## Direct sign-in
 
-Set the following variables in the Rust build environment. For the tagged macOS release workflow, supply the two client IDs as GitHub repository variables and the optional desktop exchange value as a repository secret with the names below. Rebuild after changing them. Without a client ID, that provider is shown as unavailable and local calendar setup stays usable. Never use a web application's confidential client secret in a desktop binary.
+Google and Microsoft connections use the macOS provider implementation. Set the following variables in the Rust build environment before starting Tauri or packaging the app. For the tagged macOS release workflow, supply the two client IDs as GitHub repository variables and the optional desktop exchange value as a repository secret with the names below. Rebuild after changing them. Without a client ID, that provider is shown as unavailable and local calendar setup stays usable. Never use a web application's confidential client secret in a desktop binary.
 
-| Build variable | Registration |
-| --- | --- |
-| `SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_ID` | [Google desktop client](https://developers.google.com/identity/protocols/oauth2/native-app) with the Calendar API enabled. Configure consent for [calendar list and events read access](https://developers.google.com/workspace/calendar/api/auth) and check verification requirements before distribution. |
-| `SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_SECRET` | Only the installed desktop client's token-exchange value if required by Google. Desktop binaries cannot protect this value. |
-| `SILKSCRIBE_MICROSOFT_CALENDAR_CLIENT_ID` | [Microsoft public client](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) supporting organizational and personal accounts. Configure [loopback redirects](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url) for `http://127.0.0.1/calendar/callback` with an ephemeral port. Test [Calendars.ReadBasic](https://learn.microsoft.com/en-us/graph/api/user-list-calendars?view=graph-rest-1.0) and offline access. The implementation uses global Microsoft Graph endpoints. |
+| Build variable                             | Registration                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_ID`     | [Google desktop client](https://developers.google.com/identity/protocols/oauth2/native-app) with the Calendar API enabled. Configure consent for [calendar list and events read access](https://developers.google.com/workspace/calendar/api/auth) and check verification requirements before distribution.                                                                                                                                                                                                                       |
+| `SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_SECRET` | Only the installed desktop client's token-exchange value if required by Google. Desktop binaries cannot protect this value.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `SILKSCRIBE_MICROSOFT_CALENDAR_CLIENT_ID`  | [Microsoft public client](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow) supporting organizational and personal accounts. Configure [loopback redirects](https://learn.microsoft.com/en-us/entra/identity-platform/reply-url) for `http://127.0.0.1/calendar/callback` with an ephemeral port. Test [Calendars.ReadBasic](https://learn.microsoft.com/en-us/graph/api/user-list-calendars?view=graph-rest-1.0) and offline access. The implementation uses global Microsoft Graph endpoints. |
 
 The callback must match the generated local port, path and one-time state. The browser flow times out after three minutes. Authentication fetches calendar names first. Events are requested after confirmation. No mail, contacts or calendar writes are requested.
 
@@ -30,4 +36,23 @@ A series rule adds a folder label on explicit opt-in and when later occurrences 
 
 ## Automated checks
 
-Run `cargo test --lib -- calendar:: workspace::personal call_watch::` in `src-tauri`. From the project root run `bunx playwright test tests/calendar.spec.ts`. The browser fixture simulates Tauri IPC. Neither check signs in to a provider, reads a real calendar or changes a Keychain entry.
+Run from the repository root after [setting up the checkout](../BUILD.md). The browser fixtures simulate native commands. These tests skip direct sign-in, real calendars and the ignored Keychain case.
+
+```sh
+bunx playwright test tests/calendar.spec.ts tests/calendarJoin.spec.ts --workers=1
+(
+  cd src-tauri
+  TAURI_CONFIG='{"bundle":{"resources":[]}}' CMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    cargo test --lib -- calendar:: workspace::personal call_watch::
+)
+```
+
+On a test Mac, the following **opt-in** check writes, rotates and removes a synthetic credential under a fresh random QA account in the actual login Keychain. It does not exercise a provider.
+
+```sh
+(
+  cd src-tauri
+  TAURI_CONFIG='{"bundle":{"resources":[]}}' CMAKE_POLICY_VERSION_MINIMUM=3.5 \
+    cargo test --lib temporary_calendar_credential_can_rotate_and_disconnect -- --ignored
+)
+```

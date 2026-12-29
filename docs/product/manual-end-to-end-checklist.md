@@ -1,96 +1,71 @@
-# Manual end-to-end handoff checklist — working draft
+# Manual acceptance for the desktop app
 
-Use [the qualification log](implementation-todos.md) for current status. Run commands from the repository root.
+For a local development run start with the [walkthrough](./local-testing.md). This checklist adds clean-machine, real-device and release tests. Run commands from the repository root. Use a disposable profile and fictional or consented material. Record build, hardware, OS, settings, worker fingerprints and pack revisions alongside each result. Mark missing prerequisites as blocked.
 
 ## 1. Verify direct downloads
 
-- On a clean Apple silicon Mac select Indic-Transcribe Flex for meetings and check that Nemotron 3 and the English translation pack are included. Repeat for Maya and Trelis.
-- Interrupt the download, restart SilkScribe and resume. Verify each installed size and SHA-256 against `src-tauri/resources/local-models.json`.
-- Check that the app uses the pinned Hugging Face revisions without publisher hosting or account credentials. Review each pack's license and attribution.
-- Disable networking and run the installed engines. Check speaker turns, long English stretches, code switches and that English text alone reaches the library.
+- [ ] Start without an account, calendar, model or permissions. Create a note, navigate away and reopen. Inspect it after restart.
+- [ ] On Apple silicon with macOS 15 or later, select Hinglish · Flex for meetings. Verify the planned download includes Nemotron 3 and Indic translation. Change the import selection independently. Install the 2B notes model for a compact first run.
+- [ ] Interrupt installation, restart and resume. Check that progress accounts for existing bytes. Verify installed sizes and SHA-256 against the [catalog](../../src-tauri/resources/local-models.json). Exercise repair on a disposable damaged install.
+- [ ] Check the pinned Hugging Face sources, pack licenses and attribution. Test Maya and Trelis separately when the machine has sufficient headroom. Verify the standard path still works without the optional cached decoder.
 
-## 2. Build/release owner: credentials and packaging
+## 2. Distribution packaging
 
-End users need neither Python nor development tools. These are publisher/build-machine steps.
-
-- Have Rust, Bun, Xcode command-line tools, Python 3.13 and a Developer ID Application identity available on the Apple Silicon build machine.
-- Package both workers using the same Developer ID team as the containing application. The packaging script installs hash-locked dependencies and signs nested binaries. Rebuild when worker code or dependencies change.
+For release owners, use the [direct release guide](../direct-download-release.md) and [worker verification](../../scripts/local-models/README.md#verify-distribution-builds). On the build machine configure the Developer ID identity, notarization and updater secrets outside the repository. Rebuild the native components and sign them with the same team as the app.
 
 ```sh
-python3.13 scripts/local-models/package-runtime.py --kind speech --identity 'Developer ID Application: YOUR NAME (TEAM_ID)'
-python3.13 scripts/local-models/package-runtime.py --kind notes --identity 'Developer ID Application: YOUR NAME (TEAM_ID)'
-```
-
-- For public distribution, provide `APPLE_SIGNING_IDENTITY`, `APPLE_API_ISSUER`, `APPLE_API_KEY`, `APPLE_API_KEY_PATH`, and the existing updater signing key configuration (`TAURI_SIGNING_PRIVATE_KEY`, plus its password if encrypted). Keep secrets in your local environment or CI secret store. The current distribution CLI checks App Store Connect API credentials for notarization.
-
-```sh
+bun run local:runtime
 bun run app:build -- doctor --mode distribution --arch aarch64
 bun run app:build -- build --mode distribution --arch aarch64 --bundles app,dmg
 ```
 
-Expected result: the app, each nested worker, notarization/stapling, Gatekeeper acceptance and updater signatures pass verification. The CLI writes runtime verification reports with artifacts. A locally signed debug app is not proof of notarization. Do not declare universal/Intel, Windows, Linux or Mac App Store premium-runtime support based on this Apple Silicon package.
+- [ ] Verify bundled MeetingCore and the speech, translation, Hinglish, notes and vision workers. Check nested signatures, matching fingerprints, offline startup, stapling, Gatekeeper, installer and updater signatures.
+- [ ] Install the resulting package on a clean Mac without development tools, Python or a Hugging Face login. Exercise the supported upgrade and rollback path separately. Qualify other packages independently.
 
 ## 3. Product setup on a clean Mac
 
-- Install the actual signed/notarized distribution on a Mac without Python, HF login or developer dependencies.
-- In Models & language, install the desired speech pack and Speaker labels. In Local AI notes, explicitly choose and install the 9B or 27B pack appropriate to the machine's memory. Never infer that an installed large model fits every transcript or memory-pressure condition.
-- Import audio first with microphone and accessibility permissions denied. File imports must still work. Confirm WAV, MP3, M4A, FLAC and OGG playback in the native application.
-- For meeting recording, choose the microphone and computer-audio source. Grant microphone/system-recording access when the app requests it; follow any macOS request to restart capture or the app. Accessibility permission is needed for applicable dictation integration, not file imports.
-- Record a short consented conversation with at least two speakers, including overlap. Test pause/resume and Stop & transcribe. Review exclusive transcript speaker assignments and retained overlapping turns, then generate local notes.
+- [ ] Skip calendar setup. Connect a sample calendar later. Open a recurring event, type questions, join, return and confirm the same note. Repeat after moving an occurrence. Follow [provider acceptance](../calendar-release.md) for registered clients.
+- [ ] With microphone and Accessibility denied, import WAV, MP3, M4A, FLAC and OGG files. Check playback. Paste plain text and timed subtitles. Only timed content should offer timed export.
+- [ ] Select a microphone and computer-audio source, handle permission prompts and restart if macOS requests it. Record two consenting speakers. Pause, resume and stop. Try Save for later separately. Check overlap and unnamed turns against the audio.
+- [ ] Enable screen context separately. Test each supported call app, two candidate windows, switching sources, a shared chart and revoked permission. Verify evidence timing, retained text, unchanged manual names and the absence of saved screenshots.
+- [ ] Generate English notes. Check corrections, uncertainty markers, sourced dates, owners, negations and assignment language. Reopen the saved meeting. A notes failure must leave a usable completed transcript.
+- [ ] Put a unique fictional phrase in private writing. Verify scope in questions, recipes and export previews. Opt into Notes and reopen export to check reset. Review how a personal enhancement can use the notebook.
 
-Expected result: the transcript remains usable even if optional speaker or notes processing fails. Jobs show progress and recoverable failures. Owners/dates unsupported by the conversation remain blank. Changing transcript text marks notes outdated while saved citation excerpts remain unchanged.
+## 4. Local and offline verification
 
-## 4. Local/offline verification and hardware acceptance
-
-These checks require real audio/devices and review. They cannot be certified by browser fixtures.
-
-- After model installation, block networking and repeat import, recording, transcription, speakers, notes, playback and export. Restart the app while offline and repeat. Include the complete pipeline, not only worker startup.
-- The developer smoke commands run packaged inference with networking denied; `--download` explicitly permits the preceding verified artifact download. Omit it to require already cached, hash-verified files. Use annotated audio you have permission to process.
-
-```sh
-python3 scripts/local-models/smoke.py --task transcribe --audio /absolute/meeting.wav --download
-python3 scripts/local-models/smoke.py --task diarize --audio /absolute/meeting.wav --download
-python3 scripts/local-models/smoke.py --task notes --notes-model qwen3.5-9b --step --download
-python3 scripts/local-models/smoke.py --task notes --notes-model qwen3.6-27b --step --download
-```
-
-Expected result: valid protocol output and a saved `.build/*-smoke-result.json`. Diarization includes both `turns` and `exclusive`. Empty output can be valid for silence; only annotated speech establishes speaker performance. The built-in notes smoke is a tiny English example and does not validate meeting factuality.
+- [ ] After installation, block networking and repeat import, recording, speech, speaker separation, notes, playback and export. Restart offline and repeat. Connected calendar refresh and new model downloads need network access.
+- [ ] Run [packaged smoke tests](../../scripts/local-models/README.md#verify-actual-inference). The smoke cache is separate from the app. Use `--download` only when populating it. Check actual speaker turns and timestamps against annotated speech. Keep raw output private.
+- [ ] Time both [Stop and import through rendered notes](../../scripts/local-models/APP-TIMING.md). Record failures, memory pressure, swap, peak usage and whether idle workers release memory.
 
 - Test microphone unplug/replug, output-device changes, permission denial/revocation, sleep/wake, near-full disk, interrupted import/recording, worker crashes, cancellation and app restart. Use a disposable test account/storage volume for fault testing. Verify saved media is recoverable and retry does not duplicate documents.
 - Test headphones and loudspeaker echo, overlapping voices, mixed languages, accents, silence and multi-hour meetings. Review transcripts, timestamps, recording-wide identities and source-supported notes against annotations. Follow [evaluation instructions](../../scripts/local-models/EVALUATION.md), including full-precision/quantized and CPU/acceleration comparisons on identical input.
-- Edit text, rename/merge/reassign speakers, create notes, replace one generated notes section, search, close/reopen and restart. Verify edits persist and stale-note status is correct. Export TXT, Markdown, SRT, VTT and JSON; inspect them in independent consumers.
-- Delete only audio and verify transcript/notes remain. Delete a transcript and verify it is removed. Confirm existing saved dictations survive migration and retention behavior remains specific to dictation.
+- Edit text, rename/merge/reassign speakers, create notes, replace one generated notes section, search, close/reopen and restart. Verify edits persist and stale-note status is correct. Export TXT, Markdown, SRT, VTT and JSON. Inspect them in independent consumers.
+- Delete managed audio and verify transcript and notes remain. Move a meeting to Trash, check exclusion from search and drafts, restore and reopen. Verify redaction and permanent deletion on separate disposable records. Confirm existing dictations survive migration and independent retention settings.
 - Review VoiceOver, keyboard-only navigation, 200% zoom, both themes, reduced motion and Arabic RTL. Have native speakers review translated copy.
 
-## 4b. This cycle's features (need a real Mac)
+## 4b. Real Mac integrations
 
-The browser fixtures cover their UI; these behaviours depend on other apps, devices or macOS and haven't been checked by hand yet.
+Run these cases with the relevant settings enabled. Record the host app and permissions. Use synthetic text and test credentials throughout.
 
-- **Clipboard restore**: copy an image, dictate into Notes. The text lands, the image is back on the clipboard, and a clipboard manager (Raycast, Maccy) doesn't record the dictation.
-- **Per-app styles and nearby text**: the same sentence comes out casual in Messages and formal in Mail. In a password field nothing nearby is read.
-- **Command mode**: in TextEdit, Mail, Slack and VS Code, select text, hold ⌃⇧Space and say "make this shorter". It's replaced; nothing selected writes at the cursor. In Slack and VS Code (Electron) check the first command after launch too: the copy fallback runs if Accessibility hasn't woken yet, and the clipboard comes back.
-- **Tap for hands-free**: a quick tap keeps listening and shows "Hands-free"; the next press stops it. A slow first press (mic starting) is still a tap.
-- **Call detection**: join a Zoom or Teams call. Within about 10 seconds the orb offers to take notes; "Start notes" records just that app. Muting for a few seconds doesn't offer again.
-- **Calendar**: connect it. Upcoming meetings show without relaunching, a new meeting is named after the current event, and the orb offers notes about a minute before a meeting with attendees starts.
-- **Live text (experimental)**: measure with `scripts/dictation-latency.ts`, a day off and a day on with Parakeet V3. Keep it only if p95 `total_ms` grows by 300 ms or less.
-- **Ask**: time the first question after launch (the notes engine loads cold) and a follow-up. Check that each citation opens and plays the cited moment.
-
-Added after the 3 November hardening pass:
-
-- **Clipboard restore timing**: in Slack or VS Code while it's busy (e.g. indexing), dictate. The dictation lands, not the previous clipboard.
-- **Password managers**: copy a password from 1Password or Bitwarden, then dictate. The password does not come back onto the clipboard afterwards.
-- **Remote desktop**: dictate into Screen Sharing or Microsoft Remote Desktop. The dictation pastes on the remote side and stays on the clipboard.
-- **Held keys**: in toggle mode, stop a command by pressing and holding the shortcut. It says "Release the keys first" and nothing is changed; a dictation stopped the same way still pastes.
-- **Call detection by app** (macOS 14.2+): with Slack open but idle, join a Teams or Zoom call. The prompt names the app on the call, and "Start notes" captures that app. Voice Memos recording does not prompt. With Always-on microphone on, the prompt still appears and goes away after the call.
-- **Ask while processing**: ask a question while a meeting transcribes. It says to ask again when processing is done; the next dictation doesn't reload its engine.
-- **Preview languages**: on a Mac set to Japanese, a fresh install shows English, and the tray is English. Turning on Preview languages (Settings → General) switches both to Japanese.
-- **Share menu**: in a meeting's notes, "Share notes…" opens the macOS share menu beside the button; Mail gets the notes as text. A recipe's "Share…" sends its text without citation numbers.
-- **MCP**: with "Let AI apps read your library" on, add the copied config to Claude Desktop and restart it. Ask Claude about a meeting; it searches and quotes it. Turn the setting off; the next request says sharing is off.
-- **Recipes**: write a follow-up email from a recorded meeting and "Recap my week" from the Ask box. Citations open the right moment; the first run's time while the notes engine loads is acceptable.
-- **Memory over time**: leave the app running a day with call detection and the calendar on; `leaks SilkScribe` shows no growth from the call watcher or calendar thread.
+| Test | Expected result |
+| --- | --- |
+| Clipboard restore | Copy an image, then dictate into Notes. Verify the text lands, the image returns and a clipboard manager does not save the temporary dictation. Repeat in Slack or VS Code while indexing to catch premature restoration. |
+| Sensitive clipboard | Copy a fictional password from a password manager. Dictate, then check that the sensitive item was not put back on the clipboard. |
+| Remote desktop | Dictate into Screen Sharing or Microsoft Remote Desktop. Check that the remote side receives the text and that delayed pasting can use the retained clipboard. |
+| Per-app styles | Try the same sentence with different styles in Messages and Mail. Verify that nearby text is excluded in a password field. |
+| Command mode | Select text in TextEdit, Mail, Slack and VS Code. Hold the configured command shortcut and say “make this shorter”. Check replacement and clipboard restoration. Repeat with no selection and immediately after launching an Electron app to exercise copy fallback. |
+| Hands-free and held keys | Tap briefly, wait for Hands-free and press again. Repeat while the microphone starts slowly. In toggle mode, stop a command with keys held. Verify the release-keys prompt and unchanged selection. Check ordinary dictation separately. |
+| Call detection on macOS 14.2+ | Leave Slack idle and join Zoom or Teams. Time the prompt, verify the named app and capture scope, mute briefly and check for duplicate prompts. End the call. Repeat with Always-on microphone enabled. Voice Memos alone should not trigger an offer. |
+| Calendar reminders | Enable reminders, connect a source and watch an upcoming invitation without relaunching. Compare the prompt to the configured lead time, open the prepared note and verify the occurrence title. |
+| Live text | Use `scripts/dictation-latency.ts` with Parakeet V3 for a day each with preview disabled and enabled. Investigate p95 `total_ms` increases above 300 ms. |
+| Questions | Time a first question and a follow-up. Open each citation and play it where possible. Ask again during transcription, check any busy message and confirm dictation still works. |
+| Preview languages | On a Mac set to Japanese, inspect the initial app and tray languages. Enable Preview languages in Settings → General and verify both surfaces. |
+| Draft review | Generate a follow-up and a weekly recap. Inspect claims and sources before copying. Check pasted text in a local scratch file. No message should be sent or calendar item created. |
+| External library access | In a fictional profile, enable “Let AI apps read your library”. Add the copied MCP configuration to a trusted client, restart and ask for a test meeting. Disable access in SilkScribe. Check the next request is refused. |
+| Memory over time | Leave call detection and calendar refresh active for a day. Compare `leaks SilkScribe`, resident memory and child processes at idle before and after the run. |
 
 ## 5. Release acceptance
 
 Record results against the exact app build, model hashes/revisions, worker fingerprints, hardware, OS and test corpus. Fix failed acceptance cases before release. Accuracy, factuality, memory bounds and clean-machine behavior must not be inferred from tiny smoke tests or signature success.
 
-Required before claiming the complete plan is finished: close remaining software items in the implementation status, verify pinned Nemotron downloads and offline speaker separation, complete the hardware/offline/quality matrix, and verify distribution packaging. Optional product-scope expansions such as bots, video imports and hosted inference are not part of this checklist.
+Record outstanding failures and missing hardware in the [qualification log](./implementation-todos.md). Check the [release matrix](./workspace-implementation-status.md) before publishing feature claims.
