@@ -1099,6 +1099,10 @@
       "filed": "Zapisano w folderze {{folder}}",
       "order": "Data końcowa nie może poprzedzać początkowej."
     },
+    "checkDetails": "Wymaga sprawdzenia",
+    "checkTranslation": "Niejasne tłumaczenie. Sprawdź nagranie.",
+    "checkClaim": "Pominięto notatkę niezgodną z tym fragmentem.",
+    "keepTurn": "Zachowaj transkrypcję",
     "englishTranslation": "Tłumaczenie na angielski",
     "recheckMemory": "Sprawdź ponownie",
     "modelSetup": "Skonfiguruj silniki",

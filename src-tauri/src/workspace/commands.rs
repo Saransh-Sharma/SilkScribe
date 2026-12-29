@@ -325,12 +325,24 @@ pub async fn workspace_retry(
 #[specta::specta]
 pub async fn workspace_delete(app: AppHandle, id: String, audio_only: bool) -> Result<(), String> {
     let ws = ws(&app);
-    ws.remove(&id, audio_only).map_err(|e| e.to_string())?;
-    if !audio_only {
+    let result = ws.remove(&id, audio_only);
+    // Deleting managed media can fail after the document transaction committed.
+    // Invalidate derived answers even when that cleanup needs a retry.
+    if !audio_only
+        && (result.is_ok()
+            || ws.store.conn().is_ok_and(|db| {
+                db.query_row(
+                    "SELECT NOT EXISTS(SELECT 1 FROM workspace_documents WHERE id=?1)",
+                    [&id],
+                    |r| r.get::<_, bool>(0),
+                )
+                .unwrap_or(false)
+            }))
+    {
         let _ = tauri::Emitter::emit(&app, "workspace-redaction", &id);
     }
     ws.emit(&app);
-    Ok(())
+    result.map_err(|e| e.to_string())
 }
 #[tauri::command]
 #[specta::specta]
@@ -340,13 +352,19 @@ pub async fn workspace_export(
     format: String,
     path: String,
     content: Option<export::ExportContent>,
+    preview_digest: String,
 ) -> Result<(), String> {
-    let store = &ws(&app).store;
-    let doc = store.get(&id).map_err(|e| e.to_string())?;
-    let notes = store.user_notes(&id).map_err(|e| e.to_string())?;
-    let text =
-        export::render_document(&doc, &format, content, &notes).map_err(|e| e.to_string())?;
-    std::fs::write(path, text).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let workspace = ws(&app);
+        let store = &workspace.store;
+        let doc = store.get(&id).map_err(|e| e.to_string())?;
+        let notes = store.user_notes(&id).map_err(|e| e.to_string())?;
+        let text =
+            export::render_document(&doc, &format, content, &notes).map_err(|e| e.to_string())?;
+        export::write_reviewed(&path, &text, &preview_digest).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 #[specta::specta]

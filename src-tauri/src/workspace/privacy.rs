@@ -284,6 +284,9 @@ fn prepare_redaction(store: &Store, mut doc: Document, first: usize, last: usize
     }
     for (i, segment) in doc.segments.iter_mut().enumerate() {
         if (first..=last).contains(&i) || (segment.end > start && segment.start < end) {
+            // Only masked passages lose their review status. Other disputed
+            // evidence must stay out of Ask and recipes until reviewed.
+            doc.review_sources.remove(&segment.id);
             segment.text = REDACTED.into();
             segment.original_text = REDACTED.into();
             segment.speaker = None;
@@ -292,6 +295,17 @@ fn prepare_redaction(store: &Store, mut doc: Document, first: usize, last: usize
     doc.turns
         .retain(|turn| turn.end <= start || turn.start >= end);
     doc.original_turns = Some(doc.turns.clone());
+    if doc.audio_breaks.is_some() || matches!(doc.source, Source::File) {
+        doc.audio_breaks
+            .get_or_insert_with(Vec::new)
+            .extend([start, end]);
+    }
+    for (index, speaker) in doc.speakers.iter_mut().enumerate() {
+        if doc.automatic_names.get(&speaker.id) == Some(&speaker.name) {
+            speaker.name = format!("Speaker {}", index + 1);
+        }
+    }
+    doc.automatic_names.clear();
     doc.live_segments.clear();
     doc.notes = None;
     doc.notes_candidate = None;
@@ -491,6 +505,24 @@ mod tests {
         });
         store.put(&doc)?;
         Ok(doc)
+    }
+
+    #[test]
+    fn redaction_preserves_review_flags_outside_the_masked_interval() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = Store::new(dir.path())?;
+        let mut doc = fixture(&store, Source::Meeting)?;
+        doc.segments[2].start = 1.8;
+        doc.review_sources = ["s0".into(), "s1".into(), "s2".into()].into();
+        store.put(&doc)?;
+        let id = doc.id.clone();
+        prepare_redaction(&store, doc, 1, 1)?;
+        let masked = store.get(&id)?;
+        assert_eq!(masked.review_sources.len(), 1);
+        assert!(masked.review_sources.contains("s0"));
+        assert_eq!(masked.segments[1].text, REDACTED);
+        assert_eq!(masked.segments[2].text, REDACTED);
+        Ok(())
     }
 
     #[test]

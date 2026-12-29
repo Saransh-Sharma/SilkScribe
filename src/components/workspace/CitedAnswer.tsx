@@ -1,3 +1,4 @@
+import { DraftEnvelope } from "../../ui/rare/DraftEnvelope";
 import meetingI18n from "i18next";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -23,20 +24,26 @@ export function CitedAnswer({
   result,
   onOpen,
   copyable = false,
+  checkDraft,
   draft,
   onDraft,
   saveTo,
   sample = false,
+  email = false,
+  animate = false,
   documents = [],
 }: {
   result: AskAnswer;
   onOpen: (documentId: string, start: number | null) => void;
   /** Offer to copy the text, without its citation markers. */
   copyable?: boolean;
+  checkDraft?: () => Promise<boolean>;
   draft?: string;
   onDraft?: (next: string | undefined) => void;
   saveTo?: string;
   sample?: boolean;
+  email?: boolean;
+  animate?: boolean;
   documents?: Snapshot[];
 }) {
   const { t } = useTranslation();
@@ -54,6 +61,11 @@ export function CitedAnswer({
   const [edit, setEdit] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
   const [review, setReview] = useState(false);
+  const reviewed = async () => {
+    if (checkDraft && (await checkDraft().catch(() => false))) return true;
+    toast.error("Could not verify the draft. Check the meeting and try again.");
+    return false;
+  };
   const sourceLabel = (source: AskSource) =>
     [
       source.title,
@@ -84,11 +96,23 @@ export function CitedAnswer({
     );
   });
 
+  const content = (
+    <p className="ws-ask-answer" dir="auto">
+      {draft ?? parts}
+    </p>
+  );
   return (
     <>
-      <p className="ws-ask-answer" dir="auto">
-        {draft ?? parts}
-      </p>
+      {email ? (
+        <DraftEnvelope
+          label={t("rare.draftReview", "Draft for review")}
+          animate={animate}
+        >
+          {content}
+        </DraftEnvelope>
+      ) : (
+        content
+      )}
       {onDraft && edit !== null && (
         <div className="rc-stack rc-fill">
           <label>
@@ -169,13 +193,14 @@ export function CitedAnswer({
             className="ws-secondary"
             type="button"
             disabled={unresolved || needsReview}
-            onClick={() =>
-              writeText(finalText)
+            onClick={async () => {
+              if (!(await reviewed())) return;
+              void writeText(finalText)
                 .then(() => toast.success(t("workspace.recipes.copied")))
                 .catch((error) =>
                   toastError(t("workspace.recipes.copyFailed"), error),
-                )
-            }
+                );
+            }}
           >
             <Copy size={14} aria-hidden="true" />
             {meetingI18n.t("workspace.personal.copyDraft")}
@@ -201,7 +226,8 @@ export function CitedAnswer({
             <button
               className="ws-primary"
               type="button"
-              onClick={() => {
+              onClick={async () => {
+                if (!(await reviewed())) return;
                 const event = new CustomEvent("silkscribe:append-note", {
                   cancelable: true,
                   detail: {

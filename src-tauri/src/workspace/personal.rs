@@ -156,6 +156,13 @@ impl Store {
             doc.title = "Untitled meeting".into();
         }
         doc.stage = Stage::Complete;
+        // Preparing tomorrow's note today should display the scheduled day.
+        // Never overwrite a previously edited day when reopening an occurrence.
+        if let Some(invitation) = occurrence {
+            if invitation.start.is_finite() && invitation.start > 0. {
+                doc.meeting_date = Some(invitation.start as i64);
+            }
+        }
         if let Some(body) = text {
             ensure!(
                 !body.trim().is_empty() && body.len() <= 2_000_000,
@@ -455,6 +462,25 @@ mod tests {
             db.summaries(None, Some("person:Sam · North"), 10, 0)?[0].id,
             c.id
         );
+        Ok(())
+    }
+
+    #[test]
+    fn prepared_note_uses_the_invitation_day_and_preserves_it_on_reopen() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = Store::new(dir.path())?;
+        let event = crate::calendar::CalendarEvent {
+            id: "scheduled".into(),
+            start: 1_901_201_400.,
+            ..Default::default()
+        };
+        let doc =
+            store.prepare_note("Review".into(), Some(event.id.clone()), None, Some(&event))?;
+        assert_eq!(doc.meeting_date, Some(1_901_201_400));
+        let reopened = store.prepare_note("Review".into(), Some(event.id), None, None)?;
+        assert_eq!(reopened.id, doc.id);
+        assert_eq!(reopened.meeting_date, doc.meeting_date);
+        assert!(reopened.audio_path.is_none());
         Ok(())
     }
 

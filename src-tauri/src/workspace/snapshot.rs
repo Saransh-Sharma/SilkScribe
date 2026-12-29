@@ -98,7 +98,7 @@ fn prepare(db: &Connection, dir: &Path) -> Result<bool> {
     };
     let current = exists("workspace_meta")?
         && db.query_row(
-            "SELECT EXISTS(SELECT 1 FROM workspace_meta WHERE key='personal_schema' AND value>=1)",
+            "SELECT EXISTS(SELECT 1 FROM workspace_meta WHERE key='personal_schema' AND value>=2)",
             [],
             |r| r.get::<_, bool>(0),
         )?;
@@ -124,7 +124,7 @@ pub(super) fn upgrade(store: &Store, initialize: impl FnOnce() -> Result<()>) ->
     }
     if !current {
         db.execute_batch("CREATE TABLE IF NOT EXISTS workspace_meta(key TEXT PRIMARY KEY, value INTEGER NOT NULL);
-            INSERT OR REPLACE INTO workspace_meta VALUES('personal_schema',1);")?;
+            INSERT OR REPLACE INTO workspace_meta VALUES('personal_schema',2);")?;
     }
     // Retire on success (also repairs a crash between commit and unlink).
     // A stale backup could otherwise resurrect subsequently deleted meetings.

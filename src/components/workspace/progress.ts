@@ -1,3 +1,4 @@
+import { mixed } from "./meetingModels";
 import type { DocumentSummary, Stage } from "@/bindings";
 
 type Task = "nemotron" | "flex" | "maya" | "trelis" | "translate";
@@ -81,4 +82,45 @@ export function applyProgress(
       ? { ...doc, progress: event.progress, work: workDetail(event) }
       : doc,
   );
+}
+
+/** The worker packs mixed speech and English translation into one stage. */
+export function workStages(
+  doc: Pick<
+    import("@/bindings").Document,
+    | "stage"
+    | "audio_path"
+    | "options"
+    | "retry_stage"
+    | "failed_stage"
+    | "segments"
+  >,
+  progress: number,
+  work?: WorkDetail,
+) {
+  const retry = doc.retry_stage ?? doc.failed_stage;
+  const notesOnly = retry === "notes" && doc.segments.length > 0;
+  const speakersOnly =
+    doc.retry_stage === "diarizing" && doc.segments.length > 0;
+  const steps: Array<Stage | "translate"> = [];
+  if (speakersOnly) steps.push("diarizing");
+  else if (doc.audio_path && !notesOnly) {
+    steps.push("preparing");
+    if (mixed(doc.options.model))
+      steps.push("diarizing", "transcribing", "translate");
+    else {
+      steps.push("transcribing");
+      if (doc.options.speakers) steps.push("diarizing");
+    }
+  }
+  if (!speakersOnly && doc.options.notes_model) steps.push("notes");
+  steps.push("complete");
+  const translating =
+    doc.stage === "transcribing" &&
+    mixed(doc.options.model) &&
+    (work ? work.task === "translate" : progress >= 0.75);
+  return {
+    steps,
+    current: steps.indexOf(translating ? "translate" : doc.stage),
+  };
 }

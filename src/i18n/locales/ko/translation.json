@@ -1097,6 +1097,10 @@
       "filed": "{{folder}}에 저장됨",
       "order": "종료일은 시작일보다 이를 수 없습니다."
     },
+    "checkDetails": "검토 필요",
+    "checkTranslation": "번역이 불분명합니다. 오디오를 확인하세요.",
+    "checkClaim": "이 구간과 일치하지 않는 메모를 제외했습니다.",
+    "keepTurn": "녹취록 유지",
     "englishTranslation": "영어 번역",
     "recheckMemory": "다시 확인",
     "modelSetup": "엔진 설정",

@@ -1098,6 +1098,10 @@
       "filed": "Guardado en {{folder}}",
       "order": "La fecha final no puede ser anterior a la inicial."
     },
+    "checkDetails": "Requiere revisión",
+    "checkTranslation": "Traducción dudosa. Escucha el audio.",
+    "checkClaim": "Se omitió una nota que no coincidía con este fragmento.",
+    "keepTurn": "Conservar transcripción",
     "englishTranslation": "Traducción al inglés",
     "recheckMemory": "Volver a comprobar",
     "modelSetup": "Configurar motores",

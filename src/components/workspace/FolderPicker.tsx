@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderClosed } from "lucide-react";
+import { FolderStack } from "./FolderStack";
 import { Dropdown } from "../ui/Dropdown";
 import { toastError } from "@/lib/utils/toastError";
 import { api } from "./api";
@@ -105,7 +105,7 @@ export function FolderPicker({ filing }: { filing: Filing }) {
 
   return (
     <div className="ws-folder-picker">
-      <FolderClosed size={14} aria-hidden="true" />
+      <FolderStack size={18} empty={!memberships.length} />
       {naming ? (
         <form
           onSubmit={(event) => {

@@ -1,0 +1,61 @@
+# Voice typing in other apps
+
+Dictate a reply while your cursor is in Mail, turn a spoken shortcut into a saved snippet or capture an idea in a text editor. The same speech engine can provide a quick live preview while you record a meeting. Final meeting transcription has [its own models and settings](./product/meeting-inference.md).
+
+## First dictation
+
+1. Choose **Open Home** on the welcome screen. In the sidebar, choose **Voice typing → Finish setup**. You can use **Back to meetings** at any time. Select a speech model for your languages. Download it while online. Try a smaller model first if memory is limited.
+2. Select your input device. Allow microphone access. On macOS, enable **System Settings → Privacy & Security → Accessibility** for the copy you actually launched so SilkScribe can insert text. Reopen the app if prompted.
+3. Choose a shortcut that is free in the apps you use. In hold mode, speak while holding the keys and release to finish. In toggle mode, press once to begin and once to finish.
+4. Put the cursor in a blank document, say “Send the revised launch plan by Thursday” and finish. Check that the words land at the cursor once. Try cancelling a second attempt.
+5. Add an unusual name to your dictionary. Try a replacement for a regularly misheard term and a snippet for a phrase you reuse. Retest in a plain text editor before using it in a form.
+
+Watch the Signal indicator while holding the shortcut. The dots rise with incoming audio and the counter shows elapsed time. Release to transcribe. If the microphone stays quiet, check the input device before trying again. With Reduce Motion on, the listener uses a label and a light.
+
+Speech recognition can run locally. Optional post-processing may send text, selected text or context to the provider you configure. Check the provider and prompt before using it with confidential content. Leave remote cleanup off for a local-only test. Review history and retention settings before using a shared machine.
+
+## When something goes wrong
+
+| Symptom                                           | Check                                                                                                                                                               |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No sound                                          | Check the selected microphone, mute switch, permission and input meter. Compare with the system recorder.                                                           |
+| Shortcut does nothing                             | Rebind it away from system shortcuts. Check the keyboard backend and the desktop-specific instructions below.                                                       |
+| Words appear in history but the field stays empty | Refocus a normal text editor. Check the insertion method and Accessibility access. Some apps restrict synthetic input, especially password fields.                  |
+| First words take time                             | Complete the download and compare a second dictation. The selected model can be unloaded while idle. Keeping the microphone active trades privacy for startup time. |
+| Mixed speech is inaccurate                        | Pick a multilingual engine for preview. For final Hindi-English meetings use the dedicated Hinglish setup and check the transcript against audio.                   |
+
+### Linux shortcuts and insertion
+
+Install the [native dependencies](../BUILD.md#native-requirements) for the distribution. For X11, try `xdotool`. For Wayland, try `wtype` if the compositor supports virtual keyboard input. `dotool` is another option when configured for the system's input permissions. Use your distribution's instructions for access to input devices.
+
+If the desktop intercepts global keys, bind `silkscribe --toggle-transcription` to an unused combination in the desktop's shortcut settings. Start SilkScribe first. For Sway use `bindsym $mod+o exec silkscribe --toggle-transcription`. For Hyprland use `bind = $mainMod, O, exec, silkscribe --toggle-transcription`. Adjust the executable path to match your installation.
+
+### Keyboard and launch controls
+
+Use the installed executable or, on a standard Mac installation, `/Applications/SilkScribe.app/Contents/MacOS/silkscribe`. The first three commands address the running instance.
+
+| Option                   | Use                                                                                                                                                                    |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--toggle-transcription` | Start or finish voice typing.                                                                                                                                          |
+| `--toggle-post-process`  | Toggle dictation with the configured cleanup step.                                                                                                                     |
+| `--cancel`               | Cancel the active operation.                                                                                                                                           |
+| `--start-hidden`         | Start with the main window hidden.                                                                                                                                     |
+| `--no-tray`              | Hide the menu bar or tray icon. Keep a way to reopen the app.                                                                                                          |
+| `--debug`                | Start with verbose logging. Inspect and redact logs before sharing.                                                                                                    |
+| `--mcp`                  | Run the read-only library service over standard input and output instead of the desktop UI. A connected client can read private notes. Use only with trusted software. |
+
+Toggle debug mode with **Command-Shift-D** on macOS or **Ctrl-Shift-D** on Windows and Linux. See the [CLI argument definitions](../src-tauri/src/cli.rs).
+
+## Restricted networks and custom models
+
+Prefer the in-app downloader. For an offline transfer, locate the exact filename, model family and source in the [dictation model catalog](../src-tauri/src/managers/model.rs). Obtain the compatible file from a trusted source, verify its checksum when supplied and quit SilkScribe before installing it. A custom Whisper model must be compatible GGML in a visible `.bin` file. A packaged directory model needs its extracted directory and expected files. Renaming an unrelated model does not convert it.
+
+Put dictation files in the `models` folder under the appropriate application data directory, then reopen the model picker.
+
+| Platform | Standard installation                                                                      |
+| -------- | ------------------------------------------------------------------------------------------ |
+| macOS    | `~/Library/Application Support/com.silkscribe.app/models/`                                 |
+| Linux    | `$XDG_DATA_HOME/com.silkscribe.app/models/` or `~/.local/share/com.silkscribe.app/models/` |
+| Windows  | `%APPDATA%\\com.silkscribe.app\\models\\`                                                  |
+
+A custom identifier changes the directory name. Portable builds use their portable data folder. Keep this separate from `local-models`, where meeting packs have manifests and verified artifacts. [Return to the local trial](./product/local-testing.md).

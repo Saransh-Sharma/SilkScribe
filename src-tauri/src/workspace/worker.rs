@@ -156,8 +156,12 @@ fn terminate(mut child: Child) {
 }
 pub fn release_idle() {
     let idle = IDLE.lock().unwrap().take();
-    if let Some(w) = idle {
-        terminate(w.child)
+    if let Some(mut w) = idle {
+        let _ = w.child.kill();
+        // Starting capture should not wait on Python/MLX teardown.
+        thread::spawn(move || {
+            let _ = w.child.wait();
+        });
     }
 }
 fn ttl(task: &str, available: u64) -> u64 {
@@ -168,12 +172,12 @@ fn ttl(task: &str, available: u64) -> u64 {
     } else if task == "notes" {
         20
     } else {
-        60
+        45
     }
 }
 fn retain(child: Child, key: String, task: &str) {
     let seconds = ttl(task, super::memory::available());
-    if seconds == 0 {
+    if seconds == 0 || !super::memory::optional_allowed() {
         return terminate(child);
     }
     let created = std::time::Instant::now();
@@ -185,13 +189,19 @@ fn retain(child: Child, key: String, task: &str) {
     if let Some(w) = old {
         terminate(w.child)
     }
+    let task = task.to_owned();
     thread::spawn(move || loop {
         thread::sleep(Duration::from_secs(2));
+        let remaining = if super::memory::optional_allowed() {
+            seconds.min(ttl(&task, super::memory::available()))
+        } else {
+            0
+        };
         let mut slot = IDLE.lock().unwrap();
         if !slot.as_ref().is_some_and(|w| w.created == created) {
             break;
         }
-        if created.elapsed().as_secs() >= seconds || super::memory::available() < LOW_MEMORY {
+        if created.elapsed().as_secs() >= remaining {
             let w = slot.take().unwrap();
             drop(slot);
             terminate(w.child);
@@ -346,7 +356,7 @@ fn run_notes(
     let answer = exchange
         .join()
         .unwrap_or_else(|_| Err(anyhow::anyhow!("Model stopped")));
-    let (stdin, stdout, response) = match answer {
+    let (stdin, stdout, mut response) = match answer {
         Ok(x) => x,
         Err(e) => {
             terminate(child);
@@ -372,7 +382,7 @@ fn run_notes(
     child.stdout = Some(stdout);
     let _ = super::memory::record(root, model, runtime, &response["metrics"]);
     retain(child, key, request["task"].as_str().unwrap_or_default());
-    Ok(response["result"].clone())
+    Ok(response["result"].take())
 }
 
 pub fn run(
@@ -434,14 +444,17 @@ pub fn run(
     if task != "health" {
         release_idle();
     }
-    if matches!(task, "maya" | "trelis") {
+    if matches!(task, "maya" | "trelis" | "nemotron" | "flex" | "translate") {
         if let Some(model) = request["model_path"].as_str().map(std::path::Path::new) {
             super::memory::admit(
-                super::memory::cold_estimate(model).as_ref(),
+                super::memory::observation(&root, model, &runtime)
+                    .or_else(|| super::memory::cold_estimate(model))
+                    .as_ref(),
                 super::memory::available(),
             )?;
         }
     }
+    let worker_model = request["model_path"].as_str().map(std::path::PathBuf::from);
     let mut event = request["progress_event"].clone();
     if !event.is_null() {
         use tauri::Emitter;
@@ -555,7 +568,7 @@ pub fn run(
             break status;
         }
         drop(slot);
-        thread::sleep(Duration::from_millis(100));
+        thread::sleep(Duration::from_millis(25));
     };
     let text = output
         .join()
@@ -578,7 +591,7 @@ pub fn run(
         bail!("The Mac is low on memory. Your audio is safe. Close some apps, then retry this meeting.");
     }
     written.map_err(|_| anyhow::anyhow!("Worker input writer failed"))??;
-    let response: Value =
+    let mut response: Value =
         serde_json::from_str(&text).context("Local worker returned invalid output")?;
     if let Some(error) = response.get("error").and_then(Value::as_str) {
         bail!("{error}");
@@ -586,7 +599,10 @@ pub fn run(
     if !status.success() || response["protocol"] != 1 {
         bail!("Local worker exited unexpectedly");
     }
-    Ok(response["result"].clone())
+    if let Some(model) = worker_model {
+        let _ = super::memory::record(&root, &model, &runtime, &response["metrics"]);
+    }
+    Ok(response["result"].take())
 }
 
 #[cfg(test)]

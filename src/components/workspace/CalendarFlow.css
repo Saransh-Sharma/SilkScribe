@@ -170,7 +170,7 @@
 .cal-flow .cal-sample {
   padding-block: 12px;
 }
-.cal-flow .cal-sample > div,
+.cal-flow .cal-sample > .cal-sample-event,
 .cal-flow .cal-choice,
 .cal-flow .cal-controls .ws-field-toggle {
   display: flex;
@@ -201,12 +201,12 @@
   color: var(--ss-text-tertiary);
   font-variant-numeric: tabular-nums;
 }
-.cal-flow .cal-sample span {
+.cal-flow .cal-sample-event > span {
   padding-inline-start: 12px;
   border-inline-start: 3px solid #859b72;
   font-weight: 600;
 }
-.cal-flow .cal-sample div:last-child span {
+.cal-flow .cal-sample-event:last-child > span {
   border-color: #c99169;
 }
 .cal-flow .cal-drop {
@@ -266,5 +266,26 @@
 @media (prefers-reduced-motion: reduce) {
   .cal-flow .cal-status svg {
     animation: none;
+  }
+}
+
+.cal-flow .cal-sample .ss-agenda-week {
+  padding-block: 8px 12px;
+}
+.cal-flow .cal-sample .ss-week > button:disabled {
+  opacity: 0.88;
+}
+.cal-flow .cal-sample .ss-week > button[aria-pressed="true"] {
+  opacity: 1;
+}
+@media (max-height: 720px) {
+  .cal-onboarding {
+    padding-block: 22px;
+  }
+  .cal-onboarding .cal-flow {
+    gap: 14px;
+  }
+  .cal-onboarding .cal-brand {
+    margin-bottom: 0;
   }
 }

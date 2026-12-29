@@ -1,6 +1,35 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import type { WorkDetail } from "./progress";
+import { workStages, type WorkDetail } from "./progress";
+import type { Document as MeetingDoc } from "@/bindings";
+import { WorkSteps } from "../../ui/rare/WorkSteps";
+
+export function WorkRail({
+  doc,
+  progress,
+  work,
+}: {
+  doc: MeetingDoc;
+  progress: number;
+  work?: WorkDetail;
+}) {
+  const { t } = useTranslation();
+  const { steps, current } = workStages(doc, progress, work);
+  const stage = (id: MeetingDoc["stage"] | "translate") =>
+    id === "translate"
+      ? t("workspace.englishTranslation")
+      : t(`workspace.stage.${id}`);
+  if (current < 0) return <span role="status">{stage(doc.stage)}</span>;
+  return (
+    <div role="status">
+      <WorkSteps
+        label={t("workspace.personal.localProcessing")}
+        steps={steps.map(stage)}
+        current={current}
+      />
+    </div>
+  );
+}
 
 const names = {
   nemotron: "Nemotron 3",
@@ -9,31 +38,53 @@ const names = {
   trelis: "Trelis Whisper",
 };
 
-function seconds(language: string, value: number) {
-  return new Intl.NumberFormat(language, {
-    style: "unit",
-    unit: "second",
-    unitDisplay: "narrow",
-  }).format(value);
+function useSeconds() {
+  const { i18n } = useTranslation();
+  const language = i18n.language;
+  return useMemo(() => {
+    return new Intl.NumberFormat(language, {
+      style: "unit",
+      unit: "second",
+      unitDisplay: "narrow",
+    }).format;
+  }, [language]);
 }
 
 function Loading() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const seconds = useSeconds();
   const [start] = useState(Date.now);
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const timer = setInterval(
-      () => setElapsed(Math.floor((Date.now() - start) / 1000)),
-      1000,
-    );
-    return () => clearInterval(timer);
+    let timer: number | undefined;
+    const update = () => setElapsed(Math.floor((Date.now() - start) / 1000));
+    const sync = () => {
+      window.clearInterval(timer);
+      if (!document.hidden) {
+        update();
+        timer = window.setInterval(update, 1000);
+      }
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, [start]);
   return (
     <span>
       <span role="status">{t("workspace.personal.loadingModel")}</span>
-      {elapsed > 1 && (
-        <span aria-hidden="true"> · {seconds(i18n.language, elapsed)}</span>
-      )}
+      {elapsed > 1 && <span aria-hidden="true"> · {seconds(elapsed)}</span>}
+    </span>
+  );
+}
+
+function AudioTime({ done, total }: WorkDetail) {
+  const seconds = useSeconds();
+  return (
+    <span>
+      {seconds(Math.floor(done / 16000))} / {seconds(Math.ceil(total / 16000))}
     </span>
   );
 }
@@ -47,7 +98,7 @@ export function WorkProgress({
   progress: number;
   fallback?: string | null;
 }) {
-  const { i18n, t } = useTranslation();
+  const { t } = useTranslation();
   const name =
     work?.task === "translate"
       ? t("workspace.englishTranslation")
@@ -61,10 +112,7 @@ export function WorkProgress({
         work.done === 0 ? (
           <Loading key={work.task} />
         ) : work.task === "nemotron" ? (
-          <span>
-            {seconds(i18n.language, Math.floor(work.done / 16000))} /{" "}
-            {seconds(i18n.language, Math.ceil(work.total / 16000))}
-          </span>
+          <AudioTime {...work} />
         ) : (
           <span>
             {work.done} / {work.total}

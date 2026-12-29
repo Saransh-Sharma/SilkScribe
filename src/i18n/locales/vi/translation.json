@@ -1097,6 +1097,10 @@
       "filed": "Đã lưu vào {{folder}}",
       "order": "Ngày kết thúc không được trước ngày bắt đầu."
     },
+    "checkDetails": "Cần xem lại",
+    "checkTranslation": "Bản dịch chưa rõ. Hãy nghe lại.",
+    "checkClaim": "Đã bỏ qua một ghi chú không khớp với đoạn này.",
+    "keepTurn": "Giữ bản chép lời",
     "englishTranslation": "Dịch sang tiếng Anh",
     "recheckMemory": "Kiểm tra lại",
     "modelSetup": "Thiết lập công cụ",

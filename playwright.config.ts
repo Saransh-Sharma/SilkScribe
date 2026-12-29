@@ -6,7 +6,9 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // A worker owns a browser and renderer. Keep local runs light on shared Macs.
+  // Explicit --workers on a dedicated runner still takes precedence.
+  workers: 1,
   reporter: "html",
   use: {
     baseURL: "http://localhost:1420",

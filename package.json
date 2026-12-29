@@ -1,7 +1,8 @@
 {
   "name": "silkscribe-app",
   "private": true,
-  "version": "1.0.1",
+  "description": "Personal meeting notes, searchable transcripts and voice typing with on-device AI.",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -15,6 +16,7 @@
     "site:prerender": "bun scripts/prerender-site.tsx",
     "app:build": "bun scripts/build-cli/index.ts",
     "app:doctor": "bun scripts/build-cli/index.ts doctor",
+    "test:site": "playwright test --config playwright.site.config.ts",
     "test:build-cli": "bun test scripts/build-cli",
     "tauri": "tauri",
     "tauri:build:mas": "PATH=\"$HOME/.cargo/bin:$PATH\" tauri build --config src-tauri/tauri.mas.conf.json --target aarch64-apple-darwin --bundles app -- --no-default-features --features mac-app-store",
@@ -57,7 +59,6 @@
     "i18next": "^25.7.2",
     "immer": "^11.1.3",
     "lucide-react": "^0.542.0",
-    "pixi.js": "^8.16.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-i18next": "^16.4.1",

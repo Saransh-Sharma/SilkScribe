@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>SilkScribe · From recording to review</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --paper: #fcfaf6;
+        --ink: #291e21;
+        --wine: #9c2049;
+        --line: #e4dbd5;
+        --muted: #695b5d;
+        --serif: Georgia, serif;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        width: min(1120px, 92%);
+        margin: auto;
+        padding: 32px 0 70px;
+      }
+      header,
+      footer,
+      .row,
+      .strip,
+      .meter,
+      .head,
+      .speaker,
+      .week,
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      header,
+      footer,
+      .head,
+      .strip,
+      .week {
+        justify-content: space-between;
+      }
+      header,
+      footer {
+        border-bottom: 1px solid var(--line);
+        padding-bottom: 16px;
+        flex-wrap: wrap;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font: 700 23px var(--serif);
+        letter-spacing: -1px;
+      }
+      .logo img {
+        width: 32px;
+      }
+      .tag,
+      .num {
+        font:
+          650 11px/1.5 ui-monospace,
+          monospace;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--wine);
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      blockquote {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      blockquote {
+        font: normal 1em/1.09 var(--serif);
+        letter-spacing: -0.035em;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(42px, 5.6vw, 76px);
+        margin: 40px 0 15px;
+      }
+      h2 {
+        font-size: clamp(30px, 3.45vw, 44px);
+        margin: 9px 0 22px;
+      }
+      h3 {
+        font-size: 29px;
+      }
+      em,
+      a {
+        color: var(--wine);
+      }
+      .intro {
+        font-size: 18px;
+        color: var(--muted);
+        max-width: 710px;
+      }
+      section {
+        margin-top: 48px;
+        break-inside: avoid;
+      }
+      .plate {
+        border: 1px solid var(--line);
+        border-radius: 25px;
+        padding: clamp(14px, 3vw, 38px);
+        background: linear-gradient(125deg, #f8e9e1, #f1e7db 42%, #e7d9db);
+        display: grid;
+        grid-template-columns: 1.9fr 1fr;
+        align-items: center;
+        gap: 26px;
+      }
+      .mock {
+        border-radius: 16px;
+        background: #fffefc;
+        box-shadow:
+          0 12px 28px #3e212114,
+          0 1px 3px #341b1812;
+        overflow: hidden;
+        min-width: 0;
+        font-size: 13px;
+      }
+      .strip {
+        background: #fff9f6;
+        padding: 15px 23px;
+        gap: 9px;
+        flex-wrap: wrap;
+        border-bottom: 1px solid var(--line);
+      }
+      .row {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      time {
+        font-variant-numeric: tabular-nums;
+      }
+      .strip time,
+      .small {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .cta,
+      .chip,
+      .soft {
+        border-radius: 9px;
+        padding: 7px 12px;
+        font-weight: 600;
+        font-size: 12px;
+        display: inline-block;
+      }
+      .cta {
+        background: var(--wine);
+        color: #fff;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: white;
+      }
+      .soft {
+        background: #ffffff17;
+        color: #fff;
+      }
+      .page {
+        padding: 26px 29px 30px;
+      }
+      .page h3 {
+        margin-bottom: 4px;
+      }
+      .page blockquote,
+      .page .sub {
+        margin: 24px 0 8px;
+      }
+      .sub {
+        font-weight: 650;
+        display: block;
+      }
+      .line {
+        padding: 9px 0;
+        border-bottom: 1px solid #ece4df;
+      }
+      .check {
+        display: inline-block;
+        height: 13px;
+        width: 13px;
+        border: 1px solid #b9a3a5;
+        border-radius: 4px;
+        vertical-align: -1px;
+        margin-right: 6px;
+      }
+      .page .row {
+        margin-top: 15px;
+      }
+      .capture {
+        background: linear-gradient(150deg, #352b2d, #211b20 70%);
+        color: #fcf9f5;
+        padding: 23px;
+        box-shadow: 0 15px 28px #3a201e42;
+      }
+      .capture .small {
+        color: #ded1d0;
+      }
+      .capture .small b {
+        color: #ffa2b6;
+      }
+      .meter {
+        margin: 17px 0 23px;
+        gap: 13px;
+      }
+      .meter span {
+        flex: 1;
+        color: #d1c0c1;
+        font-size: 11px;
+      }
+      .meter i {
+        display: block;
+        height: 4px;
+        border-radius: 8px;
+        margin-top: 6px;
+        background: linear-gradient(
+          to right,
+          #e7b861 var(--v),
+          #ffffff20 var(--v)
+        );
+      }
+      .capture p {
+        margin: 6px 0 18px;
+      }
+      .capture .cta {
+        background: #be345e;
+      }
+      .capture .row {
+        border-top: 1px solid #ffffff2a;
+        padding-top: 16px;
+      }
+      .ball {
+        width: 44px;
+        height: 44px;
+        flex: 0 0 auto;
+        display: inline-grid;
+        place-items: center;
+        position: relative;
+        color: #2b1820;
+        isolation: isolate;
+      }
+      .ball:before,
+      .ball:after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        border-radius: 50%;
+      }
+      .ball:before {
+        inset: 4px;
+        background: conic-gradient(#f47287, #ba285e, #ffc060, #f47287);
+        filter: blur(6px);
+      }
+      .ball:after {
+        inset: 10px;
+        background: #fffdf7;
+        box-shadow: 0 0 3px 1px #fff9;
+      }
+      .ball b {
+        height: 8px;
+        width: 8px;
+        border-radius: 50%;
+        background: #bc2348;
+      }
+      .mini {
+        width: 24px;
+        height: 24px;
+        margin-right: 1px;
+      }
+      .mini:after {
+        inset: 4px;
+      }
+      .mini:before {
+        inset: 0;
+        opacity: 0.78;
+      }
+      .mini b {
+        width: 7px;
+        height: 7px;
+      }
+      .states {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 1px;
+        background: #53434b;
+        overflow: hidden;
+        border-radius: 18px;
+        margin-top: 18px;
+      }
+      .states > div {
+        background: #271f23;
+        padding: 20px;
+        color: white;
+      }
+      .states strong {
+        display: block;
+        margin-top: 11px;
+        font-size: 14px;
+      }
+      .states p {
+        font-size: 12px;
+        color: #d8c9ce;
+        margin-top: 5px;
+      }
+      .quiet:before {
+        inset: 8px;
+        opacity: 0.6;
+        filter: blur(3px);
+      }
+      .paused:before {
+        background: #e6af52;
+        inset: 8px;
+        filter: blur(2px);
+      }
+      .paused b {
+        border-left: 3px solid #885115;
+        border-right: 3px solid #885115;
+        background: none;
+        width: 9px;
+        border-radius: 0;
+        height: 10px;
+      }
+      .saving:before {
+        background: transparent;
+        border: 3px solid #65505c;
+        border-left-color: #ffbd77;
+        border-top-color: #f66e9c;
+        filter: none;
+      }
+      .saving:after {
+        background: #362a30;
+        box-shadow: none;
+      }
+      .error:before {
+        background: #6b313b;
+        filter: none;
+        border: 1px solid #fc9795;
+      }
+      .error:after {
+        content: "!";
+        color: white;
+        font-weight: bold;
+        background: none;
+        box-shadow: none;
+        text-align: center;
+        line-height: 24px;
+      }
+      .notes {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 24px;
+        margin-top: 20px;
+      }
+      .notes p {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .notes strong {
+        display: block;
+        color: var(--ink);
+        margin-bottom: 4px;
+      }
+      .spread {
+        display: grid;
+        grid-template-columns: 1.25fr 1fr;
+        border: 1px solid var(--line);
+        margin-top: 18px;
+      }
+      .source {
+        padding: 30px;
+        background: linear-gradient(155deg, #fff4f3, #fffdfa);
+        border-left: 1px solid var(--line);
+      }
+      .tabs {
+        margin: 20px 0;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .chosen {
+        border-radius: 18px;
+        background: #fbe7e9;
+        padding: 6px 14px;
+        color: var(--wine);
+      }
+      .passage {
+        padding: 13px 12px;
+        display: flex;
+        gap: 14px;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .passage.active {
+        background: #fff1f2;
+        border-radius: 10px;
+        color: var(--wine);
+        font-weight: 600;
+      }
+      .passage time {
+        font-size: 11px;
+        color: var(--wine);
+      }
+      .speaker {
+        margin: 24px 0 16px;
+        gap: 9px;
+      }
+      .avatar {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        background: #7d5263;
+        color: white;
+        border-radius: 50%;
+        font-weight: bold;
+      }
+      .source blockquote {
+        font-size: clamp(23px, 2.6vw, 32px);
+        line-height: 1.2;
+        margin-bottom: 18px;
+      }
+      .footnote {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 12px;
+      }
+      .triptych {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+      }
+      .tile {
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        overflow: hidden;
+        background: white;
+      }
+      .art {
+        min-height: 215px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #f4ede6;
+        overflow: hidden;
+        padding: 10px;
+      }
+      .tile .copy {
+        padding: 18px 21px;
+        font-size: 14px;
+      }
+      .copy p {
+        color: var(--muted);
+        margin-top: 5px;
+      }
+      .agenda {
+        width: min(310px, 100%);
+        background: white;
+        border-radius: 14px;
+        padding: 17px;
+        box-shadow: 0 6px 18px #4e283010;
+      }
+      .week {
+        gap: 2px;
+        padding: 12px 0 9px;
+      }
+      .week span {
+        text-align: center;
+        font-size: 11px;
+        border-radius: 8px;
+        min-width: 12%;
+        padding: 5px 0;
+      }
+      .week b {
+        display: block;
+        font-size: 14px;
+      }
+      .week .today {
+        background: var(--wine);
+        color: #fff;
+      }
+      .reel {
+        text-align: center;
+        line-height: 2.15;
+        font-weight: 550;
+        font-size: 14px;
+        color: #695b5d;
+        transform: perspective(320px) rotateY(-6deg);
+      }
+      .reel strong {
+        display: block;
+        background: white;
+        color: var(--wine);
+        padding: 0 14px;
+        border-radius: 12px;
+        font-size: 16px;
+      }
+      .envelope {
+        width: 210px;
+        position: relative;
+        height: 112px;
+        margin-top: 65px;
+        background: #c78f89;
+        border-radius: 4px;
+      }
+      .letter {
+        background: #fffef9;
+        padding: 14px 14px 69px;
+        box-shadow: 0 2px 16px #5620331a;
+        position: absolute;
+        bottom: 10px;
+        left: 10px;
+        width: 190px;
+        transform: rotate(-4deg);
+        font: 15px/1.2 Georgia;
+      }
+      .letter small {
+        display: block;
+        font: 600 10px/2 system-ui;
+        color: var(--wine);
+      }
+      .envelope:after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(140deg, #efcfc4, #deaea7);
+        clip-path: polygon(0 0, 50% 60%, 100% 0, 100% 100%, 0 100%);
+      }
+      footer {
+        margin-top: 46px;
+        border-top: 1px solid var(--line);
+        border-bottom: 0;
+        padding-top: 20px;
+        font-size: 13px;
+      }
+      @media (max-width: 880px) {
+        .plate {
+          grid-template-columns: 1fr;
+          gap: 15px;
+        }
+        .capture {
+          width: min(390px, 100%);
+          margin: auto;
+        }
+        .states {
+          grid-template-columns: repeat(3, 1fr);
+        }
+        .triptych {
+          grid-template-columns: 1fr;
+        }
+        .notes {
+          grid-template-columns: 1fr;
+          gap: 12px;
+        }
+      }
+      @media (max-width: 650px) {
+        .spread {
+          grid-template-columns: 1fr;
+          padding: 17px 13px;
+        }
+        .spread .page {
+          display: contents;
+        }
+        .spread .source {
+          border-radius: 13px;
+        }
+        .spread .passage:last-child {
+          order: 2;
+        }
+        .states {
+          grid-template-columns: 1fr 1fr;
+        }
+        .states > div:last-child {
+          grid-column: 1/-1;
+        }
+        .states > div {
+          padding: 13px;
+        }
+        .page,
+        .source,
+        .strip {
+          padding: 18px;
+        }
+        .tabs {
+          gap: 10px;
+        }
+        .plate {
+          padding: 10px;
+        }
+        .source {
+          border: 0;
+        }
+        .row {
+          gap: 7px;
+        }
+        .capture {
+          padding: 18px;
+        }
+        h1 {
+          margin-top: 26px;
+        }
+        .tag {
+          font-size: 10px;
+        }
+      }
+      @media print {
+        body {
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+        section {
+          break-inside: avoid;
+        }
+        main {
+          width: 100%;
+        }
+      }
+      .sample {
+        width: min(280px, 100%);
+        padding: 18px;
+        border-radius: 15px;
+        background: white;
+        box-shadow: 0 6px 18px #4e283010;
+        font-size: 14px;
+      }
+      .sample .small {
+        margin-top: 8px;
+      }
+      .sample .line {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+      }
+      .sample .big {
+        font: 24px var(--serif);
+        letter-spacing: -0.03em;
+        margin: 8px 0;
+      }
+      .ticket {
+        background: #81203e;
+        color: white;
+      }
+      .ticket .tag,
+      .ticket .small {
+        color: #ffdfdb;
+      }
+      .ticket .big {
+        background: linear-gradient(
+          113deg,
+          #ffebe4 64%,
+          #c19599 64%,
+          #d3afae 70%,
+          #cf9998
+        );
+        color: #681834;
+        padding: 8px 12px;
+        border-radius: 6px;
+      }
+      .stage {
+        height: 5px;
+        display: flex;
+        gap: 4px;
+        margin: 14px 0;
+      }
+      .stage i {
+        background: #ded6d5;
+        flex: 1;
+        border-radius: 4px;
+      }
+      .stage i:first-child,
+      .stage i:nth-child(2) {
+        background: var(--wine);
+      }
+      .stage i:nth-child(3) {
+        background: #d8a857;
+      }
+      @media (min-width: 651px) and (max-width: 880px) {
+        .triptych {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="logo">
+          <img src="../../site/public/apple-touch-icon.png" alt="" />SilkScribe
+        </div>
+        <span class="tag"
+          >Design study · Static storyboard · Fictional data</span
+        >
+      </header>
+      <h1>From recording <em>to review.</em></h1>
+      <p class="intro">
+        One light tells you when the meeting is being recorded. Once you stop,
+        the conversation takes center stage.
+      </p>
+      <section>
+        <div class="num">
+          01 &nbsp; / &nbsp; Desktop · meeting and floating panel
+        </div>
+        <h2>Keep recording in sight.</h2>
+        <div class="plate">
+          <div class="mock">
+            <div class="strip">
+              <div class="row">
+                <span class="ball mini"><b></b></span><strong>Recording</strong
+                ><time>09:10</time>
+              </div>
+              <div class="row">
+                <span class="chip">Pause</span
+                ><span class="cta">Stop and transcribe</span
+                ><span>Stop and save audio</span>
+              </div>
+            </div>
+            <div class="page">
+              <h3>Launch review</h3>
+              <div class="small">Tuesday, June 16 &nbsp; · &nbsp; 10:00 am</div>
+              <div class="meter">
+                <span style="color: #695b5d"
+                  >Microphone<i
+                    style="
+                      --v: 48%;
+                      background: linear-gradient(
+                        90deg,
+                        #a51f48 48%,
+                        #eee7e2 48%
+                      );
+                    "
+                  ></i></span
+                ><span style="color: #695b5d"
+                  >Computer audio<i
+                    style="
+                      background: linear-gradient(
+                        90deg,
+                        #a51f48 73%,
+                        #eee7e2 73%
+                      );
+                    "
+                  ></i
+                ></span>
+              </div>
+              <strong class="sub">Your notes</strong>
+              <div class="line">
+                <span class="check"></span>Ask Dev for the final estimate.
+              </div>
+              <div class="line">
+                <span class="check"></span>Check in with Sam on Thursday.
+              </div>
+              <div class="row">
+                <span class="small">Private · Saved on this Mac</span>
+              </div>
+            </div>
+          </div>
+          <div class="mock capture">
+            <div class="head">
+              <div>
+                <strong>Launch review</strong>
+                <div class="small">Recording &nbsp; · &nbsp; 09:10</div>
+              </div>
+              <span class="ball"><b></b></span>
+            </div>
+            <div class="meter">
+              <span>Microphone<i style="--v: 48%"></i></span
+              ><span>Computer audio<i style="--v: 73%"></i></span>
+            </div>
+            <div class="small">Live preview &nbsp; · &nbsp; Others</div>
+            <p>I’ll send the revised plan to everyone by Thursday.</p>
+            <div class="row">
+              <span class="soft">Pause</span
+              ><span class="cta">Stop and transcribe</span>
+            </div>
+          </div>
+        </div>
+        <div class="states">
+          <div>
+            <span class="ball"><b></b></span><strong>Recording</strong>
+            <p>Respond to measured sound.</p>
+          </div>
+          <div>
+            <span class="ball quiet"><b></b></span><strong>Quiet</strong>
+            <p>Keep a steady recording dot.</p>
+          </div>
+          <div>
+            <span class="ball paused"><b></b></span><strong>Paused</strong>
+            <p>Freeze the clock and meters.</p>
+          </div>
+          <div>
+            <span class="ball saving"></span><strong>Saving audio</strong>
+            <p>Signal work without a pulse.</p>
+          </div>
+          <div>
+            <span class="ball error"></span><strong>Check recording</strong>
+            <p>Show the reason and recovery.</p>
+          </div>
+        </div>
+        <div class="notes">
+          <p>
+            <strong>Same status, different scale</strong>Give the full glow to
+            the floating control. Keep the editor quiet enough to write.
+          </p>
+          <p>
+            <strong>Two independent meters</strong>When dictation gates the
+            meeting mic, computer audio can still be active.
+          </p>
+          <p>
+            <strong>Controls stay put</strong>This crop shows the core controls.
+            Keep pinning, consent, navigation and recovery in the expanded
+            panel.
+          </p>
+        </div>
+      </section>
+      <section>
+        <div class="num">02 &nbsp; / &nbsp; Website · selected source</div>
+        <h2>What did Dev actually say?</h2>
+        <div class="mock spread">
+          <div class="page">
+            <div class="head">
+              <span class="small">Fictional meeting</span
+              ><span class="chip">Replay example</span>
+            </div>
+            <h3 style="margin-top: 15px">Launch review</h3>
+            <div class="tabs">
+              <span class="chosen">Notes</span> Transcript &nbsp; Follow-up
+            </div>
+            <div class="passage">
+              Move the launch to Monday.<time>04:18</time>
+            </div>
+            <div class="passage active">
+              Budget approval is still pending.<time>06:42</time>
+            </div>
+            <div class="passage">
+              Sam will share the updated plan by Thursday.<time>09:05</time>
+            </div>
+          </div>
+          <div class="source">
+            <div class="tag">Source passage</div>
+            <div class="speaker">
+              <span class="avatar">D</span><strong>Dev</strong
+              ><time>06:42</time>
+            </div>
+            <blockquote>
+              “The budget hasn’t been approved yet. We’re waiting for the final
+              estimate.”
+            </blockquote>
+            <div class="small">Spoken evidence · Launch review</div>
+          </div>
+        </div>
+        <p class="footnote">
+          On a phone the quote follows the selected line. Keep the original
+          speaker avatars in the product. The letter here is a placeholder.
+        </p>
+      </section>
+      <section>
+        <div class="num">03 &nbsp; / &nbsp; Supporting interactions</div>
+        <h2>Make the next step easy to see.</h2>
+        <div class="triptych">
+          <div class="tile">
+            <div class="art">
+              <div class="agenda">
+                <div class="head">
+                  <strong>June 2026</strong><span class="small">This week</span>
+                </div>
+                <div class="week">
+                  <span>M<b>15</b></span
+                  ><span class="today">T<b>16</b></span
+                  ><span>W<b>17</b></span
+                  ><span>T<b>18</b></span
+                  ><span>F<b>19</b></span
+                  ><span>S<b>20</b></span
+                  ><span>S<b>21</b></span>
+                </div>
+                <div class="line" style="font-size: 13px">
+                  10:00 &nbsp; Launch review
+                </div>
+              </div>
+            </div>
+            <div class="copy">
+              <strong>Select a day</strong>
+              <p>
+                The date changes the agenda. Opening a meeting never starts
+                recording.
+              </p>
+            </div>
+          </div>
+          <div class="tile">
+            <div class="art">
+              <div class="reel">
+                Prep next meeting<br />List outstanding items<strong
+                  >Draft a follow-up email</strong
+                >Trace decision history
+              </div>
+            </div>
+            <div class="copy">
+              <strong>Choose a recipe</strong>
+              <p>
+                Try a short reel for quick choices. Preserve the complete
+                searchable catalog.
+              </p>
+            </div>
+          </div>
+          <div class="tile">
+            <div class="art">
+              <div class="envelope">
+                <div class="letter">
+                  <small>DRAFT FOR REVIEW</small>We’ll launch on Monday.
+                </div>
+              </div>
+            </div>
+            <div class="copy">
+              <strong>Review the draft</strong>
+              <p>
+                The page opens toward the reader. It never flies away or
+                suggests an email was sent.
+              </p>
+            </div>
+          </div>
+          <div class="tile">
+            <div class="art">
+              <div class="sample">
+                <div class="tag">Meeting transcription</div>
+                <div class="line"><strong>Indic-Transcribe Flex</strong>✓</div>
+                <div class="line">Maya Transcribe</div>
+                <div class="line">Trelis Whisper Hinglish</div>
+              </div>
+            </div>
+            <div class="copy">
+              <strong>Choose a model</strong>
+              <p>
+                Recommend Flex for Hinglish. Keep downloads separate from
+                selection.
+              </p>
+            </div>
+          </div>
+          <div class="tile">
+            <div class="art">
+              <div class="sample">
+                <div class="tag">Preparing English notes</div>
+                <div class="big">Transcribing</div>
+                <div class="stage"><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="small">18 of 24 turns · Indic-Transcribe Flex</div>
+              </div>
+            </div>
+            <div class="copy">
+              <strong>Follow the work</strong>
+              <p>
+                Show real stages and counts. During loading the model name and
+                elapsed time take their place.
+              </p>
+            </div>
+          </div>
+          <div class="tile">
+            <div class="art">
+              <div class="sample ticket">
+                <div class="tag">Fictional review · 09:05</div>
+                <p>When will Sam send the plan?</p>
+                <div class="big">Thursday</div>
+                <div class="small">
+                  Show answer &nbsp; · &nbsp; Read Sam’s words
+                </div>
+              </div>
+            </div>
+            <div class="copy">
+              <strong>Reveal a detail</strong>
+              <p>
+                Scratch or tap for the fictional answer. Never hide a required
+                action or a real secret under the coating.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+      <footer>
+        <span>SilkScribe · Planning illustration only</span
+        ><a href="./rare-ui-plan.md">Execution plan</a
+        ><a href="./rare-ui-component-review.md">Component decisions</a
+        ><a href="https://www.rareui.com/components">Rare UI references</a>
+      </footer>
+    </main>
+  </body>
+</html>

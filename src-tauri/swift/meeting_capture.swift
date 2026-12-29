@@ -126,35 +126,89 @@ private func isMicGated() -> Bool {
 /// The newest aligned 16 kHz samples per source (0 = mic, 1 = computer audio),
 /// kept for the live transcript. Reset on start, not stop, so the reader can drain
 /// the tail after capture ends. Holds at most a minute; older audio is dropped.
-private final class LiveRing {
-    private let lock = NSLock()
-    private var samples: [[Float]] = [[], []]
-    /// Timeline frame of the first buffered sample, per source.
-    private var startFrames: [Int64] = [0, 0]
-    private let limit = 16000 * 60
-    func reset() {
-        lock.lock(); samples = [[], []]; startFrames = [0, 0]; lock.unlock()
+final class LiveRing {
+    private final class Channel {
+        var samples = [Float]()
+        var read = 0, available = 0
+        var startFrame: Int64 = 0
     }
-    /// Appends `silence` zero frames and then `count` samples, starting at `frame`.
-    func append(source: Int, frame: Int64, silence: Int, data: UnsafePointer<Float>, count: Int) {
+
+    private let lock = NSLock()
+    private var channels = [Channel(), Channel()]
+    private let limit: Int
+    private var generation: UInt64 = 0
+
+    init(limit: Int = 16000 * 60) {
+        precondition(limit > 0)
+        self.limit = limit
+    }
+
+    func reset() {
         lock.lock(); defer { lock.unlock() }
-        if samples[source].isEmpty { startFrames[source] = frame }
-        if silence > 0 { samples[source].append(contentsOf: repeatElement(0, count: silence)) }
-        samples[source].append(contentsOf: UnsafeBufferPointer(start: data, count: count))
-        let overflow = samples[source].count - limit
-        if overflow > 0 {
-            samples[source].removeFirst(overflow)
-            startFrames[source] += Int64(overflow)
+        generation &+= 1
+        channels = [Channel(), Channel()]
+    }
+
+    /// Give the live worker time to drain its tail. Drop unconsumed audio even
+    /// when preview is disabled, without touching a subsequent recording.
+    func finish() {
+        lock.lock()
+        let finished = generation
+        lock.unlock()
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 10) {
+            self.lock.lock(); defer { self.lock.unlock() }
+            if self.generation == finished { self.channels = [Channel(), Channel()] }
         }
     }
+
+    /// Copy only samples that survive the bounded history. A delayed source
+    /// can have hours of leading silence. Never materialize that gap in RAM.
+    func append(source: Int, frame: Int64, silence: Int, data: UnsafePointer<Float>, count: Int) {
+        lock.lock(); defer { lock.unlock() }
+        let channel = channels[source]
+        if channel.samples.isEmpty { channel.samples = [Float](repeating: 0, count: limit) }
+        let incoming = silence + count
+        if channel.available == 0 { channel.startFrame = frame }
+        let discard = max(0, channel.available + incoming - limit)
+        channel.startFrame += Int64(discard)
+        let dropped = min(discard, channel.available)
+        channel.available -= dropped
+        channel.read = (channel.read + dropped) % limit
+        var write = (channel.read + channel.available) % limit
+        let kept = min(limit, incoming)
+        let audio = min(count, kept)
+        channel.samples.withUnsafeMutableBufferPointer { dest in
+            func copy(_ source: UnsafePointer<Float>?, _ length: Int) {
+                var copied = 0
+                while copied < length {
+                    let n = min(limit - write, length - copied)
+                    let target = dest.baseAddress! + write
+                    if let source { target.update(from: source + copied, count: n) }
+                    else { target.update(repeating: 0, count: n) }
+                    copied += n
+                    write = (write + n) % limit
+                }
+            }
+            copy(nil, kept - audio)
+            copy(data + (count - audio), audio)
+        }
+        channel.available += kept
+    }
+
     func drain(source: Int, into out: UnsafeMutablePointer<Float>, capacity: Int, startFrame: UnsafeMutablePointer<Int64>) -> Int {
         lock.lock(); defer { lock.unlock() }
-        let count = min(capacity, samples[source].count)
+        let channel = channels[source]
+        let count = min(capacity, channel.available)
         guard count > 0 else { return 0 }
-        startFrame.pointee = startFrames[source]
-        samples[source].withUnsafeBufferPointer { _ = memcpy(out, $0.baseAddress!, count * MemoryLayout<Float>.size) }
-        samples[source].removeFirst(count)
-        startFrames[source] += Int64(count)
+        startFrame.pointee = channel.startFrame
+        let first = min(count, limit - channel.read)
+        channel.samples.withUnsafeBufferPointer { src in
+            out.update(from: src.baseAddress! + channel.read, count: first)
+            if count > first { (out + first).update(from: src.baseAddress!, count: count - first) }
+        }
+        channel.read = (channel.read + count) % limit
+        channel.available -= count
+        channel.startFrame += Int64(count)
         return count
     }
 }
@@ -301,23 +355,53 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         if let stream=stream { do { try await stream.stopCapture() } catch { queue.sync { self.error=error.localizedDescription } } }
         engine.inputNode.removeTap(onBus:0); engine.stop()
         queue.sync { if pausedAt == nil { pausedAt=ProcessInfo.processInfo.systemUptime }; finished=true; micFile=nil;systemFile=nil }
-        let mic = try AVAudioFile(forReading:URL(fileURLWithPath:path+".mic.wav"))
-        let system = try AVAudioFile(forReading:URL(fileURLWithPath:path+".system.wav"))
-        let output = try AVAudioFile(forWriting:URL(fileURLWithPath:path),settings:format.settings)
-        while mic.framePosition < mic.length || system.framePosition < system.length {
-            let a=AVAudioPCMBuffer(pcmFormat:format,frameCapacity:16000)!
-            let b=AVAudioPCMBuffer(pcmFormat:format,frameCapacity:16000)!
-            if mic.framePosition<mic.length {try mic.read(into:a)}
-            if system.framePosition<system.length {try system.read(into:b)}
-            let frames=max(a.frameLength,b.frameLength)
-            let out=AVAudioPCMBuffer(pcmFormat:format,frameCapacity:frames)!;out.frameLength=frames
-            for i in 0..<Int(frames) {
-                let x=i<Int(a.frameLength) ? a.floatChannelData![0][i] : 0
-                let y=i<Int(b.frameLength) ? b.floatChannelData![0][i] : 0
-                out.floatChannelData![0][i]=max(-1,min(1,x+y))
-            }
-            try output.write(from:out)
+        defer { liveRing.finish() }
+        try mixMeetingAudio(path: path, format: format)
+    }
+}
+
+/// Reuse three fixed buffers. Explicitly zero the unread suffix of the shorter
+/// source each pass so a stopped microphone cannot replay stale audio.
+func mixMeetingAudio(path: String, format: AVAudioFormat) throws {
+    let mic = try AVAudioFile(forReading: URL(fileURLWithPath: path + ".mic.wav"))
+    let system = try AVAudioFile(forReading: URL(fileURLWithPath: path + ".system.wav"))
+    let output = try AVAudioFile(forWriting: URL(fileURLWithPath: path), settings: format.settings)
+    guard let a = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16000),
+          let b = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16000),
+          let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 16000),
+          let x = a.floatChannelData?[0], let y = b.floatChannelData?[0],
+          let mixed = out.floatChannelData?[0] else { throw CocoaError(.fileWriteUnknown) }
+    func readTrack(_ source: AVAudioFile, into buffer: AVAudioPCMBuffer) throws {
+        let expected = AVAudioFrameCount(min(Int64(buffer.frameCapacity), source.length - source.framePosition))
+        buffer.frameLength = 0
+        guard expected > 0 else { return }
+        try source.read(into: buffer, frameCount: expected)
+        // A partial read before EOF must not shift one source relative to the
+        // other. Reuse the output storage as scratch until both inputs align.
+        while buffer.frameLength < expected {
+            try source.read(into: out, frameCount: expected - buffer.frameLength)
+            guard out.frameLength > 0 else { throw CocoaError(.fileReadCorruptFile) }
+            (buffer.floatChannelData![0] + Int(buffer.frameLength)).update(from: mixed, count: Int(out.frameLength))
+            buffer.frameLength += out.frameLength
         }
+    }
+    while mic.framePosition < mic.length || system.framePosition < system.length {
+        try readTrack(mic, into: a)
+        try readTrack(system, into: b)
+        let frames = max(a.frameLength, b.frameLength)
+        guard frames > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        out.frameLength = frames
+        if a.frameLength < frames { (x + Int(a.frameLength)).update(repeating: 0, count: Int(frames - a.frameLength)) }
+        if b.frameLength < frames { (y + Int(b.frameLength)).update(repeating: 0, count: Int(frames - b.frameLength)) }
+        // Unity gain through ordinary speech. A continuous soft knee keeps
+        // louder overlapping peaks distinct instead of clipping both to 1.
+        for i in 0..<Int(frames) {
+            let value = x[i] + y[i]
+            guard value.isFinite else { throw CocoaError(.fileReadCorruptFile) }
+            let excess = abs(value) - 0.75
+            mixed[i] = excess <= 0 ? value : copysignf(0.75 + excess / (1 + 4 * excess), value)
+        }
+        try output.write(from: out)
     }
 }
 private var capture: AnyObject?

@@ -48,3 +48,33 @@ test("only explicitly selected calendars reach sync and preview opens the occurr
   await page.getByRole("button", { name: /Design check-in/ }).click();
   await expect(page.locator("body")).toHaveAttribute("data-open", "meeting");
 });
+for (const multiple of [false, true]) {
+  test(`calendar preview shows ${multiple ? "a date range" : "one start time"}`, async ({
+    page,
+  }) => {
+    await page.goto(fixture + (multiple ? "?multiple" : ""));
+    await page.getByRole("button", { name: "Get started" }).click();
+    await page.getByRole("button", { name: /Import or subscribe/ }).click();
+    await page.getByRole("button", { name: "Choose file" }).click();
+    const box = page
+      .locator(".cal-box")
+      .filter({ hasText: "Calendar snapshot" });
+    await expect(box).toContainText(
+      `Events ${multiple ? 2 : 1} · Skipped 0 · Duplicates 0`,
+    );
+    const dates = box.locator("small");
+    await expect(dates).toBeVisible();
+    expect((await dates.innerText()).split(" – ")).toHaveLength(
+      multiple ? 2 : 1,
+    );
+  });
+}
+
+test("the first screen can go straight to meetings without voice setup", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  await expect(page.getByText("Set up voice typing")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open Home" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-open", "home");
+});

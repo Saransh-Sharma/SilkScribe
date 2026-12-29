@@ -1285,9 +1285,9 @@ async workspaceDelete(id: string, audioOnly: boolean) : Promise<Result<null, str
     else return { status: "error", error: e  as any };
 }
 },
-async workspaceExport(id: string, format: string, path: string, content: ExportContent | null) : Promise<Result<null, string>> {
+async workspaceExport(id: string, format: string, path: string, content: ExportContent | null, previewDigest: string) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_export", { id, format, path, content }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_export", { id, format, path, content, previewDigest }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1896,7 +1896,15 @@ export type DictionaryEntry =
  * Written as `write` whenever `heard` is said.
  */
 "replacement"
-export type Document = { notes_section?: NotesSection | null; attempt_id?: string; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; error: string | null; failed_stage: Stage | null; saved: boolean; audio_path: string | null; segments: Segment[]; speakers: Speaker[]; turns: SpeakerTurn[]; notes: Notes | null; notes_candidate?: Notes | null; original_turns?: SpeakerTurn[] | null; retry_stage?: Stage | null; options: JobOptions; revision: number; history_id: number | null; diarized: boolean; stage_errors?: StageError[]; 
+export type Document = { 
+/**
+ * Private source references only. No rejected model prose.
+ */
+review_sources?: string[]; automatic_names?: Partial<{ [key in string]: string }>; 
+/**
+ * Seconds on the mixed audio timeline that recognition must never join across.
+ */
+audio_breaks?: number[] | null; notes_section?: NotesSection | null; attempt_id?: string; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; error: string | null; failed_stage: Stage | null; saved: boolean; audio_path: string | null; segments: Segment[]; speakers: Speaker[]; turns: SpeakerTurn[]; notes: Notes | null; notes_candidate?: Notes | null; original_turns?: SpeakerTurn[] | null; retry_stage?: Stage | null; options: JobOptions; revision: number; history_id: number | null; diarized: boolean; stage_errors?: StageError[]; 
 /**
  * Quick "You / Others" lines made while a meeting recorded. Shown until the
  * full transcript exists; processing never changes them.
@@ -1910,11 +1918,11 @@ consent?: ConsentRecord | null;
  * The Library folder it's filed in, by name; none for unfiled.
  */
 folder?: string | null; meeting_date?: number | null }
-export type DocumentEdit = { id: string; expected_revision: number; title: string; segments: Segment[]; speakers: Speaker[]; notes: Notes | null; turns?: SpeakerTurn[] | null; saved: boolean }
+export type DocumentEdit = { pending_review?: string[] | null; id: string; expected_revision: number; title: string; segments: Segment[]; speakers: Speaker[]; notes: Notes | null; turns?: SpeakerTurn[] | null; saved: boolean }
 /**
  * Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
  */
-export type DocumentSummary = { meeting_date?: number | null; match_segment_id?: string | null; match_excerpt?: string | null; folders?: string[]; attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
+export type DocumentSummary = { private_revision?: number; meeting_date?: number | null; match_segment_id?: string | null; match_excerpt?: string | null; folders?: string[]; attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; speaker_preview?: string[]; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
 export type EarlierMeeting = { id: string; title: string; start: number; decisions: string[]; actions: string[]; summary: string[]; notes: string | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type ExportContent = { original_text?: boolean; transcript: boolean; notes: boolean; speakers: boolean }

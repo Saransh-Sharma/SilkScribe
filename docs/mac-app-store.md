@@ -1,15 +1,16 @@
 # Mac App Store Release
 
-SilkScribe has a separate Mac App Store build path so the direct-download build can keep its updater/private-window behavior while the App Store build stays sandboxed.
+This guide covers the sandboxed Apple silicon build. To exercise the full Hindi–English meeting workflow or the Apple Calendar bridge, use [the direct build](../BUILD.md). For a Developer ID installer use [the separate distribution workflow](direct-download-release.md).
 
 ## Build Command
 
 ```bash
-bun install
+bun install --frozen-lockfile
+rustup target add aarch64-apple-darwin
 bun run tauri:build:mas
 ```
 
-The `tauri:build:mas` script uses:
+The `tauri:build:mas` script selects the following configuration.
 
 - `src-tauri/tauri.mas.conf.json`
 - `src-tauri/Entitlements.mas.plist`
@@ -21,41 +22,29 @@ The `tauri:build:mas` script uses:
 This command is a local readiness build. App Store Connect requires a signed
 `.pkg`, so use the packaging command below for the actual upload artifact.
 
-The first App Store build targets Apple Silicon (`aarch64-apple-darwin`) and
+The readiness build targets Apple silicon (`aarch64-apple-darwin`) and
 sets the Mac App Store minimum system version to macOS 12.0. A universal build
 was attempted, but the current ONNX Runtime dependency path does not provide
 prebuilt `x86_64-apple-darwin` binaries for this feature set.
 
 ## App Store Package Command
 
-Install or export the following Apple assets before packaging:
+Install a provisioning profile for `com.silkscribe.app` and the matching app and installer certificates. Substitute the exact names from the signing keychain. The [packaging script](../scripts/build-mas-package.mjs) accepts an Apple Distribution or 3rd Party Mac Developer Application identity for the app, and a Mac Installer Distribution or 3rd Party Mac Developer Installer identity for `productbuild`.
 
-- `MAS_PROVISION_PROFILE`: path to the Mac App Store Connect provisioning
-  profile for `com.silkscribe.app`
-- `MAS_APP_SIGNING_IDENTITY`: Apple Distribution or 3rd Party Mac Developer
-  Application identity used to sign `SilkScribe.app`
-- `MAS_INSTALLER_SIGNING_IDENTITY`: Mac Installer Distribution or 3rd Party Mac
-  Developer Installer identity used by `productbuild`
-- `APPLE_API_ISSUER`: App Store Connect issuer ID
-- `APPLE_API_KEY_ID` or `APPLE_API_KEY`: App Store Connect API key ID
-
-Build and package without uploading:
+Build a package locally without uploading.
 
 ```bash
-MAS_PROVISION_PROFILE="$HOME/Downloads/SilkScribe_Mac_App_Store.provisionprofile" \
-MAS_APP_SIGNING_IDENTITY="Apple Distribution: Saransh Sharma (CJ43UNM3AR)" \
-MAS_INSTALLER_SIGNING_IDENTITY="3rd Party Mac Developer Installer: Saransh Sharma (CJ43UNM3AR)" \
+export MAS_PROVISION_PROFILE="$HOME/Downloads/SilkScribe_Mac_App_Store.provisionprofile"
+export MAS_APP_SIGNING_IDENTITY="Apple Distribution: Name (TEAMID)"
+export MAS_INSTALLER_SIGNING_IDENTITY="3rd Party Mac Developer Installer: Name (TEAMID)"
 bun run tauri:package:mas
 ```
 
-Build, package, and upload to App Store Connect:
+Only for an approved submission, keep those variables set and supply the App Store Connect issuer and key ID. The upload command rebuilds the package.
 
 ```bash
 APPLE_API_ISSUER="<issuer UUID>" \
 APPLE_API_KEY_ID="<key ID>" \
-MAS_PROVISION_PROFILE="$HOME/Downloads/SilkScribe_Mac_App_Store.provisionprofile" \
-MAS_APP_SIGNING_IDENTITY="Apple Distribution: Saransh Sharma (CJ43UNM3AR)" \
-MAS_INSTALLER_SIGNING_IDENTITY="3rd Party Mac Developer Installer: Saransh Sharma (CJ43UNM3AR)" \
 bun run tauri:upload:mas
 ```
 
@@ -63,15 +52,15 @@ The API private key must be available to `altool` as
 `AuthKey_<key ID>.p8` in one of Apple's supported private key directories, such
 as `~/.appstoreconnect/private_keys/`.
 
-The package is written to:
+The package name uses the version from `package.json`.
 
 ```text
-src-tauri/target/mas/SilkScribe_1.0.0_mas.pkg
+src-tauri/target/mas/SilkScribe_<version>_mas.pkg
 ```
 
 ## Mac App Store Entitlements
 
-The App Store build declares only:
+The checked-in entitlements declare five capabilities and identifiers.
 
 - `com.apple.security.app-sandbox`
 - `com.apple.application-identifier`
@@ -91,12 +80,14 @@ update `src-tauri/Entitlements.mas.plist` before signing.
 - Tauri `macOSPrivateApi` is disabled.
 - External script paste mode is disabled.
 - The macOS `osascript` mute fallback is disabled.
-- The app remains free and full-featured, so there is no StoreKit or in-app purchase setup.
+- [Apple Calendar access](../src-tauri/src/calendar.rs) and the [Hindi–English runtime](../src-tauri/src/workspace/hinglish.rs) exclude the Store feature. Verify unavailable states and recovery options.
+- The [Tauri overlay](../src-tauri/tauri.mas.conf.json) grants limited permissions to the meeting orb. Check actual sandbox behavior for file selection, sign-in callbacks, audio devices and any included worker processes. A successful compilation cannot verify those workflows.
+- The current app has no StoreKit or in-app purchase setup.
 
 ## Local Verification
 
 After local readiness building, verify the output to catch accidental direct
-distribution signing:
+distribution signing.
 
 ```bash
 codesign -dvvv --entitlements - "src-tauri/target/aarch64-apple-darwin/release/bundle/macos/SilkScribe.app"
@@ -104,7 +95,7 @@ codesign -dvvv --entitlements - "src-tauri/target/aarch64-apple-darwin/release/b
 
 Confirm the output includes `com.apple.security.app-sandbox`, `com.apple.security.device.microphone`, and `com.apple.security.network.client`.
 
-After packaging, verify the App Store-signed app:
+After packaging, verify the App Store-signed app.
 
 ```bash
 APP="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/SilkScribe.app"
@@ -115,31 +106,27 @@ test -f "$APP/Contents/PrivacyInfo.xcprivacy"
 plutil -p "$APP/Contents/Info.plist"
 ```
 
-Confirm the bundle ID is `com.silkscribe.app`, version is `1.0.0`, encryption
+Confirm the bundle ID is `com.silkscribe.app`, version matches `package.json`, encryption
 is declared with `ITSAppUsesNonExemptEncryption=false`, the app has a sandbox
 entitlement, and the package is signed with the installer identity.
 
-Run the App Store build locally and test:
+Install the package under a clean test account and check the workflows you intend to advertise.
 
-- first launch and onboarding
-- microphone permission allowed and denied
-- model download
-- transcription
-- global shortcut recording
-- text insertion into another app
-- local history
-- optional AI post-processing
-- app restart
+- [ ] First launch, skipping optional setup, writing a private note, quitting and reopening.
+- [ ] Selecting a transcript or audio file, working offline after a model download, and recovery from denial or interrupted access.
+- [ ] Calendar setup, cancellation, reminders and provider availability in the signed sandbox.
+- [ ] Microphone prompts, refusal and recovery, global shortcut recording, insertion into another app, history and optional cleanup.
+- [ ] Recording, speaker labels, note generation and export for each workflow exposed by the submitted build. Verify that missing capabilities are clearly identified and private writing stays out of shared drafts.
+- [ ] Offline relaunch and upgrade from the previous sandboxed version.
 
 ## App Store Connect Notes
 
-Use these review notes as a starting point:
+Tailor the review notes to the tested submission and list any required steps to reach the enabled features.
 
-SilkScribe is a desktop speech-to-text utility. Audio is recorded from the microphone and transcribed locally by default. The app asks for Accessibility/Input Monitoring permissions so the user can trigger transcription with a global shortcut and insert the resulting text into the active text field. Model files are downloaded as data files used for local transcription. The App Store build does not include an in-app updater or in-app purchases.
+SilkScribe is a personal notebook and voice typing app. Users can write a private meeting note without signing in. Dictation records microphone input and transcribes locally. The global shortcut and text insertion features may ask for Input Monitoring and Accessibility permissions. Model files download for use on the Mac. The sandboxed app omits the in-app updater and in-app purchases.
 
-If AI post-processing is enabled by the user, transcript text may be sent to the provider selected by the user for text cleanup. This is optional and controlled by the user in settings.
+When enabled, calendar connections retrieve events from the selected source. Optional dictation cleanup can send dictated text to the provider selected in Settings. Explain these choices in the review instructions for the submitted build.
 
 ## App Store Connect Metadata
 
-Use `docs/app-store-metadata.md` for the first-release product page copy,
-privacy URL, support URL, keyword list, screenshot plan, and review checklist.
+Use [the product listing](app-store-metadata.md) for copy, privacy and support URLs, keywords, screenshots and final review. Confirm the listing reflects the signed Store build.

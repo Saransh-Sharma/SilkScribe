@@ -1,7 +1,10 @@
 use clap::Parser;
 
 #[derive(Parser, Debug, Clone, Default)]
-#[command(name = "silkscribe", about = "SilkScribe - Speech to Text")]
+#[command(
+    name = "silkscribe",
+    about = "SilkScribe — local-first meeting notes, transcripts and voice typing"
+)]
 pub struct CliArgs {
     /// Start with the main window hidden
     #[arg(long)]

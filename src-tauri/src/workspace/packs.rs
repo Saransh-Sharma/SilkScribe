@@ -279,8 +279,18 @@ pub async fn install(
         bail!("Not enough disk space. Free some up and try again — your progress is saved.");
     }
 
-    let mut complete = 0u64;
-    for artifact in &pack.artifacts {
+    // Publish at most eight chunk updates a second across the entire pack.
+    // Keep resumed bytes in the total, even in later artifacts. Verification
+    // gets a separate status so a long hash pass doesn't look stalled.
+    let mut downloaded = existing;
+    let mut last_progress: Option<std::time::Instant> = None;
+    let report = |downloaded: u64, verifying: bool| {
+        let _ = app.emit(
+            "workspace-download",
+            serde_json::json!({"id":id,"downloaded":downloaded,"total":total,"verifying":verifying}),
+        );
+    };
+    for (index, artifact) in pack.artifacts.iter().enumerate() {
         if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
             bail!("Download paused. Resume anytime.");
         }
@@ -309,6 +319,7 @@ pub async fn install(
                 artifact.bytes,
             )?;
             if !append {
+                downloaded = downloaded.saturating_sub(offset);
                 offset = 0;
             }
             let mut file = std::fs::OpenOptions::new()
@@ -327,12 +338,20 @@ pub async fn install(
                 }
                 file.write_all(&chunk)?;
                 offset += chunk.len() as u64;
-                let _ = app.emit(
-                    "workspace-download",
-                    serde_json::json!({"id":id,"downloaded":complete+offset,"total":total}),
-                );
+                downloaded += chunk.len() as u64;
+                if downloaded < total
+                    && last_progress
+                        .is_none_or(|time| time.elapsed() >= std::time::Duration::from_millis(125))
+                {
+                    report(downloaded, false);
+                    last_progress = Some(std::time::Instant::now());
+                }
             }
             file.sync_all()?;
+        }
+        if artifact.bytes >= 8 * 1024 * 1024 || index + 1 == pack.artifacts.len() {
+            report(downloaded, true);
+            last_progress = None;
         }
         let mut file = std::fs::File::open(&path)?;
         let mut hash = Sha256::new();
@@ -353,7 +372,6 @@ pub async fn install(
             std::fs::remove_file(&path)?;
             bail!("The download was damaged. Try again.");
         }
-        complete += offset;
     }
     // The committed metadata must not vary with the number of download attempts.
     let mut pack = pack;

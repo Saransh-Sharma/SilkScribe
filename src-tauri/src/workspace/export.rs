@@ -1,5 +1,30 @@
 use super::types::*;
 use anyhow::{bail, Result};
+// The native command re-renders after the save dialog. Compare the very bytes
+// being written, before opening or truncating a possibly existing file.
+pub(super) fn write_reviewed(path: &str, text: &str, preview_digest: &str) -> Result<()> {
+    use sha2::{Digest, Sha256};
+    if format!("{:x}", Sha256::digest(text.as_bytes())) != preview_digest {
+        bail!("The note changed. Review a new preview before exporting.");
+    }
+    std::fs::write(path, text)?;
+    Ok(())
+}
+
+#[test]
+fn changed_private_text_never_replaces_a_reviewed_export() -> Result<()> {
+    use sha2::{Digest, Sha256};
+    let dir = tempfile::tempdir()?;
+    let file = dir.path().join("review.txt");
+    let path = file.to_str().unwrap();
+    let reviewed = "Friday · 10 am";
+    let digest = format!("{:x}", Sha256::digest(reviewed.as_bytes()));
+    write_reviewed(path, reviewed, &digest)?;
+    assert!(write_reviewed(path, "New private thought", &digest).is_err());
+    assert_eq!(std::fs::read_to_string(path)?, reviewed);
+    Ok(())
+}
+
 fn timestamp(seconds: f64, separator: char) -> String {
     let ms = (seconds.max(0.0) * 1000.0).round() as u64;
     format!(
@@ -67,11 +92,14 @@ pub fn render_content(
         }
     }
     if !content.notes {
+        // Even a cited AI item may have been informed by private writing.
+        // Exclude the whole recap before constructing references and footnotes.
         selected.notes = None;
     }
     if !content.transcript {
         selected.segments.clear();
         selected.turns.clear();
+        selected.original_turns = None;
     }
     if !content.speakers {
         selected.speakers.clear();
@@ -90,6 +118,15 @@ pub fn render_content(
     let mut output = render_with_evidence(&selected, format, &evidence)?;
     if format == "json" {
         let mut value: serde_json::Value = serde_json::from_str(&output)?;
+        if !content.original_text {
+            // The internal Segment carries both versions even after an edit.
+            // Never expose discarded wording behind a transcript-only preview.
+            if let Some(segments) = value["segments"].as_array_mut() {
+                for segment in segments.iter_mut().filter_map(|s| s.as_object_mut()) {
+                    segment.remove("original_text");
+                }
+            }
+        }
         value["text_version"] = serde_json::json!(if content.original_text {
             "original"
         } else {
@@ -387,6 +424,9 @@ mod tests {
             source: Source::Meeting,
             created_at: 100,
             meeting_date: None,
+            audio_breaks: None,
+            automatic_names: Default::default(),
+            review_sources: Default::default(),
             duration: 20.0,
             stage: Stage::Complete,
             progress: 1.0,
@@ -420,6 +460,47 @@ mod tests {
             folder: None,
         }
     }
+    #[test]
+    fn transcript_exports_exclude_the_entire_private_recap_and_evidence() {
+        let mut doc = document();
+        doc.segments[0].original_text = "discarded wording".into();
+        let item = NoteItem {
+            text: "private wording".into(),
+            sources: vec!["s0".into()],
+            evidence: vec![NoteEvidence {
+                segment_id: "s0".into(),
+                text: "private snapshot".into(),
+                start: Some(1.0),
+                end: Some(2.0),
+                transcript_revision: Some(0),
+            }],
+            origin: NoteOrigin::User,
+        };
+        doc.notes = Some(Notes {
+            summary: vec![
+                item.clone(),
+                NoteItem {
+                    text: "private paraphrase".into(),
+                    origin: NoteOrigin::Ai,
+                    ..item
+                },
+            ],
+            ..Default::default()
+        });
+        for format in ["md", "json"] {
+            let output = render_document(&doc, format, None, "private memo").unwrap();
+            assert!(output.contains("Ship Friday"));
+            assert!(!output.contains("private"));
+            assert!(!output.contains("discarded wording"));
+            assert!(!output.contains("source-1"));
+            if format == "json" {
+                let parsed: serde_json::Value = serde_json::from_str(&output).unwrap();
+                assert!(parsed["notes"].is_null());
+                assert_eq!(parsed["evidence"], serde_json::json!([]));
+            }
+        }
+    }
+
     #[test]
     fn private_writing_requires_explicit_opt_in_even_without_generated_notes() {
         let doc = document();

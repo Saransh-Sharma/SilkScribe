@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 export interface DropdownOption {
   value: string;
   label: string;
+  description?: string;
   disabled?: boolean;
 }
 
@@ -336,6 +337,12 @@ export const Dropdown: React.FC<DropdownProps> = ({
                     key={option.value}
                     type="button"
                     role="option"
+                    aria-label={option.description ? option.label : undefined}
+                    aria-describedby={
+                      option.description
+                        ? `${listboxId}-hint-${index}`
+                        : undefined
+                    }
                     aria-selected={selectedValue === option.value}
                     ref={(element) => {
                       optionRefs.current[index] = element;
@@ -353,7 +360,19 @@ export const Dropdown: React.FC<DropdownProps> = ({
                     onClick={() => handleSelect(option.value)}
                     disabled={option.disabled}
                   >
-                    <span className="truncate">{option.label}</span>
+                    {option.description ? (
+                      <>
+                        <span className="block">{option.label}</span>
+                        <small
+                          id={`${listboxId}-hint-${index}`}
+                          className="block text-xs font-normal text-ss-text-secondary"
+                        >
+                          {option.description}
+                        </small>
+                      </>
+                    ) : (
+                      <span className="truncate">{option.label}</span>
+                    )}
                   </button>
                 ))
               )}

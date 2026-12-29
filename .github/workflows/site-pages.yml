@@ -6,11 +6,13 @@ on:
       - main
       - master
     paths:
-      - "Banner.png"
+      - "docs/product/meeting-preview.png"
+      - "docs/product/examples/launch-review.vtt"
       - "Menu Bar Icon.png"
       - "scripts/prepare-site-assets.ts"
       - "scripts/prerender-site.tsx"
       - "site/**"
+      - "src/ui/rare/**"
       - "vite.site.config.ts"
       - "tsconfig.site.json"
       - "tsconfig.node.json"

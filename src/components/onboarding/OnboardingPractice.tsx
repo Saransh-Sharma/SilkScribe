@@ -1,3 +1,4 @@
+import { RevealCard } from "../../ui/rare/RevealCard";
 import React, { useState } from "react";
 import { Check, Mic, Wand2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -118,17 +119,27 @@ const OnboardingPractice: React.FC<OnboardingPracticeProps> = ({
             ))}
           </ol>
 
-          <div className="mt-4 rounded-[var(--ss-radius-lg)] bg-ss-bg-surface-alt p-4 shadow-[var(--ss-shadow-hairline)]">
-            <div className="flex items-center gap-3">
-              <Wand2 className="h-5 w-5 text-ss-brand-primary" />
-              <p className="text-sm font-semibold text-ss-text-primary">
-                {t("onboarding.practice.tipTitle")}
+          {transcribeBinding && !trialCompleted ? (
+            <div className="mt-4">
+              <RevealCard
+                label={t("rare.shortcutQuiz", "Remember your shortcut?")}
+                answer={shortcutLabel}
+                revealLabel={t("rare.revealShortcut", "Show shortcut")}
+              />
+            </div>
+          ) : (
+            <div className="mt-4 rounded-[var(--ss-radius-lg)] bg-ss-bg-surface-alt p-4 shadow-[var(--ss-shadow-hairline)]">
+              <div className="flex items-center gap-3">
+                <Wand2 className="h-5 w-5 text-ss-brand-primary" />
+                <p className="text-sm font-semibold text-ss-text-primary">
+                  {t("onboarding.practice.tipTitle")}
+                </p>
+              </div>
+              <p className="mt-3 text-sm leading-relaxed text-ss-text-secondary">
+                {t("onboarding.practice.tipBody")}
               </p>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-ss-text-secondary">
-              {t("onboarding.practice.tipBody")}
-            </p>
-          </div>
+          )}
         </aside>
 
         <section className="flex min-h-0 flex-col border-s border-ss-border-subtle ps-5 lg:ps-6">

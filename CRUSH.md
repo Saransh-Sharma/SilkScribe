@@ -1,65 +1,32 @@
-# Development Commands
+# SilkScribe development commands
 
-**Environment Setup:**
+See [the repository map](AGENTS.md), [build guide](BUILD.md) and [local testing guide](docs/product/local-testing.md). SilkScribe combines a personal meeting notebook, a local inference pipeline and system-wide voice typing. Keep microphone capture, optional screen context and private notes under the person's control.
 
-```bash
-bun install                    # Install dependencies
-mkdir -p src-tauri/resources/models
-curl -o src-tauri/resources/models/silero_vad_v4.onnx https://blob.silkscribe.app/silero_vad_v4.onnx
+```sh
+bun install --frozen-lockfile
+bun run tauri dev
+CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri dev  # CMake compatibility
+bun run dev                                        # Frontend only
+bunx tsc --noEmit
+bun run build
+bun run lint
+bun run test:unit
+bun run test:workspace-worker
+bun run check:translations
+bunx playwright test --workers=1
+bun run build:site
 ```
 
-**Development:**
+The voice activity detector is already in the repository. For packaged engines, see [the worker build guide](scripts/local-models/README.md). For installers, see [the build CLI](docs/build-cli.md). Use synthetic fixtures, keep meeting content out of logs and check real device permissions independently of the browser UI.
 
-```bash
-bun run tauri dev              # Full app development
-CMAKE_POLICY_VERSION_MINIMUM=3.5 bun run tauri dev  # macOS with cmake fix
-bun run dev                     # Frontend only (Vite)
-bun run build                   # Build frontend
-bun run tauri build             # Production build
-```
+## Code style
 
-**Type Check & Build:**
+### Rust
 
-```bash
-bunx tsc --noEmit               # Type checking
-bun run build                   # Build and validate
-```
+Use `anyhow` with descriptive error context and propagate failures with `?`. Follow existing manager ownership and initialization patterns. Use `Arc<Mutex<T>>` for shared mutable state where appropriate and release locks before blocking work. Name functions and variables in `snake_case` and types in `PascalCase`. Log at the appropriate level without recording meeting content.
 
-# Code Style Guidelines
+### TypeScript and React
 
-**Rust (Backend):**
+Use functional components, typed props and existing validation schemas. Group imports by external libraries, internal modules and relative imports. Prefer named imports and `import type` for types. Use `PascalCase` for components and `camelCase` for variables and functions. Destructure props with defaults when useful. Reuse context and composition for shared concerns. Use `useCallback` when stable function identity matters.
 
-- Use `anyhow::Error` for error handling with descriptive messages
-- Prefer `Arc<Mutex<T>>` for shared state in managers
-- Log with appropriate levels: `debug!`, `info!`, `eprintln!` for errors
-- Builder pattern for initialization chains
-- Snake_case for functions and variables, PascalCase for types
-- Separate logical sections with comment blocks: `/* ─────────── */`
-
-**TypeScript/React (Frontend):**
-
-- Functional components with TypeScript interfaces
-- Zod schemas for type validation and inference
-- `useCallback` hooks for stable function references
-- Destructure props with defaults: `disabled = false`
-- Prefer interface aliases over type aliases for objects
-- React.FC for explicit component typing
-- PascalCase for components, camelCase for variables/functions
-
-**Imports:**
-
-- Group imports: external libs, internal modules, relative imports
-- Use type imports for TypeScript: `import type { Settings }`
-- Named imports preferred over default exports
-
-**Error Handling:**
-
-- Frontend: Try/catch with user feedback, rollback optimistic updates
-- Backend: `?` operator with anyhow context messages
-- Log errors appropriately for debugging level
-
-**Component Patterns:**
-
-- Container component pattern for layout
-- Composition over inheritance
-- Prop drilling minimized with context where appropriate
+Handle errors with clear feedback and roll back failed optimistic updates. Keep private notes separate from generated output and guard stale responses when switching meetings.

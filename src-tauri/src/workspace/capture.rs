@@ -188,6 +188,7 @@ pub fn start(
     doc.audio_path = Some(path.to_string_lossy().into());
     doc.stage = Stage::Recording;
     let reminder = crate::settings::get_settings(app).meeting_consent_reminder;
+    doc.audio_breaks = Some(vec![]);
     doc.consent = Some(ConsentRecord {
         capture: capture_scope(options.system_audio, options.target_bundle_id.as_deref()),
         reminder_shown_at: reminder.then_some(chrono::Utc::now().timestamp()),
@@ -352,6 +353,21 @@ pub fn control(
         }
         return Err(error);
     }
+    if operation == "pause" {
+        if let Some(at) = stopped
+            .as_ref()
+            .ok()
+            .and_then(|v| v["seconds"].as_f64())
+            .filter(|v| v.is_finite() && *v >= 0.)
+        {
+            if let Some(breaks) = &mut doc.audio_breaks {
+                breaks.push(at);
+            }
+        } else {
+            // A legacy capture bridge may not report a trustworthy pause offset.
+            doc.audio_breaks = None;
+        }
+    }
     if operation == "resume" {
         super::screen::transition(ws, operation);
     }
@@ -465,7 +481,14 @@ pub fn recover_audio(path: &std::path::Path) -> Result<()> {
         if a.is_none() && b.is_none() {
             break;
         }
-        writer.write_sample((a.unwrap_or(0.0) + b.unwrap_or(0.0)).clamp(-1.0, 1.0))?;
+        // Same soft knee as mixMeetingAudio in the live capture bridge.
+        let value = a.unwrap_or(0.0) + b.unwrap_or(0.0);
+        let excess = value.abs() - 0.75;
+        writer.write_sample(if excess <= 0.0 {
+            value
+        } else {
+            (0.75 + excess / (1.0 + 4.0 * excess)).copysign(value)
+        })?;
         count += 1;
     }
     writer.finalize()?;
@@ -514,7 +537,9 @@ mod tests {
         recover_audio(&path).unwrap();
         let mut reader = hound::WavReader::open(&path).unwrap();
         let values: Vec<f32> = reader.samples().map(Result::unwrap).collect();
-        assert_eq!(values, vec![0.5, 1.0, 0.4]);
+        assert_eq!(values.len(), 3);
+        assert_eq!((values[0], values[2]), (0.5, 0.4));
+        assert!(values[1] > 0.9375 && values[1] < 1.);
         recover_audio(&path).unwrap(); // retry finalization is safe and repeatable
         assert_eq!(hound::WavReader::open(path).unwrap().duration(), 3);
     }

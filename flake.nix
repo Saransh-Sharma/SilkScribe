@@ -1,5 +1,5 @@
 {
-  description = "SilkScribe - A free, open source, and extensible speech-to-text application that works completely offline";
+  description = "SilkScribe - Open-source voice typing and a searchable personal library with local speech recognition";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -185,7 +185,7 @@
             '';
 
             meta = {
-              description = "A free, open source, and extensible speech-to-text application that works completely offline";
+              description = "Open-source voice typing and a searchable personal library with local speech recognition";
               homepage = "https://github.com/SilkScribe/SilkScribe";
               license = lib.licenses.mit;
               mainProgram = "silkscribe";

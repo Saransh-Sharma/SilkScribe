@@ -964,6 +964,13 @@
       "action": "إصلاح"
     }
   },
+  "desktop": {
+    "meetings": "الاجتماعات",
+    "folders": "المجلدات",
+    "people": "الأشخاص",
+    "companies": "الشركات",
+    "trash": "سلة المهملات"
+  },
   "workspace": {
     "editor": {
       "rewriteChat": "محادثة خاصة عن هذه النقطة",
@@ -1101,6 +1108,10 @@
       "filed": "تم الحفظ في {{folder}}",
       "order": "يجب ألا يسبق تاريخ الانتهاء تاريخ البدء."
     },
+    "checkDetails": "تحتاج إلى مراجعة",
+    "checkTranslation": "الترجمة غير واضحة. استمع إلى التسجيل.",
+    "checkClaim": "حُذفت ملاحظة لم تتطابق مع هذا المقطع.",
+    "keepTurn": "الاحتفاظ بالنص",
     "englishTranslation": "الترجمة إلى الإنجليزية",
     "recheckMemory": "تحقق مجددًا",
     "modelSetup": "إعداد المحرّكات",

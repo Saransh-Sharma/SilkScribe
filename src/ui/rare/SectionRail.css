@@ -1,0 +1,42 @@
+/* Adapted for SilkScribe from Rare UI · Copyright (c) 2026 Swami Malode. See LICENSE. */
+.ss-section-rail {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding-inline-start: 12px;
+}
+.ss-section-rail:before,
+.ss-section-rail:after {
+  position: absolute;
+  content: "";
+  inset-block: 4px;
+  inset-inline-start: 0;
+  width: 3px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  pointer-events: none;
+}
+.ss-section-rail:after {
+  background: var(--ss-action-primary, var(--wine, #95133f));
+  transform-origin: top;
+  transform: scaleY(var(--ss-read-progress, 0));
+}
+.ss-section-rail > a {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  overflow-wrap: anywhere;
+  padding: 6px 9px;
+  border-radius: 7px;
+}
+.ss-section-rail > a[aria-current="location"] {
+  color: var(--ss-text-primary, var(--wine, #95133f));
+  background: var(--ss-bg-surface-alt, #f9eeec);
+  font-weight: 650;
+}
+.ss-section-rail > a:hover {
+  text-decoration: underline;
+}

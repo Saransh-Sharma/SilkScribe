@@ -5,15 +5,29 @@ signing, notarizing, verifying, and collecting SilkScribe desktop artifacts.
 It builds only the current operating system. Run it on macOS, Windows, or Linux
 to produce that platform's packages.
 
+## Decide what to package
+
+For regular development start with [Build SilkScribe locally](../BUILD.md) or the [testing walkthrough](product/local-testing.md). From the repository root run `bun install --frozen-lockfile`. Check which resources exist before running the CLI. It bundles the workers present in `src-tauri/resources/local-runtime/`. Downloadable model weights are installed separately in the app.
+
+On Apple silicon with macOS 15 or later, use a focused build for a Hindi–English meeting with speakers, an English transcript and generated notes.
+
+```bash
+bash scripts/local-models/package-hinglish.sh flex
+uv run --no-project --python 3.13 scripts/local-models/package-runtime.py --kind notes
+bun run app:build -- build --mode adhoc --arch host --bundles app --yes
+```
+
+For distribution, build the full runtime with the same signing identity as the app. The [meeting engine guide](../scripts/local-models/README.md) covers rebuilding individual workers and checking the final bundle. Set [calendar client IDs](calendar-release.md) before compilation for Google and Microsoft sign-in. Use the [Store packaging path](mac-app-store.md) for the sandboxed edition.
+
 ## Quick Start
 
-Launch the interactive wizard:
+Launch the interactive wizard.
 
 ```bash
 bun run app:build
 ```
 
-Run deterministic commands for scripts or CI:
+For scripts or CI, supply the mode, architecture and bundles explicitly.
 
 ```bash
 bun run app:build -- build --mode adhoc --arch host --bundles app,dmg --yes
@@ -22,7 +36,7 @@ bun run app:build -- clean --mode adhoc --dry-run --yes
 bun run app:build -- doctor --mode distribution
 ```
 
-Use the built-in documentation for the complete command reference:
+Use the built-in documentation for the complete command reference.
 
 ```bash
 bun run app:build -- --help
@@ -40,7 +54,7 @@ bun run app:build -- help troubleshooting
 | `doctor`  | Validate tools, resources, packaging utilities, and credentials |
 | `help`    | Show general or topic-specific documentation                    |
 
-Shared options:
+The CLI accepts the following options.
 
 ```text
 --mode adhoc|distribution
@@ -72,7 +86,7 @@ Distribution mode enables Tauri updater artifacts and requires
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is used for encrypted keys.
 
 macOS supports Apple Silicon, Intel, and universal builds. Universal builds
-require both targets:
+require both targets.
 
 ```bash
 rustup target add aarch64-apple-darwin x86_64-apple-darwin
@@ -82,19 +96,19 @@ Windows and Linux currently build the host architecture only.
 
 ## macOS Distribution
 
-Install a valid Developer ID Application certificate and verify it:
+Install a valid Developer ID Application certificate and verify it.
 
 ```bash
 security find-identity -v -p codesigning
 ```
 
-When multiple identities are installed, choose one:
+Select the same identity for the workers and app.
 
 ```bash
 export APPLE_SIGNING_IDENTITY="Developer ID Application: Name (TEAMID)"
 ```
 
-Configure App Store Connect API notarization:
+Configure App Store Connect API notarization.
 
 ```bash
 export APPLE_API_ISSUER="<issuer UUID>"
@@ -103,19 +117,20 @@ export APPLE_API_KEY_PATH="$HOME/private_keys/AuthKey_<key ID>.p8"
 export TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/silkscribe.key"
 ```
 
-Validate and build:
+On Apple silicon, package the signed runtime before the distribution build.
 
 ```bash
+bun run local:runtime
 bun run app:build -- doctor --mode distribution --arch universal
 bun run app:build -- rebuild --mode distribution --arch universal --bundles app,dmg
 ```
 
-The CLI validates the app and DMG with `codesign`, `xcrun stapler`, and `spctl`.
+The CLI validates the app and DMG with `codesign`, `xcrun stapler` and `spctl`. It verifies the worker directories present in the macOS distribution bundle. A partial app can pass this check. The [tagged release workflow](direct-download-release.md) requires MeetingCore and all five Python workers for speech, notes, translation, alternative Hindi–English engines and vision. A universal host app still needs Apple silicon to run those workers.
 
 ## Windows Distribution
 
 Install `trusted-signing-cli` and authenticate through an Azure service
-principal:
+principal.
 
 ```powershell
 $env:AZURE_CLIENT_ID = "<client ID>"
@@ -138,11 +153,11 @@ Generated installers must report a valid Authenticode signature.
 ## Linux Builds
 
 Install the native prerequisites in [BUILD.md](../BUILD.md). The CLI checks the
-selected package utilities:
+selected package utilities.
 
-- AppImage: `patchelf`
-- Debian: `dpkg-deb`
-- RPM: `rpmbuild`
+- AppImage uses `patchelf`
+- Debian uses `dpkg-deb`
+- RPM uses `rpmbuild`
 
 ```bash
 bun run app:build -- doctor --mode adhoc
@@ -154,19 +169,17 @@ archives.
 
 ## Cleanup Safety
 
-`clean` and `rebuild` can remove only:
+Inspect the planned paths with `--dry-run` before cleaning. The standard cleanup covers three locations.
 
 - `dist/`
 - The selected `src-tauri/target/<target>/`
 - The matching artifact directory
 
-The CLI rejects the repository root, outside paths, and symlinks. It does not
-remove `.build/`, models, dependencies, Bun caches, Cargo registries, or Rust
-toolchains.
+The [cleanup guard](../scripts/build-cli/clean.ts) rejects the repository root, direct symlink targets and paths outside both the repository and configured output root. Choose a dedicated output directory. With the standard layout, `.build/`, model resources, dependencies, Bun caches, Cargo registries and Rust toolchains survive cleanup.
 
 ## Artifacts
 
-Successful builds are collected under:
+The default output follows this structure.
 
 ```text
 artifacts/<version>/<platform>/<architecture>/<mode>/
@@ -177,7 +190,7 @@ The directory contains the native bundles, updater files when enabled,
 commit and dirty state, build timestamps, selected formats, and verification
 results.
 
-Use another output root with:
+To choose a dedicated output root, use `--output`.
 
 ```bash
 bun run app:build -- build --output /path/to/output
@@ -185,7 +198,7 @@ bun run app:build -- build --output /path/to/output
 
 ## Help and Troubleshooting
 
-Available topics:
+Choose one of the following help topics.
 
 ```text
 commands, examples, modes, artifacts, credentials, macos, macos-signing,
@@ -193,7 +206,7 @@ macos-notarization, windows, windows-signing, linux, updater-signing,
 troubleshooting, exit-codes
 ```
 
-Examples:
+Ask for help on a specific workflow.
 
 ```bash
 bun run app:build -- help macos-notarization

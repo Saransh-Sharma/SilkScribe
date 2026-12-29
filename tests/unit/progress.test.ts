@@ -2,9 +2,10 @@ import { expect, test } from "bun:test";
 import {
   applyProgress,
   mergeJobs,
+  workStages,
   type ProgressEvent,
 } from "../../src/components/workspace/progress";
-import type { DocumentSummary } from "../../src/bindings";
+import type { Document, DocumentSummary } from "../../src/bindings";
 const doc = {
   id: "one",
   attempt_id: "attempt-b",
@@ -77,4 +78,63 @@ test("turn counts and stage detail stay scoped to the attempt across refreshes",
   expect(
     applyProgress(result, { ...update, done: 11 })[0].work,
   ).toBeUndefined();
+});
+
+test("the finalization rail follows each workflow and each individual retry", () => {
+  const job: Parameters<typeof workStages>[0] = {
+    audio_path: "a.wav",
+    stage: "transcribing",
+    segments: [],
+    failed_stage: null,
+    options: {
+      model: "indic-flex",
+      language: "hi",
+      speakers: true,
+      notes_model: "notes",
+    },
+  };
+  expect(
+    workStages(job, 0.75, { task: "translate", done: 0, total: 7 }),
+  ).toEqual({
+    steps: [
+      "preparing",
+      "diarizing",
+      "transcribing",
+      "translate",
+      "notes",
+      "complete",
+    ],
+    current: 3,
+  });
+  expect(
+    workStages(job, 0.75, { task: "flex", done: 7, total: 7 }).current,
+  ).toBe(2);
+  const speech = {
+    ...job,
+    options: { ...job.options, model: "large", notes_model: null },
+  };
+  expect(workStages(speech, 0.8).steps).toEqual([
+    "preparing",
+    "transcribing",
+    "diarizing",
+    "complete",
+  ]);
+  expect(
+    workStages(
+      { ...speech, options: { ...speech.options, speakers: false } },
+      0,
+    ).steps,
+  ).toEqual(["preparing", "transcribing", "complete"]);
+  const retry = { ...job, segments: [{}] as Document["segments"] };
+  expect(workStages({ ...retry, retry_stage: "diarizing" }, 0).steps).toEqual([
+    "diarizing",
+    "complete",
+  ]);
+  expect(workStages({ ...retry, failed_stage: "notes" }, 0).steps).toEqual([
+    "notes",
+    "complete",
+  ]);
+  expect(
+    workStages({ ...job, audio_path: null, stage: "notes" }, 0).steps,
+  ).toEqual(["notes", "complete"]);
 });

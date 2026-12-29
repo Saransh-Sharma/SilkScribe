@@ -23,3 +23,17 @@ The native snapshot test rehearses recovery in a temporary profile while the ori
 Markdown text remains in the existing private notes table. Ordered block IDs, revisions, nesting, assistant origins and source references live alongside it. Private text stays separate from the public transcript. An editor cannot commit a stale revision over another writer. Unsaved undo history is in memory and bounded.
 
 Pasting a PNG, JPEG or WebP image into the private editor creates a local attachment. SilkScribe redraws it to strip file metadata and reduces its dimensions to fit. Limits are six attachments and 6 MiB per note, 2 MiB per stored image. Redacting the meeting removes its pasted images. Permanent deletion removes both private writing and images. Images are excluded from chat input, meeting evidence, search and shared exports. These attachments are unrelated to transient call-window frames.
+
+## Choose the right cleanup action
+
+| Action | What to expect |
+| --- | --- |
+| Move to Trash | Removes the meeting from normal browsing and retrieval. Restore it from Trash to use it again. |
+| Delete managed audio | Keeps the transcript and notes. Playback and another transcription pass need audio. An imported original outside the library stays where you put it. |
+| Apply recording retention | Choose off, 7, 30 or 90 days for new captures. Check each recording's keep setting before relying on automatic cleanup. Dictation has separate retention. |
+| Redact a passage | Replaces affected transcript text, including original wording, and masks the interval in managed audio. Derived material such as recap versions, drafts, automatic names, screen evidence and pasted images can be cleared. Review your own private text separately. |
+| Delete permanently | Removes the meeting and its private attachments from the library. Restoring from Trash is no longer available. |
+
+If a cleanup is interrupted, reopen SilkScribe and let it finish the pending operation. Check both playback and search. Independent backups, original imports, exports and material previously copied to other apps remain under your control. An older backup can reintroduce content removed later.
+
+[Privacy implementation](../../src-tauri/src/workspace/privacy.rs) · [Personal archive fields](./transcript-export-schema.md) · [Local test guide](./local-testing.md)

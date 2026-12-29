@@ -1098,6 +1098,10 @@
       "filed": "Classé dans {{folder}}",
       "order": "La date de fin doit suivre ou égaler la date de début."
     },
+    "checkDetails": "À vérifier",
+    "checkTranslation": "Traduction incertaine. Écoutez l’audio.",
+    "checkClaim": "Une note ne correspondait pas à cet extrait et a été écartée.",
+    "keepTurn": "Garder la transcription",
     "englishTranslation": "Traduction en anglais",
     "recheckMemory": "Vérifier à nouveau",
     "modelSetup": "Configurer les moteurs",

@@ -1097,6 +1097,10 @@
       "filed": "In {{folder}} abgelegt",
       "order": "Das Enddatum darf nicht vor dem Startdatum liegen."
     },
+    "checkDetails": "Überprüfung nötig",
+    "checkTranslation": "Übersetzung unklar. Audio prüfen.",
+    "checkClaim": "Eine unpassende Notiz wurde ausgelassen.",
+    "keepTurn": "Transkript behalten",
     "englishTranslation": "Englische Übersetzung",
     "recheckMemory": "Erneut prüfen",
     "modelSetup": "Engines einrichten",

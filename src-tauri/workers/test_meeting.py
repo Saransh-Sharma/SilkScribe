@@ -63,3 +63,37 @@ class EnglishSafetyTests(unittest.TestCase):
             ('Naina said not only this', 'Naina also said this'),
         ]:
             self.assertEqual(checked_sentence(source, target), target)
+
+    def test_protect_numbers_modality_and_qualifiers(self):
+        for source, target in [
+            ('The delta is -300.', 'The delta is 300.'),
+            ('Meet on 5/12', 'Meet at 5:12'),
+            ('Total 3 lakh', 'Total 3 crore'),
+            ('I will email them', 'I emailed them'),
+            ('अगर approved, launch Monday', 'Launch Monday'),
+        ]:
+            self.assertEqual(checked_sentence(source, target), REVIEW)
+        self.assertEqual(checked_sentence('कुल १२', 'Total 12'), 'Total 12')
+        self.assertEqual(checked_sentence('I will send', 'I am going to send'), 'I am going to send')
+
+    def test_requirement_is_not_an_assignment_and_good_clauses_survive(self):
+        source = "Finance team को cost estimate चाहिए"
+        wrong = "The finance team should estimate the costs."
+        right = "The finance team needs a cost estimate."
+        self.assertEqual(checked_sentence(source, wrong), REVIEW)
+        self.assertEqual(checked_sentence(source, right), right)
+        self.assertEqual(checked_sentence("मैं भेजूँगी", "I sent it."), REVIEW)
+        with patch.object(meeting, 'load_translation', return_value=lambda s: {
+            "budget approve नहीं हुआ है": "The budget has not been approved",
+            source: checked_sentence(source, wrong),
+            "मैं भेजूँगी": "I will send it.",
+        }[s]):
+            translate = meeting.translate_engine('offline')
+            self.assertEqual(translate("budget approve नहीं हुआ है  " + source + "  मैं भेजूँगी"),
+                             "The budget has not been approved. " + REVIEW + " I will send it.")
+        self.assertEqual(meeting.BOUNDARY.split("Total  10  lakh"), ["Total  10  lakh"])
+
+    def test_failed_turn_never_loses_other_english_lines(self):
+        with patch.object(meeting, 'translate_engine', return_value=lambda s:s):
+            result = meeting.run({'task':'translate','model_path':'.','lines':['hello','छोड़ें','goodbye']})
+        self.assertEqual(result,{'lines':['hello', REVIEW,'goodbye'],'unclear_indices':[1]})

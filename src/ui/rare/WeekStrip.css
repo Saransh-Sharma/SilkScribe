@@ -1,0 +1,78 @@
+/* Adapted for SilkScribe from Rare UI · Copyright (c) 2026 Swami Malode. See LICENSE. */
+.ss-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: clamp(2px, 0.5vw, 6px);
+  color: inherit;
+}
+.ss-week.ss-week > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 66px;
+  height: auto;
+  gap: 3px;
+  padding: 5px 0;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  box-shadow: none;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  font: inherit;
+  font-size: 11px;
+  line-height: 1.3;
+  color: inherit;
+  cursor: pointer;
+}
+.ss-week.ss-week > button > span:first-child {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ss-week.ss-week > button strong {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.ss-week.ss-week > button[aria-current="date"] strong {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ss-week.ss-week > button:hover:enabled {
+  border-color: currentColor;
+}
+.ss-week.ss-week > button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.ss-week.ss-week > button[aria-pressed="true"] {
+  background: var(--ss-action-primary, var(--wine, #95133f));
+  color: #fff;
+  box-shadow: 0 4px 10px #69112d1c;
+}
+.ss-days-count {
+  display: flex;
+  gap: 2px;
+  min-height: 4px;
+}
+.ss-days-count i {
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+}
+.ss-week.ss-week > button:focus-visible {
+  outline: 2px solid var(--ss-action-focus, var(--wine, #95133f));
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ss-week.ss-week > button {
+    transition:
+      background-color 0.16s,
+      color 0.16s,
+      border-color 0.16s;
+  }
+}

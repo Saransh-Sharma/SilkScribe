@@ -64,7 +64,7 @@ enum MeetingScreen {
             "muted", "pinned", "unpin", "pin", "remove pin", "spotlight", "meeting details"]
             .contains(text.lowercased()),
             text.range(of: #"^\p{L}[\p{L}\p{M}.'’-]*(?:\s+\p{L}[\p{L}\p{M}.'’-]*){0,3}$"#, options: .regularExpression) != nil else { return nil }
-        return text
+        return text.precomposedStringWithCanonicalMapping
     }
 
     static func explicitCue(_ text: String) -> String? {
@@ -231,6 +231,7 @@ enum MeetingScreen {
         var visible: [String]
         var active: String?
         var presentation: Bool
+        var localSharing = false
         var blocked = false
     }
 
@@ -253,8 +254,12 @@ enum MeetingScreen {
         }
         // A local sharing banner often sits above a grid of faces. Only the
         // explicitly selected presentation may stand in for the user's share.
-        let local = ["you are presenting", "you're presenting", "you are sharing", "stop sharing"]
-            .contains(where: text.contains)
+        let local = lines.contains { line in
+            let label = line.text.lowercased()
+            return (line.box.minY > 0.75 || onToolbar(line)) &&
+                ["you are presenting", "you're presenting", "you are sharing", "stop sharing"]
+                    .contains { label == $0 || label.hasPrefix($0 + " ") }
+        }
         let sharing = lines.contains { line in
             line.box.minY > 0.75 && ["is presenting", "you are viewing", "is sharing their screen",
                 "is sharing a screen", "is sharing content", "is sharing a window"]
@@ -285,7 +290,7 @@ enum MeetingScreen {
             return candidate
         }
         return Call(visible: Array(Set(visible)).sorted(), active: speaker,
-                    presentation: sharing && !roster && !local)
+                    presentation: sharing && !roster && !local, localSharing: local)
     }
 
     static func recognize(_ image: CGImage, precise: Bool = false) throws -> [Line] {
@@ -470,6 +475,7 @@ enum MeetingScreen {
                 return ["issue": "Waiting for the call to start."]
             }
             if call.blocked { return ["issue": "Screen context paused while private content is visible."] }
+            result["localSharing"] = call.localSharing
             result["visible"] = call.visible
             if let speaker = call.active { result["active"] = speaker }
             if request["skipPresentation"] as? Bool != true, call.presentation,
@@ -545,4 +551,21 @@ public func ssScreenCall(_ raw: UnsafePointer<CChar>) -> UnsafeMutablePointer<CC
         return strdup("{\"issue\":\"Screen analysis timed out.\"}")
     }
     return strdup(String(decoding:data,as:UTF8.self))
+}
+
+// System signals only. No process list or user data crosses the bridge.
+@_cdecl("ss_inference_pressure")
+public func ssInferencePressure() -> UInt64 {
+    var pressure: Int32 = 0
+    var length = MemoryLayout<Int32>.size
+    guard sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &length, nil, 0) == 0,
+          pressure == 1 else { return 0 }
+    switch ProcessInfo.processInfo.thermalState {
+    case .nominal, .fair: break
+    default: return 0
+    }
+    var swap = xsw_usage()
+    length = MemoryLayout<xsw_usage>.size
+    guard sysctlbyname("vm.swapusage", &swap, &length, nil, 0) == 0 else { return 0 }
+    return 1 + UInt64(swap.xsu_used)
 }

@@ -1,7 +1,24 @@
 import meetingI18n from "i18next";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Botijo } from "botijo/react";
-import { CalendarDays, ChevronDown, Plus, X, ArrowUpRight } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  Building2,
+  Search,
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FolderPlus,
+  Plus,
+  X,
+  ArrowUpRight,
+} from "lucide-react";
+import { AgendaWeek } from "./AgendaWeek";
+import "./graphiteAgenda.css";
+import { agendaDays, dateKey } from "./agendaDays";
+import { FolderStack } from "./FolderStack";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { api } from "./api";
@@ -54,17 +71,55 @@ export const clock = (seconds: number) =>
     minute: "2-digit",
   });
 
+// Reuse regional time formatters for the entire agenda. The short range
+// collapses repeated AM/PM labels, while overnight events retain both dates.
+function agendaFormats(locale: string) {
+  const clock = new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  return {
+    number: new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }),
+    month: new Intl.DateTimeFormat(locale, { month: "long" }),
+    weekday: new Intl.DateTimeFormat(locale, { weekday: "short" }),
+    range(start: number, end: number) {
+      const from = start * 1000;
+      const to = end * 1000;
+      if (
+        to > from &&
+        "formatRange" in clock &&
+        typeof clock.formatRange === "function"
+      ) {
+        return clock.formatRange(from, to);
+      }
+      return clock.format(from) + " – " + clock.format(to);
+    },
+  };
+}
+
 export function Agenda({
   events,
   onOpen,
+  onFile,
+  cursor,
   onConnect,
   connected,
+  reminders,
+  loadedAt,
+  calendarFailed,
 }: {
   events: CalendarEvent[];
   onOpen: (e: CalendarEvent) => void;
+  onFile?: (event: CalendarEvent) => void;
+  cursor?: { current: string | null };
   onConnect: () => void;
   connected: boolean;
+  reminders: boolean;
+  loadedAt: number;
+  calendarFailed: boolean;
 }) {
+  const locale = meetingI18n.resolvedLanguage || meetingI18n.language || "en";
+  const formats = useMemo(() => agendaFormats(locale), [locale]);
   const [expanded, setExpanded] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
   const join = async (id: string) => {
@@ -78,70 +133,267 @@ export function Agenda({
       setJoining(null);
     }
   };
-  const soon = events.filter((e) => e.end > Date.now() / 1000);
-  const days = [...new Set(soon.map((e) => day(e.start)))];
+  const [choice, setChoice] = useState<Date | null>(null);
+  // Store a date rather than an index. Calendar refreshes can insert earlier
+  // events or remove the first visible day while the person is browsing.
+  const [anchor, setAnchor] = useState<string | null>(
+    () => cursor?.current ?? null,
+  );
+  const now = useMemo(() => new Date(loadedAt), [loadedAt]);
+  // The native query covers now through 30 x 24 hours. Calendar dates
+  // within that absolute range can be 23 or 25 hours long.
+  const through = useMemo(() => new Date(loadedAt + 30 * 86400000), [loadedAt]);
+  const groups = useMemo(() => agendaDays(events, now), [events, now]);
+  const selected =
+    choice &&
+    dateKey(choice) >= dateKey(now) &&
+    dateKey(choice) <= dateKey(through)
+      ? choice
+      : now;
+  const showing = connected && !!choice;
+  const dates = Array.from(groups.keys());
+  const match = anchor ? dates.findIndex((key) => key >= anchor) : 0;
+  const start = match === -1 ? Math.max(0, dates.length - 1) : match;
+  function moveTo(index: number) {
+    const key = index > 0 ? dates[index] : null;
+    setAnchor(key);
+    if (cursor) cursor.current = key;
+    setExpanded(false);
+  }
+  function rememberEvent(key: string) {
+    // Week view and expanded dates can expose meetings beyond the two-day
+    // window. Keep the opened event reachable when Home mounts again.
+    if (cursor && (showing || !dates.slice(start, start + 2).includes(key))) {
+      cursor.current = dates[0] === key ? null : key;
+    }
+  }
+  const days = showing
+    ? groups.has(dateKey(selected))
+      ? [dateKey(selected)]
+      : []
+    : dates.slice(start);
   return (
     <section
       className="personal-agenda"
       aria-label={meetingI18n.t("workspace.personal.comingUp")}
     >
       <header>
-        <h1>{meetingI18n.t("workspace.personal.comingUp")}</h1>
-        <button className="ws-text-button" onClick={onConnect}>
-          <CalendarDays size={15} />
-          {connected ? "Calendars" : "Add calendar"}
-        </button>
+        <h2>{meetingI18n.t("workspace.personal.comingUp")}</h2>
+        <div className="ss-calendar-tools">
+          {connected && !showing && dates.length > 0 && (
+            <div className="ss-agenda-pagination">
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={start === 0}
+                aria-label={meetingI18n.t(
+                  "calendarFlow.previousDay",
+                  "Previous day",
+                )}
+                onClick={() => moveTo(start - 1)}
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ws-text-button"
+                onClick={() => moveTo(0)}
+                disabled={!anchor && !expanded}
+              >
+                {meetingI18n.t("calendarFlow.today", "Today")}
+              </button>
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={start + 1 >= dates.length}
+                aria-label={meetingI18n.t("calendarFlow.nextDay", "Next day")}
+                onClick={() => moveTo(start + 1)}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          {connected && (
+            <button
+              className="ws-text-button"
+              disabled={calendarFailed}
+              aria-pressed={showing}
+              onClick={() => {
+                const first = groups.get(dates[start])?.[0];
+                setChoice(
+                  showing
+                    ? null
+                    : start && first
+                      ? new Date(first.start * 1000)
+                      : now,
+                );
+              }}
+            >
+              <CalendarDays size={15} />
+              {meetingI18n.t("calendarFlow.week", "Week")}
+            </button>
+          )}
+          <button className="ws-text-button" onClick={onConnect}>
+            {!connected && <CalendarDays size={15} />}
+            {connected
+              ? meetingI18n.t("calendarFlow.calendars", "Calendars")
+              : meetingI18n.t("calendarFlow.addCalendar", "Add calendar")}
+          </button>
+          {connected && (
+            <button
+              className="ws-text-button ss-reminders"
+              onClick={onConnect}
+              aria-label={
+                reminders
+                  ? meetingI18n.t(
+                      "calendarFlow.bellOn",
+                      "Calendar reminders on · Manage reminders",
+                    )
+                  : meetingI18n.t(
+                      "calendarFlow.bellOff",
+                      "Calendar reminders off · Manage reminders",
+                    )
+              }
+            >
+              {reminders ? <Bell size={16} /> : <BellOff size={16} />}
+            </button>
+          )}
+        </div>
       </header>
-      {!days.length ? (
+      {calendarFailed && (
+        <p role="status">
+          {meetingI18n.t(
+            "calendarFlow.refreshFailed",
+            "Calendar refresh failed. Check your calendar connection.",
+          )}
+        </p>
+      )}
+      {showing && !calendarFailed && (
+        <AgendaWeek
+          groups={groups}
+          now={now}
+          selected={selected}
+          through={through}
+          onSelect={(date) => {
+            setChoice(date);
+            if (dateKey(date) === dateKey(now)) moveTo(0);
+          }}
+        />
+      )}
+      {calendarFailed ? null : !days.length ? (
         <div className="agenda-empty">
-          {connected
-            ? "No upcoming meetings. Start a note whenever you like."
-            : "Connect a calendar to prepare notes before a call."}
+          {showing
+            ? meetingI18n.t(
+                "calendarFlow.emptyDay",
+                "No upcoming meetings for this day.",
+              )
+            : connected
+              ? meetingI18n.t(
+                  "workspace.collection.noAgenda",
+                  "No upcoming meetings. Start a note whenever you like.",
+                )
+              : meetingI18n.t(
+                  "workspace.collection.connectCalendar",
+                  "Connect a calendar to prepare notes before a call.",
+                )}
         </div>
       ) : (
-        <div className="agenda-list">
-          {days.slice(0, expanded ? undefined : 2).map((label) => (
-            <section key={label}>
-              <h3>{label}</h3>
-              {soon
-                .filter((e) => day(e.start) === label)
-                .map((event) => (
-                  <div className="agenda-row" key={event.id}>
-                    <button
-                      onClick={() => onOpen(event)}
-                      title={meetingI18n.t(
-                        "workspace.personal.openMeetingNote",
-                      )}
-                    >
-                      <i
-                        style={{ backgroundColor: event.color ?? undefined }}
-                      />
-                      <span>{event.title}</span>
-                      {event.start <= Date.now() / 1000 && (
-                        <small>{meetingI18n.t("workspace.personal.now")}</small>
-                      )}
-                      <time>
-                        {event.all_day
-                          ? "All day"
-                          : clock(event.start) + " – " + clock(event.end)}
-                      </time>
-                    </button>
-                    {event.join_url?.startsWith("https://") && (
+        <div className="agenda-list ss-agenda-days">
+          {days.slice(0, expanded ? undefined : 2).map((key) => {
+            const meetings = groups.get(key)!;
+            // Match agendaDays when an ongoing meeting started yesterday.
+            const date = new Date(Math.max(loadedAt, meetings[0].start * 1000));
+            const label = day(date.getTime() / 1000);
+            return (
+              <section className="ss-agenda-day" key={key}>
+                <h3 aria-label={label} title={label}>
+                  <time
+                    dateTime={key}
+                    aria-current={
+                      !showing && key === dateKey(now) ? "date" : undefined
+                    }
+                    className="ss-agenda-date"
+                  >
+                    <b>{formats.number.format(date.getDate())}</b>
+                    <span>
+                      {formats.month.format(date)}
+                      <small>{formats.weekday.format(date)}</small>
+                    </span>
+                  </time>
+                </h3>
+                <div className="ss-agenda-events">
+                  {meetings.map((event) => (
+                    <div className="ss-agenda-event" key={event.id}>
                       <button
-                        className="ws-text-button"
-                        aria-label={"Join " + event.title}
-                        disabled={joining !== null}
-                        aria-busy={joining === event.id}
-                        onClick={() => void join(event.id)}
+                        className="ss-open-event"
+                        data-agenda-id={event.id}
+                        style={{
+                          borderInlineStartColor: event.color || undefined,
+                        }}
+                        onClick={() => {
+                          rememberEvent(key);
+                          onOpen(event);
+                        }}
+                        title={meetingI18n.t(
+                          "workspace.personal.openMeetingNote",
+                        )}
                       >
-                        {meetingI18n.t("workspace.personal.join")}{" "}
-                        <ArrowUpRight size={13} />
+                        <span dir="auto">{event.title}</span>
+                        {event.start <= Date.now() / 1000 && (
+                          <small>
+                            {meetingI18n.t("workspace.personal.now")}
+                          </small>
+                        )}
+                        <time>
+                          {event.all_day
+                            ? "All day"
+                            : formats.range(event.start, event.end)}
+                        </time>
                       </button>
-                    )}
-                  </div>
-                ))}
-            </section>
-          ))}
+                      {onFile && (
+                        <button
+                          type="button"
+                          className="ss-file-event"
+                          aria-label={meetingI18n.t(
+                            "workspace.libraryTools.add",
+                          )}
+                          aria-description={event.title}
+                          title={meetingI18n.t(
+                            "calendarFlow.fileEvent",
+                            "Add to folder · {{title}}",
+                            { title: event.title },
+                          )}
+                          disabled={joining !== null}
+                          onClick={() => {
+                            rememberEvent(key);
+                            onFile(event);
+                          }}
+                        >
+                          <FolderPlus size={16} aria-hidden="true" />
+                        </button>
+                      )}
+                      {event.join_url?.startsWith("https://") && (
+                        <button
+                          className="ss-join-event"
+                          aria-label={
+                            meetingI18n.t("workspace.personal.join") +
+                            " " +
+                            event.title
+                          }
+                          disabled={joining !== null}
+                          aria-busy={joining === event.id}
+                          onClick={() => void join(event.id)}
+                        >
+                          {meetingI18n.t("workspace.personal.join")}
+                          <ArrowUpRight size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
           {days.length > 2 && (
             <button
               className="ws-text-button"
@@ -149,7 +401,11 @@ export function Agenda({
               onClick={() => setExpanded(!expanded)}
             >
               <ChevronDown size={13} />
-              {expanded ? "Show less" : "Later this month"}
+              {expanded
+                ? meetingI18n.t("desktop.showLess")
+                : meetingI18n.t("desktop.moreDates", {
+                    count: days.length - 2,
+                  })}
             </button>
           )}
         </div>
@@ -334,6 +590,10 @@ export function Organizer({
   );
 }
 
+// Limit the initial SVG work for large address books. Search always runs
+// across the whole directory, including entries outside the current batch.
+const directoryBatch = 48;
+
 export function Directory({
   kind,
   onChoose,
@@ -343,42 +603,154 @@ export function Directory({
 }) {
   const [rows, setRows] = useState<string[]>([]);
   const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(directoryBatch);
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
+  const search = useRef<HTMLInputElement>(null);
+  const firstAdded = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (limit > directoryBatch) firstAdded.current?.focus();
+  }, [limit]);
   useEffect(() => {
     let disposed = false;
     (kind === "folder" ? api.folders() : api.labels(null, kind))
       .then((list) => {
-        if (!disposed) setRows(list);
+        if (disposed) return;
+        setRows(list);
+        setState("ready");
       })
-      .catch((e) => toast.error(String(e)));
+      .catch(() => {
+        if (!disposed) setState("error");
+      });
     return () => {
       disposed = true;
     };
-  }, [kind]);
+  }, [kind, attempt]);
+
+  const results = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase();
+    return term
+      ? rows.filter((row) => row.toLocaleLowerCase().includes(term))
+      : rows;
+  }, [rows, query]);
+  function filter(text: string) {
+    setQuery(text);
+    setLimit(directoryBatch);
+  }
+  function clear() {
+    filter("");
+    search.current?.focus();
+  }
   return (
     <section className="personal-directory">
-      <h1>{categories[kind]}</h1>
-      <input
-        className="ws-search"
-        type="search"
-        aria-label={meetingI18n.t("workspace.personal.filterNames")}
-        placeholder={meetingI18n.t("workspace.personal.filterNames")}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      {rows.length === 0 && (
-        <p>
-          {meetingI18n.t("workspace.personal.openANoteAndChooseOrganizeTo")}
+      <header>
+        <h1>{categories[kind]}</h1>
+        {state === "ready" && (
+          <span className="ss-directory-total" role="status">
+            {query.trim() ? results.length.toLocaleString() + " / " : ""}
+            {rows.length.toLocaleString()}
+          </span>
+        )}
+      </header>
+      <label className="ws-search">
+        <Search size={17} aria-hidden="true" />
+        <input
+          ref={search}
+          type="search"
+          aria-label={meetingI18n.t("workspace.personal.filterNames")}
+          placeholder={meetingI18n.t("workspace.personal.filterNames")}
+          value={query}
+          onChange={(e) => filter(e.target.value)}
+          onKeyDown={(event) => {
+            if (
+              event.nativeEvent.isComposing ||
+              event.nativeEvent.keyCode === 229
+            )
+              return;
+            if (event.key === "Enter" && results.length === 1) {
+              event.preventDefault();
+              onChoose(kind + ":" + results[0]);
+            }
+            if (event.key === "Escape" && query) {
+              event.preventDefault();
+              event.stopPropagation();
+              clear();
+            }
+          }}
+        />
+      </label>
+      {state === "loading" ? (
+        <p className="ws-loading" role="status">
+          {meetingI18n.t("common.loading")}
         </p>
-      )}
-      {rows
-        .filter((row) => row.toLowerCase().includes(query.toLowerCase()))
-        .map((row) => (
-          <button key={row} onClick={() => onChoose(kind + ":" + row)}>
-            <Avatar identity={row} />
-            {row}
-            <ArrowUpRight size={16} />
+      ) : state === "error" ? (
+        <div className="ss-directory-empty" role="alert">
+          <p>
+            {meetingI18n.t(
+              "workspace.collection.directoryError",
+              "Couldn’t load this list.",
+            )}
+          </p>
+          <button
+            className="ws-secondary"
+            onClick={() => {
+              setState("loading");
+              setAttempt((value) => value + 1);
+            }}
+          >
+            {meetingI18n.t("workspace.retry")}
           </button>
-        ))}
+        </div>
+      ) : !rows.length ? (
+        <div className="ss-directory-empty">
+          {kind === "folder" ? (
+            <FolderStack empty size={42} />
+          ) : kind === "person" ? (
+            <Avatar identity="SilkScribe" />
+          ) : (
+            <Building2 size={30} aria-hidden="true" />
+          )}
+          <p>
+            {meetingI18n.t("workspace.personal.openANoteAndChooseOrganizeTo")}
+          </p>
+        </div>
+      ) : !results.length ? (
+        <div className="ss-directory-empty">
+          <p>{meetingI18n.t("workspace.noResults")}</p>
+          <button className="ws-secondary" type="button" onClick={clear}>
+            {meetingI18n.t("workspace.clearSearch")}
+          </button>
+        </div>
+      ) : (
+        <div className="ss-directory-items">
+          {results.slice(0, limit).map((row, index) => (
+            <button
+              key={row}
+              ref={index === limit - directoryBatch ? firstAdded : undefined}
+              onClick={() => onChoose(kind + ":" + row)}
+            >
+              {kind === "folder" ? (
+                <FolderStack size={30} />
+              ) : kind === "person" ? (
+                <Avatar identity={row} />
+              ) : (
+                <Building2 size={23} aria-hidden="true" />
+              )}
+              <span dir="auto">{row}</span>
+              <ArrowUpRight size={16} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      )}
+      {results.length > limit && (
+        <button
+          type="button"
+          className="ws-secondary ws-load-more"
+          onClick={() => setLimit(limit + directoryBatch)}
+        >
+          {meetingI18n.t("workspace.loadMore")}
+        </button>
+      )}
     </section>
   );
 }

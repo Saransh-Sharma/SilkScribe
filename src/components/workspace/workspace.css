@@ -1314,12 +1314,12 @@
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--ss-brand-secondary) 18%, transparent);
 }
-.ws-ask-form input:focus,
-.ws-ask-form input:focus-visible {
+.ws-ask-form textarea:focus,
+.ws-ask-form textarea:focus-visible {
   outline: none;
   box-shadow: none;
 }
-.ws-ask-form input {
+.ws-ask-form textarea {
   flex: 1;
   min-width: 0;
   padding: 6px 0;
@@ -1520,4 +1520,37 @@
   background: var(--ss-bg-surface);
   color: var(--ss-text-primary);
   font: inherit;
+}
+
+.ws-source-review {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--ss-border-subtle);
+  border-radius: 12px;
+  font-size: 13px;
+}
+
+.ws-source-review summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+
+.ws-source-review ul {
+  padding: 0;
+  margin: 6px 0 0;
+  max-height: 14rem;
+  overflow: auto;
+}
+
+.ws-source-review li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding-block: 6px;
+}
+
+.ws-source-review li > span {
+  flex: 1 1 13rem;
+  color: var(--ss-text-secondary);
 }

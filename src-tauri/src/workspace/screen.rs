@@ -30,23 +30,36 @@ fn database(ws: &Workspace) -> Result<rusqlite::Connection> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS workspace_screen_context (
         document_id TEXT PRIMARY KEY, evidence TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS workspace_screen_samples (
+          document_id TEXT NOT NULL, position INTEGER NOT NULL, data TEXT NOT NULL,
+          PRIMARY KEY(document_id,position));
+        CREATE TRIGGER IF NOT EXISTS workspace_screen_purge AFTER DELETE ON workspace_screen_context
+        BEGIN DELETE FROM workspace_screen_samples WHERE document_id=old.document_id; END;
         CREATE TRIGGER IF NOT EXISTS workspace_screen_cleanup AFTER DELETE ON workspace_documents
         BEGIN DELETE FROM workspace_screen_context WHERE document_id=old.id; END;",
     )?;
     Ok(db)
 }
 fn read(ws: &Workspace, id: &str) -> Result<Vec<Evidence>> {
-    let body: Option<String> = database(ws)?
+    let db = database(ws)?;
+    let body: Option<String> = db
         .query_row(
             "SELECT evidence FROM workspace_screen_context WHERE document_id=?1",
             [id],
             |r| r.get(0),
         )
         .optional()?;
-    Ok(body
+    let mut evidence: Vec<Evidence> = body
         .map(|s| serde_json::from_str(&s))
         .transpose()?
-        .unwrap_or_default())
+        .unwrap_or_default();
+    let mut rows = db.prepare(
+        "SELECT data FROM workspace_screen_samples WHERE document_id=?1 ORDER BY position",
+    )?;
+    for row in rows.query_map([id], |r| r.get::<_, String>(0))? {
+        evidence.push(serde_json::from_str(&row?)?);
+    }
+    Ok(evidence)
 }
 
 #[derive(Default)]
@@ -66,6 +79,7 @@ struct Session {
     issue: String,
     vision: String,
     evidence: Vec<Evidence>,
+    dirty: std::collections::BTreeSet<usize>,
     model: Option<Vision>,
     slide: Slide,
     retry_after: Option<Instant>,
@@ -124,27 +138,61 @@ impl Session {
         self.issue = issue.into();
     }
 
-    fn persist(&self, ws: &Workspace) -> Result<()> {
-        if self.evidence.is_empty() {
+    fn persist(&mut self, ws: &Workspace) -> Result<()> {
+        if self.dirty.is_empty() {
             return Ok(());
         }
-        database(ws)?.execute(
-            "INSERT OR REPLACE INTO workspace_screen_context(document_id,evidence)
-             SELECT id,?2 FROM workspace_documents WHERE id=?1",
-            rusqlite::params![self.id, serde_json::to_string(&self.evidence)?],
+        let mut db = database(ws)?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        // Keep the legacy row as the deletion/redaction boundary. Never recreate
+        // evidence after the call has been closed or explicitly redacted.
+        let active: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM workspace_documents
+            WHERE id=?1 AND json_extract(body,'$.stage') IN ('recording','paused')
+            AND NOT EXISTS (SELECT 1 FROM privacy_revision WHERE document_id=?1))",
+            [&self.id],
+            |r| r.get(0),
         )?;
+        if !active {
+            bail!("Meeting is no longer capturing screen context.");
+        }
+        tx.execute(
+            "INSERT OR IGNORE INTO workspace_screen_context VALUES(?1,'[]')",
+            [&self.id],
+        )?;
+        {
+            let mut statement =
+                tx.prepare("INSERT OR REPLACE INTO workspace_screen_samples VALUES(?1, ?2, ?3)")?;
+            for &index in &self.dirty {
+                statement.execute(rusqlite::params![
+                    self.id,
+                    index,
+                    serde_json::to_string(&self.evidence[index])?
+                ])?;
+            }
+        }
+        tx.commit()?;
+        self.dirty.clear();
         Ok(())
     }
     fn push(&mut self, t: f64, kind: &str, text: &str) {
         if text.is_empty() {
             return;
         }
-        if let Some(last) = self.evidence.iter_mut().rev().find(|e| e.kind == kind) {
+        if let Some((index, last)) = self
+            .evidence
+            .iter_mut()
+            .enumerate()
+            .rev()
+            .find(|(_, e)| e.kind == kind)
+        {
             if last.epoch == self.epoch && last.text == text && t <= last.end + 0.65 {
+                self.dirty.insert(index);
                 last.end = t + 1.;
                 return;
             }
         }
+        self.dirty.insert(self.evidence.len());
         self.evidence.push(Evidence {
             start: t,
             end: t + 1.,
@@ -360,7 +408,7 @@ impl Slide {
 }
 
 fn idle_limit(completed: u32) -> Duration {
-    Duration::from_secs(if completed >= 2 { 30 } else { 10 })
+    Duration::from_secs(if completed >= 2 { 10 } else { 5 })
 }
 
 fn supported_caption(text: &str) -> bool {
@@ -543,7 +591,7 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
             continue;
         }
         let t = status.seconds;
-        let pressure = memory::available() < 2 * 1024 * 1024 * 1024;
+        let pressure = !memory::optional_allowed() || memory::available() < 2 * 1024 * 1024 * 1024;
         let mut frame = native(
             json!({"operation":"sample","token":token,"page":page,"epoch":epoch,"automatic":automatic,
             "skipPresentation":share.is_some(),"previous":previous,"vision":ready && !pressure}),
@@ -556,6 +604,17 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
                 .as_ref()
                 .is_some_and(|s| s.id == id && s.epoch == epoch)
             {
+                continue;
+            }
+            if frame["localSharing"] != true {
+                if let Some(s) = SESSION
+                    .lock()
+                    .unwrap()
+                    .as_mut()
+                    .filter(|s| s.id == id && s.epoch == epoch)
+                {
+                    s.wait_for_window(&json!({"lost":true,"shareLost":true,"issue":"Screen sharing is no longer visible. Select the shared window again when presenting."}));
+                }
                 continue;
             }
             let mut source = native(json!({"operation":"sample","token":selected,"page":share_page,"epoch":epoch,"share":true,
@@ -645,9 +704,33 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
 }
 
 fn matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, String> {
-    let mut votes = HashMap::<&str, HashMap<&str, (f64, usize)>>::new();
-    let mut previous = HashMap::<(&str, &str), f64>::new();
-    for e in evidence.iter().filter(|e| e.kind == "active") {
+    // Count episodes within one continuous capture lease. Switching calls,
+    // pausing or losing a window cannot manufacture a majority.
+    let mut groups = HashMap::<(&str, u64, &str), HashMap<String, (usize, f64, &str)>>::new();
+    let mut associations = HashMap::<String, std::collections::HashSet<&str>>::new();
+    let mut previous = HashMap::<(&str, u64, &str), f64>::new();
+    let mut cues = evidence
+        .iter()
+        .filter(|e| {
+            e.kind == "active"
+                && e.epoch != 0
+                && !e.platform.is_empty()
+                && e.end > e.start
+                && e.start >= 0.
+                && e.end.is_finite()
+        })
+        .collect::<Vec<_>>();
+    cues.sort_by(|a, b| a.start.total_cmp(&b.start));
+    for e in cues {
+        let name = e
+            .text
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .to_lowercase();
+        if name.is_empty() {
+            continue;
+        }
         let mut speakers = HashMap::<&str, f64>::new();
         let mut audio_end = e.end;
         for t in turns {
@@ -657,45 +740,53 @@ fn matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, Stri
                 audio_end = audio_end.max(t.end);
             }
         }
-        // Any simultaneous second cluster or weak audio support disqualifies
-        // this episode. Adjacent frames/short gaps cannot vote repeatedly.
         if speakers.len() != 1 {
             continue;
         }
         let (speaker, seconds) = speakers.into_iter().next().unwrap();
-        if seconds < 0.8 * (e.end - e.start) {
+        if speaker.is_empty() || seconds < 0.8 * (e.end - e.start) {
             continue;
         }
-        let score = votes
-            .entry(speaker)
+        associations
+            .entry(name.clone())
             .or_default()
-            .entry(&e.text)
-            .or_default();
-        score.0 += seconds;
-        let end = previous
-            .entry((speaker, &e.text))
-            .or_insert(f64::NEG_INFINITY);
-        if e.start - *end >= 1.5 {
-            score.1 += 1;
+            .insert(speaker);
+        let key = (speaker, e.epoch, e.platform.as_str());
+        let prior = previous.entry(key).or_insert(f64::NEG_INFINITY);
+        let score = groups
+            .entry(key)
+            .or_default()
+            .entry(name)
+            .or_insert((0, 0., &e.text));
+        if e.start - *prior >= 1.5 {
+            score.0 += 1;
         }
-        // Gaps in the visual cue do not turn one long audio turn into three votes.
-        *end = end.max(audio_end);
+        score.1 += seconds.min(e.end - e.start);
+        *prior = prior.max(audio_end);
     }
-    let mut result = HashMap::new();
-    for (speaker, names) in &votes {
-        let total: f64 = names.values().map(|pair| pair.0).sum();
-        for (name, (seconds, count)) in names {
-            if *count >= 3
-                && *seconds >= total * 0.8
-                && !votes.iter().any(|(other, options)| {
-                    other != speaker && options.keys().any(|n| n.eq_ignore_ascii_case(name))
-                })
+    let mut candidates = HashMap::<&str, HashMap<String, &str>>::new();
+    for ((speaker, _, _), names) in groups {
+        let count = names.values().map(|v| v.0).sum::<usize>();
+        let total = names.values().map(|v| v.1).sum::<f64>();
+        for (name, (votes, secs, label)) in names {
+            if votes >= 3
+                && votes * 5 >= count * 4
+                && secs >= total * 0.8
+                && associations[&name].len() == 1
             {
-                result.insert(speaker.to_string(), name.to_string());
+                candidates.entry(speaker).or_default().insert(name, label);
             }
         }
     }
-    result
+    candidates
+        .into_iter()
+        .filter_map(|(id, names)| {
+            if names.len() != 1 {
+                return None;
+            }
+            Some((id.to_owned(), names.into_values().next()?.to_owned()))
+        })
+        .collect()
 }
 
 /// Only an untouched first diarization can adopt names. Reprocessing and
@@ -710,6 +801,7 @@ pub fn apply(ws: &Workspace, doc: &mut Document, first_pass: bool) -> Vec<Eviden
         for (index, speaker) in doc.speakers.iter_mut().enumerate() {
             if speaker.name == format!("Speaker {}", index + 1) {
                 if let Some(name) = names.get(&speaker.id) {
+                    doc.automatic_names.insert(speaker.id.clone(), name.clone());
                     speaker.name = name.clone();
                 }
             }
@@ -723,10 +815,12 @@ pub fn annotate(evidence: &[Evidence], segments: &[Segment], lines: &mut [Value]
         .filter(|e| matches!(e.kind.as_str(), "visual" | "slide"))
     {
         // Link once, only where there is an overlapping, citable spoken line.
-        let Some(index) = segments
-            .iter()
-            .position(|s| s.end > item.start && s.start < item.end)
-        else {
+        let Some(index) = segments.iter().position(|s| {
+            s.end > item.start
+                && s.start < item.end
+                && !s.text.contains(super::hinglish::REVIEW)
+                && s.original_text != "[Redacted]"
+        }) else {
             continue;
         };
         let Some(line) = lines.get_mut(index) else {
@@ -924,6 +1018,30 @@ mod tests {
     }
 
     #[test]
+    fn disconnected_cues_and_ambiguous_names_never_combine() {
+        let mut mixed = cues();
+        mixed[2].epoch = 2;
+        assert!(matches(&turns(), &mixed).is_empty());
+        mixed[2].epoch = 1;
+        mixed[2].platform = "Teams".into();
+        assert!(matches(&turns(), &mixed).is_empty());
+        let mut mixed = cues();
+        for e in &mut mixed {
+            e.text = "Éva".into();
+        }
+        mixed.push(episode(12., "ÉVA"));
+        let mut audio_turns = turns();
+        audio_turns.push(audio("b", 12., 13.));
+        assert!(matches(&audio_turns, &mixed).is_empty());
+        let mut session = Session::default();
+        session.push(1., "active", "Éva");
+        session.push(1., "slide", "Launch");
+        session.dirty.clear();
+        session.push(2., "active", "Éva");
+        assert_eq!(session.dirty.into_iter().collect::<Vec<_>>(), vec![0]);
+    }
+
+    #[test]
     fn presenter_and_roster_alone_never_name_a_speaker() {
         let mut evidence = cues();
         for kind in ["visible", "slide", "visual"] {
@@ -1095,7 +1213,7 @@ mod tests {
         assert_eq!(s.evidence[0].start, 4.);
         assert!(!s.wants_crop(Instant::now() + Duration::from_secs(6)));
         let m = s.model.as_mut().unwrap();
-        assert_eq!(idle_limit(m.completed), Duration::from_secs(30));
+        assert_eq!(idle_limit(m.completed), Duration::from_secs(10));
         m.activity = Instant::now() - Duration::from_secs(31);
         s.visual(&json!({"hash":"c"}), 6., false);
         assert!(s.model.is_none());

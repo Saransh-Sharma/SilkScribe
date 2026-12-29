@@ -316,3 +316,83 @@
     gap: 10px;
   }
 }
+
+/* One input surface for local, selected and provisional meeting sources. */
+.ws-shell .ws-ask-form {
+  padding: 7px 7px 7px 14px;
+  border-radius: 19px;
+  box-shadow: 0 4px 12px #37202408;
+  transition:
+    border-color 160ms,
+    box-shadow 160ms;
+}
+.ws-shell .ws-ask-form:focus-within {
+  border-color: var(--ss-brand-primary);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--ss-brand-primary) 11%, transparent);
+}
+.ws-shell .ws-ask-form textarea {
+  line-height: 21px;
+  min-height: 33px;
+  max-height: 128px;
+  resize: none;
+  border-radius: 0;
+}
+.ws-shell .ws-ask-form .ss-submit {
+  color: var(--ss-brand-primary-ink);
+  background: var(--ss-action-primary);
+  border: 0;
+  border-radius: 13px;
+  flex-shrink: 0;
+  min-height: 34px;
+}
+.ws-shell .ws-ask-form .ss-submit:disabled {
+  background: var(--ss-bg-surface-alt);
+  color: var(--ss-text-secondary);
+  opacity: 1;
+}
+.ws-shell .ws-ask-form .ss-submit:hover:enabled {
+  background: var(--ss-action-primary-hover);
+}
+.ss-shortlist summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ss-shortlist[open] {
+  display: grid;
+  gap: 10px;
+  border-radius: 16px;
+  background: var(--ss-bg-surface-alt);
+  padding: 14px;
+}
+.ss-shortlist[open] > * + * {
+  margin-top: 9px;
+}
+.ws-ask-result > .ss-envelope {
+  align-self: stretch;
+}
+.ss-thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ss-thinking:before {
+  content: "";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border: 2px solid var(--ss-border-default);
+  border-inline-start-color: var(--ss-brand-primary);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ss-thinking:before {
+    animation: ss-busy 1.2s linear infinite;
+  }
+}
+@keyframes ss-busy {
+  to {
+    transform: rotate(1turn);
+  }
+}

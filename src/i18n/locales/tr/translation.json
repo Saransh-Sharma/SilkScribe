@@ -1097,6 +1097,10 @@
       "filed": "{{folder}} klasörüne kaydedildi",
       "order": "Bitiş tarihi başlangıçtan önce olamaz."
     },
+    "checkDetails": "İnceleme gerekiyor",
+    "checkTranslation": "Çeviri belirsiz. Sesi kontrol edin.",
+    "checkClaim": "Bu bölümle uyuşmayan bir not atlandı.",
+    "keepTurn": "Dökümü koru",
     "englishTranslation": "İngilizce çeviri",
     "recheckMemory": "Yeniden kontrol et",
     "modelSetup": "Motorları kur",

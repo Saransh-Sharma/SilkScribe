@@ -1097,6 +1097,10 @@
       "filed": "已存入 {{folder}}",
       "order": "结束日期不能早于开始日期。"
     },
+    "checkDetails": "需要核对",
+    "checkTranslation": "翻译不明确，请核对录音。",
+    "checkClaim": "已略过与此片段不符的笔记。",
+    "keepTurn": "保留转写",
     "englishTranslation": "翻译成英语",
     "recheckMemory": "重新检查",
     "modelSetup": "设置引擎",

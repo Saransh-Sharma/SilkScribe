@@ -35,3 +35,21 @@
   white-space: normal;
   text-align: start;
 }
+.ss-source-signal {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--ss-bg-surface-alt);
+}
+.ss-source-signal[data-state="reading"] {
+  color: var(--ss-brand-secondary);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.ss-source-signal[data-state="issue"] {
+  color: var(--ss-state-danger);
+}
+.ss-source-signal[data-state="choosing"] {
+  outline: 1px dashed currentColor;
+}

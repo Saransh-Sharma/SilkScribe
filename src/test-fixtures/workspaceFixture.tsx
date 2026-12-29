@@ -4,6 +4,8 @@ import i18next from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import arabic from "@/i18n/locales/ar/translation.json";
 import translation from "@/i18n/locales/en/translation.json";
+import App from "@/App";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import Workspace from "@/components/workspace/Workspace";
 import { reviewApi } from "@/components/workspace/reviewApi";
 import type { TranscriptVersion } from "@/bindings";
@@ -40,6 +42,8 @@ document.documentElement.dir = params.get("dir") ?? "ltr";
 let docs: Document[] = [
   {
     id: "one",
+    review_sources: [],
+    automatic_names: {},
     title: "Product design review",
     source: "meeting",
     created_at: 1788900000,
@@ -110,6 +114,8 @@ let docs: Document[] = [
   },
   {
     id: "two",
+    review_sources: [],
+    automatic_names: {},
     title: "Research interview — Elena",
     source: "file",
     created_at: 1788810000,
@@ -137,6 +143,16 @@ let docs: Document[] = [
     stage_errors: [],
   },
 ];
+if (params.has("longNotes") && docs[0].notes) {
+  docs[0].notes.sections = Array.from({ length: 5 }, (_, index) => ({
+    id: "topic" + index,
+    title: "Topic " + (index + 1),
+    items: docs[0].notes!.summary,
+  }));
+}
+if (params.has("recentMeeting"))
+  docs[0].created_at = Math.floor(Date.now() / 1000) - 60;
+if (params.has("changedTranscript")) docs[0].revision++;
 if (params.has("long")) {
   docs[0].duration = 14400;
   docs[0].segments = Array.from({ length: 6000 }, (_, index) => ({
@@ -226,7 +242,7 @@ if (params.has("consent"))
   };
 if (params.has("empty")) docs = [];
 // ?dictation=ready|setup seeds the settings store (commands.* aren't mocked)
-// and a dictation document, so Home's dictation strip can be exercised.
+// and a dictation document to exercise the Voice typing page.
 const dictation = params.get("dictation");
 if (dictation) {
   useSettingsStore.setState({
@@ -330,6 +346,11 @@ api.prepare = async (title, event, text) => {
   const doc: (typeof docs)[number] = {
     ...docs[0],
     id,
+    created_at: Math.floor(Date.now() / 1000),
+    meeting_date: event
+      ? (calendarEvents().find((e) => e.id === event)?.start ?? null)
+      : null,
+    saved: false,
     title: title || "Untitled meeting",
     source: text ? "file" : "meeting",
     stage: "complete",
@@ -450,6 +471,9 @@ const fixtureList = async (
           match_excerpt: match?.text ?? null,
           attempt_id: d.attempt_id ?? "",
           revision: d.revision,
+          private_revision: Number(
+            localStorage.getItem("fixture-note-revision-" + d.id) ?? 0,
+          ),
           title: d.title,
           folder: d.folder ?? null,
           source: d.source,
@@ -462,6 +486,10 @@ const fixtureList = async (
           stage_errors: d.stage_errors ?? [],
           segment_count: d.segments.length,
           speaker_count: d.speakers.length,
+          speaker_preview:
+            filter === "personal"
+              ? d.speakers.slice(0, 2).map((s) => s.name)
+              : [],
           notes_available: !!d.notes,
         };
       }),
@@ -483,6 +511,7 @@ api.get = async (id) => {
 api.edit = async (edit) =>
   drafts.run(edit.id, async () => {
     const d = docs.find((d) => d.id === edit.id)!;
+    if (edit.pending_review) d.review_sources = edit.pending_review;
     if (edit.expected_revision !== d.revision) throw Error("Revision conflict");
     if (params.has("delaySave")) await new Promise((r) => setTimeout(r, 800));
     const changed =
@@ -528,6 +557,10 @@ reviewApi.notes = async (id, action, revision) => {
   swaps.set(id, { action: next, previous, revision: doc.revision });
   return next;
 };
+if (params.has("reviewSources")) {
+  docs[0].review_sources = ["s0"];
+  docs[0].segments[1].text = "[Translation unclear. Check audio.]";
+}
 let comparison: TranscriptVersion | null = null;
 if (params.has("comparison")) docs[0].audio_path = "fixture-managed.wav";
 reviewApi.transcript = async (id, action, revision, model) => {
@@ -644,14 +677,30 @@ api.storage = async () => ({
   free_bytes: 1e10,
 });
 let recordingId: string | null = null;
+let recordingPaused = false;
 api.status = async () => ({
   document_id: recordingId,
-  paused: false,
+  paused: recordingPaused,
   seconds: 0,
   microphone_level: 0,
   system_level: 0,
   error: null,
 });
+api.control = async (operation) => {
+  const doc = docs.find((item) => item.id === recordingId);
+  if (!doc) throw new Error("No meeting is recording.");
+  recordingPaused = operation === "pause";
+  if (operation === "stop" || operation === "save") {
+    doc.stage = operation === "stop" ? "queued" : "interrupted";
+    if (operation === "save")
+      doc.error =
+        "Recording saved. Choose how to process it when you're ready.";
+    recordingId = null;
+  } else {
+    doc.stage = recordingPaused ? "paused" : "recording";
+  }
+  return api.status();
+};
 api.folders = async () => [...new Set(docs.flatMap(memberships))].sort();
 api.setFolder = async (id, folder) => {
   const doc = docs.find((item) => item.id === id);
@@ -699,6 +748,7 @@ commands.workspaceLiveTranscript = async () =>
     : null;
 // Starting a meeting adds a recording document with no transcript yet.
 api.start = async (options) => {
+  recordingPaused = false;
   recordingId = options.prepared_id || "live-meeting";
   docs = [
     {
@@ -874,6 +924,10 @@ commands.updateCustomWords = async () => ({ status: "ok", data: null });
 commands.updateReplacements = async () => ({ status: "ok", data: null });
 commands.updateSnippets = async () => ({ status: "ok", data: null });
 commands.changeTapToLockSetting = async () => ({ status: "ok", data: null });
+commands.changeThemeSetting = async (theme) => {
+  document.documentElement.dataset.theme = theme;
+  return { status: "ok", data: null };
+};
 commands.changePreviewLanguagesSetting = async () => ({
   status: "ok",
   data: null,
@@ -897,6 +951,8 @@ api.dismissCleanupSuggestion = async () => null;
 api.userNotes = async (id) => localStorage.getItem(`fixture-notes-${id}`) ?? "";
 api.saveUserNotes = async (id, body) => {
   localStorage.setItem(`fixture-notes-${id}`, body);
+  const key = "fixture-note-revision-" + id;
+  localStorage.setItem(key, String(Number(localStorage.getItem(key) ?? 0) + 1));
   return null;
 };
 api.devices = async () => [{ id: "default", name: "Studio microphone" }];
@@ -993,9 +1049,54 @@ api.retry = async (
   }
   return null;
 };
+// Exercise the real startup decision, including a downloaded preview engine
+// on a Mac with insertion and microphone access denied.
+if (params.has("clipboard")) {
+  mockWindows("main");
+  mockIPC(
+    (cmd, args) => {
+      if (cmd === "plugin:clipboard-manager|write_text")
+        document.body.dataset.copied = (args as { text: string }).text;
+      return null;
+    },
+    { shouldMockEvents: true },
+  );
+}
+const startup = params.get("startup");
+if (startup) {
+  mockWindows("main");
+  mockIPC(
+    (cmd) => {
+      if (cmd === "get_app_settings")
+        return {
+          ...useSettingsStore.getState().settings,
+          has_completed_onboarding:
+            startup === "returning" ||
+            localStorage.getItem("welcome") === "complete",
+        };
+      if (cmd === "complete_onboarding")
+        localStorage.setItem("welcome", "complete");
+      if (cmd === "get_model_info") {
+        document.body.dataset.modelProbe = "yes";
+        return { is_downloaded: true };
+      }
+      if (cmd.startsWith("plugin:macos-permissions|request_"))
+        document.body.dataset.requested = "yes";
+      if (cmd.startsWith("plugin:macos-permissions|check_")) return false;
+      return null;
+    },
+    { shouldMockEvents: true },
+  );
+}
 createRoot(document.getElementById("root")!).render(
   <I18nextProvider i18n={i18n}>
-    <Toaster />
-    <Workspace renderSettings={() => null} onSetupDictation={() => {}} />
+    {startup ? (
+      <App />
+    ) : (
+      <>
+        {" "}
+        <Toaster /> <Workspace renderSettings={() => null} />{" "}
+      </>
+    )}
   </I18nextProvider>,
 );

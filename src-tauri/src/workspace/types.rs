@@ -216,6 +216,14 @@ pub struct StageError {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct Document {
+    /// Private source references only. No rejected model prose.
+    #[serde(default)]
+    pub review_sources: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    pub automatic_names: std::collections::BTreeMap<String, String>,
+    /// Seconds on the mixed audio timeline that recognition must never join across.
+    #[serde(default)]
+    pub audio_breaks: Option<Vec<f64>>,
     #[serde(default)]
     pub notes_section: Option<NotesSection>,
     #[serde(default)]
@@ -322,6 +330,9 @@ pub struct LiveTranscript {
 /// Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct DocumentSummary {
+    // Independent revision only. Reading the library never fetches private text.
+    #[serde(default)]
+    pub private_revision: u32,
     // The explicit override, if set. Summary created_at is the effective date.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(default)]
@@ -346,6 +357,9 @@ pub struct DocumentSummary {
     pub saved: bool,
     pub segment_count: u32,
     pub speaker_count: u32,
+    // Home only. Bound the participant preview without fetching full documents.
+    #[serde(default)]
+    pub speaker_preview: Vec<String>,
     pub notes_available: bool,
     pub stage_errors: Vec<StageError>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -354,6 +368,8 @@ pub struct DocumentSummary {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct DocumentEdit {
+    #[serde(default)]
+    pub pending_review: Option<Vec<String>>,
     pub id: String,
     pub expected_revision: u32,
     pub title: String,

@@ -1,6 +1,9 @@
 fn main() {
     #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    build_apple_intelligence_bridge();
+    // build.rs runs on the host, including for the Intel half of a universal app.
+    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") {
+        build_apple_intelligence_bridge();
+    }
 
     #[cfg(target_os = "macos")]
     build_meeting_bridge();

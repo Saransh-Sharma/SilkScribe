@@ -1,3 +1,5 @@
+import rareNotice from "../../ui/rare/LICENSE?raw";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { type } from "@tauri-apps/plugin-os";
@@ -64,6 +66,24 @@ export function Preferences({ page }: { page: PreferencesPage }) {
           <AdvancedSettings group="app" />
           <SettingsGroup title={t("workspace.about")}>
             <UpdateChecksToggle descriptionMode="inline" grouped />
+            <details className="px-4 py-3 text-sm text-ss-text-secondary">
+              <summary>{t("rare.credits", "Interface credits")}</summary>
+              <a
+                className="underline"
+                href="https://rareui.com"
+                target="_blank"
+                rel="noreferrer"
+                onClick={(e) => {
+                  e.preventDefault();
+                  void openUrl("https://rareui.com");
+                }}
+              >
+                {t("rare.name", "Rare UI")}
+              </a>
+              <pre className="whitespace-pre-wrap break-words text-xs">
+                {rareNotice}
+              </pre>
+            </details>
             {version && (
               <p className="px-4 py-3 text-sm text-ss-text-secondary">
                 {t("workspace.version", { version })}

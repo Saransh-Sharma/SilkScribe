@@ -4,9 +4,12 @@ mod checkpoint;
 pub mod commands;
 mod decode;
 mod export;
+mod grounding;
 mod hinglish;
 pub mod live;
 mod memory;
+#[cfg(target_os = "macos")]
+pub(crate) use memory::optional_allowed as allow_optional_inference;
 pub mod packs;
 pub mod personal;
 pub mod privacy;
@@ -127,6 +130,9 @@ impl Workspace {
             source,
             created_at: chrono::Utc::now().timestamp(),
             meeting_date: None,
+            audio_breaks: None,
+            automatic_names: Default::default(),
+            review_sources: Default::default(),
             duration: 0.0,
             stage: Stage::Interrupted,
             progress: 0.0,
@@ -547,6 +553,22 @@ impl Workspace {
             {
                 capture::recover_audio(Path::new(source))?;
             }
+            // The app's own mono Float32 mix already satisfies the worker contract.
+            // Keep a single audio file, including on retries after cache cleanup.
+            let normalized = if matches!(doc.source, Source::Meeting)
+                && Path::new(source).parent() == Some(self.store.media.as_path())
+                && !Path::new(source).is_symlink()
+                && hound::WavReader::open(source).is_ok_and(|r| {
+                    r.duration() > 0
+                        && r.spec().channels == 1
+                        && r.spec().sample_rate == 16000
+                        && r.spec().sample_format == hound::SampleFormat::Float
+                        && r.spec().bits_per_sample == 32
+                }) {
+                std::path::PathBuf::from(source)
+            } else {
+                normalized
+            };
             if !normalized.exists() {
                 let temp = normalized.with_extension("partial.wav");
                 doc.duration = decode::decode(Path::new(source), &temp, &self.cancelled)?;
@@ -818,15 +840,20 @@ impl Workspace {
                             .as_ref()
                             .and_then(|id| doc.speakers.iter().find(|speaker| &speaker.id == id))
                             .map(|speaker| speaker.name.as_str());
+                        if segment.original_text == "[Redacted]" {
+                            return serde_json::json!({"id":segment.id,"text":""});
+                        }
                         serde_json::json!({"id":segment.id,"text":segment.text,"speaker":speaker})
                     })
                     .collect();
                     screen::annotate(&screen_evidence, &doc.segments, &mut note_segments);
                     // Annotate before filtering to keep the original segment indices.
                     note_segments.retain(|line| {
-                        line["text"]
-                            .as_str()
-                            .is_some_and(|s| !s.contains(hinglish::REVIEW))
+                        line["text"].as_str().is_some_and(|s| {
+                            !s.trim().is_empty()
+                                && s != "[Redacted]"
+                                && !s.contains(hinglish::REVIEW)
+                        })
                     });
                     if note_segments.is_empty() {
                         bail!("Review the flagged translation against the audio before generating notes.");
@@ -837,7 +864,7 @@ impl Workspace {
                     let key = format!(
                         "{:x}",
                         Sha256::digest(serde_json::to_vec(&serde_json::json!({
-                            "version":5,"section":doc.notes_section,"template":doc.options.notes_template,"runtime":worker::fingerprint(&worker::binary(app, true)?)?,"segments":note_segments,"user_notes":user_notes,"model":std::fs::read_to_string(model_path.join("installed.json"))?
+                            "version":6,"section":doc.notes_section,"revision":doc.revision,"template":doc.options.notes_template,"runtime":worker::fingerprint(&worker::binary(app, true)?)?,"segments":note_segments,"user_notes":user_notes,"model":std::fs::read_to_string(model_path.join("installed.json"))?
                         }))?)
                     );
                     let mut continuation = std::fs::read(&checkpoint_path)
@@ -849,7 +876,7 @@ impl Workspace {
                     let result = loop {
                         let step = worker::run(
                             app,
-                            serde_json::json!({"protocol":1,"task":"notes","section":doc.notes_section,"template":templates::worker_spec(doc.options.notes_template.as_deref()),"step":true,"continuation":continuation,"model_path":model_path,"segments":note_segments,"user_notes":user_notes}),
+                            serde_json::json!({"protocol":1,"task":"notes","session":key,"section":doc.notes_section,"template":templates::worker_spec(doc.options.notes_template.as_deref()),"step":true,"continuation":continuation,"model_path":model_path,"segments":note_segments,"user_notes":user_notes}),
                             &self.child,
                             &self.cancelled,
                         )?;
@@ -885,7 +912,17 @@ impl Workspace {
                     notes.transcript_revision = doc.revision;
                     notes.generated_section = doc.notes_section;
                     notes.template = doc.options.notes_template.clone();
+                    if self.store.user_notes(&doc.id)? != user_notes {
+                        bail!(
+                            "Your writing changed. Regenerate notes to include the latest version."
+                        );
+                    }
                     store::validate_notes(&notes, &doc.segments)?;
+                    let review = grounding::screen(&doc, &mut notes, &user_notes);
+                    if doc.notes_section.is_none() {
+                        doc.review_sources.clear();
+                    }
+                    doc.review_sources.extend(review);
                     store::capture_note_evidence(
                         &mut notes,
                         &doc.segments,
@@ -1072,7 +1109,11 @@ fn assemble_passages(
             taken.extend(window.clone().map(|i| (doc.id.clone(), i)));
             let segments = doc.segments[window]
                 .iter()
-                .filter(|s| !s.text.contains(hinglish::REVIEW))
+                .filter(|s| {
+                    !s.text.contains(hinglish::REVIEW)
+                        && !doc.review_sources.contains(&s.id)
+                        && s.original_text != "[Redacted]"
+                })
                 .collect::<Vec<_>>();
             if segments.is_empty() {
                 continue;

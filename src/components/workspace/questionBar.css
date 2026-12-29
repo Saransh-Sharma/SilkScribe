@@ -1,0 +1,107 @@
+/* The controls share the typing surface. Size to the reading column, including
+   when the sidebar opens, without measurements on scroll or pointer movement. */
+.ws-ask[data-compact-ask] {
+  container: question-bar / inline-size;
+}
+.ws-shell .ws-main [data-compact-ask] .ws-ask-form {
+  gap: 7px;
+  padding-inline: 16px 9px;
+  min-height: 56px;
+  background: color-mix(
+    in srgb,
+    var(--ss-bg-surface) 92%,
+    var(--ss-bg-elevated)
+  );
+  box-shadow: 0 4px 16px #100c0610;
+}
+.ws-shell .ws-main [data-compact-ask] .ws-ask-form:has(.ss-question-sources) {
+  padding-inline-start: 9px;
+}
+.ws-shell .ws-main [data-compact-ask] .ws-ask-form:focus-within {
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--ss-brand-primary) 14%, transparent);
+}
+.ws-shell [data-compact-ask] .ws-ask-form textarea {
+  font-size: 15px;
+}
+[data-compact-ask] .ws-ask-form textarea::placeholder {
+  color: var(--ss-text-secondary);
+  text-overflow: ellipsis;
+}
+[data-compact-ask] .ss-question-tool,
+[data-compact-ask] .ws-ask-form .ws-ask-recap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 999px;
+  min-width: 34px;
+  min-height: 34px;
+  margin: 0;
+  padding: 6px;
+  color: var(--ss-text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.ss-question-tool svg,
+.ws-ask-recap svg {
+  flex: none;
+}
+.ss-question-browse span {
+  display: none;
+}
+.ws-ask-form .ss-question-sources {
+  padding-inline: 10px;
+}
+[data-compact-ask] .ws-ask-form .ws-ask-recap,
+[data-suggestion="recipes"] .ss-question-browse {
+  padding-inline: 14px;
+  min-height: 37px;
+  max-width: 40%;
+  background: color-mix(in srgb, var(--ss-text-primary) 4%, transparent);
+  border: 1px solid var(--ss-border-default);
+  color: var(--ss-text-primary);
+}
+[data-suggestion="recipes"] .ss-question-browse span,
+[data-compact-ask] .ws-ask-recap span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-ask-form .ss-question-tool:is(:hover:enabled, [aria-expanded="true"]),
+[data-compact-ask] .ws-ask-form .ws-ask-recap:hover:enabled {
+  background: color-mix(in srgb, var(--ss-text-primary) 9%, transparent);
+  color: var(--ss-text-primary);
+}
+[data-compact-ask] .ss-private-choice {
+  margin-inline: 13px;
+}
+[data-compact-ask] .ss-private-choice:has(:checked) {
+  color: var(--ss-text-primary);
+}
+@container question-bar (max-width: 560px) {
+  .ws-ask-form kbd {
+    display: none;
+  }
+}
+@container question-bar (max-width: 430px) {
+  .ws-ask-form .ss-question-browse span,
+  [data-compact-ask] .ws-ask-form .ws-ask-recap span {
+    display: none;
+  }
+  [data-compact-ask] .ws-ask-form .ws-ask-recap,
+  .ws-ask-form[data-suggestion] .ss-question-browse {
+    padding-inline: 8px;
+  }
+  .ws-shell .ws-main [data-compact-ask] .ws-ask-form {
+    gap: 3px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-compact-ask] .ws-ask-form {
+    transition: none;
+  }
+}

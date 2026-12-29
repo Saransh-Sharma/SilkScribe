@@ -412,9 +412,6 @@
 .personal-reading .ws-user-notes textarea:focus-visible {
   outline: 1px solid var(--hairline);
 }
-.personal-notebook textarea {
-  min-height: 30vh !important;
-}
 .personal-notebook .ws-description {
   font-size: 12px;
 }
@@ -454,5 +451,132 @@
 @media (max-width: 900px) {
   .personal-reading > .ws-review-controls {
     float: none;
+  }
+}
+
+/* Sidebar hook, reminder bell and counter adapted from Rare UI.
+   Copyright (c) 2026 Swami Malode · https://rareui.com · src/ui/rare/LICENSE */
+.ws-sidebar nav button[aria-current="page"] {
+  position: relative;
+}
+.ws-sidebar nav button[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 14%;
+  height: 56%;
+  width: 7px;
+  border-inline-start: 2px solid var(--ss-action-primary);
+  border-bottom: 2px solid var(--ss-action-primary);
+  border-end-start-radius: 8px;
+  transform-origin: center top;
+  pointer-events: none;
+}
+.ss-review-count {
+  display: inline-block;
+  min-width: 1.8em;
+  text-align: center;
+  padding: 2px 6px;
+  font: 600 12px/1.4 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ss-state-danger) 10%, transparent);
+  color: var(--ss-text-primary);
+}
+.ss-folder-stack {
+  flex: none;
+}
+.personal-directory .ss-folder-stack {
+  margin-block: 2px;
+}
+.personal-directory p .ss-folder-stack {
+  margin-block: 15px;
+}
+.personal-agenda header,
+.ss-calendar-tools {
+  flex-wrap: wrap;
+}
+.ss-calendar-tools,
+.ss-week-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.ss-calendar-tools button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ss-action-primary) 12%, transparent);
+  color: var(--ss-text-primary);
+}
+.ss-calendar-tools .ss-reminders,
+.ss-week-head .ws-text-button {
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+}
+.personal-agenda .ss-agenda-week {
+  border: 1px solid var(--hairline);
+  border-radius: 15px;
+  padding: 10px 14px;
+  background: var(--ss-bg-surface);
+  margin-block-end: 9px;
+}
+.ss-week-head {
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+.ss-week-head strong {
+  margin-inline-end: auto;
+  font-weight: 600;
+}
+.ss-week-head .ws-text-button:disabled {
+  opacity: 0.45;
+}
+.ss-week-head .ws-text-button svg:dir(rtl) {
+  transform: rotate(180deg);
+}
+.ss-range {
+  display: block;
+  margin-block-start: 10px;
+  color: var(--ink-soft);
+  font-size: 11px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-sidebar nav button[aria-current="page"]::before {
+    animation: ss-hook 0.16s ease-out;
+  }
+  .ss-review-count {
+    animation: ss-count-in 0.16s ease-out;
+  }
+  .ss-calendar-tools .ss-reminders:is(:hover, :focus-visible) svg {
+    animation: ss-bell 0.23s ease-out;
+    transform-origin: 50% 10%;
+  }
+  .ss-folder-stack path:last-child {
+    transition: transform 0.15s ease-out;
+    transform-origin: 50% 80%;
+  }
+  .personal-directory button:hover .ss-folder-stack path:last-child {
+    transform: skewX(-5deg) scaleY(0.82);
+  }
+}
+@keyframes ss-hook {
+  from {
+    transform: scaleY(0.15);
+    opacity: 0.4;
+  }
+}
+@keyframes ss-count-in {
+  from {
+    transform: translateY(3px);
+    opacity: 0.4;
+  }
+}
+@keyframes ss-bell {
+  35% {
+    transform: rotate(11deg);
+  }
+  68% {
+    transform: rotate(-8deg);
   }
 }

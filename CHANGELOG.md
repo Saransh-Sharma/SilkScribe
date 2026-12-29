@@ -1,72 +1,66 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.0] — Meeting notebook
+
+SilkScribe opens on your meetings. Start with a private note, capture a conversation or bring in a transcript. When someone asks what changed, search for their exact words or ask a question and open the supporting passage.
+
+Feature availability depends on distribution, hardware, permissions and installed engines. See the [local testing guide](docs/product/local-testing.md) for a walkthrough and the [verification tracker](docs/product/implementation-todos.md) for outstanding release checks.
 
 ### Added
 
-- **Meetings workspace**: record a meeting with your mic and computer audio as separate tracks, then get a transcript with word timing (Qwen3-ASR), speaker labels, and local AI notes whose every item cites the transcript. Imports audio files too.
-- **Library**: dictations, meetings and imported audio in one searchable list, with an editor, audio playback, speaker renaming and merging, notes review, and export to TXT, Markdown, SRT, VTT and JSON.
-- **Live transcript and meeting orb**: while a meeting records, lines appear as You or Others, and a floating orb on the screen edge shows them with pause, resume and stop.
-- **Dictation during meetings**: dictate while a meeting records; your dictated words are kept out of the meeting.
-- **Five-cue sound feedback**, a redesigned recording indicator with light and dark themes, and a rebuilt onboarding that recovers when permissions change.
-- **AI cleanup, first-class**: clean up every dictation or only with its own shortcut, at three levels (Light, Clean up, Rewrite), on this Mac with Apple Intelligence when available. Library and the tray keep the text from before cleanup.
-- **Writes the way each app needs**: cleanup adjusts its tone to the app you're dictating into (casual in Slack, formal in Mail, exact in code editors), and can use the text around your cursor to spell names right. Nearby text only goes to a cloud provider if you allow it.
-- **Command mode** (macOS): select text, hold Control-Shift-Space and say how to change it, or say what to write. A failed command never pastes over your text.
-- **Dictionary**: multi-word vocabulary, replacements ("gonna" → "going to") and snippets that expand a short phrase into longer text, with import and export, and "Add to dictionary" from any dictation.
-- **Tap for hands-free**: with hold-to-talk, a quick tap keeps listening until the next press.
-- **Your notes first**: type notes beside the live transcript; they're kept through processing, exported, and **Enhance** builds cited AI notes around them.
-- **Notes templates**: General, 1:1, Standup, Customer call, Interview and Lecture, each with its own cited sections.
-- **Call detection**: when a call starts in Zoom, Teams, Webex, FaceTime, Discord or Slack, the meeting orb offers to take notes, and a recording can capture just the call app.
-- **Calendar** (opt-in, on this Mac): upcoming meetings on Home, notes named after the meeting, and a reminder as each one starts.
-- **Ask your meetings** (⌘K): ask a question across transcripts and your notes; the answer cites its sources and each citation plays that moment.
-- **Consent heads-up**: a reminder to tell people when recording starts, and a message you can copy to let them know.
-- Home leads with dictation: words today, your streak and recent dictations. Onboarding has a step to pick your shortcut and mode.
-- Experimental **live text while dictating**, off by default.
-- **Preview languages**: languages a native speaker hasn't reviewed yet are listed only when Preview languages is on (Settings → General); otherwise the app uses English. Existing installs keep the language they use.
-- Starting a meeting opens it on **Your notes**, and the recording bar can always get back to them.
-- **Ask from anywhere**: Command-K (Ctrl+K) works from a transcript or Settings too; without a notes engine, Ask offers to get one.
-- **Let AI apps read your library** (Settings → Privacy & storage, off by default): Claude, Cursor and other MCP apps can search and read transcripts, notes and dictations through `silkscribe --mcp`, a read-only server built into the app. Settings shows the config to paste.
-- **Recipes**: write a follow-up email, action items, customer notes or an interview summary from a meeting, or describe what you want, with the local notes engine; **Recap my week** (in the Ask box) writes up the past week's meetings. Like Ask, everything cites its source and nothing leaves the Mac.
-- **Share** (macOS): send a meeting's notes or a recipe's text to Mail, Messages, Notes, Slack or any app in the share menu.
-- **Folders**: file any meeting, import or dictation in a Library folder from its page, and filter the Library by folder. AI apps reading the library over MCP can list by folder too.
-- **Consent record**: each meeting notes whose audio it captured, whether the reminder to tell people showed, and when the heads-up was copied; exports include it.
-- The recording indicator says when the mic hears nothing for three seconds.
-- CI checks every push: lint, the frontend build, unit, translation, worker, browser and Rust tests, clippy, and that Windows, Linux and the App Store build still compile.
-- `scripts/dictation-latency.ts` summarises dictation timing from the logs (p50/p95 per engine), split by whether live text was on.
+- **Quick search.** Press ⌘J to find meetings, jump to an upcoming invitation or open a person, company, folder or app section. Press Escape to return to your work.
+- **Question bar.** Start a weekly recap from Home, check the source count and keep private-note access visible when enabled.
+- **Review safeguards.** Redacting a passage preserves unrelated review flags. Summary checks catch additional changes in negation.
+
+- **Meeting navigation.** Step between days with meetings, prepare a page for the invitation date and return to the same row on Home. File several recent meetings together.
+- **Focused writing.** Type `/` on an empty line for formatting or six meeting outlines. Copy the whole transcript or selected passages with speaker labels while keeping personal notes private.
+
+- **Graphite and Signal.** Follow macOS appearance or choose light or dark. Jump to saved meetings and folders from the sidebar. During dictation, a compact timer and waveform replace the previous GPU canvas.
+- **Meetings first.** Open Home straight from the welcome screen. Voice typing setup stays in the sidebar and requests permission only when you choose that workflow. Find a passage with ⌘F in a transcript and use ⇧⌘F to search the library.
+- **Lighter startup.** The voice engine catalog loads when you open Voice typing or Dictation settings. A downloaded model alone no longer starts warmup. On Mac, memory pressure can defer warmup even after a recent dictation.
+
+- **Recording controls.** Measured microphone and computer levels drive the recorder light. Paused, gated, stale and saving states stop responding to old samples. The audio player now tracks native media events.
+- **Meeting navigation.** Switch from upcoming calls to a calendar week, jump to a section of a long note and preview favorite or recent recipes before running them. Add line breaks in questions with Shift+Enter. Email drafts retain their review and copy checks.
+- **Model progress.** See the current processing step, download progress and verification. Pack download notifications are throttled during transfers.
+- **Interactive demo.** Replay a fictional meeting on the website, check the budget against the transcript and compare drafts. The sample needs no microphone or account. See the [interface delivery log](docs/product/rare-ui-delivery.md) and [Rare UI credit and terms](src/ui/rare/LICENSE).
+
+- **Meeting Home.** See upcoming calls, work in progress and recent meetings. Open notes before joining a call. Start a blank note, paste a transcript or import recordings without connecting a calendar.
+- **Optional calendars.** Choose calendars from this Mac where supported, connect Google or Microsoft accounts in configured builds, or use calendar files and subscription feeds. Manage sources independently and return to setup later.
+- **Your notes.** Type alongside the live transcript, organize checklists, paste private images and review suggested rewrites. Keep personal writing separate from shared output.
+- **Recording controls.** Choose a microphone, include computer audio or target a supported call app. Pause, resume and return to the editor from the meeting orb. A recording notice and the record of copying it help you remember to ask participants.
+- **Hindi–English meetings.** On supported direct builds for Apple silicon with macOS 15 or later, choose Indic-Transcribe Flex, Maya Transcribe or Trelis Whisper Hinglish. Flex is the recommended starting point. Nemotron 3 separates speaker turns before final recognition and English translation. Live preview uses the dictation engine.
+- **Screen context.** With permission, analyze a selected Zoom, Google Meet or Teams window for visible text and active-speaker cues. Discard captured frames after local analysis and retain timestamped evidence. Optional local vision can help interpret a presentation.
+- **Speaker review.** Edit meeting-specific speaker labels, correct names and review evidence. Strong, repeated agreement with audio can supply a name. Botijo avatars distinguish speakers visually. Ruido cues provide optional interaction feedback.
+- **English notes with sources.** Choose General, 1:1, Standup, Customer call, Interview or Lecture. Review generated sections, follow citations back to the transcript and play the relevant audio where available. Compare a second transcript before replacing the accepted copy.
+- **Library and Chat.** Search meetings, imported files and dictations. Organize by folder, browse people and companies, and return to related calls. Use ⌘K or Ctrl+K to ask a question. Review the selected sources and cited passages.
+- **Recipes.** Choose from 53 built-in recipes or write your own. Trace a decision, review a week, prepare for the next call or draft a follow-up. Review and share the result yourself.
+- **Sharing and storage.** Preview exports, opt in separately to include private material where offered, and control audio retention. Export supported material as text, Markdown, JSON or timed subtitles. Open the system share menu on Mac.
+- **Optional read-only access.** Enable `silkscribe --mcp` in Privacy & storage to let an external client search and read library content, including typed notes. It starts disabled.
+- **Voice typing.** Dictate where you write, tap for hands-free recording or use a spoken command to revise selected text on Mac. Save vocabulary, replacements and snippets. Optional AI cleanup supports app-specific writing styles and can use Apple Intelligence where available or a configured provider.
 
 ### Changed
 
-- **Settings** has eight sections in a side list (General, Dictation, AI writing, Dictionary, Meetings & notes, Audio, Engines, Privacy & storage), each control in one place. The call prompt and consent reminder moved from meeting setup to Meetings & notes; the cancel shortcut and laptop mic moved out of the hidden Developer panel.
-- **Home** leads with what's in progress, what needs attention and what's coming up, then dictation; recent dictations are listed once.
-- **Meeting setup** is chosen by preset (the one in use shows as selected), with engine options collapsed and described by what they're for.
-- Writing or enhancing notes is the main action on a meeting's notes; the engine and template pickers have labels.
-- "Everything stays on this device" only shows when it's true: with a cloud AI cleanup provider, the app says which one.
-- Errors say what to do next: not enough disk space for an engine (with the sizes), engine and file checks, recording access, and Ask.
-
-- App copy rewritten to a style guide (`docs/copy-style-guide.md`); translations whose English changed now fall back to English until retranslated.
-- History keeps 500 dictations by default instead of 5.
-- The dictation engine loads at launch, so the first dictation doesn't wait for it.
-- A shortcut press during transcription now starts the next dictation when the current one finishes.
-- The mic opens at its current sample rate on macOS, so a call in progress isn't disturbed.
-- On macOS, pasting puts back what was on your clipboard (images and files included), and clipboard managers skip the pasted text. Windows and Linux type the text instead of describing a restore they can't do.
-- AI cleanup gives up after 30 seconds and pastes the transcript, so a provider that never answers can't hold up dictation.
-- Translations: the missing strings in all 16 languages are first drafts awaiting native review, and the translation check now also checks placeholders and each language's plural forms.
+- The sidebar puts Home, Chat, Library, Folders, People, Companies and Recipes together. Voice typing has its own destination. Settings groups capture, engine and privacy controls separately.
+- Meeting setup explains presets and required downloads. The progress display distinguishes model preparation, speaker separation, transcription and translation. Inactive workers yield memory under pressure.
+- Importing 16 kHz audio avoids unnecessary resampling. Supported recordings can reuse their normalized mix. The planner groups short quiet gaps while preserving pauses, interruptions and speaker changes. Flex supports an optional cached decoder.
+- Live preview, the accepted transcript and a comparison result are separate. Transcription and note retries preserve recoverable work. A review list points to uncertain details without saving rejected generated prose.
+- Generated answers, drafts and exports are tied to their sources. Check the preview again after editing a transcript or private note.
+- AI cleanup identifies the configured cloud provider. Sending nearby text requires separate permission. Dictation keeps the original text available when cleanup fails.
+- Preview interface languages are identified in settings. Existing language choices are preserved. The translation checks validate placeholders and plural forms.
 
 ### Fixed
 
-- The clipboard came back 400 ms after pasting, so a busy app could paste the old clipboard instead of the dictation; it now waits a second, leaves password-manager items cleared, and doesn't restore in remote-desktop and VM apps.
-- In toggle and hands-free modes, a stop press still held down could turn the simulated copy or paste into another shortcut; both wait for the keys to lift, and command mode gives up rather than risk the selection.
-- Apple Intelligence requests that never answered kept a thread each; commands get free-form answers and a selection limit that fits the on-device model.
-- A question asked during meeting processing waited minutes and unloaded the dictation engine; Ask now says to wait, times out, and keeps dictation loaded.
-- Call detection offered notes for whichever call app was open first (an idle Slack during a Teams call); on macOS 14.2 and later it uses the app actually on the call.
-- Ask's index scanned the whole library on every save; updates are per document, and the library database uses write-ahead logging.
-- Background call and calendar checks no longer leak native memory, and calendar reads no longer run on the main thread.
-- "Finish setup" on Home now reaches the engine, shortcut and practice steps, not only permissions.
-- Keyboard and screen reader: collapsed settings sections are out of the tab order, the meeting orb works from the keyboard, focus moves into an opened transcript and the note evidence panel (Escape closes it), live transcripts no longer announce every caption, and small grey text meets WCAG AA contrast.
+- Timing, speaker and claim checks now catch more uncertain names, changed amounts, missing negations, shifted commitments and unsupported assignments. Review important statements against the recording.
+- Screen observations from separate calls no longer count toward the same speaker identity. Pausing or losing access invalidates pending observations.
+- Recovery keeps the longer microphone or computer audio track. Mixing now preserves differences between loud overlapping peaks.
+- Folder moves, calendar joins and interrupted imports preserve pending edits or expose a recovery path. Redaction clears dependent evidence.
+- Clipboard restoration accounts for slow paste targets and sensitive items. Shortcut handling waits for modifiers to lift before simulating a copy or paste.
+- The recording indicator warns about silence. Keyboard focus follows transcript edits and evidence review. Reduced motion and long labels are covered in presentation checks.
 
-- The AI cleanup shortcut did nothing until a prompt was picked by hand; the Clean up prompt is now selected by default, and the recording indicator says when cleanup didn't run.
-- Meeting jobs no longer ask for speaker detection while its engine isn't available.
-- "Mute other audio" is back in Settings → Audio, the paste delay setting saves again, Home shows the shortcut in a readable form, and retried dictations update their Library copy.
+### Developer and release tooling
+
+- Added worker and browser checks, binding verification and cross-platform compilation to CI. Release staging checks signatures, updater metadata and installers before upload.
+- Added a [paired synthetic speech benchmark](scripts/local-models/QUALIFICATION.md), [opt-in app timing](scripts/local-models/APP-TIMING.md) and a dictation timing report in `scripts/dictation-latency.ts`. The experimental offline diarizer remains a benchmark option.
 
 ## [0.3.0] - 2025-07-11
 

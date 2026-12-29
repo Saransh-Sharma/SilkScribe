@@ -1,227 +1,70 @@
-# SilkScribe UI/UX overhaul execution plan
-
-## Product thesis
-
-SilkScribe should feel like a private writing companion that disappears into a user's day. The interface is not a technical speech-recognition console. It is a calm place to confirm readiness, understand what just happened, and adjust the few things that matter.
-
-The design concept is **spoken thought becoming silk**. Voice energy gathers, flows, and resolves into text. That sequence becomes the shared visual and motion grammar across onboarding, recording, processing, model setup, and completion states.
-
-### Experience principles
-
-1. **Ready before configurable.** The first surface answers whether dictation will work now. Configuration is secondary.
-2. **Private without ceremony.** Local processing and permissions are explained in plain language at the moment they matter.
-3. **Expressive at the edges.** Recording, waiting, completion, and first-use moments carry personality. Routine settings remain fast and quiet.
-4. **Progressive depth.** Common controls remain visible; technical and experimental controls stay behind clear navigation and disclosure.
-5. **Native composure.** Window-scale layouts, keyboard access, focus behavior, RTL, zoom, transparent overlays, and reduced motion are first-class product behavior.
-
-## Visual direction
-
-### Aesthetic
-
-Refined minimalism with tactile warmth. The interface uses warm pearl neutrals, ink typography, and one ruby interaction accent. Gold is not a second action color; it is reserved for voice energy, progress glints, and rare celebratory moments.
-
-### Material hierarchy
-
-- **Canvas:** quiet tinted field with two fixed silk-like ambient forms.
-- **Navigation rail:** one persistent translucent material plane.
-- **Content:** negative space carries most hierarchy.
-- **Elevated surfaces:** settings groups, menus, dialogs, and the voice stage use restrained edge refraction and diffusion shadows only when elevation has meaning.
-- **Controls:** slightly denser and more opaque than their parent surface so they remain legible over translucency.
-
-### Typography
-
-- Manrope is bundled locally for predictable rendering and an approachable geometric voice.
-- Page titles use tight tracking and compact line height, never oversized marketing typography.
-- Labels use small uppercase text only for navigation and state orientation.
-- Numbers and shortcut tokens use tabular figures; monospace remains limited to paths, version strings, and genuinely technical values.
-
-### Motion grammar
-
-| Phase   | Meaning                             | Visual behavior                                       | Typical duration |
-| ------- | ----------------------------------- | ----------------------------------------------------- | ---------------- |
-| Gather  | listening, selection, preparation   | elements contract toward a focal point; rings breathe | 180–360 ms       |
-| Flow    | download, transcription, processing | ribbons, bars, or nodes travel continuously           | state-dependent  |
-| Resolve | success, copied, ready              | motion converges, checks draw, surfaces settle        | 240–520 ms       |
-| Release | cancel, close, dismiss              | scale and opacity recede faster than entry            | 140–240 ms       |
-
-All motion uses transform and opacity wherever possible. Continuous animation is isolated to the fixed atmosphere, home voice bloom, onboarding status instrument, and the existing GPU overlay. `prefers-reduced-motion` removes travel and repetition while keeping state changes legible.
-
-## Information architecture
-
-### Primary navigation
-
-1. **Home** — readiness, shortcut, active model, permissions, lightweight usage, recent dictation.
-2. **General** — shortcut, microphone, recording behavior, feedback, language, appearance.
-3. **Models** — active local engine, installed engines, available downloads, language capabilities.
-4. **Advanced** — retention, clipboard, startup, overlay, post-processing entry points.
-5. **Post Processing** — visible only when enabled; provider, credentials, model, prompts.
-6. **History** — search, filtering, transcript actions, audio, export, retention.
-7. **Debug** — visible only after the existing developer-mode shortcut.
-
-The model selector, update state, version, and support utilities stay in the navigation footer because they describe the application as a whole rather than the active page.
-
-### Onboarding sequence
-
-1. Promise and privacy.
-2. Microphone permission.
-3. Accessibility permission.
-4. Automatic model selection, download, extraction, and activation.
-5. A real practice dictation with a skippable completion path.
-
-Permission repair reuses the relevant onboarding steps without replaying the full introduction.
-
-## Surface execution plan
-
-### 1. Shared shell and navigation
-
-- Replace the flat split-pane treatment with a translucent navigation plane over a warm atmospheric canvas.
-- Replace cropped raster branding inside product UI with a crisp vector mark and typographic wordmark.
-- Add a liquid active-navigation lens with an unmistakable current-page indicator.
-- Maintain one application scroller, stable scrollbar geometry, logical properties for RTL, and a working skip link.
-- Recompose the rail and content gutters below 820 px without hiding navigation or controls.
-
-**Acceptance:** no horizontal overflow at 200% zoom; current section is perceivable without relying on color; footer menus remain reachable at minimum supported height.
-
-### 2. Shared component system
-
-- Normalize button hierarchy, physical press response, pointer-origin ripple, disabled/loading behavior, and focus rings.
-- Standardize setting rows, labels, descriptions, tooltips, dropdowns, selects, inputs, textareas, sliders, toggles, badges, and path displays.
-- Give portalled menus and dialogs the same material behavior as in-flow surfaces.
-- Keep dialogs for destructive or irreversible decisions only.
-- Add deterministic loading, empty, error, and success states for every async surface.
-
-**Acceptance:** keyboard operation and focus restoration work for every menu/dialog; transient feedback does not change row geometry; controls retain 44 px targets.
-
-### 3. Home and activity
-
-- Make readiness the hero information rather than a generic welcome card.
-- Introduce the voice bloom as the signature visual: a quiet microphone core, waveform bars, and model caption.
-- Surface the global shortcut beside the primary setup action.
-- Keep usage statistics subordinate and remove dashboard-like metric emphasis.
-- Present recent activity as a readable editorial timeline with secondary actions revealed through interaction.
-
-**Acceptance:** a first-time user can identify the shortcut, model, microphone, and permission state without visiting settings; empty history teaches the next action.
-
-### 4. Models and progress
-
-- Separate the active engine, installed alternatives, and available downloads.
-- Adapt the sample repository's circular-download pattern into a compact ring paired with exact bytes, speed, ETA, cancel, retry, extraction, and activation states.
-- Use a continuous progress transform rather than remounting controls.
-- Keep capability and performance information readable without turning model rows into feature-card grids.
-
-**Acceptance:** all seven model states are visually distinct; actions remain stable while status changes; no progress value renders as `undefined`, negative, or above 100%.
-
-### 5. Onboarding and permission repair
-
-- Turn the shell into a calm full-window material with a compact progress rail.
-- Use a clear step title, one plain-language explanation, one primary action, and a concrete system guide.
-- Give model preparation a persistent state instrument instead of a spinner-only wait.
-- Make practice completion resolve visibly without delaying the actual completion action.
-
-**Acceptance:** actions remain reachable at 1180×640; live permission detection and retry work; completion persistence errors remain recoverable; every step has a reduced-motion presentation.
-
-### 6. Recording overlay
-
-- Preserve the native transparent, non-activating, always-on-top window contract.
-- Retune the existing Pixi GPU waveform from forest tones to the ruby/gold product palette.
-- Morph one island between recording, transcribing, post-processing, success, error, and cancelled states.
-- Display backend preview text when available, while keeping announcements concise and atomic.
-- Preserve WebGL and CSS fallback behavior and avoid rendering while hidden.
-
-**Acceptance:** all states announce useful text; the overlay remains legible over light and dark desktops; hidden rendering is dormant; reduced motion removes node travel and pulsing.
-
-### 7. Settings, history, and utilities
-
-- Use consistent section rhythm and row density across General, Advanced, Post Processing, History, About, and Debug.
-- Preserve conditional dependencies so enabling a parent reveals children with continuity and disabling it never leaves unusable controls.
-- Keep destructive history/model actions secondary until intent is clear.
-- Preserve search, filters, audio playback, copy, saved state, retry, export, folder actions, retention, and pagination.
-
-**Acceptance:** all existing Tauri commands, settings keys, store behavior, and translations remain intact; no secret values appear in fixtures or logs.
-
-## Engineering architecture
-
-### Boundaries
-
-- Keep Rust commands, event names, persistence formats, native window geometry, and generated bindings unchanged unless a UI requirement proves impossible without a backend contract change.
-- Prefer shared CSS tokens and small React primitives over page-specific one-offs.
-- Keep continuous animation out of React state. The GPU waveform owns its render loop; CSS owns ambient and decorative loops.
-- Do not add a motion framework unless a required interaction cannot be implemented performantly with CSS or the Web Animations API.
-- Preserve lazy initialization and teardown for Pixi, event listeners, timers, ResizeObserver, and media queries.
-
-### Token layers
-
-1. Primitive color values.
-2. Semantic background, text, border, action, and state values.
-3. Component material, radius, shadow, duration, easing, and z-layer values.
-4. Light/dark overrides with identical semantic roles.
-
-### Performance budget
-
-- Animate transform and opacity for UI feedback.
-- Restrict backdrop filters to persistent low-count surfaces.
-- Restrict fixed atmospheric decoration to two pseudo-elements.
-- Keep device-pixel ratio capped in the overlay renderer.
-- Avoid scroll listeners for visual effects.
-- Never run waveform rendering while the overlay is hidden.
-
-## Verification matrix
-
-### Automated gates
-
-- `bun run build`
-- `bun run lint`
-- `bun run check:translations`
-- `bun test tests/onboardingModel.test.ts`
-- `bun run test:playwright`
-- `bun run format:check`
-- `cargo check` with the documented CMake compatibility setting
-- `git diff --check`
-
-### Visual and interaction gates
-
-- Light and dark themes at 1360×920 and 1180×820.
-- Onboarding at 1180×640.
-- Overlay states at 420×160 over light and dark backdrops.
-- RTL navigation, settings rows, menus, and overlay anchoring.
-- Keyboard-only navigation, menu selection, dialog focus trap, Escape, and focus restoration.
-- 200% zoom with no horizontal document overflow.
-- Reduced motion with repeated/travel animation removed.
-- Loading, empty, error, disabled, retry, cancellation, and success states.
-
-## Delivery definition
-
-The overhaul is complete when every production surface uses the shared visual and motion language, all existing behavior remains functional, automated gates pass, deterministic screenshots have been inspected, and remaining native-only checks are explicitly documented. Visual novelty alone is not completion; clarity, resilience, and release confidence are equal requirements.
-
-## Implementation record — July 22, 2026
-
-### Delivered
-
-- Warm pearl/ink/ruby semantic palette with matched dark-mode roles.
-- Bundled Manrope typography and a crisp vector product mark/wordmark.
-- Translucent native navigation plane, liquid active lens, responsive content canvas, and fixed silk atmosphere.
-- Refined setting groups, rows, buttons, pointer-origin feedback, controls, toggles, popovers, empty states, and history hover affordances.
-- Asymmetric Home readiness composition with the voice-bloom signature, shortcut prominence, subordinate usage data, and operational readiness dock.
-- Circular model-download progress adapted from the reference animation repository, with stable bytes/speed/ETA/cancel geometry.
-- Ruby/gold retuning of the existing Pixi waveform and dynamic recording island, including backend preview text when supplied.
-- Reworked onboarding material, progress rail, minimum-height composition, and raster-free in-app branding.
-- Deterministic light, dark, onboarding, model-download, history, menu, dialog, and overlay fixtures.
-
-### Verification evidence
-
-- Production frontend build: passed. The existing large JavaScript chunk advisory remains; no new animation framework was added.
-- ESLint: passed.
-- Translation schema: passed for the English reference and all 16 translated catalogs.
-- Onboarding model unit tests: 6 passed.
-- Playwright: 24 passed, including RTL, 200% zoom, reduced motion, menu/dialog focus, all model states, stable copied feedback, minimum-height onboarding, and every overlay state.
-- Prettier and Rust formatting: passed.
-- `cargo check`: passed.
-- Native Tauri development build: compiled and launched successfully when Homebrew's path was supplied so the Whisper build could locate `cmake`.
-- `git diff --check`: passed.
-
-### Native release follow-up
-
-- Confirm the transparent overlay over several real desktop wallpapers in a signed build.
-- Exercise microphone and Accessibility permission prompts from a clean macOS user account.
-- Record one full shortcut → recording → transcription → paste cycle with both WebGL and forced CSS fallback.
-- Recheck signed updater, autostart, tray, and single-instance behavior before distribution.
+# Meeting experience acceptance plan
+
+Use this checklist when changing the desktop interface. It describes observable behavior to test. A checked release needs evidence from the actual build. Store test results in the [implementation tracker](product/implementation-todos.md) with the commit, machine, distribution and test date.
+
+## Prepare a realistic example
+
+Start with the [local testing guide](product/local-testing.md). Use fictional people, a project called Product pilot and two dated meetings in a shared folder on the test machine. Keep a second copy outside the profile for recovery. Use the following facts throughout the test.
+
+- The first meeting proposes Friday for launch.
+- The next meeting moves launch to Monday. Sam will send a revised plan by Thursday.
+- The budget is awaiting approval. Finance needs an estimate. Nobody has agreed to produce the estimate.
+- A private checklist says “Ask whether this date is realistic.” Put a unique fictional phrase in it to detect accidental inclusion.
+
+Use the same facts in a typed transcript and a recording with permission. Text-only sources exercise note handling and search. A recording is necessary to test waveform, timing, speaker separation and playback.
+
+## Journeys
+
+| Journey          | Exercise                                                                                                                                        | Expected outcome                                                                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| First use        | Start without signing in. Leave calendar setup, create a note and return later.                                                                 | The person can write before linking an account. Setup explains what a connection adds.                                                                   |
+| Agenda           | Open the same event from Home and a reminder. Try Join after an unsaved edit.                                                                   | A note opens independently of the call. A failed save leaves the editor available for recovery.                                                          |
+| Recording        | Select microphone and computer audio independently. Copy the heads-up, pause, resume and stop.                                                  | The orb and editor agree about recording state. A copied notice is recorded as a copy only.                                                              |
+| Context          | Select a supported meeting window, switch tabs, change the presentation and revoke access.                                                      | An ambiguous target requires a choice. Stale or unrelated content stays out of the meeting. Screen frames are discarded.                                 |
+| Speakers         | Compare a clean handoff with overlap, a pinned silent participant and two equal display names.                                                  | Strong evidence can name a speaker. Conflicts remain unresolved. A manual rename survives processing.                                                    |
+| Import           | Try an audio file, a batch with one bad file and a pasted transcript. Cancel partway and retry.                                                 | Keep valid work and explain failed items. The text-only route needs no speech engine.                                                                    |
+| English notes    | Use the supported Hindi–English preset with single-language stretches. Check dates and the request for an estimate.                             | Preserve meaning and speaker turns in English. Review ambiguous passages against audio. Do not turn a request into an assigned action.                   |
+| Personal writing | Change a checklist, preview it, switch tabs and undo. Add a deliberately pasted sample image.                                                   | The editor keeps text, checklist state and private attachments distinct. Reopen after a restart.                                                         |
+| Citations        | Generate notes, follow a decision to its source, edit the transcript and compare another result.                                                | Evidence still identifies its source. Review changes before replacement. A prior citation cannot silently adopt a different revision.                    |
+| Chat             | Ask when the plan is due. Restrict the sources to the first meeting, then include the second.                                                   | The answer reflects the selected sources. Missing information remains unresolved.                                                                        |
+| Recipes          | Try **Trace decision history**, **Draft a follow-up email** and **Write weekly recap**. Repeat with an empty selection or no relevant material. | Show eligible inputs, review the draft and check citations. A missing source cannot silently broaden the query. No message leaves the app automatically. |
+| Share            | Open the export preview, inspect the body, opt in to private content where supported and reopen.                                                | The ordinary preview excludes personal writing. The next preview resets the opt-in. Timed exports require genuine timing.                                |
+| Library          | Search for “Friday”, open a hit, move two meetings, visit the folder, trash one and restore it.                                                 | Focus lands at the match. Search, grouping and folder membership reflect the change.                                                                     |
+| Voice typing     | Dictate in a second app, try a dictionary correction, mute the microphone and test optional cleanup failure.                                    | Explain where the text went. Preserve the original words when cleanup fails.                                                                             |
+
+## Resilience and accessibility
+
+- Exercise keyboard navigation from Home to an event, transcript, citation, draft and export preview. Confirm focus restoration on Escape. Check icon-only controls with a screen reader.
+- Check both appearances with reduced motion, right-to-left text and 200% zoom. Try long event titles, similarly named people, long folder names, multiline recipe drafts and an empty Library.
+- Simulate missing weights, a failed verification, low space, low memory, a disconnected microphone and a closed call window. Check the recovery action and whether the source is safe before promising a retry.
+- Test an interrupted import while taking notes. A background update should never move the insertion point or replace a newer edit. Timing samples must count incomplete generation, errors and cancellation separately.
+- Check native permission recovery, headset removal, multiple monitors, the meeting orb and voice typing in other apps. Use a clean profile separate from personal meetings.
+
+## Repeatable checks
+
+Run from the repository root after installing the dependencies in [BUILD.md](../BUILD.md).
+
+```sh
+bun run lint
+bun run build
+bun run check:translations
+bun run test:unit
+bun run test:workspace-worker
+bun run test:playwright
+```
+
+Use the focused specs below when diagnosing a failure. Browser fixtures use simulated app state. Record the first failure and any retry separately.
+
+| Behavior                          | Tests                                                                                                   |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| App shell and recording indicator | [Presentation](../tests/presentation.spec.ts), [dropdowns](../tests/dropdown-portal.spec.ts)            |
+| Setup, event matching and Join    | [Calendar](../tests/calendar.spec.ts), [joining](../tests/calendarJoin.spec.ts)                         |
+| Personal notes and rewrites       | [Editor](../tests/privateEditor.spec.ts), [rewrite review](../tests/privateRewrite.spec.ts)             |
+| Capture and screen privacy        | [Meeting media](../tests/meetingMedia.spec.ts), [window privacy](../tests/screenPrivacy.spec.ts)        |
+| Answers and drafts                | [Live questions](../tests/liveQuestions.spec.ts), [recipes](../tests/personalRecipes.spec.ts)           |
+| Source integrity                  | [Citations](../tests/noteCitations.spec.ts), [transcript versions](../tests/transcriptVersions.spec.ts) |
+| Search and recovery               | [Library tools](../tests/libraryTools.spec.ts), [workspace journeys](../tests/workspace.spec.ts)        |
+
+## Release evidence
+
+Use the [manual checklist](product/manual-end-to-end-checklist.md) for the packaged app and [app timing protocol](../scripts/local-models/APP-TIMING.md) for end-to-end performance. Record the exact start and end points, cold or warm condition, memory pressure and failures. Compare the final text against the reference facts before reporting speed. A local build, a signed direct download and the sandboxed Store package each need their own evidence.

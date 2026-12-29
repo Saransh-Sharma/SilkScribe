@@ -1099,6 +1099,10 @@
       "filed": "Uloženo do složky {{folder}}",
       "order": "Konec nesmí předcházet začátku."
     },
+    "checkDetails": "Vyžaduje kontrolu",
+    "checkTranslation": "Překlad není jasný. Zkontrolujte zvuk.",
+    "checkClaim": "Poznámka neodpovídala úryvku a byla vynechána.",
+    "keepTurn": "Ponechat přepis",
     "englishTranslation": "Překlad do angličtiny",
     "recheckMemory": "Zkontrolovat znovu",
     "modelSetup": "Nastavit moduly",

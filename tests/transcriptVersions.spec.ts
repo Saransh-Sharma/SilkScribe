@@ -109,3 +109,20 @@ test("memory recovery keeps the import and rechecks without changing engines", a
   await expect(submit).toBeEnabled();
   await expect(page.getByText("retry.wav", { exact: false })).toBeVisible();
 });
+
+test("review uncertain claims separately and correct only the selected translation", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?reviewSources=1");
+  await page.getByText("Product design review", { exact: true }).click();
+  const review = page.locator(".ws-source-review");
+  await review.locator("summary").click();
+  await expect(review.locator("li")).toHaveCount(2);
+  await review.getByRole("button", { name: "Keep transcript" }).click();
+  await expect(review.locator("li")).toHaveCount(1);
+  await review.getByRole("button", { name: "Edit transcript" }).click();
+  const field = page.getByRole("textbox", { name: "Transcript at 0:09" });
+  await expect(field).toBeFocused();
+  await field.fill("The demo is conditional on security approval.");
+  await expect(review).toHaveCount(0);
+});

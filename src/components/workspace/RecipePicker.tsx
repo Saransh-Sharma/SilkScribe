@@ -1,7 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { recipes, matches, useLibrary, type Recipe } from "./recipeLibrary";
-export function usePicker(query: string) {
-  const { saved, recent } = useLibrary();
+export function usePicker(query: string | null) {
+  const saved = useLibrary((state) => state.saved);
+  const recent = useLibrary((state) => state.recent);
+  return useMemo(
+    () => (query === null ? [] : pickerEntries(query, saved, recent)),
+    [query, saved, recent],
+  );
+}
+function pickerEntries(query: string, saved: Recipe[], recent: string[]) {
   const all = [...saved, ...recipes];
   const seen = new Set<string>();
   const entries: {

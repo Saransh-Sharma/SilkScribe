@@ -11,7 +11,7 @@ import {
   Monitor,
   NotebookPen,
   Bell,
-  Keyboard,
+  ArrowRight,
   LoaderCircle,
 } from "lucide-react";
 import type { CalendarStatus, CalendarEvent } from "@/bindings";
@@ -19,6 +19,8 @@ import { useSettings } from "@/hooks/useSettings";
 import SilkScribeWordmark from "../icons/SilkScribeWordmark";
 import { WsToggle } from "./controls";
 import { api } from "./api";
+import { AgendaWeek } from "./AgendaWeek";
+import { WorkSteps } from "../../ui/rare/WorkSteps";
 import "./CalendarFlow.css";
 
 type Provider = "mac" | "google" | "microsoft" | "file" | "feed";
@@ -116,9 +118,8 @@ function initialStep(onboarding: boolean): Step {
 
 type Props = {
   onFinish?: (openId?: string) => Promise<void>;
-  onDictation?: () => void;
 };
-export function CalendarFlow({ onFinish, onDictation }: Props) {
+export function CalendarFlow({ onFinish }: Props) {
   const { t } = useTranslation();
   const { getSetting, updateSetting } = useSettings();
   const onboarding = !!onFinish;
@@ -602,8 +603,34 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
       </div>
     );
   };
+  // A skipped source must not be shown as a completed connection.
+  const reminderOnly = step === "reminders" && !panel?.accounts.length;
+  const progressSteps = reminderOnly
+    ? [
+        t("calendarFlow.startStep", "Welcome"),
+        steps.reminders,
+        t("workspace.home"),
+      ]
+    : [
+        t("calendarFlow.sourceStep", "Choose a source"),
+        step === "choose"
+          ? steps.choose
+          : t("calendarFlow.pickStep", "Select calendars"),
+        steps.result,
+        steps.reminders,
+        t("workspace.home"),
+      ];
+  const progressIndex = reminderOnly
+    ? 1
+    : step === "reminders"
+      ? 3
+      : step === "result"
+        ? 2
+        : step === "choose"
+          ? 1
+          : 0;
   const page = (
-    <section className="cal-flow" aria-label={steps[step]}>
+    <section data-step={step} className="cal-flow" aria-label={steps[step]}>
       {onboarding && (
         <header className="cal-brand">
           <SilkScribeWordmark height={32} />
@@ -614,6 +641,13 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
             </button>
           )}
         </header>
+      )}
+      {onboarding && step !== "welcome" && (
+        <WorkSteps
+          steps={progressSteps}
+          current={progressIndex}
+          label={t("calendarFlow.setupProgress", "Calendar setup progress")}
+        />
       )}
       <h2 className="cal-title" tabIndex={-1} ref={heading}>
         {steps[step]}
@@ -652,7 +686,8 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
             aria-label={t("calendarFlow.sample", "Sample agenda")}
           >
             <small>{t("calendarFlow.example", "Example · Today")}</small>
-            <div>
+            <AgendaWeek sample />
+            <div className="cal-sample-event">
               <time>10:30</time>
               <span>
                 {t("calendarFlow.sampleCall", "Design review")}
@@ -661,7 +696,7 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
                 </small>
               </span>
             </div>
-            <div>
+            <div className="cal-sample-event">
               <time>14:00</time>
               <span>
                 {t("calendarFlow.sampleSync", "Product planning")}
@@ -683,9 +718,9 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
               {t("calendarFlow.urgent", "Join a meeting now")}
             </button>
           </div>
-          <button className="cal-link" onClick={onDictation}>
-            <Keyboard size={16} />
-            {t("calendarFlow.voice", "Set up voice typing")}
+          <button className="cal-link" onClick={() => void finish()}>
+            {t("calendarFlow.home", "Open Home")}
+            <ArrowRight size={16} />
           </button>
         </>
       )}
@@ -818,7 +853,7 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
               <p>
                 {t(
                   "calendarFlow.stats",
-                  "{{events}} events · {{skip}} skipped · {{duplicates}} duplicates",
+                  "Events {{events}} · Skipped {{skip}} · Duplicates {{duplicates}}",
                   {
                     events: summary.count,
                     skip: summary.skipped,
@@ -826,9 +861,12 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
                   },
                 )}
               </p>
-              {summary.first && summary.last ? (
+              {summary.first != null ? (
                 <small>
-                  {format(summary.first)} – {format(summary.last)}
+                  {format(summary.first)}
+                  {summary.last != null && summary.last !== summary.first
+                    ? ` – ${format(summary.last)}`
+                    : null}
                 </small>
               ) : null}
               {active && (

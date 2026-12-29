@@ -40,6 +40,7 @@ export function useGeneration(onSetupEngine: () => void) {
     job: Job,
     done: (result: AskAnswer, current: () => boolean) => void | Promise<void>,
     fallback?: (reason: string) => void,
+    afterPrivateSave?: () => Promise<void>,
   ) => {
     if (ref.current) return;
     const key = Symbol();
@@ -60,7 +61,11 @@ export function useGeneration(onSetupEngine: () => void) {
       else if (payload.kind === "chat-sources") setRead(payload);
     }).catch(() => null);
     try {
-      if (job.privateNotes) await flushPrivateNotes(job.ids);
+      if (job.privateNotes) {
+        await flushPrivateNotes(job.ids);
+        if (ref.current !== key) return;
+        await afterPrivateSave?.();
+      }
       if (ref.current !== key) return;
       const result = job.privateNotes
         ? await api.privateQuestion(job.input, job.ids)
@@ -83,8 +88,8 @@ export function useGeneration(onSetupEngine: () => void) {
     }
   };
   const status = busy ? (
-    <div role="status" className="rc-card rc-stack">
-      <span>
+    <div className="rc-card rc-stack ss-generation">
+      <span role="status" className="ss-thinking">
         {isLive
           ? progress < 0
             ? "Loading the local model for live captions…"

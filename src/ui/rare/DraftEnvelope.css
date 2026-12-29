@@ -1,0 +1,59 @@
+/* Adapted for SilkScribe from Rare UI · Copyright (c) 2026 Swami Malode. See LICENSE. */
+.ss-envelope {
+  position: relative;
+  isolation: isolate;
+  padding: 0 7px 12px;
+  min-width: 0;
+}
+.ss-envelope:before,
+.ss-envelope:after {
+  position: absolute;
+  content: "";
+  inset: auto 0 0;
+  height: 72px;
+  border-radius: 4px 4px 12px 12px;
+  background: linear-gradient(127deg, #cf9187, #be7878);
+  z-index: -1;
+  pointer-events: none;
+}
+.ss-envelope:after {
+  z-index: 1;
+  background: linear-gradient(145deg, #edc7bb 50%, #e0aca4 50.4%, #f2d1c3);
+  clip-path: polygon(0 34%, 50% 92%, 100% 34%, 100% 100%, 0 100%);
+}
+.ss-letter {
+  min-width: 0;
+  color: inherit;
+  background: var(--ss-bg-surface, #fffefa);
+  border: 1px solid var(--ss-border-subtle, #eadeda);
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 5px 16px #421c2710;
+  padding: clamp(12px, 2vw, 22px) clamp(12px, 2vw, 22px) 48px;
+  overflow-wrap: anywhere;
+}
+.ss-stamp {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ss-text-secondary, var(--wine, #95133f));
+  margin-bottom: 12px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ss-envelope[data-open="true"] .ss-letter {
+    animation: ss-unfold 0.32s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+    transform-origin: bottom center;
+  }
+}
+@keyframes ss-unfold {
+  from {
+    transform: translateY(7px) perspective(750px) rotateX(-5deg);
+    opacity: 0.45;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}

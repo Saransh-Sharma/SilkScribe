@@ -150,6 +150,63 @@ fn save_turns(path: &Path, key: &str, turns: &[SpeakerTurn]) -> Result<()> {
     Ok(())
 }
 
+// No 20 ms block, including a trailing partial block, may exceed -45 dBFS.
+// Inspect the original samples so a missed interjection vetoes a proposed join.
+fn quiet_gap(
+    file: &mut hound::WavReader<std::io::BufReader<std::fs::File>>,
+    from: usize,
+    to: usize,
+) -> Result<bool> {
+    if to <= from || to - from > 7200 {
+        return Ok(false);
+    }
+    file.seek(u32::try_from(from)?)?;
+    let mut samples = file.samples::<f32>();
+    for i in (from..to).step_by(320) {
+        let n = (to - i).min(320);
+        let mut energy = 0.;
+        for _ in 0..n {
+            let sample = samples
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("Truncated meeting recording"))??;
+            energy += f64::from(sample).powi(2);
+        }
+        if !energy.is_finite() || energy > 0.000031622776601683795 * n as f64 {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+type AudioReader = hound::WavReader<std::io::BufReader<std::fs::File>>;
+
+// A quiet mix alone can hide out-of-phase audio. App-owned isolated
+// tracks can veto a join but must never introduce an extra word or speaker.
+fn capture_tracks(mix: &Path) -> Option<[AudioReader; 2]> {
+    let open = |extension| {
+        let path = mix.with_extension(extension);
+        if path.is_symlink() || !path.is_file() {
+            return None;
+        }
+        let r = hound::WavReader::open(path).ok()?;
+        let s = r.spec();
+        (s.sample_rate == 16000
+            && s.channels == 1
+            && s.bits_per_sample == 32
+            && s.sample_format == hound::SampleFormat::Float)
+            .then_some(r)
+    };
+    Some([open("wav.mic.wav")?, open("wav.system.wav")?])
+}
+
+fn tracks_quiet(tracks: &mut Option<[AudioReader; 2]>, from: usize, to: usize) -> bool {
+    tracks.as_mut().is_none_or(|channels| {
+        channels
+            .iter_mut()
+            .all(|r| to <= r.duration() as usize && quiet_gap(r, from, to).unwrap_or(false))
+    })
+}
+
 /// Search the last two seconds for a quiet 20 ms interval. Work in exact
 /// sample positions so adjacent pieces never claim the same audio.
 fn speech_clips(
@@ -157,6 +214,8 @@ fn speech_clips(
     turns: &[SpeakerTurn],
     duration: f64,
     window: usize,
+    breaks: Option<&[f64]>,
+    mut tracks: Option<[AudioReader; 2]>,
     cancel: &AtomicBool,
 ) -> Result<Vec<SpeakerTurn>> {
     let mut file = hound::WavReader::open(audio)?;
@@ -170,14 +229,48 @@ fn speech_clips(
     const BLOCK: usize = 320;
     ensure!(window >= 64000, "Speech window too short");
     let mut spans: Vec<SpeakerTurn> = vec![];
+    let mut barriers = breaks
+        .unwrap_or_default()
+        .iter()
+        .map(|v| (v * 16000.).round() as usize)
+        .collect::<Vec<_>>();
+    barriers.sort_unstable();
+    barriers.dedup();
     for turn in plan(turns, duration, usize::MAX)? {
-        if let Some(last) = spans.last_mut() {
-            if !turn.speaker.is_empty() && last.speaker == turn.speaker && last.end == turn.start {
-                last.end = turn.end;
-                continue;
+        ensure!(!cancel.load(Ordering::Relaxed), "Cancelled");
+        let mut from = (turn.start * 16000.).round() as usize;
+        let end = (turn.end * 16000.).round() as usize;
+        let lo = barriers.partition_point(|&v| v <= from);
+        let hi = barriers.partition_point(|&v| v < end);
+        for to in barriers[lo..hi].iter().copied().chain(std::iter::once(end)) {
+            let start = from as f64 / 16000.;
+            let stop = to as f64 / 16000.;
+            if let Some(last) = spans.last_mut() {
+                let prev = (last.end * 16000.).round() as usize;
+                let blocked = barriers
+                    .get(barriers.partition_point(|&v| v < prev))
+                    .is_some_and(|&v| v <= from);
+                if !blocked
+                    && !turn.speaker.is_empty()
+                    && last.speaker == turn.speaker
+                    && (prev == from
+                        || (breaks.is_some()
+                            && to - (last.start * 16000.).round() as usize <= window
+                            && quiet_gap(&mut file, prev, from)?
+                            && tracks_quiet(&mut tracks, prev, from)))
+                {
+                    last.end = stop;
+                    from = to;
+                    continue;
+                }
             }
+            spans.push(SpeakerTurn {
+                start,
+                end: stop,
+                speaker: turn.speaker.clone(),
+            });
+            from = to;
         }
-        spans.push(turn);
     }
     let mut clips = Vec::new();
     for span in spans {
@@ -280,11 +373,22 @@ impl Workspace {
             )?;
             serde_json::from_value(result["turns"].take())?
         };
+        let tracks = if matches!(doc.source, Source::Meeting)
+            && audio == self.store.media.join(format!("{}.wav", doc.id))
+        {
+            capture_tracks(audio)
+        } else {
+            None
+        };
         let clips = speech_clips(
             audio,
             &turns,
             doc.duration,
             if flex { 240000 } else { 480000 },
+            doc.audio_breaks
+                .as_deref()
+                .or_else(|| matches!(doc.source, Source::File).then_some(&[][..])),
+            tracks,
             &self.cancelled,
         )?;
         ensure!(
@@ -298,8 +402,9 @@ impl Workspace {
             }
         }
         self.stage(app, doc, Stage::Transcribing, 0.)?;
+        let decoder = flex.then(|| pack("indic-flex-kv").ok()).flatten();
         let mut decoded = run(
-            json!({"protocol":1,"task":if flex{"flex"}else{engine.as_str()},"model_path":asr,"audio_path":audio,"clips":clips,"progress_event":progress(doc,0.,0.75)}),
+            json!({"protocol":1,"task":if flex{"flex"}else{engine.as_str()},"model_path":asr,"decoder_path":decoder,"audio_path":audio,"clips":clips,"progress_event":progress(doc,0.,0.75)}),
         )?;
         ensure!(
             decoded["lines"]
@@ -313,9 +418,21 @@ impl Workspace {
         )?;
         let lines: Vec<String> = serde_json::from_value(translated["lines"].take())?;
         ensure!(lines.len() == clips.len(), "Incomplete English translation");
+        let mut lines = lines;
+        if let Some(indices) = decoded["unclear_indices"].as_array() {
+            for index in indices {
+                let Some(line) = index.as_u64().and_then(|v| lines.get_mut(v as usize)) else {
+                    bail!("Invalid decoder review position");
+                };
+                if !line.contains(REVIEW) {
+                    line.push(' ');
+                    line.push_str(REVIEW);
+                }
+            }
+        }
         doc.segments.clear();
         doc.speakers.clear();
-        for (i, (clip, text)) in clips.into_iter().zip(lines).enumerate() {
+        for (clip, text) in clips.into_iter().zip(lines) {
             if text.trim().is_empty() {
                 continue;
             }
@@ -333,7 +450,11 @@ impl Workspace {
                 }
             }
             doc.segments.push(Segment {
-                id: format!("turn-{i}"),
+                id: format!(
+                    "turn-{}-{}",
+                    (clip.start * 16000.).round() as u64,
+                    (clip.end * 16000.).round() as u64
+                ),
                 start: clip.start,
                 end: clip.end,
                 original_text: text.clone(),
@@ -394,14 +515,137 @@ mod tests {
         w.finalize().unwrap();
         let duration = 240032. / 16000.;
         let turns = [turn(0., 8., "a"), turn(8., duration, "a")];
-        let clips =
-            speech_clips(&audio, &turns, duration, 240000, &AtomicBool::new(false)).unwrap();
+        let clips = speech_clips(
+            &audio,
+            &turns,
+            duration,
+            240000,
+            Some(&[]),
+            None,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
         assert_eq!(clips.len(), 2);
         assert!((14.0..14.1).contains(&clips[0].end));
         assert_eq!(clips[0].start, 0.);
         assert_eq!(clips[0].end, clips[1].start);
         assert_eq!(clips[1].end, duration);
-        assert!(speech_clips(&audio, &turns, duration, 240000, &AtomicBool::new(true)).is_err());
+        assert!(speech_clips(
+            &audio,
+            &turns,
+            duration,
+            240000,
+            Some(&[]),
+            None,
+            &AtomicBool::new(true)
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn join_only_quiet_gaps_inside_one_uninterrupted_speaker() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let audio = dir.path().join("mix.wav");
+        let mut out = hound::WavWriter::create(
+            &audio,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 16000,
+                bits_per_sample: 32,
+                sample_format: hound::SampleFormat::Float,
+            },
+        )?;
+        for i in 0..64000 {
+            out.write_sample(if i == 35999 { 0.5f32 } else { 0f32 })?;
+        }
+        out.finalize()?;
+        let clips = |turns: &[SpeakerTurn], breaks: Option<&[f64]>| {
+            speech_clips(
+                &audio,
+                turns,
+                4.,
+                240000,
+                breaks,
+                None,
+                &AtomicBool::new(false),
+            )
+        };
+        let pair = [turn(0., 1., "a"), turn(1.45, 2., "a")];
+        assert_eq!(clips(&pair, Some(&[]))?.len(), 1);
+        assert_eq!(clips(&pair, None)?.len(), 2);
+        for (ext, amplitude) in [("wav.system.wav", 0.25f32), ("wav.mic.wav", -0.25f32)] {
+            let mut track = hound::WavWriter::create(
+                audio.with_extension(ext),
+                hound::WavReader::open(&audio)?.spec(),
+            )?;
+            for i in 0..64000 {
+                track.write_sample(if i == 17600 { amplitude } else { 0. })?;
+            }
+            track.finalize()?;
+        }
+        let tracks = capture_tracks(&audio);
+        assert!(tracks.is_some());
+        assert_eq!(
+            speech_clips(
+                &audio,
+                &pair,
+                4.,
+                240000,
+                Some(&[]),
+                tracks,
+                &AtomicBool::new(false)
+            )?
+            .len(),
+            2
+        );
+        assert_eq!(clips(&pair, Some(&[1.]))?.len(), 2);
+        assert_eq!(clips(&[turn(0., 2., "a")], Some(&[0.5]))?.len(), 2);
+        for (start, speaker) in [(1.451, "a"), (1.3, "b")] {
+            assert_eq!(
+                clips(&[pair[0].clone(), turn(start, 2., speaker)], Some(&[]))?.len(),
+                2
+            );
+        }
+        assert_eq!(
+            clips(&[turn(1., 2., "a"), turn(2.25, 3., "a")], Some(&[]))?.len(),
+            2
+        );
+        assert_eq!(
+            clips(&[turn(0., 2., "a"), turn(1., 1.02, "b")], Some(&[]))?.len(),
+            3
+        );
+        Ok(())
+    }
+
+    #[test]
+    #[ignore = "Requires synthetic meeting.wav and nemotron.json"]
+    fn export_qualification_plan() -> Result<()> {
+        let dir = std::path::PathBuf::from(std::env::var("SILKSCRIBE_FIXTURE_DIR")?);
+        let audio = dir.join("meeting.wav");
+        let bytes = std::fs::read(dir.join("nemotron.json"))?;
+        let mut result: Value = serde_json::from_slice(&bytes)?;
+        let turns: Vec<SpeakerTurn> =
+            serde_json::from_value(result["response"]["result"]["turns"].take())?;
+        let tmp = tempfile::tempdir()?;
+        let normalized = tmp.path().join("normalized.wav");
+        let duration = super::super::decode::decode(&audio, &normalized, &AtomicBool::new(false))?;
+        let clips = speech_clips(
+            &normalized,
+            &turns,
+            duration,
+            240000,
+            Some(&[]),
+            None,
+            &AtomicBool::new(false),
+        )?;
+        let mut hash = Sha256::new();
+        std::io::copy(&mut std::fs::File::open(audio)?, &mut hash)?;
+        let output = json!({"clips":clips,"audio_sha256":format!("{:x}",hash.finalize()),"turns_sha256":format!("{:x}",Sha256::digest(bytes))});
+        std::fs::write(
+            dir.join("production-clips.json"),
+            serde_json::to_vec(&output)?,
+        )?;
+        Ok(())
     }
 
     #[test]
