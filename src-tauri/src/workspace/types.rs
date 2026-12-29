@@ -216,6 +216,14 @@ pub struct StageError {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct Document {
+    /// Private source references only. No rejected model prose.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub review_sources: std::collections::BTreeSet<String>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub automatic_names: std::collections::BTreeMap<String, String>,
+    /// Seconds on the mixed audio timeline that recognition must never join across.
+    #[serde(default)]
+    pub audio_breaks: Option<Vec<f64>>,
     #[serde(default)]
     pub notes_section: Option<NotesSection>,
     #[serde(default)]
@@ -354,6 +362,8 @@ pub struct DocumentSummary {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct DocumentEdit {
+    #[serde(default)]
+    pub pending_review: Option<Vec<String>>,
     pub id: String,
     pub expected_revision: u32,
     pub title: String,

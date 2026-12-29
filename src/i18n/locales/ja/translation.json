@@ -1097,6 +1097,10 @@
       "filed": "{{folder}} に保存しました",
       "order": "終了日は開始日以降にしてください。"
     },
+    "checkDetails": "要確認",
+    "checkTranslation": "翻訳が不明確です。音声を確認してください。",
+    "checkClaim": "この部分と一致しないメモを除外しました。",
+    "keepTurn": "文字起こしを保持",
     "englishTranslation": "英語への翻訳",
     "recheckMemory": "再確認",
     "modelSetup": "エンジンをセットアップ",

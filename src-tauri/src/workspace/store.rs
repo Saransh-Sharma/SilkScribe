@@ -14,7 +14,8 @@ pub struct Store {
 
 /// The passage index's schema; bump it to rebuild the index on next launch.
 /// 2: rowids encode the document and segment (see `create_passage_index`).
-const PASSAGE_SCHEMA: i64 = 2;
+/// 3: Unresolved translation markers must never enter the AI passage index.
+const PASSAGE_SCHEMA: i64 = 3;
 /// Low rowid bits that number a document's passages: up to about a million
 /// segments each.
 const PASSAGE_SLOT_BITS: u32 = 20;
@@ -173,7 +174,7 @@ impl Store {
         let notes_slot = |row: &str| format!("({} + {NOTES_SLOT})", base(row));
         let segments = |doc: &str, value: &str| {
             format!(
-                "SELECT {} + CAST({value}.key AS INTEGER), {doc}.id, json_extract({value}.value,'$.id'), json_extract({value}.value,'$.start'), json_extract({doc}.body,'$.title'), json_extract({value}.value,'$.text') FROM json_each({doc}.body,'$.segments') {value} WHERE CAST({value}.key AS INTEGER) < {NOTES_SLOT}",
+                "SELECT {} + CAST({value}.key AS INTEGER), {doc}.id, json_extract({value}.value,'$.id'), json_extract({value}.value,'$.start'), json_extract({doc}.body,'$.title'), json_extract({value}.value,'$.text') FROM json_each({doc}.body,'$.segments') {value} WHERE CAST({value}.key AS INTEGER) < {NOTES_SLOT} AND instr(json_extract({value}.value,'$.text'),'[Translation unclear. Check audio.]')=0 AND json_extract({value}.value,'$.text')!='[Redacted]'",
                 base(doc)
             )
         };
@@ -586,7 +587,7 @@ impl Store {
     }
     pub fn next_queued(&self) -> Result<Option<Document>> {
         use rusqlite::OptionalExtension;
-        let body:Option<String>=self.conn()?.query_row("SELECT body FROM workspace_documents WHERE json_extract(body,'$.stage')='queued' ORDER BY created_at ASC,id ASC LIMIT 1",[],|r|r.get(0)).optional()?;
+        let body:Option<String>=self.conn()?.query_row("SELECT body FROM workspace_documents WHERE json_extract(body,'$.stage')='queued' ORDER BY CASE WHEN json_extract(body,'$.source')='meeting' AND created_at >= unixepoch()-86400 THEN 0 ELSE 1 END, created_at ASC,id ASC LIMIT 1",[],|r|r.get(0)).optional()?;
         body.map(|body| Ok(serde_json::from_str(&body)?))
             .transpose()
     }
@@ -665,6 +666,9 @@ impl Store {
                 consent: None,
                 folder: None,
                 meeting_date: None,
+                audio_breaks: None,
+                automatic_names: Default::default(),
+                review_sources: Default::default(),
             })?;
         }
         // Retrying a dictation rewrites its history row. Refresh the Library
@@ -871,6 +875,7 @@ impl Store {
                     bail!("Unknown speaker.");
                 }
             }
+            if old.text != new.text || old.speaker != new.speaker { doc.review_sources.remove(&old.id); }
             transcript_changed |= old.text != new.text || old.speaker != new.speaker;
             old.text = new.text.clone();
             old.speaker = new.speaker.clone();
@@ -891,7 +896,15 @@ impl Store {
                 doc.history_id.is_none(),
             )?;
         }
-        doc.title = edit.title.trim().into();
+        if let Some(pending) = edit.pending_review {
+            let keep: std::collections::HashSet<_> = pending.into_iter().collect();
+            doc.review_sources.retain(|id|keep.contains(id));
+        }
+        doc.automatic_names.retain(|id, name| {
+            edit.speakers
+                .iter()
+                .any(|speaker| speaker.id == *id && speaker.name == *name)
+        });
         doc.speakers = edit.speakers;
         doc.speakers.extend(retained);
         doc.saved = edit.saved;
@@ -1120,6 +1133,9 @@ mod tests {
             consent: None,
             folder: None,
             meeting_date: None,
+            audio_breaks: None,
+            automatic_names: Default::default(),
+            review_sources: Default::default(),
         }
     }
     #[test]
@@ -1546,6 +1562,7 @@ mod tests {
         segments[0].text = "Edited transcript".into();
         let updated = store
             .edit(DocumentEdit {
+                pending_review: None,
                 id: d.id,
                 expected_revision: 0,
                 title: d.title,
@@ -1597,6 +1614,7 @@ mod tests {
         let source = d.notes.as_ref().unwrap().summary[0].evidence[0].clone();
         store.put(&d).unwrap();
         let make_edit = |doc: &Document| DocumentEdit {
+                pending_review: None,
             id: doc.id.clone(),
             expected_revision: doc.revision,
             title: doc.title.clone(),
@@ -1715,6 +1733,7 @@ mod tests {
         );
         store
             .edit(DocumentEdit {
+                pending_review: None,
                 id: d.id.clone(),
                 expected_revision: d.revision,
                 title: d.title.clone(),
@@ -1824,6 +1843,7 @@ mod tests {
         segments[0].text = "Changed evidence".into();
         let changed = store
             .edit(DocumentEdit {
+                pending_review: None,
                 turns: None,
                 id: d.id.clone(),
                 expected_revision: 0,
@@ -1967,6 +1987,7 @@ mod tests {
         segments[0].text = "Ship Monday".into();
         segments[0].start = 999.0;
         let edit = DocumentEdit {
+                pending_review: None,
             turns: None,
             id: d.id.clone(),
             expected_revision: 0,
@@ -2015,6 +2036,7 @@ mod tests {
         d.segments[0].speaker = Some("b".into());
         let updated = store
             .edit(DocumentEdit {
+                pending_review: None,
                 turns: None,
                 id: d.id,
                 expected_revision: 0,

@@ -483,6 +483,7 @@ api.get = async (id) => {
 api.edit = async (edit) =>
   drafts.run(edit.id, async () => {
     const d = docs.find((d) => d.id === edit.id)!;
+    if (edit.pending_review) d.review_sources = edit.pending_review;
     if (edit.expected_revision !== d.revision) throw Error("Revision conflict");
     if (params.has("delaySave")) await new Promise((r) => setTimeout(r, 800));
     const changed =
@@ -528,6 +529,10 @@ reviewApi.notes = async (id, action, revision) => {
   swaps.set(id, { action: next, previous, revision: doc.revision });
   return next;
 };
+if (params.has("reviewSources")) {
+  docs[0].review_sources = ["s0"];
+  docs[0].segments[1].text = "[Translation unclear. Check audio.]";
+}
 let comparison: TranscriptVersion | null = null;
 if (params.has("comparison")) docs[0].audio_path = "fixture-managed.wav";
 reviewApi.transcript = async (id, action, revision, model) => {

@@ -1098,6 +1098,10 @@
       "filed": "Guardado em {{folder}}",
       "order": "A data final não pode ser anterior à inicial."
     },
+    "checkDetails": "Revisão necessária",
+    "checkTranslation": "Tradução incerta. Ouça o áudio.",
+    "checkClaim": "Uma nota que não correspondia ao trecho foi omitida.",
+    "keepTurn": "Manter transcrição",
     "englishTranslation": "Tradução para inglês",
     "recheckMemory": "Verificar novamente",
     "modelSetup": "Configurar mecanismos",

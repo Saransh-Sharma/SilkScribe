@@ -278,6 +278,13 @@ pub(super) fn prepare(store: &Store, doc: &mut Document) -> Result<()> {
         version.phase == TranscriptPhase::Queued && version.revision == doc.revision,
         "This comparison is out of date."
     );
+    // Preserve the accepted clip boundaries while recognising a proposed version.
+    // This avoids joining corrected lines into a many-to-one, unreviewable change.
+    if doc.audio_breaks.is_some() || matches!(doc.source, Source::File) {
+        doc.audio_breaks
+            .get_or_insert_with(Vec::new)
+            .extend(doc.segments.iter().flat_map(|s| [s.start, s.end]));
+    }
     doc.options.model = version.model;
     doc.options.language = language(&doc.options.model);
     doc.options.speakers = hinglish::supported(&doc.options.model);

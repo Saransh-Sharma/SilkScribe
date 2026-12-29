@@ -99,3 +99,17 @@ The smaller 2B MLX pack generated English notes with source IDs and an English e
 - [ ] Independently review all recipe outputs on human-annotated examples. Automated coverage includes the entire gallery, 151 selected meetings in the UI and 2,500 meetings in native reduction tests.
 - [ ] Verify hardware audio routes, VoiceOver and long-running upgrades across supported machines. Ruido now uses offline rendering with native output selection, capture suppression and cancellation.
 - [ ] Qualify the complete Developer ID build on a clean offline machine, including notarization, nested signatures and rollback. See [personal library recovery](./personal-library-recovery.md).
+
+## Accuracy and performance after PR #9
+
+Baseline `3fdfb65`. Qualification is separate from implementation.
+
+- [ ] Correct speaker, numeric and factuality scoring and benchmark manifests.
+- [ ] Measure the production clip planner. Protect pauses, overlap, interruptions and prior edits.
+- [ ] Add separately verified cached Flex and offline Nemotron options.
+- [ ] Reduce repeated prompt planning, enforce chronological reduction and bound worker residency.
+- [ ] Check speaker evidence by call and review uncertain details privately.
+- [ ] Invalidate dependent personal data, test supported and missing recipe evidence.
+- [ ] Validate updater metadata, signatures and installers before upload.
+- [ ] Run native, frontend, worker, benchmark, packaged app and platform checks.
+- [ ] Qualify full Stop-to-render timings and accuracy on representative recordings and machines.

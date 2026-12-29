@@ -292,6 +292,18 @@ fn prepare_redaction(store: &Store, mut doc: Document, first: usize, last: usize
     doc.turns
         .retain(|turn| turn.end <= start || turn.start >= end);
     doc.original_turns = Some(doc.turns.clone());
+    if doc.audio_breaks.is_some() || matches!(doc.source, Source::File) {
+        doc.audio_breaks
+            .get_or_insert_with(Vec::new)
+            .extend([start, end]);
+    }
+    for (index, speaker) in doc.speakers.iter_mut().enumerate() {
+        if doc.automatic_names.get(&speaker.id) == Some(&speaker.name) {
+            speaker.name = format!("Speaker {}", index + 1);
+        }
+    }
+    doc.automatic_names.clear();
+    doc.review_sources.clear();
     doc.live_segments.clear();
     doc.notes = None;
     doc.notes_candidate = None;

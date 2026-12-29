@@ -188,6 +188,7 @@ pub fn start(
     doc.audio_path = Some(path.to_string_lossy().into());
     doc.stage = Stage::Recording;
     let reminder = crate::settings::get_settings(app).meeting_consent_reminder;
+    doc.audio_breaks = Some(vec![]);
     doc.consent = Some(ConsentRecord {
         capture: capture_scope(options.system_audio, options.target_bundle_id.as_deref()),
         reminder_shown_at: reminder.then_some(chrono::Utc::now().timestamp()),
@@ -351,6 +352,21 @@ pub fn control(
             ws.emit(app);
         }
         return Err(error);
+    }
+    if operation == "pause" {
+        if let Some(at) = stopped
+            .as_ref()
+            .ok()
+            .and_then(|v| v["seconds"].as_f64())
+            .filter(|v| v.is_finite() && *v >= 0.)
+        {
+            if let Some(breaks) = &mut doc.audio_breaks {
+                breaks.push(at);
+            }
+        } else {
+            // A legacy capture bridge may not report a trustworthy pause offset.
+            doc.audio_breaks = None;
+        }
     }
     if operation == "resume" {
         super::screen::transition(ws, operation);

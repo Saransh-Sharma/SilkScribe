@@ -1098,6 +1098,10 @@
       "filed": "Filed in {{folder}}",
       "order": "The end date must be on or after the start date."
     },
+    "checkDetails": "Needs review",
+    "checkTranslation": "Translation unclear. Check the audio.",
+    "checkClaim": "A note didn’t match this passage and was left out.",
+    "keepTurn": "Keep transcript",
     "englishTranslation": "English translation",
     "recheckMemory": "Check again",
     "modelSetup": "Set up engines",

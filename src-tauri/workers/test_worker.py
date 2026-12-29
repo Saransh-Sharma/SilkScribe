@@ -259,3 +259,34 @@ class SectionGenerationTests(unittest.TestCase):
                     self.assertTrue(all(not entries for key, entries in result.items() if key != section))
 
 if __name__=='__main__':unittest.main()
+
+class NotesPlanningTests(unittest.TestCase):
+    def test_adjacent_reduction_preserves_order_at_every_level(self):
+        from worker import merge_offset
+        for n in range(2, 130):
+            parts = [[i] for i in range(n)]
+            while len(parts) > 1:
+                k = merge_offset(n, len(parts))
+                parts[k:k+2] = [parts[k] + parts[k+1]]
+            self.assertEqual(parts[0], list(range(n)))
+
+    def test_plan_only_keeps_boundaries_and_rejects_stale_source(self):
+        import worker
+        class Counter:
+            calls = 0
+            def encode(self, line):
+                self.calls += 1
+                return range(6000)
+        tokenizer = Counter()
+        request = {'segments':[{'id':str(i),'text':'private meeting words'} for i in range(10)],
+                   'session':'a', 'step':True}
+        key, bounds = worker.plan_chunks(request, tokenizer)
+        request['continuation'] = {'plan':key}
+        for _ in range(18):
+            self.assertEqual(worker.plan_chunks(request, tokenizer), (key, bounds))
+        self.assertEqual(tokenizer.calls, 10)
+        self.assertNotIn('private meeting words', repr(worker._last_plan))
+        for delta in [{'session':'b'}, {'user_notes':'changed'}, {'template':{'id':'new'}},
+                      {'segments':[{'id':'0','text':'changed'}]}]:
+            with self.assertRaises(ValueError):
+                worker.plan_chunks({**request, **delta}, tokenizer)

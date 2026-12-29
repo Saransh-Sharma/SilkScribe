@@ -1098,6 +1098,10 @@
       "filed": "Archiviato in {{folder}}",
       "order": "La data finale non può precedere quella iniziale."
     },
+    "checkDetails": "Da verificare",
+    "checkTranslation": "Traduzione incerta. Ascolta l’audio.",
+    "checkClaim": "Una nota non corrispondente è stata omessa.",
+    "keepTurn": "Mantieni trascrizione",
     "englishTranslation": "Traduzione in inglese",
     "recheckMemory": "Controlla di nuovo",
     "modelSetup": "Configura motori",
