@@ -81,7 +81,7 @@ function agendaFormats(locale: string) {
   return {
     number: new Intl.NumberFormat(locale, { minimumIntegerDigits: 2 }),
     month: new Intl.DateTimeFormat(locale, { month: "long" }),
-    weekday: new Intl.DateTimeFormat(locale, { weekday: "long" }),
+    weekday: new Intl.DateTimeFormat(locale, { weekday: "short" }),
     range(start: number, end: number) {
       const from = start * 1000;
       const to = end * 1000;
@@ -307,7 +307,11 @@ export function Agenda({
             return (
               <section className="ss-agenda-day" key={key}>
                 <h3 aria-label={label} title={label}>
-                  <time dateTime={key} className="ss-agenda-date">
+                  <time
+                    dateTime={key}
+                    aria-current={key === dateKey(now) ? "date" : undefined}
+                    className="ss-agenda-date"
+                  >
                     <b>{formats.number.format(date.getDate())}</b>
                     <span>
                       {formats.month.format(date)}
@@ -395,7 +399,11 @@ export function Agenda({
               onClick={() => setExpanded(!expanded)}
             >
               <ChevronDown size={13} />
-              {expanded ? "Show less" : "Later this month"}
+              {expanded
+                ? meetingI18n.t("desktop.showLess")
+                : meetingI18n.t("desktop.moreDates", {
+                    count: days.length - 2,
+                  })}
             </button>
           )}
         </div>

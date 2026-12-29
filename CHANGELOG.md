@@ -1,12 +1,16 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.0] — Meeting notebook
 
 SilkScribe opens on your meetings. Start with a private note, capture a conversation or bring in a transcript. When someone asks what changed, search for their exact words or ask a question and open the supporting passage.
 
-These changes describe the development branch. Feature availability depends on distribution, hardware, permissions and installed engines. See the [local testing guide](docs/product/local-testing.md) for a walkthrough and the [verification tracker](docs/product/implementation-todos.md) for outstanding release checks.
+Feature availability depends on distribution, hardware, permissions and installed engines. See the [local testing guide](docs/product/local-testing.md) for a walkthrough and the [verification tracker](docs/product/implementation-todos.md) for outstanding release checks.
 
 ### Added
+
+- **Quick search.** Press ⌘J to find meetings, jump to an upcoming invitation or open a person, company, folder or app section. Press Escape to return to your work.
+- **Question bar.** Start a weekly recap from Home, check the source count and keep private-note access visible when enabled.
+- **Review safeguards.** Redacting a passage preserves unrelated review flags. Summary checks catch additional changes in negation.
 
 - **Meeting navigation.** Step between days with meetings, prepare a page for the invitation date and return to the same row on Home. File several recent meetings together.
 - **Focused writing.** Type `/` on an empty line for formatting or six meeting outlines. Copy the whole transcript or selected passages with speaker labels while keeping personal notes private.

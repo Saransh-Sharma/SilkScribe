@@ -1,3 +1,4 @@
+import { QuickFind } from "./QuickFind";
 import { RecordingBar, useRecordingFeed } from "./RecordingBar";
 import type { CaptureAction } from "../../meeting-orb/recordingSignal";
 import { GlowOrb } from "../../ui/rare/GlowOrb";
@@ -60,6 +61,7 @@ import {
   AudioLines,
   NotebookPen,
   PanelLeft,
+  ChevronRight,
   Cloud,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -201,6 +203,9 @@ export default function Workspace({
     };
   }, [loadCalendar]);
   const [page, setPage] = useState("home");
+  const [finding, setFinding] = useState(false);
+  const [pinsVisible, setPinsVisible] = useState(true);
+  const [foldersVisible, setFoldersVisible] = useState(true);
   const [settingsPage, setSettingsPage] = useState<SettingsPageId>("general");
   // The model catalogue manages voice engine downloads. Install its
   // listeners once on first use and keep in-flight downloads across pages.
@@ -1192,7 +1197,10 @@ export default function Workspace({
         document.querySelector("dialog[open], [aria-modal=true]")
       )
         return;
-      if (
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
+        e.preventDefault();
+        setFinding(true);
+      } else if (
         (e.metaKey || e.ctrlKey) &&
         e.shiftKey &&
         e.key.toLowerCase() === "f"
@@ -1528,6 +1536,18 @@ export default function Workspace({
       data-reader={!!selected}
       data-collapsed={sidebarHidden}
     >
+      {finding && (
+        <QuickFind
+          folders={folders}
+          upcoming={upcoming}
+          close={() => setFinding(false)}
+          note={(event) => void openNote(event?.id, event?.title)}
+          read={(doc) =>
+            void openDocument(doc.id, null, doc, undefined, "pinned")
+          }
+          go={(id, filter) => void navigate(id, true, filter)}
+        />
+      )}
       <a className="ws-skip" href="#main-content">
         {t("workspace.skipToContent")}
       </a>
@@ -1546,6 +1566,17 @@ export default function Workspace({
         <div className="ws-brand">
           <SilkScribeWordmark height={25} width={130} />
         </div>
+        <button
+          type="button"
+          className="ss-quick-search"
+          aria-keyshortcuts="Meta+J Control+J"
+          aria-label={t("workspace.personal.searchMeetings")}
+          onClick={() => setFinding(true)}
+        >
+          <Search size={16} />
+          {t("workspace.personal.search")}
+          <kbd>{osType === "macos" ? "⌘J" : "Ctrl J"}</kbd>
+        </button>
         <div className="ws-create-actions">
           <button
             className="ws-primary"
@@ -1599,51 +1630,73 @@ export default function Workspace({
               {label ?? t(`workspace.${id}`)}
             </button>
           ))}
-          <button
-            className="ss-nav-label"
-            onClick={() => void navigate("library", true, "saved")}
-            aria-label={t("desktop.pinned")}
-          >
-            {t("desktop.pinned")}
-            <ArrowUpRight size={14} />
-          </button>
-          {pinned.map(({ id, title }) => (
+          <div className="ss-nav-group">
             <button
-              key={id}
-              className="ss-shortcut ss-pin"
-              title={title}
-              aria-label={t("desktop.pinnedNote", { title })}
-              onClick={() =>
-                void openDocument(id, null, undefined, undefined, "pinned")
-              }
+              className="ss-fold"
+              aria-expanded={pinsVisible}
+              aria-label={t("desktop.togglePins")}
+              onClick={() => setPinsVisible((v) => !v)}
             >
-              <i aria-hidden="true">{Array.from(title.trim())[0]}</i>
-              <span>{title} ↗</span>
+              <ChevronRight size={14} />
             </button>
-          ))}
-          {!pinned.length && (
+            <button
+              className="ss-nav-label"
+              onClick={() => void navigate("library", true, "saved")}
+              aria-label={t("desktop.pinned")}
+            >
+              {t("desktop.pinned")}
+              <ArrowUpRight size={14} />
+            </button>
+          </div>
+          {pinsVisible &&
+            pinned.map(({ id, title }) => (
+              <button
+                key={id}
+                className="ss-shortcut ss-pin"
+                title={title}
+                aria-label={t("desktop.pinnedNote", { title })}
+                onClick={() =>
+                  void openDocument(id, null, undefined, undefined, "pinned")
+                }
+              >
+                <i aria-hidden="true">{Array.from(title.trim())[0]}</i>
+                <span>{title} ↗</span>
+              </button>
+            ))}
+          {pinsVisible && !pinned.length && (
             <p className="ss-pin-hint">{t("desktop.pinHint")}</p>
           )}
-          <button
-            className={`ss-nav-label ${page === "folder" ? "is-active" : ""}`}
-            aria-current={page === "folder" ? "page" : undefined}
-            onClick={() => void navigate("folder")}
-          >
-            {t("desktop.folders")}
-            <ArrowUpRight size={14} />
-          </button>
-          {folders.slice(0, 4).map((name) => (
+          <div className="ss-nav-group">
             <button
-              key={name}
-              className={`ss-shortcut ss-folder ${inLibrary && filter === "folder:" + name ? "is-active" : ""}`}
-              title={name}
-              aria-label={t("desktop.openFolder", { name })}
-              onClick={() => void navigate("library", true, "folder:" + name)}
+              className="ss-fold"
+              aria-expanded={foldersVisible}
+              aria-label={t("desktop.toggleFolders")}
+              onClick={() => setFoldersVisible((v) => !v)}
             >
-              <Folder size={16} fill="currentColor" />
-              <span>{name}</span>
+              <ChevronRight size={14} />
             </button>
-          ))}
+            <button
+              className={`ss-nav-label ${page === "folder" ? "is-active" : ""}`}
+              aria-current={page === "folder" ? "page" : undefined}
+              onClick={() => void navigate("folder")}
+            >
+              {t("desktop.folders")}
+              <ArrowUpRight size={14} />
+            </button>
+          </div>
+          {foldersVisible &&
+            folders.slice(0, 4).map((name) => (
+              <button
+                key={name}
+                className={`ss-shortcut ss-folder ${inLibrary && filter === "folder:" + name ? "is-active" : ""}`}
+                title={name}
+                aria-label={t("desktop.openFolder", { name })}
+                onClick={() => void navigate("library", true, "folder:" + name)}
+              >
+                <Folder size={16} fill="currentColor" />
+                <span>{name}</span>
+              </button>
+            ))}
         </nav>
         <div className="ws-sidebar-bottom">
           {active.length > 0 && (
@@ -1794,17 +1847,18 @@ export default function Workspace({
         {!selected && !create && home && (
           <header className="personal-top">
             <h1 className="sr-only">{t("desktop.meetings")}</h1>
+            {sidebarHidden && (
+              <button
+                type="button"
+                aria-label={t("workspace.personal.searchMeetings")}
+                onClick={() => setFinding(true)}
+              >
+                <Search size={16} />
+              </button>
+            )}
             {!cloudProvider && (
               <span className="sr-only">{t("workspace.onDevice")}</span>
             )}
-            <button
-              aria-keyshortcuts="Meta+Shift+F Control+Shift+F"
-              title={osType === "macos" ? "⇧⌘F" : "Ctrl+Shift+F"}
-              aria-label={t("workspace.personal.searchMeetings")}
-              onClick={findMeeting}
-            >
-              <Search size={16} /> {t("workspace.personal.search")}
-            </button>
             <button
               ref={pasteToggle}
               aria-expanded={showPaste}

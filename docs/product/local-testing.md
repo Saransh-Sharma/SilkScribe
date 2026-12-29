@@ -21,6 +21,7 @@ In **Settings → General**, switch Graphite between Light and Dark, then select
 
 ## Walk through Home with a keyboard or mouse
 
+- Press **⌘J**, search for a phrase in a sample transcript and open it with Return. Try searching again from the meeting. Escape should restore focus. Type in the question bar to replace the weekly recap suggestion with **Ask**.
 - With upcoming events on two days, choose **Next day** in **Coming up**. Tab through a meeting or hover over it to find **Add to folder**. Open the title and check the scheduled date. Preparing the page should leave the microphone idle. Use **Back** to return to the same event, then **Today** to reset the agenda.
 - Open **New note** and type `/stand` on an empty line. Press Return to insert the standup outline and ⌘Z to undo. Escape dismisses the menu without deleting the filter. Use the sidebar toggle to navigate while writing.
 - Scroll through recent meetings. Open a row’s **Note options** and press Escape. Open the note, then go back and check that focus and scroll position return. Select two sample meetings to file them together.

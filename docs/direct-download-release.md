@@ -87,3 +87,7 @@ python3 scripts/release/stage_macos.py \
 The stage must be new and contain exactly four files after verification. These are the DMG, the universal app archive, its detached signature and `latest.json`. If the bundler only notarized the app, the build step submits the DMG to Apple and staples its ticket. The workflow also mounts the staged DMG read-only and unpacks the signed archive, checking the app version, identifier, universal binary, code signatures and resource envelope against the build.
 
 The workflow downloads the draft again, checks its updater signature and compares every SHA-256 digest with the local stage. A failed upload or download check can leave an incomplete **unpublished** draft. Keep it unpublished and inspect the failed check before retrying. The workflow never replaces existing releases. Confirm an upgrade from the previous signed version on an isolated profile before publishing.
+
+## Source previews
+
+A separate `source-X.Y.Z` tag on the current reviewed main commit publishes a source-only prerelease using `docs/releases/X.Y.Z.md`. Use this only for an explicitly requested preview. It has no installer, stays out of the latest download and leaves the signed `vX.Y.Z` workflow independent. Never attach a locally signed test build to a source preview.

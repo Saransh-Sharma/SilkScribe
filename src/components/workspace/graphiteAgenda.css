@@ -185,3 +185,35 @@
     margin-inline-start: 15px;
   }
 }
+
+.ss-agenda-date[aria-current="date"] span::before {
+  content: "";
+  float: inline-end;
+  width: 6px;
+  height: 6px;
+  margin-block-start: 6px;
+  margin-inline-start: 5px;
+  background: #cf633e;
+  border-radius: 50%;
+}
+.ss-agenda-pagination {
+  order: 1;
+}
+.ss-agenda-pagination button:nth-child(2):disabled {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .personal-agenda:not(:hover, :focus-within)
+    .ss-calendar-tools:has(.ss-agenda-pagination)
+    > button:not(:first-child) {
+    opacity: 0;
+  }
+  .personal-agenda .ss-calendar-tools > button {
+    transition: opacity 100ms ease;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .personal-agenda .ss-calendar-tools > button {
+    transition: none;
+  }
+}

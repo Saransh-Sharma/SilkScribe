@@ -68,10 +68,11 @@ fn supported(text: &str, source: &str, decision: bool) -> bool {
             return false;
         }
     }
+    // A plain summary can reverse a fact without using a commitment verb.
+    if NEGATIVE.is_match(source) != NEGATIVE.is_match(text) {
+        return false;
+    }
     if decision || COMMITMENT.is_match(text) {
-        if NEGATIVE.is_match(source) != NEGATIVE.is_match(text) {
-            return false;
-        }
         if CONDITIONAL.is_match(source) && !CONDITIONAL.is_match(text) && !NEGATIVE.is_match(text) {
             return false;
         }
@@ -175,6 +176,15 @@ pub(super) fn screen(doc: &Document, notes: &mut Notes, writing: &str) -> BTreeS
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn summaries_cannot_reverse_negation() {
+        let positive = "the budget is final";
+        let negative = "the budget is not final";
+        assert!(!supported(positive, negative, false));
+        assert!(!supported(negative, positive, false));
+        assert!(supported(negative, negative, false));
+    }
+
     #[test]
     fn signed_amounts_conditions_and_commitments_are_not_interchangeable() {
         for (claim, source) in [

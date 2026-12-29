@@ -19,6 +19,7 @@ import {
   BookOpen,
   X,
   LockKeyhole,
+  Library,
 } from "lucide-react";
 import { CitedAnswer } from "./CitedAnswer";
 import {
@@ -48,6 +49,7 @@ import {
   type Thread,
 } from "./recipeLibrary";
 import "./recipes.css";
+import "./questionBar.css";
 
 const Browse = lazy(() =>
   import("./RecipesPage").then((m) => ({ default: m.RecipesPage })),
@@ -158,6 +160,16 @@ export function AskPanel({
     reason?: string;
   }>();
   const [expanded, setExpanded] = useState(false);
+  const sourceToggle = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // Opening the scope picker can move the question below the fold.
+    if (expanded) {
+      sourceToggle.current
+        ?.closest("section")
+        ?.querySelector<HTMLSelectElement>(".rc-sources select")
+        ?.focus();
+    }
+  }, [expanded]);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const freshAnswer = useRef("");
@@ -519,10 +531,83 @@ export function AskPanel({
     });
   }
 
+  // Keep the same input mounted as a suggestion gives way to typed text.
+  // A recap uses the entire week, so never offer it over a scoped question.
+  const compact = !fullPage && !initialRecipe && !isLive;
+  const idle = compact && !recipe && !question && !busy;
+  const showRecap =
+    idle &&
+    meetings &&
+    !documentId &&
+    !expanded &&
+    !includeNotes &&
+    selection.kind === "all" &&
+    !previous;
+  const sourceLabel = t("workspace.personal.sources") + " " + chosen.length;
+  const browseLabel = documentId
+    ? "Browse all"
+    : t("workspace.personal.browseRecipes");
+  const browseButton = (
+    <button
+      type="button"
+      className={
+        compact ? "ss-question-tool ss-question-browse" : "ws-text-button"
+      }
+      aria-haspopup="dialog"
+      aria-label={browseLabel}
+      title={t("workspace.personal.browseRecipes") + " (/)"}
+      disabled={busy}
+      onClick={() => setBrowse("browse")}
+    >
+      <BookOpen size={16} aria-hidden="true" />
+      <span>{browseLabel}</span>
+    </button>
+  );
+  const recapButton = meetings && !documentId && (
+    <button
+      type="button"
+      className="ws-text-button ws-ask-recap"
+      disabled={busy || sources.loading}
+      title={t("workspace.recipes.weekly")}
+      aria-label={t("workspace.recipes.weekly")}
+      onClick={() =>
+        generate({
+          name: t("workspace.recipes.weekly"),
+          recipe: "weekly_recap",
+          ids: filterSources(docs, {
+            ...emptySelection,
+            kind: "week",
+          }).map((d) => d.id),
+          input: "",
+        })
+      }
+    >
+      <CalendarRange size={15} aria-hidden="true" />
+      <span>{t("workspace.recipes.weekly")}</span>
+    </button>
+  );
+
   const header = fullPage || thread.answers.length > 0 || available.length > 0;
   return (
     <section
       className={"ws-ask rc-stack" + (fullPage ? " rc-full-chat" : "")}
+      data-compact-ask={compact || undefined}
+      onKeyDown={(event) => {
+        if (
+          event.key === "Escape" &&
+          compact &&
+          expanded &&
+          !recipe &&
+          !browse &&
+          !event.nativeEvent.isComposing &&
+          !event.defaultPrevented
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          setExpanded(false);
+          sourceToggle.current?.focus();
+        }
+      }}
       aria-label={
         documentId
           ? "Ask this meeting"
@@ -734,20 +819,34 @@ export function AskPanel({
           sources={sources}
           disabled={busy}
           single={recipe?.scope === "single"}
-          open={!!recipe}
+          open={expanded || !!recipe}
         />
       )}
-      {!recipe && !isLive && (documentId || fullPage || expanded) && (
-        <label className="rc-row ws-meta ss-private-choice">
-          <input
-            type="checkbox"
-            disabled={busy}
-            checked={includeNotes}
-            onChange={(e) => setIncludeNotes(e.target.checked)}
-          />
-          {meetingI18n.t("workspace.personal.includeMyPrivateNotesInThisChat")}
-        </label>
-      )}
+      {!recipe &&
+        !isLive &&
+        (documentId || fullPage || expanded || includeNotes) && (
+          <label className="rc-row ws-meta ss-private-choice">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={includeNotes}
+              onChange={(e) => {
+                setIncludeNotes(e.target.checked);
+                if (
+                  !e.target.checked &&
+                  !expanded &&
+                  !documentId &&
+                  !fullPage
+                ) {
+                  sourceToggle.current?.focus();
+                }
+              }}
+            />
+            {meetingI18n.t(
+              "workspace.personal.includeMyPrivateNotesInThisChat",
+            )}
+          </label>
+        )}
       {recipe && (
         <div className="rc-stack">
           <div className="rc-row">
@@ -788,13 +887,29 @@ export function AskPanel({
       )}
       <form
         className="ws-ask-form"
+        data-suggestion={idle && !showRecap ? "recipes" : undefined}
         onSubmit={(event) => {
           event.preventDefault();
           if (index !== null) pick(index);
           else submit();
         }}
       >
-        <MessageCircleQuestion size={17} aria-hidden="true" />
+        {compact && !documentId && !recipe ? (
+          <button
+            type="button"
+            ref={sourceToggle}
+            className="ss-question-tool ss-question-sources"
+            title={sourceLabel}
+            aria-label={sourceLabel}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Library size={16} aria-hidden="true" />
+            <span>{chosen.length}</span>
+          </button>
+        ) : (
+          <MessageCircleQuestion size={17} aria-hidden="true" />
+        )}
         <textarea
           rows={1}
           ref={input}
@@ -819,9 +934,17 @@ export function AskPanel({
                 ? recipe.input || "Optional instructions…"
                 : previous
                   ? "Ask a follow-up…"
-                  : documentId
-                    ? "Ask this meeting, or type / for recipes…"
-                    : "Ask your meetings, or type / for recipes…"
+                  : compact
+                    ? documentId
+                      ? "Ask this meeting…"
+                      : t(
+                          meetings
+                            ? "workspace.ask.title"
+                            : "workspace.ask.titleAll",
+                        ) + "…"
+                    : documentId
+                      ? "Ask this meeting, or type / for recipes…"
+                      : "Ask your meetings, or type / for recipes…"
           }
           onChange={(event) => {
             const value = event.target.value;
@@ -865,24 +988,30 @@ export function AskPanel({
             }
           }}
         />
-        <kbd aria-hidden="true">{shortcut}</kbd>
-        <button
-          type="submit"
-          className="ws-secondary ss-submit"
-          disabled={
-            busy ||
-            (!recipe && !question.trim()) ||
-            (!isLive &&
-              index === null &&
-              (sources.loading || !!(recipe && (missing || limit))))
-          }
-        >
-          {isLive
-            ? "Ask live"
-            : recipe
-              ? "Run recipe"
-              : t("workspace.ask.submit")}
-        </button>
+        {(!compact || (idle && !documentId)) && (
+          <kbd aria-hidden="true">{shortcut}</kbd>
+        )}
+        {compact && browseButton}
+        {showRecap && recapButton}
+        {!idle && (
+          <button
+            type="submit"
+            className="ws-secondary ss-submit"
+            disabled={
+              busy ||
+              (!recipe && !question.trim()) ||
+              (!isLive &&
+                index === null &&
+                (sources.loading || !!(recipe && (missing || limit))))
+            }
+          >
+            {isLive
+              ? "Ask live"
+              : recipe
+                ? "Run recipe"
+                : t("workspace.ask.submit")}
+          </button>
+        )}
       </form>
       {index !== null && (
         <RecipePicker
@@ -892,47 +1021,10 @@ export function AskPanel({
           pick={pick}
         />
       )}
-      {!initialRecipe && !isLive && (
+      {fullPage && !initialRecipe && !isLive && (
         <div className="rc-row">
-          {!documentId && !fullPage && !recipe && (
-            <button
-              className="ws-text-button"
-              type="button"
-              onClick={() => setExpanded(!expanded)}
-            >
-              {meetingI18n.t("workspace.personal.sources")} {chosen.length}
-            </button>
-          )}
-          <button
-            type="button"
-            className="ws-text-button"
-            disabled={busy}
-            onClick={() => setBrowse("browse")}
-          >
-            <BookOpen size={14} />
-            {documentId ? "Browse all" : "Browse recipes"}
-          </button>
-          {meetings && !documentId && (
-            <button
-              type="button"
-              className="ws-text-button ws-ask-recap"
-              disabled={busy || sources.loading}
-              onClick={() =>
-                generate({
-                  name: t("workspace.recipes.weekly"),
-                  recipe: "weekly_recap",
-                  ids: filterSources(docs, {
-                    ...emptySelection,
-                    kind: "week",
-                  }).map((d) => d.id),
-                  input: "",
-                })
-              }
-            >
-              <CalendarRange size={14} aria-hidden="true" />
-              {t("workspace.recipes.weekly")}
-            </button>
-          )}
+          {browseButton}
+          {recapButton}
         </div>
       )}
       {fullPage &&

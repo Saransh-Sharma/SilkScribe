@@ -23,6 +23,8 @@ Use the arrows in **Coming up** to skip to the next day with meetings. Open an i
 
 Hover over a recent meeting or focus it with the keyboard to file it. Select several meetings to organize them together. In **Transcript**, copy the conversation with speaker names or choose **Edit transcript** to copy just the passages you need. Your private writing stays out of both copies.
 
+Press **⌘J** for quick search across meetings, upcoming calls, people, companies and folders. Use the arrow keys and Return to open a result, or Escape to return to your work. **⇧⌘F** opens the full Library search. **⌘K** focuses the question bar.
+
 Graphite follows your Mac from a warm light page to charcoal after dark. Pin a meeting with the bookmark button or jump to a folder from the sidebar. Hold your voice shortcut in another app and a small Signal indicator shows how long you’ve been speaking and whether the microphone is picking up audio.
 
 | Before                                                                                                                 | During                                                                                                               | After                                                                                                                               |

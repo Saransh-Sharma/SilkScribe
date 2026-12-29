@@ -1,0 +1,104 @@
+.ss-find {
+  margin: min(14vh, 110px) auto auto;
+  padding: 0;
+  width: min(580px, 94vw);
+  max-height: 82dvh;
+  border: 1px solid var(--ss-border-default);
+  border-radius: 20px;
+  color: var(--ss-text-primary);
+  background: var(--ss-bg-elevated);
+  box-shadow:
+    0 20px 90px #0004,
+    0 3px 12px #0001;
+}
+.ss-find::backdrop {
+  background: #100f0e61;
+}
+.ss-find-query,
+.ss-find [role="option"] {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.ss-find-query {
+  padding: 16px 19px;
+  border-bottom: 1px solid var(--ss-border-default);
+}
+.ss-find-query input {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+  background: transparent;
+  outline: 0;
+  border: 0;
+}
+.ss-find-query button {
+  font:
+    12px ui-monospace,
+    monospace;
+  border: 1px solid var(--ss-border-default);
+  color: var(--ss-text-secondary);
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+.ss-find-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  max-height: min(54dvh, 420px);
+  padding: 5px 8px 9px;
+}
+.ss-find-group {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ss-text-secondary);
+  padding: 12px 12px 6px;
+}
+.ss-find [role="option"] {
+  border-radius: 10px;
+  cursor: pointer;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.ss-find [role="option"] svg {
+  flex: none;
+  color: var(--ss-text-secondary);
+}
+.ss-find [role="option"] span,
+.ss-find [role="option"] small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ss-find [role="option"] span {
+  flex: 1;
+}
+.ss-find [role="option"] small {
+  max-width: 38%;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+}
+.ss-find [role="option"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--ss-brand-primary) 14%, transparent);
+}
+.ss-find [aria-selected="false"] svg:last-child {
+  opacity: 0;
+}
+.ss-find footer {
+  padding: 11px 19px;
+  color: var(--ss-text-secondary);
+  border-top: 1px solid var(--ss-border-default);
+  font-size: 12px;
+}
+
+.ss-find-query:focus-within {
+  box-shadow: inset 0 -2px var(--ss-brand-primary);
+}
+.ss-find .ss-find-query input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.ss-find footer {
+  white-space: pre-wrap;
+}
