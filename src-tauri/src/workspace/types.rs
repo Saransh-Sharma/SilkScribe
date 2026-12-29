@@ -217,9 +217,9 @@ pub struct StageError {
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct Document {
     /// Private source references only. No rejected model prose.
-    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    #[serde(default)]
     pub review_sources: std::collections::BTreeSet<String>,
-    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[serde(default)]
     pub automatic_names: std::collections::BTreeMap<String, String>,
     /// Seconds on the mixed audio timeline that recognition must never join across.
     #[serde(default)]

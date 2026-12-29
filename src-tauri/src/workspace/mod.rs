@@ -551,6 +551,22 @@ impl Workspace {
             {
                 capture::recover_audio(Path::new(source))?;
             }
+            // The app's own mono Float32 mix already satisfies the worker contract.
+            // Keep a single audio file, including on retries after cache cleanup.
+            let normalized = if matches!(doc.source, Source::Meeting)
+                && Path::new(source).parent() == Some(self.store.media.as_path())
+                && !Path::new(source).is_symlink()
+                && hound::WavReader::open(source).is_ok_and(|r| {
+                    r.duration() > 0
+                        && r.spec().channels == 1
+                        && r.spec().sample_rate == 16000
+                        && r.spec().sample_format == hound::SampleFormat::Float
+                        && r.spec().bits_per_sample == 32
+                }) {
+                std::path::PathBuf::from(source)
+            } else {
+                normalized
+            };
             if !normalized.exists() {
                 let temp = normalized.with_extension("partial.wav");
                 doc.duration = decode::decode(Path::new(source), &temp, &self.cancelled)?;
@@ -822,15 +838,20 @@ impl Workspace {
                             .as_ref()
                             .and_then(|id| doc.speakers.iter().find(|speaker| &speaker.id == id))
                             .map(|speaker| speaker.name.as_str());
+                        if segment.original_text == "[Redacted]" {
+                            return serde_json::json!({"id":segment.id,"text":""});
+                        }
                         serde_json::json!({"id":segment.id,"text":segment.text,"speaker":speaker})
                     })
                     .collect();
                     screen::annotate(&screen_evidence, &doc.segments, &mut note_segments);
                     // Annotate before filtering to keep the original segment indices.
                     note_segments.retain(|line| {
-                        line["text"]
-                            .as_str()
-                            .is_some_and(|s| !s.contains(hinglish::REVIEW))
+                        line["text"].as_str().is_some_and(|s| {
+                            !s.trim().is_empty()
+                                && s != "[Redacted]"
+                                && !s.contains(hinglish::REVIEW)
+                        })
                     });
                     if note_segments.is_empty() {
                         bail!("Review the flagged translation against the audio before generating notes.");

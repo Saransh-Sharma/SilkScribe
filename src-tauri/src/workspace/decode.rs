@@ -134,26 +134,37 @@ pub fn decode(input: &Path, output: &Path, cancelled: &AtomicBool) -> Result<f64
                 bail!("Audio sample rate changes within this file are unsupported");
             }
             rate = spec.rate;
-            resampler = Some(rubato::SincFixedIn::<f32>::new(
-                16000.0 / rate as f64,
-                1.0,
-                rubato::SincInterpolationParameters {
-                    sinc_len: 128,
-                    f_cutoff: 0.95,
-                    interpolation: rubato::SincInterpolationType::Linear,
-                    oversampling_factor: 128,
-                    window: rubato::WindowFunction::BlackmanHarris2,
-                },
-                4096,
-                1,
-            )?);
-            delay = resampler.as_ref().unwrap().output_delay();
+            if rate != 16000 {
+                resampler = Some(rubato::SincFixedIn::<f32>::new(
+                    16000.0 / rate as f64,
+                    1.0,
+                    rubato::SincInterpolationParameters {
+                        sinc_len: 128,
+                        f_cutoff: 0.95,
+                        interpolation: rubato::SincInterpolationType::Linear,
+                        oversampling_factor: 128,
+                        window: rubato::WindowFunction::BlackmanHarris2,
+                    },
+                    4096,
+                    1,
+                )?);
+                delay = resampler.as_ref().unwrap().output_delay();
+            }
         }
         let mut samples = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
         samples.copy_interleaved_ref(decoded);
         input_frames += (samples.samples().len() / spec.channels.count()) as u64;
         for frame in samples.samples().chunks(spec.channels.count()) {
-            pending.push(frame.iter().copied().sum::<f32>() / frame.len() as f32);
+            let mono = frame.iter().copied().sum::<f32>() / frame.len() as f32;
+            if !mono.is_finite() {
+                bail!("Invalid audio samples");
+            }
+            if rate == 16000 {
+                writer.write_sample(mono)?;
+                count += 1;
+            } else {
+                pending.push(mono);
+            }
         }
         while pending.len() >= 4096 {
             let block: Vec<f32> = pending.drain(..4096).collect();
@@ -343,6 +354,41 @@ mod tests {
                 .any(|sample| sample.abs() > 0.01));
         }
     }
+    #[test]
+    fn sixteen_khz_pcm_preserves_exact_samples_including_final_tail() {
+        let root = tempfile::tempdir().unwrap();
+        let input = root.path().join("input.wav");
+        let output = root.path().join("normalized.wav");
+        let mut wav = hound::WavWriter::create(
+            &input,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 16000,
+                bits_per_sample: 16,
+                sample_format: hound::SampleFormat::Int,
+            },
+        )
+        .unwrap();
+        let values = (0..32003)
+            .map(|i| if i % 2 == 0 { i as i16 } else { -(i as i16) })
+            .collect::<Vec<_>>();
+        for v in &values {
+            wav.write_sample(*v).unwrap();
+        }
+        wav.finalize().unwrap();
+        decode(&input, &output, &AtomicBool::new(false)).unwrap();
+        let samples = hound::WavReader::open(output)
+            .unwrap()
+            .into_samples::<f32>()
+            .map(|x| x.unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(samples.len(), values.len());
+        assert!(samples
+            .iter()
+            .zip(&values)
+            .all(|(value, original)| *value == f32::from(*original) / 32768.));
+    }
+
     #[test]
     fn resampling_preserves_duration_and_stereo_speech() {
         let dir = tempfile::tempdir().unwrap();

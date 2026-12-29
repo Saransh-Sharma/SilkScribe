@@ -1005,7 +1005,11 @@ fn preserve_note_evidence(
         for id in sources {
             if !evidence.iter().any(|e| &e.segment_id == id) {
                 // Old clients/legacy drafts may omit snapshots; restore saved evidence.
-                if let Some(saved) = existing.iter().find(|e| &e.segment_id == id) {
+                let mut matches = existing.iter().copied().filter(|e| &e.segment_id == id);
+                if let Some(saved) = matches.next() {
+                    if matches.any(|other| other != saved) {
+                        bail!("This passage has multiple saved versions. Reopen the notes to keep the correct source.");
+                    }
                     evidence.push((*saved).clone());
                 } else if let Some(segment) = segments.iter().find(|s| &s.id == id) {
                     evidence.push(snapshot(segment, Some(revision), timed));
@@ -1703,6 +1707,9 @@ mod tests {
         };
         capture_note_evidence(&mut fresh, &d.segments, Some(1), true);
         old.decisions = fresh.decisions;
+        let mut missing = old.clone();
+        missing.decisions[0].evidence.clear();
+        assert!(preserve_note_evidence(&mut missing, Some(&old), &d.segments, 1, true).is_err());
         d.notes = Some(old);
         d.revision = 1;
         let json: serde_json::Value =

@@ -393,7 +393,14 @@ func mixMeetingAudio(path: String, format: AVAudioFormat) throws {
         out.frameLength = frames
         if a.frameLength < frames { (x + Int(a.frameLength)).update(repeating: 0, count: Int(frames - a.frameLength)) }
         if b.frameLength < frames { (y + Int(b.frameLength)).update(repeating: 0, count: Int(frames - b.frameLength)) }
-        for i in 0..<Int(frames) { mixed[i] = max(-1, min(1, x[i] + y[i])) }
+        // Unity gain through ordinary speech. A continuous soft knee keeps
+        // louder overlapping peaks distinct instead of clipping both to 1.
+        for i in 0..<Int(frames) {
+            let value = x[i] + y[i]
+            guard value.isFinite else { throw CocoaError(.fileReadCorruptFile) }
+            let excess = abs(value) - 0.75
+            mixed[i] = excess <= 0 ? value : copysignf(0.75 + excess / (1 + 4 * excess), value)
+        }
         try output.write(from: out)
     }
 }

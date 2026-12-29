@@ -67,6 +67,14 @@ function fullNotesCount(doc: Meeting): number {
     doc.error ||
     doc.failed_stage ||
     doc.stage_errors?.length ||
+    doc.review_sources?.length ||
+    (doc.options.speakers &&
+      (!doc.diarized ||
+        !doc.speakers.length ||
+        !doc.segments.some((s) => s.speaker) ||
+        doc.segments.some(
+          (s) => s.speaker && !doc.speakers.some((p) => p.id === s.speaker),
+        ))) ||
     doc.notes_candidate ||
     doc.notes_section ||
     n.generated_section ||

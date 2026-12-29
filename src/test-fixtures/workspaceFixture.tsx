@@ -40,6 +40,8 @@ document.documentElement.dir = params.get("dir") ?? "ltr";
 let docs: Document[] = [
   {
     id: "one",
+    review_sources: [],
+    automatic_names: {},
     title: "Product design review",
     source: "meeting",
     created_at: 1788900000,
@@ -110,6 +112,8 @@ let docs: Document[] = [
   },
   {
     id: "two",
+    review_sources: [],
+    automatic_names: {},
     title: "Research interview — Elena",
     source: "file",
     created_at: 1788810000,

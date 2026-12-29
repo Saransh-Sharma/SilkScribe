@@ -53,7 +53,7 @@ struct CaptureAudioTests {
             precondition(result.length == long.count)
             let samples = try readWindow(result, frames: result.length)
             for (index, actual) in samples.enumerated() {
-                let expected = index < 16000 ? Float(1) : index == 16000 ? -1 : -0.5
+                let expected = index < 16000 ? Float(0.9375) : index == 16000 ? -0.9375 : -0.5
                 precondition(actual == expected, "frame \(index) read \(actual), expected \(expected)")
             }
             precondition(samples.count == long.count)

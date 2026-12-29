@@ -1896,7 +1896,15 @@ export type DictionaryEntry =
  * Written as `write` whenever `heard` is said.
  */
 "replacement"
-export type Document = { review_sources?: string[]; automatic_names?: Record<string,string>; audio_breaks?: number[] | null; notes_section?: NotesSection | null; attempt_id?: string; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; error: string | null; failed_stage: Stage | null; saved: boolean; audio_path: string | null; segments: Segment[]; speakers: Speaker[]; turns: SpeakerTurn[]; notes: Notes | null; notes_candidate?: Notes | null; original_turns?: SpeakerTurn[] | null; retry_stage?: Stage | null; options: JobOptions; revision: number; history_id: number | null; diarized: boolean; stage_errors?: StageError[]; 
+export type Document = { 
+/**
+ * Private source references only. No rejected model prose.
+ */
+review_sources: string[]; automatic_names: Partial<{ [key in string]: string }>; 
+/**
+ * Seconds on the mixed audio timeline that recognition must never join across.
+ */
+audio_breaks?: number[] | null; notes_section?: NotesSection | null; attempt_id?: string; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; error: string | null; failed_stage: Stage | null; saved: boolean; audio_path: string | null; segments: Segment[]; speakers: Speaker[]; turns: SpeakerTurn[]; notes: Notes | null; notes_candidate?: Notes | null; original_turns?: SpeakerTurn[] | null; retry_stage?: Stage | null; options: JobOptions; revision: number; history_id: number | null; diarized: boolean; stage_errors?: StageError[]; 
 /**
  * Quick "You / Others" lines made while a meeting recorded. Shown until the
  * full transcript exists; processing never changes them.

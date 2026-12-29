@@ -178,6 +178,35 @@ fn quiet_gap(
     Ok(true)
 }
 
+type AudioReader = hound::WavReader<std::io::BufReader<std::fs::File>>;
+
+// A quiet mix alone can hide out-of-phase audio. App-owned isolated
+// tracks can veto a join but must never introduce an extra word or speaker.
+fn capture_tracks(mix: &Path) -> Option<[AudioReader; 2]> {
+    let open = |extension| {
+        let path = mix.with_extension(extension);
+        if path.is_symlink() || !path.is_file() {
+            return None;
+        }
+        let r = hound::WavReader::open(path).ok()?;
+        let s = r.spec();
+        (s.sample_rate == 16000
+            && s.channels == 1
+            && s.bits_per_sample == 32
+            && s.sample_format == hound::SampleFormat::Float)
+            .then_some(r)
+    };
+    Some([open("wav.mic.wav")?, open("wav.system.wav")?])
+}
+
+fn tracks_quiet(tracks: &mut Option<[AudioReader; 2]>, from: usize, to: usize) -> bool {
+    tracks.as_mut().is_none_or(|channels| {
+        channels
+            .iter_mut()
+            .all(|r| to <= r.duration() as usize && quiet_gap(r, from, to).unwrap_or(false))
+    })
+}
+
 /// Search the last two seconds for a quiet 20 ms interval. Work in exact
 /// sample positions so adjacent pieces never claim the same audio.
 fn speech_clips(
@@ -186,6 +215,7 @@ fn speech_clips(
     duration: f64,
     window: usize,
     breaks: Option<&[f64]>,
+    mut tracks: Option<[AudioReader; 2]>,
     cancel: &AtomicBool,
 ) -> Result<Vec<SpeakerTurn>> {
     let mut file = hound::WavReader::open(audio)?;
@@ -226,7 +256,8 @@ fn speech_clips(
                     && (prev == from
                         || (breaks.is_some()
                             && to - (last.start * 16000.).round() as usize <= window
-                            && quiet_gap(&mut file, prev, from)?))
+                            && quiet_gap(&mut file, prev, from)?
+                            && tracks_quiet(&mut tracks, prev, from)))
                 {
                     last.end = stop;
                     from = to;
@@ -342,6 +373,13 @@ impl Workspace {
             )?;
             serde_json::from_value(result["turns"].take())?
         };
+        let tracks = if matches!(doc.source, Source::Meeting)
+            && audio == self.store.media.join(format!("{}.wav", doc.id))
+        {
+            capture_tracks(audio)
+        } else {
+            None
+        };
         let clips = speech_clips(
             audio,
             &turns,
@@ -350,6 +388,7 @@ impl Workspace {
             doc.audio_breaks
                 .as_deref()
                 .or_else(|| matches!(doc.source, Source::File).then_some(&[][..])),
+            tracks,
             &self.cancelled,
         )?;
         ensure!(
@@ -482,6 +521,7 @@ mod tests {
             duration,
             240000,
             Some(&[]),
+            None,
             &AtomicBool::new(false),
         )
         .unwrap();
@@ -496,6 +536,7 @@ mod tests {
             duration,
             240000,
             Some(&[]),
+            None,
             &AtomicBool::new(true)
         )
         .is_err());
@@ -519,11 +560,44 @@ mod tests {
         }
         out.finalize()?;
         let clips = |turns: &[SpeakerTurn], breaks: Option<&[f64]>| {
-            speech_clips(&audio, turns, 4., 240000, breaks, &AtomicBool::new(false))
+            speech_clips(
+                &audio,
+                turns,
+                4.,
+                240000,
+                breaks,
+                None,
+                &AtomicBool::new(false),
+            )
         };
         let pair = [turn(0., 1., "a"), turn(1.45, 2., "a")];
         assert_eq!(clips(&pair, Some(&[]))?.len(), 1);
         assert_eq!(clips(&pair, None)?.len(), 2);
+        for (ext, amplitude) in [("wav.system.wav", 0.25f32), ("wav.mic.wav", -0.25f32)] {
+            let mut track = hound::WavWriter::create(
+                audio.with_extension(ext),
+                hound::WavReader::open(&audio)?.spec(),
+            )?;
+            for i in 0..64000 {
+                track.write_sample(if i == 17600 { amplitude } else { 0. })?;
+            }
+            track.finalize()?;
+        }
+        let tracks = capture_tracks(&audio);
+        assert!(tracks.is_some());
+        assert_eq!(
+            speech_clips(
+                &audio,
+                &pair,
+                4.,
+                240000,
+                Some(&[]),
+                tracks,
+                &AtomicBool::new(false)
+            )?
+            .len(),
+            2
+        );
         assert_eq!(clips(&pair, Some(&[1.]))?.len(), 2);
         assert_eq!(clips(&[turn(0., 2., "a")], Some(&[0.5]))?.len(), 2);
         for (start, speaker) in [(1.451, "a"), (1.3, "b")] {
@@ -552,13 +626,16 @@ mod tests {
         let mut result: Value = serde_json::from_slice(&bytes)?;
         let turns: Vec<SpeakerTurn> =
             serde_json::from_value(result["response"]["result"]["turns"].take())?;
-        let duration = hound::WavReader::open(&audio)?.duration() as f64 / 16000.;
+        let tmp = tempfile::tempdir()?;
+        let normalized = tmp.path().join("normalized.wav");
+        let duration = super::super::decode::decode(&audio, &normalized, &AtomicBool::new(false))?;
         let clips = speech_clips(
-            &audio,
+            &normalized,
             &turns,
             duration,
             240000,
             Some(&[]),
+            None,
             &AtomicBool::new(false),
         )?;
         let mut hash = Sha256::new();
