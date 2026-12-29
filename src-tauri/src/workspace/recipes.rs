@@ -130,7 +130,7 @@ pub fn visit(
         Ok(())
     };
     for (i, segment) in doc.segments.iter().enumerate() {
-        if segment.text.trim().is_empty() {
+        if segment.text.trim().is_empty() || segment.text.contains(super::hinglish::REVIEW) {
             continue;
         }
         if text.len() >= 600 {
@@ -439,6 +439,19 @@ mod tests {
         assert_eq!(passages[0].text, "Friday feels risky");
         doc.source = Source::Dictation;
         assert!(append_private(&doc, "private", &mut passages).is_err());
+    }
+
+    #[test]
+    fn uncertain_translations_do_not_become_draft_evidence() {
+        let mut doc = document();
+        doc.segments.truncate(1);
+        doc.segments[0].text = crate::workspace::hinglish::REVIEW.to_string();
+        let mut passages = vec![];
+        assert!(append_speech(&doc, &mut passages).is_err());
+        assert!(passages.is_empty());
+        doc.segments[0].text = "We cannot launch yet.".into();
+        append_speech(&doc, &mut passages).unwrap();
+        assert!(passages[0].text.contains("cannot launch"));
     }
 
     #[test]

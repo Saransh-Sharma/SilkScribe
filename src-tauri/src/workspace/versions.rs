@@ -177,6 +177,7 @@ fn compare(old: &[Segment], new: &[Segment]) -> Vec<TranscriptChange> {
             .collect::<Vec<_>>()
             .join(" ");
         let matched = !uncertain[i]
+            && !after.contains(hinglish::REVIEW)
             && !after.is_empty()
             && prior.end > prior.start
             && covered >= 0.8 * (prior.end - prior.start);
@@ -671,6 +672,16 @@ mod tests {
         mutate(&db, &doc.id, "discard", None, 4)?;
         assert!(read_version()?.is_none());
         Ok(())
+    }
+
+    #[test]
+    fn suspect_translation_never_overwrites_an_accepted_turn() {
+        let saved = line("accepted", 0., 3., "Keep this sentence.");
+        let proposal = line("candidate", 0., 3., hinglish::REVIEW);
+        assert_eq!(
+            compare(&[saved], &[proposal])[0].kind,
+            TranscriptMatch::Unmatched
+        );
     }
 
     #[test]

@@ -823,6 +823,15 @@ impl Workspace {
                     })
                     .collect();
                     screen::annotate(&screen_evidence, &doc.segments, &mut note_segments);
+                    // Annotate before filtering to keep the original segment indices.
+                    note_segments.retain(|line| {
+                        line["text"]
+                            .as_str()
+                            .is_some_and(|s| !s.contains(hinglish::REVIEW))
+                    });
+                    if note_segments.is_empty() {
+                        bail!("Review the flagged translation against the audio before generating notes.");
+                    }
                     // The person's own notes: the job keeps their points and
                     // adds cited detail from the transcript ("Enhance").
                     let user_notes = self.store.user_notes(&doc.id)?;
@@ -1062,7 +1071,13 @@ fn assemble_passages(
             }
             let window = index.saturating_sub(1)..(index + 2).min(doc.segments.len());
             taken.extend(window.clone().map(|i| (doc.id.clone(), i)));
-            let segments = &doc.segments[window];
+            let segments = doc.segments[window]
+                .iter()
+                .filter(|s| !s.text.contains(hinglish::REVIEW))
+                .collect::<Vec<_>>();
+            if segments.is_empty() {
+                continue;
+            }
             (
                 segments.first().map(|s| s.start),
                 segments
@@ -1420,6 +1435,23 @@ mod ask_tests {
             text: text.into(),
             created_at: 0,
         }
+    }
+
+    #[test]
+    fn ask_drops_unreviewed_translations_without_moving_neighbor_timestamps() {
+        let mut doc = Workspace::new_document(
+            "Design review".into(),
+            Source::Meeting,
+            JobOptions::default(),
+        );
+        doc.segments = vec![
+            segment("s0", 0.0, hinglish::REVIEW),
+            segment("s1", 5.0, "We ship Friday."),
+        ];
+        let documents = std::collections::HashMap::from([("m".to_string(), doc)]);
+        let passages = assemble_passages(vec![hit("s1", "")], &documents, 1);
+        assert_eq!(passages[0].text, "We ship Friday.");
+        assert_eq!(passages[0].start, Some(5.0));
     }
 
     #[test]

@@ -8,6 +8,10 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+// The translation worker leaves this marker in the editable, timestamped
+// transcript. A flagged turn is never evidence for generated content.
+pub(super) const REVIEW: &str = "[Translation unclear. Check audio.]";
+
 pub fn supported(model: &str) -> bool {
     matches!(model, "indic-flex" | "maya" | "trelis")
 }

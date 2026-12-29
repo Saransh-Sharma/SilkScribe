@@ -8,7 +8,60 @@ import sys
 os.environ.update(HF_HUB_OFFLINE='1', TRANSFORMERS_OFFLINE='1', HF_HUB_DISABLE_TELEMETRY='1')
 
 
+REVIEW = '[Translation unclear. Check audio.]'
+# "Without" can occur on either side of a reversal, e.g. "cannot launch
+# without approval" vs "can launch without approval". Never count it here.
+NEGATIVE = re.compile(
+    r"\b(?:cannot|never|no|not(?! only)|[a-z]+n't|nahi|nahin)\b"
+    r"|(?<!\S)(?:नहीं|नही|मत|नॉट)(?=[^\w\u0900-\u0963]|$)", re.I)
+NEGATIVE_STATE = re.compile(r"\b(?:pending|unable|unapproved|unconfirmed|unavailable|denied|rejected|prohibited|forbidden)\b", re.I)
+NEGATED_STATE = re.compile(r"\b(?:not|\w+n't)(?: been| yet| been yet)? (?:unfinished|unapproved|unconfirmed|unavailable|impossible)\b", re.I)
+
+
+def checked_sentence(source, translated):
+    source = source.replace('’', "'")
+    target = translated.replace('’', "'")
+    if NEGATIVE.search(source):
+        if NEGATED_STATE.search(target) or not (NEGATIVE.search(target) or NEGATIVE_STATE.search(target)):
+            return REVIEW
+    return translated
+
+
+def english_clause(line):
+    # Flex can spell the subject or auxiliary phonetically in Hindi even
+    # when the rest is English. Keep the actual modal and its scope intact.
+    text = re.sub(r"^वी +(?=can(?:not|'t)? |will |won't |must |should |have |are )", "We ", line)
+    text = re.sub(r"^आई विल +", "I will ", text)
+    if (not re.fullmatch(r"[A-Za-z0-9'’,.?!:()$% -]+", text)
+            or re.search(r"\b(?:hai|hain|nahi|nahin|kya|aur|lekin|kar|karo|kal|karenge|hum|woh|ko|ka|ke|ki|se|par|bina|karna|hoga|tha|thi|mat|abhi|tak|bhi)\b", text, re.I)):
+        return None
+    if re.match(r"^(?:I|we|they|he|she|it|you) (?:can(?:not|['’]t)?|will|won['’]t|must|should|have|are|do|did|don['’]t|would|need) [a-z]", text, re.I):
+        return text
+    return None
+
+
 def translate_engine(root):
+    # Pay for the ONNX sessions only on the first clause that needs them.
+    engine = None
+
+    def process(line):
+        nonlocal engine
+        parts = []
+        for sentence in re.split(r'(?<=[.!?।])\s+', line.strip()):
+            if not sentence:
+                continue
+            english = english_clause(sentence)
+            if english:
+                parts.append(english)
+                continue
+            if engine is None:
+                engine = load_translation(root)
+            parts.append(engine(sentence))
+        return ' '.join(parts)
+    return process
+
+
+def load_translation(root):
     import numpy as np
     import onnxruntime as ort
     import sentencepiece as sp
@@ -32,11 +85,6 @@ def translate_engine(root):
     def translate(line):
         if not line.strip():
             return ''
-        # Long mixed turns can cause a short translator to skip whole
-        # sentences, including changes of owner or deadline. Keep each.
-        sentences = re.split(r'(?<=[.!?।])\s+', line.strip())
-        if len(sentences) > 1:
-            return ' '.join(translate(sentence) for sentence in sentences)
         tokens = tokenizer.encode(line, out_type=str)
         if len(tokens) > 192:
             # Split only within one speaker turn.
@@ -57,7 +105,8 @@ def translate_engine(root):
             values = dict(zip(outputs, decoder.run(None, feed)))
             token = int(values['logits'][0,-1].argmax())
             if token == 2:
-                return ''.join(answer).replace('▁', ' ').strip()
+                candidate = ''.join(answer).replace('▁', ' ').strip()
+                return checked_sentence(line, candidate)
             if token in pieces and token > 3:
                 answer.append(pieces[token])
             feed['input_ids'] = np.array([[token]], dtype=np.int64)
