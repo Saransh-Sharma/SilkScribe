@@ -1,5 +1,5 @@
 import meetingI18n from "i18next";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -21,7 +21,7 @@ import { toast } from "sonner";
 import { AskPanel, type ChatActions } from "./AskPanel";
 import { CitedAnswer } from "./CitedAnswer";
 import { useGeneration } from "./Generation";
-import { RecipeSources, useSources } from "./RecipeSources";
+import { RecipeSources, useSources, loadMeetings } from "./RecipeSources";
 import {
   recipes,
   type Recipe,
@@ -33,6 +33,8 @@ import {
   validation,
   personalCopy,
   recipeRequest,
+  snapshot,
+  validSnapshot,
 } from "./recipeLibrary";
 import type { AskAnswer } from "@/bindings";
 import "./recipes.css";
@@ -87,7 +89,23 @@ function Editor({
   const [testInput, setTestInput] = useState("");
   const [preview, setPreview] = useState<{ key: string; answer: AskAnswer }>();
   const sources = useSources();
-  const { run, busy, status } = useGeneration(onSetupEngine);
+  const { run, busy, status, cancel } = useGeneration(onSetupEngine);
+  useEffect(() => {
+    const clear = (event: Event) => {
+      if (
+        fictional ||
+        !sources.chosen.some(
+          (d) => d.id === (event as CustomEvent<string>).detail,
+        )
+      )
+        return;
+      cancel();
+      setPreview(undefined);
+    };
+    document.addEventListener("silkscribe:clear-evidence", clear);
+    return () =>
+      document.removeEventListener("silkscribe:clear-evidence", clear);
+  });
   const next = editedRecipe(original, name, prompt, audience, scope);
   const problem = validation(saved, next);
   const ids = fictional ? [] : sources.chosen.map((d) => d.id);
@@ -96,7 +114,15 @@ function Editor({
     test.input,
     scope,
     fictional,
-    fictional ? [] : sources.chosen.map((d) => [d.id, d.revision]),
+    fictional
+      ? []
+      : sources.chosen.map((d) => [
+          d.id,
+          d.title,
+          d.revision,
+          d.attempt_id,
+          d.meeting_date,
+        ]),
   ]);
   const testIssue =
     problem ||
@@ -113,11 +139,30 @@ function Editor({
           ? "one transcript."
           : "between one and 100 transcripts.")
       : "");
-  const runTest = () =>
+  const runTest = () => {
+    const before = sources.chosen.map(snapshot);
+    setPreview(undefined);
     void run(
       { ...test, name, recipe: fictional ? "fictional_test" : "custom", ids },
-      (answer) => setPreview({ key, answer }),
+      async (answer, active) => {
+        if (!fictional) {
+          const current = await loadMeetings();
+          if (!active()) return;
+          if (
+            !validSnapshot(before, current) ||
+            answer.sources.some(
+              (s) => !ids.includes(s.document_id) || s.start === null,
+            )
+          ) {
+            throw new Error(
+              "The selected evidence changed. Review the sources and test again.",
+            );
+          }
+        }
+        setPreview({ key, answer });
+      },
     );
+  };
   return (
     <section className="rc-stack">
       <div className="rc-row">

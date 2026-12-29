@@ -10,6 +10,8 @@ import {
   needs,
   recipeRequest,
   validSnapshot,
+  validAnswer,
+  type Answer,
   snapshot,
   filterSources,
   liveExcerpts,
@@ -177,4 +179,59 @@ test("changing a meeting date invalidates its draft and keeps legacy snapshots u
   const moved = { ...doc, meeting_date: 123456 };
   expect(validSnapshot([legacy], [moved])).toBe(false);
   expect(validSnapshot([snapshot(moved)], [doc])).toBe(false);
+});
+
+test("saved answers require exactly the original scope, valid citations and a matching private revision", () => {
+  const doc = { ...meeting("a"), private_revision: 7 };
+  const now = new Map([[doc.id, doc]]);
+  const source = {
+    id: "p1",
+    document_id: "a",
+    title: "Pilot",
+    created_at: 1000,
+    start: 12,
+    text: "Ship.",
+  };
+  const answer: Answer = {
+    id: "1",
+    time: 0,
+    job: { ids: ["a"], name: "Canary", input: "?" },
+    documents: [snapshot(doc)],
+    result: { answer: "Ship [p1]", sources: [source] },
+  };
+  expect(validAnswer(answer, now)).toBe(true);
+  for (const ids of [[], ["a", "a"], ["b"]]) {
+    expect(validAnswer({ ...answer, job: { ...answer.job, ids } }, now)).toBe(
+      false,
+    );
+  }
+  for (const sources of [
+    [],
+    [{ ...source, start: null }],
+    [{ ...source, document_id: "other" }],
+  ]) {
+    expect(
+      validAnswer({ ...answer, result: { ...answer.result, sources } }, now),
+    ).toBe(false);
+  }
+  const privateAnswer = {
+    ...answer,
+    job: { ...answer.job, privateNotes: true },
+  };
+  expect(validAnswer(privateAnswer, now)).toBe(true);
+  expect(
+    validAnswer({ ...privateAnswer, documents: [snapshot(meeting("a"))] }, now),
+  ).toBe(false);
+  doc.private_revision++;
+  expect(validAnswer(privateAnswer, now)).toBe(false);
+  expect(validAnswer(answer, now)).toBe(true);
+  expect(
+    validAnswer(
+      answer,
+      new Map([[doc.id, { ...doc, attempt_id: "reprocessed" }]]),
+    ),
+  ).toBe(false);
+  expect(validAnswer(answer, new Map([["b", { ...doc, id: "b" }]]))).toBe(
+    false,
+  );
 });

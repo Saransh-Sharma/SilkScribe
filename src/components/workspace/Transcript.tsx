@@ -472,7 +472,7 @@ export function Transcript({
           );
           return;
         }
-        await api.export(doc.id, format, path, options);
+        await api.export(doc.id, format, path, options, exportPreview);
         toast.success(t("workspace.exported"));
       }
     } catch (error) {

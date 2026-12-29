@@ -330,6 +330,9 @@ pub struct LiveTranscript {
 /// Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct DocumentSummary {
+    // Independent revision only. Reading the library never fetches private text.
+    #[serde(default)]
+    pub private_revision: u32,
     // The explicit override, if set. Summary created_at is the effective date.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(default)]

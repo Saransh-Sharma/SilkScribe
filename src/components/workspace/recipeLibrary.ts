@@ -107,7 +107,12 @@ export const useLibrary = create<Library>()(
 
 export type Snapshot = Pick<
   DocumentSummary,
-  "id" | "title" | "revision" | "attempt_id" | "meeting_date"
+  | "id"
+  | "title"
+  | "revision"
+  | "attempt_id"
+  | "meeting_date"
+  | "private_revision"
 >;
 export const snapshot = ({
   id,
@@ -115,29 +120,38 @@ export const snapshot = ({
   revision,
   attempt_id,
   meeting_date,
+  private_revision,
 }: DocumentSummary): Snapshot => ({
   id,
   title,
   revision,
   attempt_id,
   meeting_date,
+  private_revision,
 });
 export function validSnapshot(
   before: Snapshot[],
   now: DocumentSummary[] | Map<string, DocumentSummary>,
+  privateNotes = false,
 ) {
   const byId = now instanceof Map ? now : new Map(now.map((d) => [d.id, d]));
-  return before.every((s) => {
-    const current = byId.get(s.id);
-    return (
-      current &&
-      current.revision === s.revision &&
-      (current.meeting_date ?? null) === (s.meeting_date ?? null) &&
-      current.attempt_id === s.attempt_id &&
-      current.title === s.title &&
-      current.source !== "dictation"
-    );
-  });
+  return (
+    before.length > 0 &&
+    before.every((s) => {
+      const current = byId.get(s.id);
+      return (
+        current &&
+        current.revision === s.revision &&
+        (!privateNotes ||
+          (s.private_revision !== undefined &&
+            s.private_revision === current.private_revision)) &&
+        (current.meeting_date ?? null) === (s.meeting_date ?? null) &&
+        current.attempt_id === s.attempt_id &&
+        current.title === s.title &&
+        current.source !== "dictation"
+      );
+    })
+  );
 }
 export type Job = {
   name: string;
@@ -155,8 +169,38 @@ export type Answer = {
   time: number;
 };
 export type Thread = { id: string; context: string; answers: Answer[] };
+// Validate both the requested scope and the citations. A legacy unscoped
+// recap cannot safely be regenerated, nor can a private answer with no
+// recorded notebook revision survive an upgrade.
+export function validAnswer(answer: Answer, now: Map<string, DocumentSummary>) {
+  const { documents, job, result } = answer;
+  const scope = new Set(documents.map((d) => d.id));
+  return (
+    scope.size === documents.length &&
+    scope.size === job.ids.length &&
+    job.ids.every((id) => scope.has(id)) &&
+    new Set(job.ids).size === scope.size &&
+    validSnapshot(documents, now, job.privateNotes) &&
+    !!result.sources.length &&
+    result.sources.every(
+      (s) => scope.has(s.document_id) && (job.privateNotes || s.start !== null),
+    )
+  );
+}
+
+function retainAnswers(threads: Thread[], keep: (a: Answer) => boolean) {
+  return threads.flatMap((thread) => {
+    const answers = thread.answers.filter(keep);
+    if (!answers.length) return [];
+    return answers.length === thread.answers.length
+      ? [thread]
+      : [{ ...thread, answers }];
+  });
+}
+
 type Chats = {
   threads: Thread[];
+  reconcile: (docs: DocumentSummary[]) => void;
   update: (thread: Thread) => void;
   purge: (id: string) => void;
   redact: (documentId: string, privateOnly?: boolean) => void;
@@ -164,8 +208,20 @@ type Chats = {
 // Keep drafts in the local desktop origin. Do not pass saved chats to generation.
 export const useChats = create<Chats>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       threads: [],
+      reconcile: (docs) => {
+        const old = get().threads;
+        if (!old.length) return;
+        const byId = new Map(docs.map((d) => [d.id, d]));
+        const threads = retainAnswers(old, (a) => validAnswer(a, byId));
+        // Avoid writing localStorage (or changing React state) on each poll.
+        if (
+          threads.length !== old.length ||
+          threads.some((item, i) => item !== old[i])
+        )
+          set({ threads });
+      },
       update: (thread) =>
         set((s) => ({
           threads: [
@@ -177,16 +233,14 @@ export const useChats = create<Chats>()(
         set((s) => ({ threads: s.threads.filter((item) => item.id !== id) })),
       redact: (id, privateOnly = false) =>
         set((s) => ({
-          threads: s.threads
-            .map((thread) => ({
-              ...thread,
-              answers: thread.answers.filter(
-                (a) =>
-                  (privateOnly && !a.job.privateNotes) ||
-                  !a.documents.some((doc) => doc.id === id),
-              ),
-            }))
-            .filter((thread) => thread.answers.length),
+          threads: retainAnswers(
+            s.threads,
+            (a) =>
+              (privateOnly && !a.job.privateNotes) ||
+              (!a.job.ids.includes(id) &&
+                !a.documents.some((doc) => doc.id === id) &&
+                !a.result.sources.some((source) => source.document_id === id)),
+          ),
         })),
     }),
     { name: "silkscribe.privateChats.v1" },
@@ -196,15 +250,18 @@ export const useChats = create<Chats>()(
 // Invalidate all cached answers derived from the document, including follow-ups.
 // Listen for the whole lifetime of the desktop window, even with Chat closed.
 export const composerDrafts = new Map<string, string>();
+export function invalidateEvidence(id: string) {
+  useChats.getState().redact(id);
+  composerDrafts.delete(id);
+  composerDrafts.delete("library");
+  document.dispatchEvent(
+    new CustomEvent("silkscribe:clear-evidence", { detail: id }),
+  );
+}
 if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
-  void listen<string>("workspace-redaction", ({ payload: id }) => {
-    useChats.getState().redact(id);
-    composerDrafts.delete(id);
-    composerDrafts.delete("library");
-    document.dispatchEvent(
-      new CustomEvent("silkscribe:clear-evidence", { detail: id }),
-    );
-  }).catch(() => {});
+  void listen<string>("workspace-redaction", ({ payload: id }) =>
+    invalidateEvidence(id),
+  ).catch(() => {});
 }
 
 export type Selection = {

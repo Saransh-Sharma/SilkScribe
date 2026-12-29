@@ -23,6 +23,7 @@ export function CitedAnswer({
   result,
   onOpen,
   copyable = false,
+  checkDraft,
   draft,
   onDraft,
   saveTo,
@@ -33,6 +34,7 @@ export function CitedAnswer({
   onOpen: (documentId: string, start: number | null) => void;
   /** Offer to copy the text, without its citation markers. */
   copyable?: boolean;
+  checkDraft?: () => Promise<boolean>;
   draft?: string;
   onDraft?: (next: string | undefined) => void;
   saveTo?: string;
@@ -54,6 +56,11 @@ export function CitedAnswer({
   const [edit, setEdit] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
   const [review, setReview] = useState(false);
+  const reviewed = async () => {
+    if (checkDraft && (await checkDraft().catch(() => false))) return true;
+    toast.error("Could not verify the draft. Check the meeting and try again.");
+    return false;
+  };
   const sourceLabel = (source: AskSource) =>
     [
       source.title,
@@ -169,13 +176,14 @@ export function CitedAnswer({
             className="ws-secondary"
             type="button"
             disabled={unresolved || needsReview}
-            onClick={() =>
-              writeText(finalText)
+            onClick={async () => {
+              if (!(await reviewed())) return;
+              void writeText(finalText)
                 .then(() => toast.success(t("workspace.recipes.copied")))
                 .catch((error) =>
                   toastError(t("workspace.recipes.copyFailed"), error),
-                )
-            }
+                );
+            }}
           >
             <Copy size={14} aria-hidden="true" />
             {meetingI18n.t("workspace.personal.copyDraft")}
@@ -201,7 +209,8 @@ export function CitedAnswer({
             <button
               className="ws-primary"
               type="button"
-              onClick={() => {
+              onClick={async () => {
+                if (!(await reviewed())) return;
                 const event = new CustomEvent("silkscribe:append-note", {
                   cancelable: true,
                   detail: {

@@ -5,19 +5,49 @@ import { listen } from "@tauri-apps/api/event";
 import { X, Library } from "lucide-react";
 import { api, type DocumentSummary } from "./api";
 import type { CalendarEvent } from "@/bindings";
-import { emptySelection, filterSources, type Selection } from "./recipeLibrary";
+import {
+  emptySelection,
+  filterSources,
+  useChats,
+  type Selection,
+} from "./recipeLibrary";
 
 export async function loadMeetings(filter = "all") {
   const rows: DocumentSummary[] = [];
   const seen = new Set<string>();
   for (;;) {
     const page = await api.list("", filter, rows.length);
-    if (!page.length || seen.has(page[0].id)) break;
+    if (!page.length) break;
+    // Never prune history from a partial page set while the library changes.
+    for (const row of page) {
+      if (seen.has(row.id)) throw new Error("Meeting list changed. Try again.");
+      seen.add(row.id);
+    }
     rows.push(...page);
-    for (const row of page) seen.add(row.id);
     if (page.length < 100) break;
   }
   return rows.filter((d) => d.source !== "dictation");
+}
+
+// A quit between the SQLite commit and the redaction event must not leave
+// derived content in the local chat store. Run even when Chat stays closed.
+export function useChatRecovery() {
+  useEffect(() => {
+    const before = useChats.getState().threads;
+    if (!before.length) return;
+    let current = true;
+    void loadMeetings()
+      .then((docs) => {
+        const chats = useChats.getState();
+        if (current && before === chats.threads) chats.reconcile(docs);
+      })
+      .catch(() => {
+        // No destructive cleanup on failed reads. Ask checks again before display.
+      });
+    return () => {
+      current = false;
+    };
+  }, []);
 }
 
 export function useSources(
@@ -69,12 +99,16 @@ export function useSources(
     ])
       .then(([all, subset]) => {
         if (!current) return;
+        useChats.getState().reconcile(all);
         setDocs(all);
         setMembership({ filter, docs: subset });
       })
       .catch(() => {
-        if (current)
+        if (current) {
+          setDocs([]);
+          setMembership(null);
           setError("Could not read your meetings. Reopen this view to retry.");
+        }
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -97,6 +131,7 @@ export function useSources(
     selection,
     setSelection,
     docs,
+    setDocs,
     chosen,
     error,
     loading,

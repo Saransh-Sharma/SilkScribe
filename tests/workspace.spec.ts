@@ -852,7 +852,7 @@ test("Private notes stay out of external sharing and drafts require review", asy
 });
 
 test("Ask can recap the past week of meetings", async ({ page }) => {
-  await page.goto(fixture);
+  await page.goto(fixture + "?recentMeeting");
   await page.getByRole("button", { name: "Recap my week" }).click();
   await expect(
     page.getByText("This week the team agreed", { exact: false }),
@@ -862,7 +862,7 @@ test("Ask can recap the past week of meetings", async ({ page }) => {
   ).toBeVisible();
   expect(
     await page.evaluate(() => localStorage.getItem("fixture-recipe")),
-  ).toBe('["weekly_recap",[]]');
+  ).toBe('["weekly_recap",["one"]]');
 });
 
 test("asking explains when there is no cited answer", async ({ page }) => {

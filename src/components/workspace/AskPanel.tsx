@@ -34,6 +34,7 @@ import {
   useChats,
   useLibrary,
   validSnapshot,
+  validAnswer,
   snapshot,
   filterSources,
   liveExcerpts,
@@ -162,14 +163,14 @@ export function AskPanel({
   const { docs, chosen, selection, setSelection } = sources;
   const { run, status, busy, cancel } = useGeneration(onSetupEngine);
   const privateJob = useRef<Set<string>>();
-  const staleAnswers = useMemo(() => {
-    const byId = new Map(docs.map((d) => [d.id, d]));
-    return new Set(
-      thread.answers
-        .filter((a) => !validSnapshot(a.documents, byId))
-        .map((a) => a.id),
-    );
-  }, [thread.answers, docs]);
+  const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
+  const staleAnswers = useMemo(
+    () =>
+      new Set(
+        thread.answers.filter((a) => !validAnswer(a, byId)).map((a) => a.id),
+      ),
+    [thread.answers, byId],
+  );
   const used = useLibrary((s) => s.used);
   const slash = question.match(/(?:^|\s)\/([^/]*)$/);
   const entries = usePicker(slash?.[1] ?? "");
@@ -281,6 +282,10 @@ export function AskPanel({
       );
   }
   function commit(answers: Answer[]) {
+    // A late worker result or editor callback must not revive a deleted
+    // answer or overwrite a newer draft in the same thread.
+    if (thread.answers.length && !useChats.getState().threads.includes(thread))
+      return;
     const next = { ...thread, answers };
     setThread(next);
     if (answers.length) update(next);
@@ -317,77 +322,96 @@ export function AskPanel({
     if (busy) return;
     const requested = new Set(job.ids);
     privateJob.current = job.privateNotes ? requested : undefined;
-    const inputs =
-      job.recipe === "weekly_recap" && !job.ids.length
-        ? filterSources(docs, { ...emptySelection, kind: "week" })
-        : job.ids.length
-          ? docs.filter((d) => requested.has(d.id))
-          : docs.filter((d) => d.segment_count);
-    if (requested.size && inputs.length !== requested.size) {
+    if (!requested.size) {
+      setError(
+        t(
+          job.recipe === "weekly_recap"
+            ? "workspace.recipes.errors.empty"
+            : "workspace.recipes.errors.emptyMeeting",
+        ),
+      );
+      setRetry(undefined);
+      return;
+    }
+    const inputs = docs.filter((d) => requested.has(d.id));
+    if (inputs.length !== requested.size) {
       setError(
         "A selected meeting is unavailable. Refresh the sources and try again.",
       );
       return;
     }
-    const before = inputs.map(snapshot);
+    let before = inputs.map(snapshot);
     setError("");
     setRetry(job);
-    void run(job, async (result, active) => {
-      if (!result.answer || !result.sources.length) {
-        setError(t("workspace.ask.nothingFound"));
-        return;
-      }
-      const current = await loadMeetings();
-      if (!active()) return;
-      if (!validSnapshot(before, current)) {
-        setError(
-          "The source material changed. Run this again with the current transcript.",
-        );
-        return;
-      }
-      if (
-        job.ids.length &&
-        result.sources.some((s) => !requested.has(s.document_id))
-      ) {
-        setError("The answer cited a meeting outside your selection.");
-        return;
-      }
-      const byId = new Map(current.map((d) => [d.id, d]));
-      if (
-        result.sources.some(
-          (source) =>
-            !byId.has(source.document_id) ||
-            (!job.privateNotes && source.start === null),
-        )
-      ) {
-        setError(
-          "A cited passage is unavailable. Refresh the sources and try again.",
-        );
-        return;
-      }
-      const sources = result.sources.map((s) => ({
-        ...s,
-        title: byId.get(s.document_id)?.title ?? s.title,
-      }));
-      const documents = before.length
-        ? before
-        : current
-            .filter((d) => sources.some((s) => s.document_id === d.id))
-            .map(snapshot);
-      const answer = {
-        id: crypto.randomUUID(),
-        job,
-        result: { ...result, sources },
-        documents,
-        time: Date.now(),
-      };
-      commit([...thread.answers, answer]);
-      setRetry(undefined);
-      if (recipe) used(recipe.id);
-      if (!initialRecipe) setRecipe(undefined);
-      setQuestion("");
-      setCalendar("");
-    });
+    void run(
+      job,
+      async (result, active) => {
+        if (!result.answer || !result.sources.length) {
+          setError(t("workspace.ask.nothingFound"));
+          return;
+        }
+        const current = await loadMeetings();
+        if (!active()) return;
+        sources.setDocs(current);
+        useChats.getState().reconcile(current);
+        if (!validSnapshot(before, current, job.privateNotes)) {
+          setRetry(undefined);
+          setError(
+            "The source material changed. Run this again with the current transcript.",
+          );
+          return;
+        }
+        if (result.sources.some((s) => !requested.has(s.document_id))) {
+          setError("The answer cited a meeting outside your selection.");
+          return;
+        }
+        const byId = new Map(current.map((d) => [d.id, d]));
+        if (
+          result.sources.some(
+            (source) =>
+              !byId.has(source.document_id) ||
+              (!job.privateNotes && source.start === null),
+          )
+        ) {
+          setError(
+            "A cited passage is unavailable. Refresh the sources and try again.",
+          );
+          return;
+        }
+        const citations = result.sources.map((s) => ({
+          ...s,
+          title: byId.get(s.document_id)?.title ?? s.title,
+        }));
+        const answer = {
+          id: crypto.randomUUID(),
+          job,
+          result: { ...result, sources: citations },
+          documents: before,
+          time: Date.now(),
+        };
+        commit([...thread.answers, answer]);
+        setRetry(undefined);
+        if (recipe) used(recipe.id);
+        if (!initialRecipe) setRecipe(undefined);
+        setQuestion("");
+        setCalendar("");
+      },
+      undefined,
+      async () => {
+        // A private edit may still be in the debounced save queue at submit.
+        // Bind this request to the committed notebook revision after its flush.
+        const current = await loadMeetings();
+        if (!validSnapshot(before, current))
+          throw new Error("The meeting changed. Ask again.");
+        before = current.filter((doc) => requested.has(doc.id)).map(snapshot);
+      },
+    );
+  }
+
+  async function checkDraft(answer: Answer) {
+    const current = await loadMeetings();
+    useChats.getState().reconcile(current);
+    return useChats.getState().threads.some((t) => t.answers.includes(answer));
   }
 
   function submit() {
@@ -528,7 +552,9 @@ export function AskPanel({
             )}
             {available.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.answers[0].job.name.slice(0, 64)}
+                {validAnswer(item.answers[0], byId)
+                  ? item.answers[0].job.name.slice(0, 64)
+                  : "Checking sources…"}
               </option>
             ))}
           </select>
@@ -581,6 +607,7 @@ export function AskPanel({
               result={answer.result}
               onOpen={onOpen}
               copyable={!answer.job.privateNotes}
+              checkDraft={() => checkDraft(answer)}
               draft={answer.draft}
               saveTo={
                 documentId &&
@@ -851,7 +878,10 @@ export function AskPanel({
                 generate({
                   name: t("workspace.recipes.weekly"),
                   recipe: "weekly_recap",
-                  ids: [],
+                  ids: filterSources(docs, {
+                    ...emptySelection,
+                    kind: "week",
+                  }).map((d) => d.id),
                   input: "",
                 })
               }

@@ -40,6 +40,7 @@ export function useGeneration(onSetupEngine: () => void) {
     job: Job,
     done: (result: AskAnswer, current: () => boolean) => void | Promise<void>,
     fallback?: (reason: string) => void,
+    afterPrivateSave?: () => Promise<void>,
   ) => {
     if (ref.current) return;
     const key = Symbol();
@@ -60,7 +61,11 @@ export function useGeneration(onSetupEngine: () => void) {
       else if (payload.kind === "chat-sources") setRead(payload);
     }).catch(() => null);
     try {
-      if (job.privateNotes) await flushPrivateNotes(job.ids);
+      if (job.privateNotes) {
+        await flushPrivateNotes(job.ids);
+        if (ref.current !== key) return;
+        await afterPrivateSave?.();
+      }
       if (ref.current !== key) return;
       const result = job.privateNotes
         ? await api.privateQuestion(job.input, job.ids)

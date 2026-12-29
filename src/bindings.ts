@@ -1285,9 +1285,9 @@ async workspaceDelete(id: string, audioOnly: boolean) : Promise<Result<null, str
     else return { status: "error", error: e  as any };
 }
 },
-async workspaceExport(id: string, format: string, path: string, content: ExportContent | null) : Promise<Result<null, string>> {
+async workspaceExport(id: string, format: string, path: string, content: ExportContent | null, previewDigest: string) : Promise<Result<null, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_export", { id, format, path, content }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_export", { id, format, path, content, previewDigest }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1914,7 +1914,7 @@ export type DocumentEdit = { id: string; expected_revision: number; title: strin
 /**
  * Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
  */
-export type DocumentSummary = { meeting_date?: number | null; match_segment_id?: string | null; match_excerpt?: string | null; folders?: string[]; attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
+export type DocumentSummary = { private_revision?: number; meeting_date?: number | null; match_segment_id?: string | null; match_excerpt?: string | null; folders?: string[]; attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
 export type EarlierMeeting = { id: string; title: string; start: number; decisions: string[]; actions: string[]; summary: string[]; notes: string | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type ExportContent = { original_text?: boolean; transcript: boolean; notes: boolean; speakers: boolean }

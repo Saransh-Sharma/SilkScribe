@@ -172,3 +172,68 @@ test("browse from slash preserves the question and requires the selected meeting
     .poll(() => page.evaluate(() => localStorage.getItem("fixture-recipe")))
     .toBe('["follow_up_email",["one"]]');
 });
+
+test("chat recovery purges stale excerpts, drafts and thread names before opening Chat", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  const input = page.getByLabel("Ask about your meetings");
+  await input.fill("Summarize the canary transcript");
+  await input.press("Enter");
+  await page.getByRole("button", { name: "Edit draft" }).click();
+  await page.getByLabel("Review draft").fill("Draft canary");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  const history = () =>
+    page.evaluate(() => localStorage.getItem("silkscribe.privateChats.v1"));
+  expect(await history()).toContain("Draft canary");
+  // The native transaction committed, but the webview quit before its event.
+  await page.goto(fixture + "?changedTranscript");
+  await expect.poll(history).toContain('"threads":[]');
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.getByRole("article")).toHaveCount(0);
+  await expect(page.getByRole("option", { name: /canary/ })).toHaveCount(0);
+});
+
+test("chat recovery uses the independent notebook revision and preserves speech-only drafts", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  await page.getByText("Product design review", { exact: true }).click();
+  await page.getByRole("tab", { name: "Notes", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Your notes" })
+    .fill("Friday feels unrealistic");
+  const panel = page.getByRole("region", { name: "Write from this meeting" });
+  await panel.getByLabel("Include my private notes").check();
+  await panel
+    .getByRole("textbox", { name: "Ask this meeting" })
+    .fill("What private canary?");
+  await panel.getByRole("button", { name: "Ask", exact: true }).click();
+  await expect(panel.getByText(/Your note says Friday/)).toBeVisible();
+  await panel.getByRole("button", { name: "Write", exact: true }).click();
+  await expect(panel.getByRole("article")).toHaveCount(2);
+  await page.evaluate(() =>
+    localStorage.setItem("fixture-note-revision-one", "99"),
+  );
+  await page.reload();
+  const history = () =>
+    page.evaluate(() => localStorage.getItem("silkscribe.privateChats.v1"));
+  await expect.poll(history).not.toContain("private canary");
+  expect(await history()).toContain("Sam brings the revised screens");
+  expect(await history()).not.toContain("unrealistic");
+});
+
+test("a frozen week with no eligible speech never broadens into a library query", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2028-03-04T12:00:00Z"));
+  await page.goto(fixture);
+  await page.getByRole("button", { name: "Recap my week" }).click();
+  await expect(
+    page.getByText("No meetings with a transcript in the past week."),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => localStorage.getItem("fixture-recipe")),
+  ).toBeNull();
+});

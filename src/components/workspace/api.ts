@@ -207,12 +207,22 @@ export const api = {
     drafts.remove(id);
     return result;
   },
-  export: (
+  export: async (
     id: string,
     format: string,
     path: string,
-    content: import("@/bindings").ExportContent | null = null,
-  ) => unwrap(commands.workspaceExport(id, format, path, content)),
+    content: import("@/bindings").ExportContent,
+    preview: string,
+  ) => {
+    const hash = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(preview),
+    );
+    const digest = Array.from(new Uint8Array(hash), (b) =>
+      b.toString(16).padStart(2, "0"),
+    ).join("");
+    return unwrap(commands.workspaceExport(id, format, path, content, digest));
+  },
   packs: () => unwrap(commands.workspacePacks()),
   install: (id: string) => unwrap(commands.workspaceInstallPack(id)),
   runtime: () => unwrap(commands.workspaceRuntimeReady()),

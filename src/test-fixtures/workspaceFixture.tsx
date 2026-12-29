@@ -137,6 +137,9 @@ let docs: Document[] = [
     stage_errors: [],
   },
 ];
+if (params.has("recentMeeting"))
+  docs[0].created_at = Math.floor(Date.now() / 1000) - 60;
+if (params.has("changedTranscript")) docs[0].revision++;
 if (params.has("long")) {
   docs[0].duration = 14400;
   docs[0].segments = Array.from({ length: 6000 }, (_, index) => ({
@@ -450,6 +453,9 @@ const fixtureList = async (
           match_excerpt: match?.text ?? null,
           attempt_id: d.attempt_id ?? "",
           revision: d.revision,
+          private_revision: Number(
+            localStorage.getItem("fixture-note-revision-" + d.id) ?? 0,
+          ),
           title: d.title,
           folder: d.folder ?? null,
           source: d.source,
@@ -902,6 +908,8 @@ api.dismissCleanupSuggestion = async () => null;
 api.userNotes = async (id) => localStorage.getItem(`fixture-notes-${id}`) ?? "";
 api.saveUserNotes = async (id, body) => {
   localStorage.setItem(`fixture-notes-${id}`, body);
+  const key = "fixture-note-revision-" + id;
+  localStorage.setItem(key, String(Number(localStorage.getItem(key) ?? 0) + 1));
   return null;
 };
 api.devices = async () => [{ id: "default", name: "Studio microphone" }];

@@ -1,4 +1,5 @@
 import meetingI18n from "i18next";
+import { useChatRecovery } from "./RecipeSources";
 import { AdvancedSettings } from "../settings/advanced/AdvancedSettings";
 import {
   applyProgress,
@@ -117,6 +118,7 @@ export default function Workspace({
   onSetupDictation: () => void;
 }) {
   const { t } = useTranslation();
+  useChatRecovery();
   const { settings, refreshSettings, updateSetting } = useSettings();
   // Dictation text goes to this cloud provider, if any; claims of staying on
   // this device are only shown when they're true.
