@@ -309,7 +309,9 @@ export function Agenda({
                 <h3 aria-label={label} title={label}>
                   <time
                     dateTime={key}
-                    aria-current={key === dateKey(now) ? "date" : undefined}
+                    aria-current={
+                      !showing && key === dateKey(now) ? "date" : undefined
+                    }
                     className="ss-agenda-date"
                   >
                     <b>{formats.number.format(date.getDate())}</b>
