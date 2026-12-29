@@ -1,5 +1,5 @@
 import meetingI18n from "i18next";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, ScanEye } from "lucide-react";
 import { duration } from "./api";
@@ -18,6 +18,8 @@ type State = {
   paused?: boolean;
   consent?: boolean;
   share?: boolean;
+  shareNotice?: string;
+  visionSeconds?: number;
   platform?: string;
   target?: string;
   issue?: string;
@@ -119,6 +121,19 @@ export function ScreenContext({
   }>();
   const [failure, setFailure] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const pickerId = useId();
+  const picker = useRef<HTMLDivElement>(null);
+  const callTrigger = useRef<HTMLButtonElement>(null);
+  const shareTrigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (selection) picker.current?.querySelector("button")?.focus();
+  }, [selection]);
+  const dismissPicker = () => {
+    if (selection) {
+      (selection.share ? shareTrigger : callTrigger).current?.focus();
+      setSelection(undefined);
+    }
+  };
   const sequence = useRef(0);
   const pending = useRef(false);
   useEffect(() => {
@@ -153,7 +168,7 @@ export function ScreenContext({
   }, [id, live, revision]);
   const act = async (action: string, share = false, token?: string) => {
     setFailure("");
-    setSelection(undefined);
+    dismissPicker();
     const ticket = ++sequence.current;
     pending.current = true;
     try {
@@ -213,16 +228,32 @@ export function ScreenContext({
             <button
               type="button"
               className="ws-text-button"
+              ref={callTrigger}
+              aria-expanded={!!selection && !selection.share}
+              aria-controls={
+                selection && !selection.share ? pickerId : undefined
+              }
               disabled={state.paused}
-              onClick={() => void act("windows")}
+              onClick={() =>
+                selection && !selection.share
+                  ? dismissPicker()
+                  : void act("windows")
+              }
             >
               {meetingI18n.t("workspace.personal.callWindow")}
             </button>
             <button
               type="button"
               className="ws-text-button"
-              disabled={state.paused && !state.share}
-              onClick={() => void act(state.share ? "switch" : "windows", true)}
+              ref={shareTrigger}
+              aria-expanded={state.share ? undefined : !!selection?.share}
+              aria-controls={selection?.share ? pickerId : undefined}
+              disabled={!state.share && (state.paused || !state.platform)}
+              onClick={() =>
+                selection?.share
+                  ? dismissPicker()
+                  : void act(state.share ? "switch" : "windows", true)
+              }
             >
               {state.share ? "Stop shared window" : "My shared window"}
             </button>
@@ -245,16 +276,34 @@ export function ScreenContext({
           </button>
         )}
       </div>
+      {state.shareNotice && <div role="status">{state.shareNotice}</div>}
       {state.vision && (
-        <div className="ws-screen-line ws-meta" role="status">
+        <div className="ws-screen-line ws-meta">
           {state.vision.endsWith("…") && <progress aria-label={state.vision} />}
-          {state.vision}
+          <span role="status">{state.vision}</span>
+          {typeof state.visionSeconds === "number" &&
+            state.visionSeconds > 0 && (
+              <span aria-live="off">{duration(state.visionSeconds)}</span>
+            )}
         </div>
       )}
       {failure && <span role="alert">{failure}</span>}
       {selection && state.enabled && !state.paused && (
-        <div className="ws-screen-panel">
-          <p>
+        <div
+          ref={picker}
+          id={pickerId}
+          className="ws-screen-panel"
+          role="group"
+          aria-labelledby={pickerId + "-prompt"}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              dismissPicker();
+            }
+          }}
+        >
+          <p id={pickerId + "-prompt"}>
             {selection.share
               ? "Only select the window you’re presenting. The call window stays active for speaker clues. Stop shared window analysis when you finish."
               : "Choose your current meeting window."}
@@ -288,7 +337,7 @@ export function ScreenContext({
           <button
             type="button"
             className="ws-text-button"
-            onClick={() => setSelection(undefined)}
+            onClick={dismissPicker}
           >
             {meetingI18n.t("workspace.personal.cancel")}
           </button>
@@ -314,6 +363,9 @@ export function ScreenContext({
                 <button
                   type="button"
                   className="ws-text-button"
+                  aria-label={
+                    meetingI18n.t("workspace.personal.useName") + " " + name
+                  }
                   onClick={() => onRename(speaker, name)}
                 >
                   {meetingI18n.t("workspace.personal.useName")}

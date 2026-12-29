@@ -119,19 +119,6 @@ def transcribe(request):
                         segments.append(dict(id=f's{len(segments)}',start=begin,end=end,text=text,original_text=text,speaker=None))
     return {'segments':segments}
 
-def diarize(request):
-    from pyannote.audio import Pipeline
-    pipeline = Pipeline.from_pretrained(local_model(request['model_path']))
-    import soundfile as sf
-    import torch
-    # One mono float32 copy: a long meeting's audio is hundreds of MB.
-    waveform, rate = sf.read(request['audio_path'], dtype='float32')
-    if waveform.ndim > 1: waveform = waveform.mean(axis=1, dtype='float32')
-    output = pipeline({'waveform':torch.from_numpy(waveform).unsqueeze(0),'sample_rate':rate})
-    def turns(annotation):
-        return [dict(start=float(turn.start),end=float(turn.end),speaker=str(speaker)) for turn, _, speaker in annotation.itertracks(yield_label=True)]
-    return {'turns':turns(output.speaker_diarization),'exclusive':turns(output.exclusive_speaker_diarization)}
-
 def as_document(notes, template):
     """Flat notes (one key per section, as the model writes them) in the
     app's shape: a template's sections go in an ordered list."""
@@ -474,7 +461,7 @@ def health(request):
     if request.get("kind")=="notes":
         import mlx_lm
     else:
-        import pyannote.audio, qwen_asr, soundfile
+        import qwen_asr, soundfile
     return {"ready":True}
 
 def main(line=None):
@@ -482,7 +469,7 @@ def main(line=None):
     if request.get('protocol') != 1: raise ValueError('Unsupported worker protocol')
     started = time.monotonic()
     with contextlib.redirect_stdout(sys.stderr):
-        result={'transcribe':transcribe,'diarize':diarize,'notes':notes,'ask':ask,'recipe':recipe,'health':health}[request['task']](request)
+        result={'transcribe':transcribe,'notes':notes,'ask':ask,'recipe':recipe,'health':health}[request['task']](request)
         if request['task'] in ('notes', 'ask', 'recipe'):
             content = json.dumps(result, ensure_ascii=False)
             if any('\u0900' <= ch <= '\u097f' for ch in content):

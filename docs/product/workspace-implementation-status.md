@@ -1,5 +1,7 @@
 # Workspace implementation status
 
+> Historical snapshot. The current speaker pipeline uses Nemotron 3 directly from Hugging Face. See the [current qualification log](implementation-todos.md).
+
 Updated 15 September 2026. Tracks the [product review](workspace-review-and-improvement-plan.md) and original local transcription plan. Implementation, automated acceptance and release acceptance are distinct.
 
 ## Implemented

@@ -765,6 +765,8 @@ fn command_builder() -> Builder<tauri::Wry> {
             workspace::commands::workspace_edit,
             workspace::commands::workspace_cancel,
             workspace::commands::workspace_retry,
+            workspace::versions::workspace_transcript_version,
+            workspace::versions::workspace_note_replacement,
             workspace::commands::workspace_ask,
             workspace::commands::workspace_private_question,
             workspace::commands::workspace_cancel_ask,

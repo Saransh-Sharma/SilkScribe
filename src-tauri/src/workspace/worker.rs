@@ -430,8 +430,31 @@ pub fn run(
     if let Some(model) = note_model {
         return run_notes(app, &runtime, model, &root, &request, child_slot, cancelled);
     }
-    if request["task"] != "health" {
-        release_idle()
+    let task = request["task"].as_str().unwrap_or_default();
+    if task != "health" {
+        release_idle();
+    }
+    if matches!(task, "maya" | "trelis") {
+        if let Some(model) = request["model_path"].as_str().map(std::path::Path::new) {
+            super::memory::admit(
+                super::memory::cold_estimate(model).as_ref(),
+                super::memory::available(),
+            )?;
+        }
+    }
+    let mut event = request["progress_event"].clone();
+    if !event.is_null() {
+        use tauri::Emitter;
+        event["task"] = request["task"].clone();
+        event["done"] = Value::from(0);
+        event["total"] = Value::from(
+            request["clips"]
+                .as_array()
+                .or_else(|| request["lines"].as_array())
+                .map_or(1, Vec::len),
+        );
+        event["progress"] = event["offset"].clone();
+        let _ = app.emit("workspace-progress", &event);
     }
     let mut child = Command::new(&runtime)
         .stdin(Stdio::piped())
@@ -446,8 +469,6 @@ pub fn run(
     let stdout = child.stdout.take().context("Missing worker output pipe")?;
     let stderr = child.stderr.take().context("Missing worker error pipe")?;
     let mut stdin = child.stdin.take().context("Missing worker input pipe")?;
-    writeln!(stdin, "{request}")?;
-    drop(stdin);
     let output = thread::spawn(move || {
         let mut s = String::new();
         stdout
@@ -455,7 +476,6 @@ pub fn run(
             .read_to_string(&mut s)
             .map(|_| s)
     });
-    let mut event = request["progress_event"].clone();
     let app_handle = app.clone();
     let errors = thread::spawn(move || {
         // Only parse numeric progress. Never copy model diagnostics or speech to logs.
@@ -484,6 +504,8 @@ pub fn run(
                 .filter_map(|n| n.parse::<u64>().ok());
             if let (Some(done), Some(total)) = (counts.next(), counts.next()) {
                 if total > 0 && done <= total {
+                    event["done"] = Value::from(done);
+                    event["total"] = Value::from(total);
                     let start = event["offset"].as_f64().unwrap_or(0.);
                     let scale = event["scale"].as_f64().unwrap_or(1.);
                     event["progress"] =
@@ -496,10 +518,30 @@ pub fn run(
     *child_slot.lock().unwrap() = Some(child);
     let started = std::time::Instant::now();
     let mut timed_out = false;
+    let mut pressure_check = started;
+    let mut low_samples = 0;
+    let meeting_stage = matches!(task, "nemotron" | "flex" | "translate" | "maya" | "trelis");
+    let timeout = time_limit(Some(task));
+    let question = matches!(task, "ask" | "recipe");
+    // Loading a model can stall before the first read. Large meetings exceed
+    // pipe capacity, so keep the watchdog and cancellation live while writing.
+    let input = thread::spawn(move || writeln!(stdin, "{request}"));
     let status = loop {
+        if meeting_stage && pressure_check.elapsed() >= Duration::from_secs(1) {
+            pressure_check = std::time::Instant::now();
+            let available = super::memory::available();
+            if available > 0 && available < 512 * 1024 * 1024 {
+                low_samples += 1;
+            } else {
+                low_samples = 0;
+            }
+        }
         let mut slot = child_slot.lock().unwrap();
         let child = slot.as_mut().context("Worker disappeared")?;
-        if let Some(limit) = time_limit(request["task"].as_str()) {
+        if low_samples >= 3 {
+            let _ = child.kill();
+        }
+        if let Some(limit) = timeout {
             if started.elapsed() > limit {
                 timed_out = true;
                 let _ = child.kill();
@@ -519,15 +561,23 @@ pub fn run(
         .join()
         .map_err(|_| anyhow::anyhow!("Worker output reader failed"))??;
     let _ = errors.join();
+    let written = input.join();
     if timed_out {
-        if request["task"] == "ask" || request["task"] == "recipe" {
+        if question {
             bail!("ask:timeout");
+        }
+        if meeting_stage {
+            bail!("Meeting processing timed out. Retry from the saved recording.");
         }
         bail!("Local runtime dependency check timed out");
     }
     if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
         bail!("Cancelled");
     }
+    if low_samples >= 3 {
+        bail!("The Mac is low on memory. Your audio is safe. Close some apps, then retry this meeting.");
+    }
+    written.map_err(|_| anyhow::anyhow!("Worker input writer failed"))??;
     let response: Value =
         serde_json::from_str(&text).context("Local worker returned invalid output")?;
     if let Some(error) = response.get("error").and_then(Value::as_str) {

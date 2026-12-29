@@ -1,5 +1,7 @@
 # SilkScribe workspace: product review and improvement plan
 
+> Historical snapshot. The current speaker pipeline uses Nemotron 3 directly from Hugging Face. See the [current qualification log](implementation-todos.md).
+
 Review date: 10 September 2026. This is a review and proposed implementation plan, not a claim that the changes below have shipped.
 
 ## Recommendation

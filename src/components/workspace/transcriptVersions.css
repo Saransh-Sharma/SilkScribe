@@ -1,0 +1,52 @@
+.ws-versions {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--ss-text-secondary);
+}
+.ws-versions .ws-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ws-versions button[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.ws-version-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--ss-border-default);
+  border-radius: 12px;
+}
+.ws-version-body select {
+  max-width: 100%;
+  min-height: 30px;
+  padding-inline: 8px;
+  color: var(--ss-text-primary);
+  background: var(--ss-bg-elevated);
+  border-radius: 6px;
+}
+.ws-version-body .ws-actions {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ws-version-diff {
+  max-height: 36vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ws-version-diff > div {
+  padding-block: 6px;
+  border-bottom: 1px solid var(--ss-border-default);
+}
+.ws-version-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  overflow-wrap: anywhere;
+  color: var(--ss-text-primary);
+}
+.ws-version-columns p {
+  margin: 0;
+  white-space: pre-wrap;
+}

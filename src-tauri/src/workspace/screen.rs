@@ -57,7 +57,10 @@ struct Session {
     epoch: u64,
     automatic: bool,
     token: Option<String>,
+    page: Option<String>,
     share: Option<String>,
+    share_page: Option<String>,
+    share_notice: String,
     target: String,
     platform: String,
     issue: String,
@@ -71,7 +74,7 @@ struct Session {
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 impl Session {
     fn invalidate(&mut self) {
-        self.epoch += 1;
+        self.epoch = next_epoch();
         self.model = None;
         self.slide = Slide::default();
         self.retry_after = None;
@@ -84,10 +87,41 @@ impl Session {
     fn suspend(&mut self, issue: &str) {
         self.invalidate();
         self.enabled = false;
+        // An interrupted meeting must never drift to another visible call.
+        if !issue.is_empty() && self.token.is_some() {
+            self.automatic = false;
+        }
         self.token = None;
+        self.page = None;
         self.share = None;
-        // A manually chosen window must never become an automatic choice.
+        self.share_page = None;
+        self.share_notice.clear();
         self.issue = issue.to_owned();
+    }
+
+    fn wait_for_window(&mut self, frame: &Value) {
+        let issue = frame["issue"].as_str().unwrap_or("Choose a call window.");
+        if frame["suspended"] == true {
+            self.suspend(issue);
+            return;
+        }
+        if self.issue != issue || frame["lost"] == true {
+            self.invalidate();
+        }
+        if frame["lost"] == true {
+            self.share = None;
+            self.share_page = None;
+            if frame["shareLost"] == true {
+                self.share_notice = issue.into();
+                return;
+            }
+            self.token = None;
+            self.page = None;
+            self.automatic = false;
+            self.share_notice.clear();
+        }
+        // A transient ambiguity keeps the binding, never the old frame.
+        self.issue = issue.into();
     }
 
     fn persist(&self, ws: &Workspace) -> Result<()> {
@@ -122,12 +156,30 @@ impl Session {
     }
 }
 
+// Swift checks this lease immediately before requesting a screenshot, then
+// again after each asynchronous boundary. No capture permission is requested.
+#[cfg(target_os = "macos")]
+fn next_epoch() -> u64 {
+    unsafe extern "C" {
+        fn ss_screen_invalidate() -> u64;
+    }
+    // SAFETY: no ownership crosses the boundary. Swift serializes increments.
+    unsafe { ss_screen_invalidate() }
+}
+#[cfg(not(target_os = "macos"))]
+fn next_epoch() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 pub fn begin(app: &AppHandle, ws: &Arc<Workspace>, id: &str) {
     let enabled = ws.root.join("meeting-screen.enabled").is_file();
     *SESSION.lock().unwrap() = Some(Session {
         id: id.to_owned(),
         enabled,
         automatic: true,
+        epoch: next_epoch(),
         ..Default::default()
     });
     let (app, ws, id) = (app.clone(), ws.clone(), id.to_owned());
@@ -389,14 +441,16 @@ impl Session {
             self.vision_failure("Text only · visual descriptions unavailable");
             return false;
         }
-        if !self.slide.needs_visual {
+        // Avoid launching a model for a single frame during a transition,
+        // scrolling demo or a short-lived overlay.
+        if !stable || !self.slide.needs_visual {
             return false;
         }
         if self.model.is_none() {
             self.vision = "Starting local visual analysis…".into();
             return true;
         }
-        if stable && self.wants_crop(Instant::now()) {
+        if self.wants_crop(Instant::now()) {
             if let Some(crop) = presentation["crop"].as_str() {
                 let m = self.model.as_mut().unwrap();
                 if m.submit(t, self.slide.hash.clone(), crop).is_err() {
@@ -423,18 +477,20 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
     loop {
         std::thread::sleep(Duration::from_secs(1).saturating_sub(tick.elapsed()));
         tick = Instant::now();
-        let (token, automatic, share, ready, epoch, previous) = {
+        let (token, page, automatic, share, share_page, ready, epoch, previous) = {
             let guard = SESSION.lock().unwrap();
             let Some(s) = guard.as_ref().filter(|s| s.id == id) else {
                 break;
             };
-            if !s.enabled || s.paused {
+            if !s.enabled || s.paused || (!s.automatic && s.token.is_none()) {
                 continue;
             }
             (
                 s.token.clone(),
+                s.page.clone(),
                 s.automatic,
                 s.share.clone(),
+                s.share_page.clone(),
                 s.wants_crop(tick),
                 s.epoch,
                 s.slide.hash.clone(),
@@ -460,7 +516,7 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
         let t = status.seconds;
         let pressure = memory::available() < 2 * 1024 * 1024 * 1024;
         let mut frame = native(
-            json!({"operation":"sample","token":token,"automatic":automatic,
+            json!({"operation":"sample","token":token,"page":page,"epoch":epoch,"automatic":automatic,
             "skipPresentation":share.is_some(),"previous":previous,"vision":ready && !pressure}),
         )
         .unwrap_or_else(|_| json!({"issue":"Window unavailable."}));
@@ -473,22 +529,26 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
             {
                 continue;
             }
-            let mut source = native(json!({"operation":"sample","token":selected,"share":true,
+            let mut source = native(json!({"operation":"sample","token":selected,"page":share_page,"epoch":epoch,"share":true,
                 "previous":previous,"vision":ready && !pressure}))
             .unwrap_or_default();
             let validation = native(
                 json!({"operation":"validate","token":frame["token"],"automatic":automatic}),
             )
             .unwrap_or_default();
-            if source["suspended"] == true {
+            if validation["valid"] != true {
+                frame = if validation["issue"].is_string() {
+                    validation
+                } else {
+                    json!({"issue":"Choose a call window."})
+                };
+            } else if source["issue"].is_string() {
+                source["shareLost"] = source["lost"].clone();
                 frame = source;
-            } else if validation["suspended"] == true {
-                frame = validation;
             } else if source["token"] != selected {
-                frame["issue"] = json!("Shared window changed. Select it again or stop sharing.");
-            } else if validation["valid"] != true {
-                frame["issue"] = json!("Choose a call window.");
+                frame = json!({"issue":"Shared window changed. Select it again.","lost":true,"shareLost":true});
             } else {
+                frame["sharePage"] = source["page"].take();
                 frame["target"] = json!(format!(
                     "{} + {}",
                     frame["target"].as_str().unwrap_or_default(),
@@ -504,16 +564,13 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
         if s.epoch != epoch || s.paused || !s.enabled {
             continue;
         }
-        if let Some(issue) = frame["issue"].as_str() {
-            if frame["suspended"] == true {
-                s.suspend(issue);
-            } else if s.issue != issue {
-                s.invalidate();
-                s.issue = issue.to_owned();
-            }
+        if frame["issue"].is_string() || !frame["token"].is_string() {
+            s.wait_for_window(&frame);
             continue;
         }
         s.token = frame["token"].as_str().map(str::to_owned);
+        s.page = frame["page"].as_str().map(str::to_owned);
+        s.share_page = frame["sharePage"].as_str().map(str::to_owned);
         s.target = frame["target"].as_str().unwrap_or_default().to_owned();
         s.platform = frame["platform"].as_str().unwrap_or_default().to_owned();
         s.issue.clear();
@@ -689,7 +746,7 @@ fn command(app: &AppHandle, request: Value) -> Result<Value> {
     let mut guard = SESSION.lock().unwrap();
     if let Some(s) = guard.as_mut().filter(|s| s.id == id) {
         match action {
-            "windows" if s.enabled => {
+            "windows" if s.enabled && !s.paused => {
                 let epoch = s.epoch;
                 drop(guard);
                 let response = native(json!({"operation":"windows","share":request["share"]}))?;
@@ -706,12 +763,21 @@ fn command(app: &AppHandle, request: Value) -> Result<Value> {
                 return Ok(response);
             }
             "switch" if s.enabled => {
-                s.invalidate();
                 let token = request["token"].as_str().map(str::to_owned);
+                if token.is_some() && s.paused {
+                    bail!("Resume recording before selecting a window.")
+                }
+                if request["share"] == true && token.is_some() && s.token.is_none() {
+                    bail!("Choose a call window first.")
+                }
+                s.invalidate();
+                s.share_notice.clear();
+                s.share_page = None;
                 if request["share"] == true {
                     s.share = token;
                 } else {
                     s.token = token;
+                    s.page = None;
                     s.automatic = s.token.is_none();
                     s.share = None;
                     s.platform.clear();
@@ -727,7 +793,10 @@ fn command(app: &AppHandle, request: Value) -> Result<Value> {
         }
         return Ok(
             json!({"enabled":s.enabled,"paused":s.paused,"consent":preference.is_file(),
-            "issue":s.issue,"target":s.target,"platform":s.platform,"vision":s.vision,"share":s.share.is_some(),
+            "issue":if s.issue.is_empty() && s.enabled && !s.automatic && s.token.is_none() { "Choose a call window." } else { &s.issue },
+            "target":s.target,"platform":s.platform,"vision":s.vision,"share":s.share.is_some(),
+            "shareNotice":s.share_notice,
+            "visionSeconds":s.model.as_ref().filter(|m| m.pending.is_some()).map(|m| m.activity.elapsed().as_secs()),
             "evidence":s.evidence.iter().rev().take(12).collect::<Vec<_>>() }),
         );
     }
@@ -930,7 +999,11 @@ mod tests {
         let (requests, pipe) = mpsc::sync_channel(1);
         let (tx, answers) = mpsc::channel();
         let first = json!({"hash":"a","visual":true});
-        assert!(s.visual(&first, 0., false));
+        for frame in 0..12 {
+            assert!(!s.visual(&json!({"hash":frame.to_string(),"visual":true}), 0., false));
+        }
+        assert!(!s.visual(&first, 0., false));
+        assert!(s.visual(&first, 0.9, false));
         s.model = Some(Vision {
             process: None,
             answers,
@@ -974,5 +1047,34 @@ mod tests {
         assert!(!supported_caption("Bar chart 15"));
         assert!(!supported_caption("UNKNOWN"));
         assert!(!supported_caption("भारत"));
+    }
+
+    #[test]
+    fn ambiguous_windows_retain_the_binding_but_loss_requires_a_new_selection() {
+        let mut session = Session {
+            enabled: true,
+            automatic: true,
+            token: Some("call".into()),
+            page: Some("page".into()),
+            share: Some("source".into()),
+            share_page: Some("source-page".into()),
+            ..Default::default()
+        };
+        session.visual(&json!({"hash":"slide","text":"old text"}), 0., false);
+        session.wait_for_window(&json!({"issue":"Choose a call window."}));
+        assert!(session.automatic && session.enabled);
+        assert_eq!(session.token.as_deref(), Some("call"));
+        assert_eq!(session.page.as_deref(), Some("page"));
+        assert!(session.slide.text.is_empty());
+        session
+            .wait_for_window(&json!({"issue":"Shared tab changed.","lost":true,"shareLost":true}));
+        assert!(session.share.is_none() && session.share_page.is_none());
+        assert_eq!(session.share_notice, "Shared tab changed.");
+        assert_eq!(session.token.as_deref(), Some("call"));
+        session.wait_for_window(&json!({"issue":"Tab changed.","lost":true}));
+        assert!(!session.automatic && session.enabled);
+        assert!(session.token.is_none() && session.page.is_none());
+        assert!(session.share_notice.is_empty());
+        assert!(session.evidence.is_empty());
     }
 }

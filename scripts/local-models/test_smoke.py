@@ -12,6 +12,36 @@ spec.loader.exec_module(smoke)
 
 
 class SmokePreparationTests(unittest.TestCase):
+    def test_diarize_calls_offline_meeting_core_with_the_pinned_nemotron_pack(self):
+        import json, sys
+        from types import SimpleNamespace
+        result = {'protocol': 1, 'result': {'turns': [
+            {'start': 0, 'end': 1.2, 'speaker': 's1'},
+            {'start': 0.8, 'end': 1.7, 'speaker': 's2'}]}}
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            catalog = root / 'src-tauri/resources/local-models.json'
+            catalog.parent.mkdir(parents=True)
+            catalog.write_text('[{"id":"nemotron-3"}]')
+            (root / '.build').mkdir()
+            with patch.object(smoke, 'ROOT', root), patch.object(sys, 'argv', [
+                    'smoke.py','--task','diarize','--audio','fixture.wav']), \
+                    patch.object(smoke, 'install', return_value='/pack') as install, \
+                    patch.object(smoke.subprocess, 'run', return_value=SimpleNamespace(
+                        stdout=json.dumps(result), returncode=0)) as run:
+                smoke.main()
+                install.assert_called_once_with({'id':'nemotron-3'},download=False)
+                args, kwargs = run.call_args
+                self.assertTrue(args[0][-1].endswith('/MeetingCore/MeetingCore'))
+                self.assertIn('(deny network*)', args[0][-2])
+                self.assertEqual(json.loads(kwargs['input'])['task'], 'nemotron')
+
+    def test_speaker_smoke_rejects_invalid_or_empty_intervals(self):
+        for turns in ([], [{}], [{'speaker':'a','start':1,'end':0}],
+                      [{'speaker':'b','start':0,'end':float('nan')}]):
+            with self.assertRaises(ValueError):
+                smoke.validate_turns({'turns':turns})
+
     def test_empty_unpublished_pack_is_rejected(self):
         with self.assertRaisesRegex(ValueError, 'no published artifacts'):
             smoke.install({'id': 'community-1', 'artifacts': []}, download=False)

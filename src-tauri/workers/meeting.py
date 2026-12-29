@@ -68,6 +68,20 @@ def translate_engine(root):
     return translate
 
 
+def decode_bounded(samples, decode, retries=2):
+    """An exhausted token limit needs a smaller input, never a partial answer."""
+    line = decode(samples)
+    if line is not None:
+        return line
+    if not retries or len(samples) < 32000:
+        raise ValueError('Truncated generation')
+    split = len(samples) // 2
+    return ' '.join(part for part in (
+        decode_bounded(samples[:split], decode, retries - 1),
+        decode_bounded(samples[split:], decode, retries - 1),
+    ) if part)
+
+
 def speech_engine(root, task, audio_path):
     import soundfile as sf
     import torch
@@ -86,13 +100,16 @@ def speech_engine(root, task, audio_path):
                                 stop=round(clip['end']*16000), dtype='float32')
         if rate != 16000 or samples.ndim != 1 or not 0 < len(samples) <= 480000:
             raise ValueError('Invalid audio clip')
+        return decode_bounded(samples, decode)
+
+    def decode(samples):
         if task == 'maya':
             inputs = processor.apply_transcription_request(audio=samples, prompt='style: mixed',
                                                             language='Hindi').to(model.device,model.dtype)
             result = model.generate(**inputs, max_new_tokens=512, do_sample=False)
             generated = result[:,inputs['input_ids'].shape[1]:]
             if generated.shape[1] >= 512:
-                raise ValueError('Truncated generation')
+                return None
             return processor.decode(generated, return_format='transcription_only')[0]
         tok = processor.tokenizer
         prefix = tok('<|startoftranscript|><|hi|><|mixedcode|><|transcribe|><|notimestamps|>',
@@ -101,6 +118,8 @@ def speech_engine(root, task, audio_path):
         result = model.generate(input_features=features.to(model.device, model.dtype),
                                 decoder_input_ids=torch.tensor([prefix],device=model.device),
                                 max_new_tokens=400,do_sample=False)
+        if result.shape[1] >= len(prefix) + 400:
+            return None
         return processor.batch_decode(result,skip_special_tokens=True)[0].strip()
     return transcribe
 

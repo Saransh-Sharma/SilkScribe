@@ -34,6 +34,93 @@ pub fn valid_relative(path: &str) -> bool {
             .all(|c| matches!(c, std::path::Component::Normal(_)))
         && !path.contains('\\')
 }
+// Serialize the two directory renames with catalog reads and removal. After
+// an interrupted swap, recover the old installation before exposing the pack.
+static ACTIVATION: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn checked_child(root: &Path, relative: &str) -> Result<PathBuf> {
+    if !valid_relative(relative) {
+        bail!("Invalid model artifact path");
+    }
+    if root.symlink_metadata().is_ok_and(|m| m.is_symlink()) {
+        bail!("Model storage contains a symbolic link");
+    }
+    let mut path = root.to_owned();
+    for part in Path::new(relative).components() {
+        path.push(part);
+        match path.symlink_metadata() {
+            Ok(m) if m.file_type().is_symlink() => bail!("Model storage contains a symbolic link"),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => (),
+        }
+    }
+    Ok(path)
+}
+
+fn recover(root: &Path, id: &str) -> Result<()> {
+    let previous = checked_child(root, &format!(".{id}.previous"))?;
+    let dest = checked_child(root, id)?;
+    if !dest.exists() && previous.is_dir() {
+        std::fs::rename(previous, dest)?;
+    }
+    Ok(())
+}
+
+fn activate(root: &Path, id: &str, temp: &Path) -> Result<()> {
+    let _lock = ACTIVATION.lock().unwrap();
+    recover(root, id)?;
+    let dest = root.join(id);
+    let previous = root.join(format!(".{id}.previous"));
+    if previous.exists() {
+        std::fs::remove_dir_all(&previous)?;
+    }
+    if dest.exists() {
+        std::fs::rename(&dest, &previous)?;
+    }
+    if let Err(error) = std::fs::rename(temp, &dest) {
+        recover(root, id)?;
+        return Err(error.into());
+    }
+    if previous.exists() {
+        std::fs::remove_dir_all(previous)?;
+    }
+    Ok(())
+}
+
+pub(super) fn remove(root: &Path, id: &str) -> Result<()> {
+    let _lock = ACTIVATION.lock().unwrap();
+    // Remove the backup first. A crash during removal cannot resurrect it.
+    for entry in [
+        format!(".{id}.previous"),
+        format!(".{id}.download"),
+        id.to_owned(),
+    ] {
+        let path = checked_child(root, &entry)?;
+        if path.exists() {
+            std::fs::remove_dir_all(path)?;
+        }
+    }
+    Ok(())
+}
+
+fn resume_response(
+    status: reqwest::StatusCode,
+    range: Option<&str>,
+    offset: u64,
+    bytes: u64,
+) -> Result<bool> {
+    match status {
+        reqwest::StatusCode::OK => Ok(false),
+        reqwest::StatusCode::PARTIAL_CONTENT
+            if offset < bytes
+                && range == Some(format!("bytes {offset}-{}/{bytes}", bytes - 1).as_str()) =>
+        {
+            Ok(offset > 0)
+        }
+        _ => bail!("Invalid resumed download range"),
+    }
+}
+
 pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
     let path = app.path().resolve(
         "resources/local-models.json",
@@ -41,13 +128,16 @@ pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
     )?;
     let mut packs: Vec<ModelPack> = serde_json::from_slice(&std::fs::read(path)?)?;
     let root = crate::portable::app_data_dir(app)?.join("local-models");
+    let _lock = ACTIVATION.lock().unwrap();
     for pack in &mut packs {
         if !valid_relative(&pack.id) || pack.id.contains('/') {
             bail!("Invalid model pack identifier");
         }
-        let installed = root.join(&pack.id).join("installed.json");
-        pack.installed = std::fs::read(installed)
+        // A damaged pack must not hide healthy, unrelated engines.
+        pack.installed = recover(&root, &pack.id)
+            .and_then(|_| checked_child(&root.join(&pack.id), "installed.json"))
             .ok()
+            .and_then(|path| std::fs::read(path).ok())
             .and_then(|s| serde_json::from_slice::<ModelPack>(&s).ok())
             .is_some_and(|p| {
                 p.id == pack.id
@@ -62,8 +152,12 @@ pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
                                 && installed.sha256 == expected.sha256
                                 && installed.bytes == expected.bytes
                                 && valid_relative(&expected.path)
-                                && std::fs::metadata(root.join(&pack.id).join(&expected.path))
-                                    .is_ok_and(|m| m.is_file() && m.len() == expected.bytes)
+                                && checked_child(&root.join(&pack.id), &expected.path).is_ok_and(
+                                    |file| {
+                                        file.metadata()
+                                            .is_ok_and(|m| m.is_file() && m.len() == expected.bytes)
+                                    },
+                                )
                         })
             });
     }
@@ -85,6 +179,25 @@ pub fn model_path(app: &tauri::AppHandle, id: &str) -> Result<PathBuf> {
         .join("local-models")
         .join(id))
 }
+// Keep the same request future alive across polls. Dropping it on pause
+// cancels even an idle connection without waiting for the network timeout.
+async fn cancellable<F: std::future::Future>(
+    future: F,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<F::Output> {
+    let mut pending = std::pin::pin!(future);
+    loop {
+        if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+            bail!("Download paused. Resume anytime.");
+        }
+        if let Ok(result) =
+            tokio::time::timeout(std::time::Duration::from_millis(250), pending.as_mut()).await
+        {
+            return Ok(result);
+        }
+    }
+}
+
 pub async fn install(
     app: tauri::AppHandle,
     id: String,
@@ -103,7 +216,7 @@ pub async fn install(
     }
     let root = crate::portable::app_data_dir(&app)?.join("local-models");
     std::fs::create_dir_all(&root)?;
-    let temp = root.join(format!(".{}.download", pack.id));
+    let temp = checked_child(&root, &format!(".{}.download", pack.id))?;
     std::fs::create_dir_all(&temp)?;
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(1800))
@@ -113,7 +226,9 @@ pub async fn install(
         .artifacts
         .iter()
         .map(|a| {
-            std::fs::metadata(temp.join(&a.path))
+            checked_child(&temp, &a.path)
+                .ok()
+                .and_then(|p| p.metadata().ok())
                 .map(|m| m.len().min(a.bytes))
                 .unwrap_or(0)
         })
@@ -134,7 +249,7 @@ pub async fn install(
         {
             bail!("Invalid model artifact manifest");
         }
-        let path = temp.join(&artifact.path);
+        let path = checked_child(&temp, &artifact.path)?;
         std::fs::create_dir_all(path.parent().unwrap())?;
         let mut offset = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         if offset > artifact.bytes {
@@ -146,19 +261,19 @@ pub async fn install(
             if offset > 0 {
                 request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
             }
-            let mut response = request.send().await?.error_for_status()?;
-            let append = response.status() == reqwest::StatusCode::PARTIAL_CONTENT && offset > 0;
-            if append {
-                let expected = format!("bytes {offset}-");
-                if !response
+            let mut response = cancellable(request.send(), cancelled)
+                .await??
+                .error_for_status()?;
+            let append = resume_response(
+                response.status(),
+                response
                     .headers()
                     .get(reqwest::header::CONTENT_RANGE)
-                    .and_then(|h| h.to_str().ok())
-                    .is_some_and(|h| h.starts_with(&expected))
-                {
-                    bail!("Invalid resumed download range");
-                }
-            } else {
+                    .and_then(|h| h.to_str().ok()),
+                offset,
+                artifact.bytes,
+            )?;
+            if !append {
                 offset = 0;
             }
             let mut file = std::fs::OpenOptions::new()
@@ -167,7 +282,7 @@ pub async fn install(
                 .append(append)
                 .truncate(!append)
                 .open(&path)?;
-            while let Some(chunk) = response.chunk().await? {
+            while let Some(chunk) = cancellable(response.chunk(), cancelled).await?? {
                 if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
                     file.sync_all()?;
                     bail!("Download paused. Resume anytime.");
@@ -188,6 +303,9 @@ pub async fn install(
         let mut hash = Sha256::new();
         let mut buffer = [0u8; 65536];
         loop {
+            if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+                bail!("Download paused. Resume anytime.");
+            }
             let n = file.read(&mut buffer)?;
             if n == 0 {
                 break;
@@ -202,32 +320,86 @@ pub async fn install(
         }
         complete += offset;
     }
-    std::fs::write(
-        temp.join("installed.json"),
-        serde_json::to_vec_pretty(&pack)?,
-    )?;
-    let dest = root.join(&pack.id);
-    let previous = root.join(format!(".{}.previous", pack.id));
-    if previous.exists() {
-        std::fs::remove_dir_all(&previous)?;
-    }
-    if dest.exists() {
-        std::fs::rename(&dest, &previous)?;
-    }
-    if let Err(e) = std::fs::rename(&temp, &dest) {
-        if previous.exists() {
-            let _ = std::fs::rename(&previous, &dest);
-        }
-        return Err(e.into());
-    }
-    if previous.exists() {
-        std::fs::remove_dir_all(previous)?;
-    }
-    Ok(())
+    let marker = checked_child(&temp, "installed.json")?;
+    let file = std::fs::File::create(marker)?;
+    serde_json::to_writer_pretty(&file, &pack)?;
+    file.sync_all()?;
+    drop(file);
+    activate(&root, &pack.id, &temp)
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stalled_connections_are_pausable() {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        runtime.block_on(async {
+            let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let signal = cancelled.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+                signal.store(true, std::sync::atomic::Ordering::Relaxed);
+            });
+            let stalled = cancellable(std::future::pending::<()>(), &cancelled);
+            let err = tokio::time::timeout(std::time::Duration::from_secs(2), stalled)
+                .await
+                .unwrap()
+                .unwrap_err();
+            assert!(err.to_string().contains("paused"));
+        });
+    }
+    #[test]
+    fn validate_full_resumed_range_or_restart_from_zero() {
+        use reqwest::StatusCode as S;
+        assert!(!resume_response(S::OK, None, 3, 8).unwrap());
+        assert!(resume_response(S::PARTIAL_CONTENT, Some("bytes 3-7/8"), 3, 8).unwrap());
+        for header in ["bytes 3-7/9", "bytes 3-6/8", "bytes 2-7/8", "bytes 3-7/*"] {
+            assert!(resume_response(S::PARTIAL_CONTENT, Some(header), 3, 8).is_err());
+        }
+        assert!(resume_response(S::PARTIAL_CONTENT, None, 0, 8).is_err());
+    }
+
+    #[test]
+    fn interrupted_pack_switch_and_failed_repair_keep_last_good_revision() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        let backup = root.join(".flex.previous");
+        let staging = root.join(".flex.download");
+        let marker = root.join("flex/installed.json");
+        std::fs::create_dir(&backup).unwrap();
+        std::fs::write(backup.join("installed.json"), "old").unwrap();
+        recover(root, "flex").unwrap();
+        assert_eq!(std::fs::read_to_string(&marker).unwrap(), "old");
+        assert!(activate(root, "flex", &staging).is_err());
+        assert_eq!(std::fs::read_to_string(&marker).unwrap(), "old");
+        std::fs::create_dir(&staging).unwrap();
+        std::fs::write(staging.join("installed.json"), "new").unwrap();
+        activate(root, "flex", &staging).unwrap();
+        assert_eq!(std::fs::read_to_string(marker).unwrap(), "new");
+        std::fs::create_dir(&backup).unwrap();
+        remove(root, "flex").unwrap();
+        recover(root, "flex").unwrap();
+        assert!(!root.join("flex").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_linked_artifacts_and_directories() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::os::unix::fs::symlink(tmp.path(), tmp.path().join("linked")).unwrap();
+        assert!(checked_child(tmp.path(), "linked/weights").is_err());
+        assert!(checked_child(tmp.path(), "linked").is_err());
+        let linked = tmp.path().join("linked");
+        assert!(checked_child(&linked, "weights").is_err());
+        assert!(recover(&linked, "any").is_err());
+        assert!(remove(&linked, "any").is_err());
+    }
+
     #[test]
     fn confines_artifact_paths() {
         for p in ["../weights", "/tmp/x", "weights/../../x", "a\\b", ""] {
@@ -249,7 +421,7 @@ pub fn verify_at(root: &Path, pack: &ModelPack) -> Result<PackVerification> {
             bail!("Invalid model artifact path");
         }
         let valid = (|| -> Result<bool> {
-            let mut file = std::fs::File::open(root.join(&artifact.path))?;
+            let mut file = std::fs::File::open(checked_child(root, &artifact.path)?)?;
             if file.metadata()?.len() != artifact.bytes {
                 return Ok(false);
             }

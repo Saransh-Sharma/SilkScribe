@@ -38,6 +38,15 @@ These checkboxes track delivered work and separate outstanding release checks. T
 - [x] Exercise the signed development app with a clean, isolated local library, a synthetic calendar and mixed-language audio.
 - [x] Verify the available bundled workers without network access. Track the final platform checks and merge on [PR #7](https://github.com/Saransh-Sharma/SilkScribe/pull/7).
 
+## Follow-up after merging PR #7
+
+- [x] Reconcile the model catalog and smoke commands with direct Nemotron downloads. Remove obsolete speaker dependencies.
+- [ ] Verify interrupted downloads, checkpoint reuse, silence-aware splitting, load progress, memory admission and short retries.
+- [ ] Exercise alternate transcript review, protected edits, undo and redo in an isolated build.
+- [x] Exercise Apple Vision on rendered call windows and verify changes to the selected source invalidate stale context.
+- [ ] Compare three engines over the same synthetic audio, reporting timing and errors separately from real meeting quality.
+- [ ] Recheck packaging, run the platform checks, review and merge the follow-up.
+
 ## Verification
 
 Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwright tests. One Rust test was ignored.

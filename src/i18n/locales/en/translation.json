@@ -1157,7 +1157,7 @@
       "runtime": "This build is missing a component needed for this.",
       "fallback_download": "Auto-detect needs Whisper large-v3 for some languages. Download it, or pick a language.",
       "language": "This engine doesn’t support that language. Pick another language or engine.",
-      "memory": "Not enough free memory for {{model}}. Close some apps or pick a smaller notes engine."
+      "memory": "Not enough free memory for {{model}}. Close some apps or pick a smaller engine."
     },
     "newNotesReview": "New notes",
     "newNotesHelp": "Your current notes are below. Compare before replacing.",

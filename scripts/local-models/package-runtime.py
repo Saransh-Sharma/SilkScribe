@@ -44,7 +44,7 @@ def main():
         lock=ROOT/f'src-tauri/workers/requirements-{args.kind}-macos-arm64.lock'
         if args.resolve or not lock.exists():run(python,'-m','uv','pip','compile',requirements,'--generate-hashes','--output-file',lock,'--python',python)
         run(python,'-m','uv','pip','sync',lock,'--python',python,'--require-hashes')
-        packages=['pyannote.audio','qwen_asr','transformers','tokenizers','soundfile','torchcodec','nagisa'] if args.kind=='speech' else ['mlx_lm','mlx','transformers','tokenizers']
+        packages=['qwen_asr','transformers','tokenizers','soundfile','nagisa'] if args.kind=='speech' else ['mlx_lm','mlx','transformers','tokenizers']
         if args.kind=='vision': packages=['mlx','transformers','tokenizers','mlx_vlm','PIL']
         entry='vision.py' if args.kind=='vision' else 'worker.py'
         if args.kind in ('translation','hinglish'):

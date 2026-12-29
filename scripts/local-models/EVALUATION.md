@@ -1,10 +1,14 @@
 # Reproducible local evaluation
 
+For a self-contained synthetic run using the packaged macOS workers, see [Paired Hindi–English worker qualification](QUALIFICATION.md).
+
 The scorer consumes saved inference outputs and annotations. It never downloads models, runs hosted inference or uses another model to judge factuality. Install `requirements-evaluation.txt` in a development environment, separate from shipped workers.
 
 ```sh
-.build/local-runtime-speech/venv/bin/python -m unittest discover -s scripts/local-models -p 'test_evaluation.py'
-.build/local-runtime-speech/venv/bin/python scripts/local-models/evaluate.py /absolute/manifest.json --output .build/evaluation-report.json
+uv venv --python 3.13 .build/qualification/scorer
+uv pip install --python .build/qualification/scorer/bin/python -r scripts/local-models/requirements-evaluation.txt
+.build/qualification/scorer/bin/python -m unittest discover -s scripts/local-models -p 'test_evaluation.py'
+.build/qualification/scorer/bin/python scripts/local-models/evaluate.py /absolute/manifest.json --output .build/evaluation-report.json
 ```
 
 Example manifest (paths are relative to the manifest):
