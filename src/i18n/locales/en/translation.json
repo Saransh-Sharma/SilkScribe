@@ -1711,6 +1711,7 @@
   },
   "desktop": {
     "navigation": "Go to",
+    "privateScope": "Select the original meetings and include private notes to ask again.",
     "togglePins": "Show or hide pinned notes",
     "toggleFolders": "Show or hide folders",
     "showLess": "Show less",

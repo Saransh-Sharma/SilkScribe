@@ -55,3 +55,45 @@ test("compact question bar keeps recipes and sources reachable", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("revoking private access discards Retry after a failed answer", async ({
+  page,
+}) => {
+  await page.goto("/playwright/workspace-fixture.html?askNoEngine");
+  await page.getByText("Product design review", { exact: true }).click();
+  const panel = page.getByRole("region", { name: "Write from this meeting" });
+  const include = panel.getByLabel("Include my private notes");
+  await include.check();
+  const field = panel.getByRole("textbox", { name: "Ask this meeting" });
+  await field.fill("Any concerns?");
+  await field.press("Enter");
+  const retry = panel.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await include.uncheck();
+  await expect(retry).toHaveCount(0);
+  await include.check();
+  await expect(retry).toHaveCount(0);
+});
+
+test("Regenerate checks the current private writing preference", async ({
+  page,
+}) => {
+  await page.goto("/playwright/workspace-fixture.html");
+  await page.getByText("Product design review", { exact: true }).click();
+  await page.getByRole("tab", { name: "Notes", exact: true }).click();
+  await page
+    .getByRole("textbox", { name: "Your notes" })
+    .fill("Check the deadline");
+  const panel = page.getByRole("region", { name: "Write from this meeting" });
+  const include = panel.getByLabel("Include my private notes");
+  await include.check();
+  const field = panel.getByRole("textbox", { name: "Ask this meeting" });
+  await field.fill("What is pending?");
+  await field.press("Enter");
+  const again = panel.getByRole("button", { name: "Regenerate", exact: true });
+  await expect(again).toBeEnabled();
+  await include.uncheck();
+  await expect(again).toBeDisabled();
+  await include.check();
+  await expect(again).toBeEnabled();
+});

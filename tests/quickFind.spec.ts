@@ -54,3 +54,22 @@ test("sidebar disclosure keeps the shortcut when reopened", async ({
     page.getByRole("combobox", { name: "Quick search" }),
   ).toBeFocused();
 });
+
+test("new notes opened from Trash have active controls", async ({ page }) => {
+  await page.goto("/playwright/workspace-fixture.html?calendar");
+  await page.getByRole("button", { name: "Trash", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Trash", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Meta+j");
+  const find = page.getByRole("combobox", { name: "Quick search" });
+  await find.fill("Team standup");
+  await expect(page.getByRole("listbox")).toHaveAttribute("aria-busy", "false");
+  await find.press("Enter");
+  await expect(
+    page.getByRole("textbox", { name: "Your notes" }),
+  ).toBeEditable();
+  await expect(
+    page.getByRole("button", { name: "Move to Trash" }),
+  ).toBeVisible();
+});

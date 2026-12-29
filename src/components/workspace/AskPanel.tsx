@@ -316,6 +316,7 @@ export function AskPanel({
     else purge(next.id);
   }
   function choose(next: Recipe) {
+    setRetry(undefined);
     setIncludeNotes(false);
     setRecipe(next);
     setCalendar("");
@@ -342,8 +343,14 @@ export function AskPanel({
     if (e.recipe) choose(e.recipe);
     else setBrowse(e.action);
   }
+  // A saved question or a failed job is never permission to read personal
+  // writing. Check the live consent and source selection on every invocation.
+  const selectedIds = new Set(chosen.map((doc) => doc.id));
+  const permitted = (job: Job) =>
+    !job.privateNotes ||
+    (privateNotes && job.ids.every((id) => selectedIds.has(id)));
   function generate(job: Job) {
-    if (busy) return;
+    if (busy || !permitted(job)) return;
     const requested = new Set(job.ids);
     privateJob.current = job.privateNotes ? requested : undefined;
     if (!requested.size) {
@@ -737,7 +744,10 @@ export function AskPanel({
             <div className="rc-row">
               <button
                 className="ws-text-button"
-                disabled={busy || isLive}
+                title={
+                  permitted(answer.job) ? undefined : t("desktop.privateScope")
+                }
+                disabled={busy || isLive || !permitted(answer.job)}
                 onClick={() => generate(answer.job)}
               >
                 {meetingI18n.t("workspace.personal.regenerate")}
@@ -805,7 +815,7 @@ export function AskPanel({
       )}
       {status}
       {error && <p role="alert">{error}</p>}
-      {retry && !busy && (
+      {retry && !busy && permitted(retry) && (
         <button
           className="ws-text-button"
           type="button"
@@ -831,6 +841,7 @@ export function AskPanel({
               disabled={busy}
               checked={includeNotes}
               onChange={(e) => {
+                setRetry(undefined);
                 setIncludeNotes(e.target.checked);
                 if (
                   !e.target.checked &&

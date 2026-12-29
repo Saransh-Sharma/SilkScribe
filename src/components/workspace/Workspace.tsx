@@ -1052,8 +1052,7 @@ export default function Workspace({
       if (joinPending && barrier && !(await barrier())) return false;
       if (!current()) return false;
       const commit = () => {
-        if (joinPending || (origin === "pinned" && page === "trash"))
-          setPage("library");
+        if (joinPending || (origin && page === "trash")) setPage("library");
         if (!selectedRef.current) {
           lastList.current = {
             page,
