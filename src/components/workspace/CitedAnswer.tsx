@@ -43,6 +43,14 @@ export function CitedAnswer({
   const original = withoutCitations(result.answer);
   const finalText = draft ?? original;
   const unresolved = finalText.includes("[Confirm owner]");
+  // A generated "I" could be any attendee. Keep the evidence intact and
+  // require the writer to review first-person claims before copying them.
+  const needsReview =
+    !!onDraft &&
+    draft === undefined &&
+    /\bI(?:['’](?:m|ll|ve|d)|\s+(?:am|will|shall|have|agree|commit|promise|can))\b/i.test(
+      original,
+    );
   const [edit, setEdit] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
   const [review, setReview] = useState(false);
@@ -123,6 +131,14 @@ export function CitedAnswer({
           )}
         </p>
       )}
+      {copyable && edit === null && !unresolved && needsReview && (
+        <p role="status" className="ws-meta">
+          {t(
+            "workspace.recipes.reviewClaims",
+            "This draft speaks for you. Check who made each commitment, then edit and save the draft before copying.",
+          )}
+        </p>
+      )}
       {copyable && edit === null && (
         <div className="rc-row">
           {onDraft && (
@@ -152,7 +168,7 @@ export function CitedAnswer({
           <button
             className="ws-secondary"
             type="button"
-            disabled={unresolved}
+            disabled={unresolved || needsReview}
             onClick={() =>
               writeText(finalText)
                 .then(() => toast.success(t("workspace.recipes.copied")))

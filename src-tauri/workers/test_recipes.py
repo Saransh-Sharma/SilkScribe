@@ -88,6 +88,9 @@ class RecipeContracts(unittest.TestCase):
         original = "Subject: Pilot\nHi team,\n\nLaunch moved. I’ll send the plan [p1].\n\nBest,\nPriya"
         self.assertEqual(unsigned_email(original),
                          "Subject: Pilot\nHi team,\n\nLaunch moved. [Confirm owner] will send the plan [p1].")
+        base = "Subject: Pilot\nSam will send the screens [p2]."
+        for closing in ("Best regards,\n\nPriya", "Kind regards\nPriya", "Thanks, Priya"):
+            self.assertEqual(unsigned_email(base + "\n\n" + closing), base)
         self.assertEqual(unsigned_email("Sam: I will send it."), "Sam: I will send it.")
 
     def test_recipe_requires_model_selected_evidence_after_prefill(self):

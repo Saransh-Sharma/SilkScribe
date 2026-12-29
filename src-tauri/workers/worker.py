@@ -53,11 +53,14 @@ def validate_notes(notes, ids, section=None, template=None):
             if not isinstance(entry, dict) or not isinstance(entry.get('text'), str): raise ValueError('Invalid note item')
             sources = entry.get('sources', [])
             if not isinstance(sources, list): raise ValueError('A note has no valid supporting transcript references')
+            # Compact models sometimes echo the source object. Only the ID
+            # can cross this boundary. Never accept generated source text.
+            sources = [s.get('id') if isinstance(s, dict) else s for s in sources]
             # A point the person wrote keeps their words and may have no
             # source; only AI-added items must cite the transcript.
             if entry.get('origin') == 'user':
-                sources = [s for s in sources if s in ids]
-            elif not sources or any(s not in ids for s in sources):
+                sources = [s for s in sources if isinstance(s, str) and s in ids]
+            elif not sources or any(not isinstance(s, str) or s not in ids for s in sources):
                 raise ValueError('A note has no valid supporting transcript references')
             item = {'text': entry['text'], 'sources': list(dict.fromkeys(sources))}
             if entry.get('origin') == 'user': item['origin'] = 'user'
@@ -339,8 +342,8 @@ def unsigned_email(text):
     if not re.match(r'(?i)^\s*\**subject\s*:', text):
         return text
     text = re.sub(
-        r'(?i)\n+(?:best(?: regards)?|regards|sincerely|thanks|thank you|cheers),[ \t]*'
-        r'(?:\n[ \t]*)?[\w .’\'-]{1,65}(?:[ \t]*\[p\d+\])?\s*\Z', '', text)
+        r'(?i)\n+(?:best(?: regards)?|kind regards|regards|sincerely|thanks|thank you|cheers)'
+        r'(?:,[ \t]*|[ \t]*\r?\n)\s*[\w.’\'-][\w .’\'-]{0,64}(?:[ \t]*\[p\d+\])?\s*\Z', '', text)
     # First-person commitments in a transcript belong to the speaker,
     # who may be different from the user. Leave the owner for review.
     return re.sub(r"(?m)(^|[.!?]\s+)I(?: will|['’]ll)\b", r'\1[Confirm owner] will', text)

@@ -59,7 +59,7 @@ test("editor starts with a fictional source and previews changes before replacin
 test("slash, scoped private thread, draft editing and review stay local", async ({
   page,
 }) => {
-  await page.goto(fixture);
+  await page.goto(fixture + "?firstPerson");
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Chat").click();
@@ -71,6 +71,8 @@ test("slash, scoped private thread, draft editing and review stay local", async 
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem("fixture-recipe")))
     .toBe('["write_tldr",["one"]]');
+  await expect(page.getByText(/This draft speaks for you/)).toBeVisible();
+  await expect(button("Copy draft")).toBeDisabled();
   await button("Edit draft").click();
   await page.getByLabel("Review draft").fill("[Confirm owner] will review");
   await button("Save draft").click();

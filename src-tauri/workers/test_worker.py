@@ -11,6 +11,17 @@ class NotesTests(unittest.TestCase):
     def test_rejects_hallucinated_and_missing_sources(self):
         for sources in [[],['invented']]:
             with self.assertRaises(ValueError): validate_notes({'summary':[{'text':'Claim','sources':sources}],'decisions':[],'actions':[]},{'s1'})
+    def test_structured_references_only_retain_valid_original_ids(self):
+        evidence = [{'id':'s1','text':'Fabricated'},'s1']
+        data = {'summary':[{'text':'Move launch','sources':evidence}],'decisions':[],'actions':[]}
+        self.assertEqual(validate_notes(data, {'s1'})['summary'][0]['sources'], ['s1'])
+        for source in ({'id':'s2'}, {'id':['s1']}, {}, ['s1']):
+            data['summary'][0]['sources'] = [source]
+            with self.assertRaisesRegex(ValueError, 'supporting transcript'):
+                validate_notes(data, {'s1'})
+        data['summary'][0]['origin'] = 'user'
+        self.assertEqual(validate_notes(data, {'s1'})['summary'][0]['sources'], [])
+
     def test_does_not_invent_owners_or_dates(self):
         result=validate_notes({'summary':[],'decisions':[],'actions':[{'text':'Send draft','sources':['s1','s1']}]},{'s1'})
         self.assertIsNone(result['actions'][0]['owner']);self.assertIsNone(result['actions'][0]['due']);self.assertEqual(result['actions'][0]['sources'],['s1'])

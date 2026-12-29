@@ -43,9 +43,9 @@ These checkboxes track delivered work and separate outstanding release checks. T
 Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwright tests. One Rust test was ignored.
 
 - [x] 246 Rust tests passed, two ignored in the standard run. The opt-in Keychain rotation test also passed on this Mac. Cargo fmt and Clippy checked the library.
-- [x] 82 frontend unit tests and 35 Python worker tests passed. All 53 recipes were exercised with mocked generation.
+- [x] 82 frontend unit tests and 36 Python worker tests passed. All 53 recipes were exercised with mocked generation.
 - [x] TypeScript, ESLint and the Vite production build passed. Strict translation validation passed across 16 non-English locales. Computer Use exposed an issue with the application’s inline fallbacks. The calendar fixture now loads the production translation setup.
-- [x] 160 Chromium tests passed in one run with three workers.
+- [x] 161 Chromium tests passed in one run with three workers.
 - [x] 10 synthetic Swift screen checks, 20 targeted calendar and related Rust checks, and simulated redaction recovery.
 - [x] Direct model downloads checked against pinned sizes and hashes. No model weights, private calls, provider secrets or captured frames belong in Git.
 
@@ -59,9 +59,11 @@ Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwrig
 
 The ad-hoc signed app ran on Apple silicon in an isolated profile. Computer Use opened a recurring ICS event, typed a private note, navigated away and reopened it after restart. Calendar settings showed the configured file and unavailable direct sign-in choices. The Google and Microsoft client variables were absent. No real account, participant or system permission was used.
 
-A 16-second synthetic Hindi-English import exposed a second ASR pass after Flex. After the fix, retry completed and separated two voices, retained the Friday-to-Monday change and Thursday deadline, but mistranslated the budget negation. The editor saved the correction and both new names. The 2B recap kept the dates and linked to the correct passage, but omitted the budget. A follow-up initially returned a date as a citation. The worker now asks for structured source IDs and leaves ambiguous first-person email commitments for review. These checks do not establish model accuracy.
+A 16-second synthetic Hindi-English import exposed a second ASR pass after Flex. After the fix, retry completed and separated two voices, retained the Friday-to-Monday change and Thursday deadline, but mistranslated the budget negation. The editor saved the correction and both new names. The 2B recap kept the dates and linked to the correct passage, but omitted the budget. A follow-up initially returned a date as a citation. The worker now asks for structured source IDs and leaves ambiguous first-person email commitments for review. After rebuilding, Computer Use confirmed that copying remained disabled until the owner was edited, the question returned Thursday with a supporting passage, and private writing appeared only in the opted-in export preview. Reopening the same export reset the opt-in.
 
-The offline health checks covered 15,567 manifest entries and 565 nested ad-hoc signatures across translation, Hinglish, vision and notes. The Swift MeetingCore binary and app passed separate signature checks. The development bundle did not contain the legacy Qwen ASR worker. Developer ID, Gatekeeper and notarization require the release credentials.
+The 2B worker ran offline on one synthetic two-passage example across all 53 recipes after a private question in the same process. 52 recipes returned text with valid source IDs. The product feedback recipe returned no supported answer. None repeated the test-only private phrase. Some drafts invented links between facts, assumed an identity or misclassified pipeline risks. The app therefore asks for review before copying first-person claims. The last worker changes cover multiline email signatures and structured source objects. A rerun of the latter input correctly resolved its IDs but still inferred a cause for a reschedule. These checks do not establish model accuracy.
+
+The initial offline health checks covered 15,567 manifest entries and 565 nested ad-hoc signatures across translation, Hinglish, vision and notes. The Swift MeetingCore binary and app passed separate signature checks. The development bundle did not contain the legacy Qwen ASR worker. Developer ID, Gatekeeper and notarization require the release credentials.
 
 The smaller 2B MLX pack generated English notes with source IDs and an English email draft from two fictional English turns under network denial. Its peak reported device allocation was approximately 1.48 GB. Some answers lacked usable citations and were suppressed. A raw code-switching prompt lost a budget detail. The default transcription pipeline translates speech before summarization. The 0.8B alternative failed strict JSON validation and is excluded.
 
