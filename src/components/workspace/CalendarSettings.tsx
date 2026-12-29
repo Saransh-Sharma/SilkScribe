@@ -5,10 +5,15 @@ import { useSettings } from "@/hooks/useSettings";
 import { toastError } from "@/lib/utils/toastError";
 import { WsToggle } from "./controls";
 import { api } from "./api";
+import { CalendarFlow } from "./CalendarFlow";
+import { isTauri } from "@tauri-apps/api/core";
 
-/** Connecting the calendar, in the AI notes settings. Opt-in: nothing is read
- * until the person connects it, and it never leaves this Mac. */
 export function CalendarSettings() {
+  return isTauri() ? <CalendarFlow /> : <BrowserCalendarSettings />;
+}
+
+/** Lightweight browser preview uses the fixture API without native providers. */
+function BrowserCalendarSettings() {
   const { t } = useTranslation();
   const { getSetting, updateSetting } = useSettings();
   const [status, setStatus] = useState<CalendarStatus | null>(null);

@@ -32,11 +32,14 @@
     "test:playwright:ui": "playwright test --ui",
     "test:unit": "bun test tests/unit tests/onboardingModel.test.ts",
     "check:translations": "bun scripts/check-translations.ts",
-    "local:runtime": "python3.13 scripts/local-models/package-runtime.py --kind speech && python3.13 scripts/local-models/package-runtime.py --kind notes",
+    "local:runtime": "uv run --no-project --python 3.13 scripts/local-models/package-runtime.py --kind speech && uv run --no-project --python 3.13 scripts/local-models/package-runtime.py --kind notes && bun run local:runtime:hinglish && bun run local:runtime:vision",
+    "local:runtime:hinglish": "bash scripts/local-models/package-hinglish.sh",
+    "local:runtime:vision": "uv run --no-project --python 3.13 scripts/local-models/package-runtime.py --kind vision",
     "local:manifest": "python3 scripts/local-models/manifest.py",
     "test:workspace-worker": "python3 -m unittest discover -s src-tauri/workers -p \"test_*.py\""
   },
   "dependencies": {
+    "@anaarsonist/ruido": "^0.2.4",
     "@fontsource/manrope": "^5.2.8",
     "@tailwindcss/vite": "^4.1.16",
     "@tauri-apps/api": "^2.11.0",
@@ -50,6 +53,7 @@
     "@tauri-apps/plugin-process": "~2.3.1",
     "@tauri-apps/plugin-store": "~2.4.1",
     "@tauri-apps/plugin-updater": "~2.10.1",
+    "botijo": "0.1.0",
     "i18next": "^25.7.2",
     "immer": "^11.1.3",
     "lucide-react": "^0.542.0",

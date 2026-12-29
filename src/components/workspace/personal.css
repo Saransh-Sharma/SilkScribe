@@ -1,0 +1,458 @@
+.ws-shell {
+  --paper: var(--ss-bg-canvas);
+  --ink-soft: var(--ss-text-secondary);
+  --hairline: var(--ss-border-subtle);
+}
+.ws-shell .ws-sidebar {
+  width: 192px;
+  padding: 24px 12px 12px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--paper), #bda680 7%);
+}
+.ws-sidebar .ws-brand {
+  padding: 2px 12px 26px;
+}
+.ws-sidebar .ws-brand svg {
+  max-width: 133px;
+}
+.ws-sidebar .ws-create-actions {
+  margin-bottom: 22px;
+  gap: 5px;
+}
+.ws-sidebar .ws-create-actions button {
+  min-height: 34px;
+  padding: 7px 8px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+.ws-sidebar nav {
+  gap: 2px;
+}
+.ws-sidebar nav button {
+  padding: 7px 12px;
+  font-weight: 480;
+  gap: 10px;
+  border-radius: 8px;
+}
+.ws-sidebar nav button svg {
+  width: 16px;
+  stroke-width: 1.65;
+}
+.ws-sidebar nav button.is-active {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  color: var(--ss-text-primary);
+  font-weight: 600;
+}
+.ws-sidebar-bottom {
+  padding-top: 18px;
+}
+.personal-top,
+.personal-agenda header,
+.agenda-row,
+.agenda-row button,
+.personal-directory button,
+.personal-tags form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.personal-top {
+  padding: 20px 28px;
+  flex-wrap: wrap;
+}
+.personal-top button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  padding: 7px 13px;
+  border: 1px solid var(--hairline);
+  border-radius: 24px;
+  min-height: 32px;
+}
+.personal-top button:first-of-type {
+  margin-inline-end: auto;
+  color: var(--ink-soft);
+  border-color: transparent;
+}
+.personal-top button:not(.ws-primary):hover,
+.agenda-row:hover,
+.personal-directory button:hover {
+  background: var(--ss-bg-surface-alt);
+}
+.ws-shell .personal-home {
+  max-width: 700px;
+  padding: 20px 44px 0;
+  min-height: calc(100% - 76px);
+  display: flex;
+  flex-direction: column;
+}
+.personal-agenda {
+  margin-bottom: 29px;
+}
+.personal-agenda header {
+  justify-content: space-between;
+  margin: 0 0 17px;
+}
+.personal-home h1,
+.personal-home > .ws-section-heading h2,
+.personal-directory h1 {
+  font:
+    500 26px/1.25 ui-serif,
+    Georgia,
+    serif;
+  letter-spacing: -0.72px;
+  margin: 0;
+}
+.agenda-list,
+.agenda-empty,
+.personal-paste,
+.mixed-setup {
+  border: 1px solid var(--hairline);
+  border-radius: 15px;
+  padding: 12px 16px;
+  background: var(--ss-bg-surface);
+}
+.agenda-empty {
+  color: var(--ink-soft);
+  padding: 20px;
+}
+.personal-home h3,
+.day-label {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: var(--ink-soft);
+  font-weight: 550;
+  padding: 3px 0 7px;
+}
+.agenda-list section + section {
+  margin-top: 9px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+.agenda-row {
+  border-radius: 7px;
+  margin: 0 -6px;
+  padding: 0 6px;
+}
+.agenda-row button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+  min-height: 35px;
+}
+.agenda-row button span,
+.personal-home .ws-document-title strong {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  flex: 1;
+  font-size: 14px;
+  font-weight: 500;
+}
+.agenda-row i {
+  width: 3px;
+  height: 16px;
+  border-radius: 8px;
+  background: #829776;
+}
+.agenda-row small {
+  padding: 1px 7px;
+  color: var(--ss-brand-primary);
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+}
+.personal-home time {
+  color: var(--ink-soft);
+  white-space: nowrap;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.personal-home .ws-section-heading {
+  margin: 0 0 11px;
+}
+.personal-home .ws-document-list {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.personal-home .ws-document-row {
+  border: none;
+  background: none;
+  border-radius: 10px;
+  margin-inline: -8px;
+}
+.personal-home .ws-document-main {
+  gap: 12px;
+  min-height: 50px;
+  padding: 8px;
+}
+.personal-home .ws-document-row:hover {
+  background: var(--ss-bg-surface-alt);
+}
+.personal-home .ws-source-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+}
+.personal-home .ws-source-icon.meeting {
+  background: color-mix(in srgb, #c9b88b 17%, transparent);
+}
+.personal-home .ws-row-arrow,
+.personal-home .ws-document-title span {
+  display: none;
+}
+.personal-home .day-label {
+  margin-top: 12px;
+}
+.personal-home .ws-active-jobs .day-label {
+  display: none;
+}
+.personal-composer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding: 24px 0 18px;
+  background: linear-gradient(transparent, var(--paper) 24px);
+  z-index: 3;
+  max-height: 65vh;
+  overflow-y: auto;
+}
+.personal-composer:has(.ws-ask-result, .rc-card) {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+.personal-composer .ws-ask {
+  margin-bottom: 0;
+  border-radius: 20px;
+}
+.personal-paste,
+.mixed-setup {
+  margin-bottom: 20px;
+  display: grid;
+  gap: 12px;
+}
+.personal-paste textarea {
+  resize: vertical;
+  min-height: 120px;
+  border: 0;
+  background: none;
+}
+.personal-paste button {
+  justify-self: end;
+}
+.mixed-setup progress {
+  width: 100%;
+}
+.personal-directory {
+  max-width: 620px;
+  margin: auto;
+}
+.personal-directory .ws-search {
+  width: 100%;
+  padding: 12px;
+  margin: 22px 0;
+  background: var(--ss-bg-surface);
+}
+.personal-directory button {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+}
+.personal-directory button svg:last-child {
+  margin-inline-start: auto;
+}
+.personal-tags summary {
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--ink-soft);
+  padding: 6px 0;
+}
+.personal-tags form {
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.personal-tags input,
+.personal-tags select {
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  padding: 6px;
+  background: var(--paper);
+}
+.ws-reading-turn > svg {
+  display: inline;
+  vertical-align: middle;
+  margin-inline-end: 6px;
+}
+.ws-transcript .ws-toolbar {
+  flex-wrap: wrap;
+}
+@media (max-width: 820px) {
+  .ws-shell .ws-sidebar {
+    width: 165px;
+    padding-inline: 8px;
+  }
+  .ws-shell .personal-home {
+    padding: 15px 22px 0;
+  }
+  .personal-top {
+    padding: 16px 18px;
+  }
+  .agenda-row button:first-child {
+    flex-wrap: wrap;
+    padding: 6px 0;
+    gap: 5px;
+  }
+  .agenda-row time {
+    font-size: 11px;
+  }
+}
+@media (max-width: 610px) {
+  .ws-shell .ws-sidebar {
+    width: 132px;
+  }
+  .ws-sidebar .ws-create-actions button,
+  .ws-shell .ws-sidebar nav button {
+    white-space: normal;
+    font-size: 11px;
+    padding: 7px 4px;
+    gap: 5px;
+  }
+  .personal-top button {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .ws-shell .personal-home {
+    padding-inline: 12px;
+  }
+  .agenda-row time {
+    width: 100%;
+    padding-left: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-shell * {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.personal-reading {
+  max-width: 800px;
+  margin: auto;
+}
+.personal-reading .ws-toolbar {
+  margin: 0 0 24px;
+  gap: 10px;
+}
+.personal-reading .ws-title-input {
+  font:
+    500 31px/1.2 ui-serif,
+    Georgia,
+    serif;
+  letter-spacing: -0.65px;
+}
+.personal-reading .ws-folder-picker {
+  margin: 0;
+  max-width: 100%;
+}
+.personal-filing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  align-items: center;
+  margin-block: 12px 16px;
+}
+.personal-filing .ss-control,
+.personal-reading .ws-export .ss-control,
+.personal-reading .ws-notes-actions .ss-control {
+  font-size: 12px;
+  min-height: 30px;
+  padding: 5px 9px;
+  min-width: 135px;
+  border-radius: 8px;
+  background: transparent;
+}
+.personal-reading .ws-tabs {
+  margin: 18px 0 12px;
+  padding: 0;
+  gap: 14px;
+}
+.personal-reading > .ws-review-controls {
+  margin: 6px 0 0;
+  float: inline-end;
+}
+.personal-reading > .ws-review-controls button,
+.personal-reading .ws-notes-actions button.ws-secondary {
+  min-height: 30px;
+  font-size: 12px;
+  padding: 5px 10px;
+}
+.personal-reading .ws-user-notes {
+  margin: 8px 0;
+  gap: 6px;
+}
+.personal-reading .ws-user-notes textarea {
+  resize: vertical;
+  min-height: 105px;
+  height: 120px;
+  font-size: 15px;
+  line-height: 1.65;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 8px 2px;
+}
+.personal-reading .ws-user-notes textarea:hover {
+  border-color: var(--hairline);
+}
+.personal-reading .ws-user-notes textarea:focus-visible {
+  outline: 1px solid var(--hairline);
+}
+.personal-notebook textarea {
+  min-height: 30vh !important;
+}
+.personal-notebook .ws-description {
+  font-size: 12px;
+}
+.personal-reading .ws-notes-actions {
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.personal-reading .ws-notes-actions label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.personal-reading .ws-notes-actions label span {
+  margin: 0;
+}
+.personal-reading .ws-actions h2 {
+  font:
+    500 21px/1.2 ui-serif,
+    Georgia,
+    serif;
+}
+.personal-reading .ws-note-item textarea {
+  background: transparent;
+  font-size: 15px;
+  line-height: 1.55;
+  border-color: transparent;
+}
+.personal-reading .ws-note-item textarea:hover {
+  border-color: var(--hairline);
+}
+.personal-reading .ws-alert progress {
+  display: block;
+  min-width: 180px;
+  accent-color: var(--ss-brand-primary);
+}
+@media (max-width: 900px) {
+  .personal-reading > .ws-review-controls {
+    float: none;
+  }
+}

@@ -15,10 +15,12 @@ export function LiveTranscript({
   documentId,
   stored = NO_SEGMENTS,
   live,
+  onPreview,
 }: {
   documentId: string;
   stored?: LiveSegment[];
   live: boolean;
+  onPreview?: (text: string) => void;
 }) {
   const { t } = useTranslation();
   const [segments, setSegments] = useState<LiveSegment[]>(stored);
@@ -57,6 +59,9 @@ export function LiveTranscript({
     };
   }, [documentId, live]);
 
+  useEffect(() => {
+    if (live) onPreview?.(segments.map((s) => s.text).join("\n"));
+  }, [segments, onPreview, live]);
   if (!segments.length) {
     return (
       <p className="ws-empty-copy">

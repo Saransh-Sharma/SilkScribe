@@ -41,6 +41,11 @@ pub struct MeetingPrompt {
     pub app: Option<crate::app_context::FocusedApp>,
     /// The calendar meeting's title, when there is one.
     pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_id: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(default)]
+    pub choices: Vec<crate::calendar::PromptChoice>,
 }
 
 #[derive(Clone, Debug, Serialize, Type)]
@@ -117,6 +122,7 @@ pub fn show(app: &AppHandle, document_id: &str, title: &str) {
             prompt: None,
         };
         inner.expanded = false;
+        inner.prompt = None;
         inner.drag_origin = None;
         inner.prompt_shown_at = None;
         inner.poller.replace(poller.clone())
@@ -133,13 +139,16 @@ pub fn show(app: &AppHandle, document_id: &str, title: &str) {
 /// Offer to take notes for a call that just started or a calendar meeting
 /// that's starting. Shown expanded, since it needs an answer; recording a
 /// meeting replaces it.
-pub fn show_prompt(app: &AppHandle, prompt: MeetingPrompt) {
+pub fn show_prompt(app: &AppHandle, prompt: MeetingPrompt) -> bool {
     let title = prompt
         .title
         .clone()
         .or_else(|| prompt.app.as_ref().map(|call| call.name.clone()))
         .unwrap_or_default();
-    with_state(app, |inner| {
+    let shown = with_state(app, |inner| {
+        if inner.snapshot.phase != MeetingOrbPhase::Hidden {
+            return false;
+        }
         inner.snapshot = MeetingOrbSnapshot {
             phase: MeetingOrbPhase::Prompt,
             document_id: None,
@@ -150,10 +159,30 @@ pub fn show_prompt(app: &AppHandle, prompt: MeetingPrompt) {
         inner.prompt_shown_at = Some(Instant::now());
         inner.expanded = true;
         inner.drag_origin = None;
+        true
     });
+    if shown != Some(true) {
+        return false;
+    }
     emit_state(app);
     platform::show(app);
     platform::place(app, true, stored_position(app));
+    true
+}
+
+/// Upgrade the visible reminder in place when the call starts.
+pub fn attach_call(app: &AppHandle, call: crate::app_context::FocusedApp) {
+    with_state(app, |inner| {
+        if inner.snapshot.phase != MeetingOrbPhase::Prompt {
+            return;
+        }
+        if let Some(prompt) = inner.snapshot.prompt.as_mut() {
+            prompt.app = Some(call);
+            inner.prompt = Some(prompt.clone());
+            inner.prompt_shown_at = Some(Instant::now());
+        }
+    });
+    emit_state(app)
 }
 
 /// Whether the orb is currently offering to take notes.
@@ -211,6 +240,7 @@ pub fn hide(app: &AppHandle) {
             prompt: None,
         };
         inner.expanded = false;
+        inner.prompt = None;
         inner.drag_origin = None;
         inner.prompt_shown_at = None;
         inner.poller.take()

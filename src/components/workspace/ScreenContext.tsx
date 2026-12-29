@@ -1,0 +1,339 @@
+import meetingI18n from "i18next";
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import { Monitor, ScanEye } from "lucide-react";
+import { duration } from "./api";
+import "./ScreenContext.css";
+
+type Evidence = {
+  start: number;
+  end: number;
+  kind: "active" | "visible" | "slide" | "visual";
+  platform: string;
+  text: string;
+};
+type Selection = { token: string; label: string };
+type State = {
+  enabled: boolean;
+  paused?: boolean;
+  consent?: boolean;
+  share?: boolean;
+  platform?: string;
+  target?: string;
+  issue?: string;
+  vision?: string;
+  evidence?: Evidence[];
+  matches?: Record<string, string>;
+  defaults?: Record<string, string>;
+  windows?: Selection[];
+};
+async function screen(
+  action: string,
+  fields: Record<string, unknown> = {},
+): Promise<State> {
+  return JSON.parse(
+    await invoke<string>("workspace_screen", {
+      request: JSON.stringify({ action, ...fields }),
+    }),
+  );
+}
+
+export function ScreenSetup() {
+  const [enabled, setEnabled] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState("");
+  useEffect(() => {
+    let mounted = true;
+    void screen("prefs")
+      .then((s) => {
+        if (mounted) setEnabled(s.enabled);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+  const update = async () => {
+    setBusy(true);
+    setIssue("");
+    try {
+      setEnabled((await screen("enable", { enabled: !enabled })).enabled);
+    } catch (e) {
+      setIssue(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="ws-screen">
+      <label className="ws-screen-line">
+        <input
+          type="checkbox"
+          checked={enabled}
+          disabled={busy}
+          onChange={() => void update()}
+        />
+        <strong>
+          {meetingI18n.t("workspace.personal.useScreenContextInMeetings")}
+        </strong>
+      </label>
+      <p className="ws-meta">
+        {meetingI18n.t(
+          "workspace.personal.whileRecordingSilkScribeSamplesOneZoomMeet",
+        )}
+      </p>
+      <p className="ws-meta">
+        {meetingI18n.t(
+          "workspace.personal.letParticipantsKnowFirstYouCanChange",
+        )}
+      </p>
+      {issue && <span role="alert">{issue}</span>}
+    </div>
+  );
+}
+
+const labels = {
+  active: "Speaking cue",
+  visible: "Visible names",
+  slide: "Shared text",
+  visual: "Possible visual",
+};
+type Props = {
+  documentId: string;
+  live: boolean;
+  revision?: number;
+  onSeek?: (seconds: number) => void;
+  onRename?: (id: string, name: string) => void;
+};
+export function ScreenContext({
+  documentId: id,
+  live,
+  revision,
+  onSeek,
+  onRename,
+}: Props) {
+  const [state, setState] = useState<State>();
+  const [selection, setSelection] = useState<{
+    share: boolean;
+    windows: Selection[];
+  }>();
+  const [failure, setFailure] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    setState(undefined);
+    setFailure("");
+    setSelection(undefined);
+    setExpanded(false);
+    const poll = async () => {
+      try {
+        const data = await screen("status", { id });
+        if (mounted) setState(data);
+      } catch {
+        /* Older builds and non-meeting documents have no screen evidence. */
+      }
+    };
+    void poll();
+    const timer = live
+      ? window.setInterval(() => void poll(), 1250)
+      : undefined;
+    return () => {
+      mounted = false;
+      window.clearInterval(timer);
+    };
+  }, [id, live, revision]);
+  const act = async (action: string, share = false, token?: string) => {
+    setFailure("");
+    try {
+      const response = await screen(action, { id, share, token });
+      if (action === "windows") {
+        if (response.issue) {
+          setFailure(response.issue);
+          return;
+        }
+        setSelection({ share, windows: response.windows ?? [] });
+      } else {
+        setState(response);
+        setSelection(undefined);
+      }
+    } catch (e) {
+      setFailure(String(e));
+    }
+  };
+  if (!state || (!live && !state.evidence?.length) || (live && !state.consent))
+    return null;
+  const rows = state.evidence ?? [];
+  const status = !state.enabled
+    ? "Screen context off"
+    : state.paused
+      ? "Screen context paused"
+      : (state.issue ?? "");
+  return (
+    <div className="ws-screen">
+      <div className="ws-screen-line">
+        {live && state.enabled && !state.paused && !state.issue ? (
+          <ScanEye size={15} />
+        ) : (
+          <Monitor size={15} />
+        )}
+        <button
+          type="button"
+          className="ws-text-button"
+          title={state.target}
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {live
+            ? status ||
+              (state.share
+                ? "Reading call + your shared window"
+                : state.platform
+                  ? "Reading " + state.platform
+                  : "Finding call window…")
+            : "Screen evidence (" + rows.length + ")"}
+        </button>
+        {live && state.enabled && (
+          <>
+            <button
+              type="button"
+              className="ws-text-button"
+              onClick={() => void act("windows")}
+            >
+              {meetingI18n.t("workspace.personal.callWindow")}
+            </button>
+            <button
+              type="button"
+              className="ws-text-button"
+              onClick={() => void act(state.share ? "switch" : "windows", true)}
+            >
+              {state.share ? "Stop shared window" : "My shared window"}
+            </button>
+            <button
+              type="button"
+              className="ws-text-button"
+              onClick={() => void act("stop")}
+            >
+              {meetingI18n.t("workspace.personal.stopScreen")}
+            </button>
+          </>
+        )}
+        {live && !state.enabled && (
+          <button
+            type="button"
+            className="ws-text-button"
+            onClick={() => void act("resume")}
+          >
+            {meetingI18n.t("workspace.personal.resumeScreen")}
+          </button>
+        )}
+      </div>
+      {state.vision && (
+        <div className="ws-screen-line ws-meta" role="status">
+          {state.vision.endsWith("…") && <progress aria-label={state.vision} />}
+          {state.vision}
+        </div>
+      )}
+      {failure && <span role="alert">{failure}</span>}
+      {selection && (
+        <div className="ws-screen-panel">
+          <p>
+            {selection.share
+              ? "Only select the window you’re presenting. The call window stays active for speaker clues. Stop shared window analysis when you finish."
+              : "Choose your current meeting window."}
+          </p>
+          {!selection.share && (
+            <button
+              type="button"
+              className="ws-text-button"
+              onClick={() => void act("switch")}
+            >
+              {meetingI18n.t(
+                "workspace.personal.automaticWhenOneCallIsVisible",
+              )}
+            </button>
+          )}
+          {selection.windows.map((w) => (
+            <button
+              type="button"
+              key={w.token}
+              className="ws-text-button"
+              onClick={() => void act("switch", selection.share, w.token)}
+            >
+              {w.label}
+            </button>
+          ))}
+          {!selection.windows.length && (
+            <p className="ws-meta">
+              {meetingI18n.t("workspace.personal.noEligibleWindowVisible")}
+            </p>
+          )}
+          <button
+            type="button"
+            className="ws-text-button"
+            onClick={() => setSelection(undefined)}
+          >
+            {meetingI18n.t("workspace.personal.cancel")}
+          </button>
+        </div>
+      )}
+      {expanded && (
+        <div className="ws-screen-panel">
+          {live && state.target && <p className="ws-meta">{state.target}</p>}
+          {!rows.length && (
+            <p className="ws-meta">
+              {meetingI18n.t(
+                "workspace.personal.waitingForClearSpeakerOrPresentationCues",
+              )}
+            </p>
+          )}
+          {!live &&
+            onRename &&
+            Object.entries(state.matches ?? {}).map(([speaker, name]) => (
+              <div key={speaker} className="ws-screen-line">
+                <span>
+                  {meetingI18n.t("workspace.personal.repeatedCuesFor")} {name}
+                </span>
+                <button
+                  type="button"
+                  className="ws-text-button"
+                  onClick={() => onRename(speaker, name)}
+                >
+                  {meetingI18n.t("workspace.personal.useName")}
+                </button>
+                {state.defaults?.[speaker] && (
+                  <button
+                    type="button"
+                    className="ws-text-button"
+                    onClick={() => onRename(speaker, state.defaults![speaker])}
+                  >
+                    {meetingI18n.t("workspace.personal.restore")}{" "}
+                    {state.defaults[speaker]}
+                  </button>
+                )}
+              </div>
+            ))}
+          {rows.map((row, index) => (
+            <div key={index}>
+              {onSeek && !live ? (
+                <button
+                  className="ws-text-button"
+                  type="button"
+                  onClick={() => onSeek(row.start)}
+                >
+                  {duration(row.start)}
+                </button>
+              ) : (
+                duration(row.start)
+              )}
+              <span className="ws-meta">
+                {" "}
+                · {row.platform} · {labels[row.kind]} ·{" "}
+              </span>
+              {row.text}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

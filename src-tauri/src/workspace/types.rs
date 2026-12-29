@@ -390,6 +390,8 @@ impl Default for RecordingStatus {
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct RecordingOptions {
+    #[serde(default)]
+    pub prepared_id: Option<String>,
     pub title: String,
     pub microphone_id: Option<String>,
     pub system_audio: bool,

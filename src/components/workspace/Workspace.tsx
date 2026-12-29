@@ -1,3 +1,4 @@
+import meetingI18n from "i18next";
 import { AdvancedSettings } from "../settings/advanced/AdvancedSettings";
 import { applyProgress, type ProgressEvent } from "./progress";
 import {
@@ -19,7 +20,6 @@ import {
   Upload,
   Search,
   ArrowUpRight,
-  Headphones,
   Pause,
   Square,
   Play,
@@ -29,7 +29,14 @@ import {
   Cpu,
   ShieldCheck,
   Sparkles,
-  CalendarDays,
+  Folder,
+  Building2,
+  MessageSquare,
+  Users,
+  BookOpen,
+  Trash2,
+  Plus,
+  AudioLines,
   NotebookPen,
   Cloud,
 } from "lucide-react";
@@ -62,11 +69,18 @@ import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { useOsType } from "@/hooks/useOsType";
 import { formatKeyCombination } from "@/lib/utils/keyboard";
 import { readSetup, writeSetup, readWorkflowOptions } from "./setupStorage";
+import { AudioRetention } from "./MeetingPrivacy";
 import { CalendarSettings } from "./CalendarSettings";
 import { AskPanel } from "./AskPanel";
 import "./workspace.css";
+import "./personal.css";
+import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
+import { RecipesPage } from "./RecipesPage";
+import { ScreenSetup, ScreenContext } from "./ScreenContext";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { play, setVolume, setEnabled, stopAll } from "@anaarsonist/ruido";
 import { toastError } from "@/lib/utils/toastError";
-
+import { speechEngines, mixed, selectEngine } from "./meetingModels";
 /** Settings sections, in the order they're listed. */
 const SETTINGS_PAGES = [
   { id: "general" },
@@ -106,10 +120,6 @@ export default function Workspace({
   const [dictationSummary, setDictationSummary] = useState<
     import("@/bindings").DictationSummary | null
   >(null);
-  // Home lists recent dictations in their own section when there are any.
-  const showsRecentDictations = !!dictationSummary?.recent.some(
-    (entry) => entry.transcription_text.trim() !== "",
-  );
   useEffect(() => {
     let current = true;
     const load = () => {
@@ -171,9 +181,11 @@ export default function Workspace({
   const [upcoming, setUpcoming] = useState<
     import("@/bindings").CalendarEvent[]
   >([]);
-  const [calendarCardDismissed, setCalendarCardDismissed] = useState(() =>
-    readSetup("calendar-card-dismissed", false),
-  );
+  const [preparedId, setPreparedId] = useState<string | null>(null);
+  const [eventId, setEventId] = useState("");
+  const [agenda, setAgenda] = useState<typeof upcoming>([]);
+  const [paste, setPaste] = useState("");
+  const [showPaste, setShowPaste] = useState(false);
   const loadCalendar = useCallback(async () => {
     try {
       const status = await api.calendarStatus();
@@ -193,18 +205,6 @@ export default function Workspace({
       window.removeEventListener("focus", loadCalendar);
     };
   }, [loadCalendar]);
-  const formatEventTime = (event: import("@/bindings").CalendarEvent) => {
-    const now = Date.now() / 1000;
-    if (event.start <= now) return t("workspace.upcoming.now");
-    const start = new Date(event.start * 1000);
-    const time = start.toLocaleTimeString([], {
-      hour: "numeric",
-      minute: "2-digit",
-    });
-    return start.toDateString() === new Date().toDateString()
-      ? time
-      : t("workspace.upcoming.tomorrow", { time });
-  };
   const [dictationReady, setDictationReady] = useState(false);
   useEffect(() => {
     let current = true;
@@ -305,6 +305,9 @@ export default function Workspace({
   const [returnToSetup, setReturnToSetup] = useState<
     "meeting" | "import" | null
   >(null);
+  const freshPreferences = useRef(
+    !readSetup("workflow-options", null) && !readSetup("options", null),
+  );
   const [workflowOptions, setWorkflowOptions] = useState(readWorkflowOptions);
   const workflow = create ?? returnToSetup ?? "import";
   const options = workflowOptions[workflow];
@@ -438,11 +441,13 @@ export default function Workspace({
   } | null>(null);
   const [dragging, setDragging] = useState(false);
   const request = useRef(0);
+  const home = page === "home";
+  const scope = home ? "personal" : page === "trash" ? "trash" : filter;
   const refresh = useCallback(async () => {
     const ticket = ++request.current;
     try {
       const [items, activeJobs, batches, needsAttention] = await Promise.all([
-        api.list(query, filter),
+        api.list(query, scope),
         api.list("", "jobs"),
         api.importBatches(),
         api.list("", "attention"),
@@ -459,7 +464,7 @@ export default function Workspace({
     } finally {
       if (ticket === request.current) setLoading(false);
     }
-  }, [query, filter]);
+  }, [query, scope]);
   useEffect(() => {
     setLoading(true);
     const timer = setTimeout(() => void refresh(), 150);
@@ -474,12 +479,18 @@ export default function Workspace({
   // permission is missing), open the meeting form with it filled in.
   const startCall = async (prompt: import("@/bindings").MeetingPrompt) => {
     const call = prompt.app;
+    const occurrence = (prompt as { event_id?: string | null }).event_id;
     const callTitle =
       prompt.title ??
       (call ? t("workspace.callTitle", { app: call.name }) : "");
     try {
+      const prepared = occurrence
+        ? await api.prepare(callTitle, occurrence)
+        : null;
+      setPreparedId(prepared?.id ?? null);
       setRecording(
         await api.start({
+          prepared_id: prepared?.id,
           title: callTitle,
           microphone_id: device || null,
           system_audio: true,
@@ -522,19 +533,39 @@ export default function Workspace({
       .callApps()
       .then(setCallApps)
       .catch(() => setCallApps([]));
+    void invoke<typeof upcoming>("calendar_agenda", { includeHidden: true })
+      .then(setAgenda)
+      .catch(() => setAgenda(upcoming));
+    if (preparedId) return;
     // Name a new meeting after the calendar event going on, if there is one.
     void api
       .currentMeeting()
       .then((event) => {
-        if (event) setTitle((current) => current || event.title);
+        if (event) {
+          setTitle((current) => current || event.title);
+          setEventId((current) => current || event.id);
+        }
       })
       .catch(() => {});
-  }, [create]);
+  }, [create, preparedId, upcoming]);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
   const loadPacks = async () => {
     try {
-      setPacks(await api.packs());
+      const models = await api.packs();
+      setPacks(models);
+      if (
+        freshPreferences.current &&
+        ["indic-flex", "indic-mt", "nemotron-3"].every((id) =>
+          models.some((m) => m.id === id && m.installed),
+        )
+      ) {
+        setWorkflowOptions((previous) => ({
+          ...previous,
+          meeting: selectEngine(previous.meeting, "indic-flex"),
+        }));
+      }
+      freshPreferences.current = false;
     } catch (e) {
       setError(String(e));
     }
@@ -619,7 +650,10 @@ export default function Workspace({
           if (event.payload.type === "leave") setDragging(false);
           if (event.payload.type === "drop") {
             setDragging(false);
-            const paths = event.payload.paths;
+            const paths = event.payload.paths.filter(
+              (path) => !path.toLowerCase().endsWith(".ics"),
+            );
+            if (!paths.length) return;
             if (saveBarrier.current && !(await saveBarrier.current())) return;
             setFiles((previous) => [...new Set([...previous, ...paths])]);
             setCreate("import");
@@ -701,6 +735,11 @@ export default function Workspace({
   }, []);
   const navigate = async (next: string, focusMain = true) => {
     if (saveBarrier.current && !(await saveBarrier.current())) return;
+    if (next !== page) {
+      request.current++;
+      setDocuments([]);
+      setLoading(true);
+    }
     setPage(next);
     setSelected(null);
     setCreate(null);
@@ -744,8 +783,11 @@ export default function Workspace({
       toastError(t("workspace.errors.addFiles"), e);
     }
   };
-  const beginMeeting = async () => {
+  const beginMeeting = async (draft?: Document) => {
     if (saveBarrier.current && !(await saveBarrier.current())) return;
+    setPreparedId(draft?.id ?? null);
+    setEventId("");
+    if (draft) setTitle(draft.title);
     setCreate("meeting");
     setSelected(null);
     try {
@@ -758,7 +800,12 @@ export default function Workspace({
     setWorking(true);
     try {
       if (create === "meeting") {
+        const prepared =
+          preparedId ??
+          (eventId ? (await api.prepare(title, eventId)).id : null);
+        stopAll();
         const started = await api.start({
+          prepared_id: prepared,
           title,
           microphone_id: device || null,
           system_audio: system,
@@ -767,6 +814,8 @@ export default function Workspace({
         });
         setRecording(started);
         setTitle("");
+        setPreparedId(null);
+        setEventId("");
         // Open the meeting on your notes, the way you'd start typing in one.
         if (started.document_id) {
           setCreate(null);
@@ -842,63 +891,201 @@ export default function Workspace({
   const openDocumentRef = useRef(openDocument);
   openDocumentRef.current = openDocument;
   const active = jobs;
+  const [installingBundle, setInstallingBundle] = useState("");
+  const missingPacks = packs.filter(
+    (pack) =>
+      [options.model, "nemotron-3", "indic-mt"].includes(pack.id) &&
+      !pack.installed,
+  );
+  async function installBundle() {
+    try {
+      for (const pack of missingPacks) {
+        setInstallingBundle(pack.name);
+        await api.install(pack.id);
+        await loadPacks();
+      }
+    } catch (e) {
+      toast.error(String(e));
+    } finally {
+      setInstallingBundle("");
+      setDownload(null);
+      await loadPacks();
+    }
+  }
+  const chooseEngine = (model: string) =>
+    setOptions(selectEngine(options, model));
+  const sound = !!settings?.audio_feedback && !recording?.document_id;
+  useEffect(() => {
+    setEnabled(sound);
+    if (!sound) stopAll();
+    setVolume(
+      Math.min(1, Math.max(0, settings?.audio_feedback_volume ?? 0.35)),
+    );
+  }, [sound, settings?.audio_feedback_volume]);
+  const openNote = async (
+    id = "new",
+    eventTitle = "",
+    text: string | null = null,
+  ) => {
+    if (saveBarrier.current && !(await saveBarrier.current())) return;
+    try {
+      const events =
+        id === "new" || eventTitle ? [] : await api.upcomingMeetings();
+      const note = await api.prepare(
+        eventTitle || events.find((e) => e.id === id)?.title || "",
+        id === "new" ? null : id,
+        text,
+      );
+      setFocusNotesFor(note.id);
+      setShowPaste(false);
+      setPaste("");
+      await openDocument(note.id);
+      if (sound) play("open");
+      void refresh();
+    } catch (e) {
+      toast.error(String(e));
+    }
+  };
+  const openNoteRef = useRef(openNote);
+  openNoteRef.current = openNote;
+  useEffect(() => {
+    const id = sessionStorage.getItem("ss-open-note");
+    if (id) {
+      sessionStorage.removeItem("ss-open-note");
+      void openNoteRef.current(id);
+    }
+    const listeners = !isTauri()
+      ? []
+      : [
+          listen<string>(
+            "calendar-open-note",
+            (e) => void openNoteRef.current(e.payload),
+          ),
+          listen("calendar-updated", () => void loadCalendar()),
+        ];
+    const keys = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        void openNoteRef.current();
+      }
+    };
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("keydown", keys);
+      listeners.forEach((p) => void p.then((off) => off()).catch(() => {}));
+    };
+  }, [loadCalendar]);
+  const onOpen = (id: string, start: number | null) =>
+    void openDocument(id, start);
+  const onSetupEngine = () => {
+    void navigate("settings");
+    setSettingsPage("meetings");
+  };
+  const ask = (
+    <AskPanel
+      onOpen={onOpen}
+      onSetupEngine={onSetupEngine}
+      focusRequest={askFocus}
+      shortcut={t(
+        osType === "macos"
+          ? "workspace.ask.shortcut"
+          : "workspace.ask.shortcutOther",
+      )}
+      meetings={documents.some((doc) => doc.source !== "dictation")}
+    />
+  );
+
   const renderRows = (items: DocumentSummary[]) => (
     <div className="ws-document-list">
-      {items.map((doc) => (
-        <div className="ws-document-row" key={doc.id}>
-          <button
-            className="ws-document-main"
-            onClick={() => void openDocument(doc.id)}
-          >
-            <span className={`ws-source-icon ${doc.source}`} aria-hidden="true">
-              {doc.source === "meeting" ? (
-                <Headphones size={19} />
-              ) : doc.source === "file" ? (
-                <Upload size={18} />
-              ) : (
-                <Mic size={19} />
-              )}
-            </span>
-            <span className="ws-document-title">
-              <strong>{doc.title}</strong>
-              <span>
-                {t(`workspace.source.${doc.source}`)} ·{" "}
-                {new Date(doc.created_at * 1000).toLocaleDateString()}{" "}
-                {doc.duration > 0 && `· ${duration(doc.duration)}`}
-                {doc.speaker_count > 0 &&
-                  ` · ${t("workspace.speakerCount", { count: doc.speaker_count })}`}
-                {doc.folder && ` · ${doc.folder}`}
-                {doc.notes_available && ` · ${t("workspace.notes")}`}
-              </span>
-            </span>
-            <span className={`ws-status ${doc.stage}`}>
-              <span />
-              {doc.segment_count > 0 &&
-              ((doc.stage_errors ?? []).length > 0 || doc.stage === "failed")
-                ? t("workspace.transcriptReadyWarning")
-                : t(`workspace.stage.${doc.stage}`)}
-              {["transcribing", "notes"].includes(doc.stage) && (
-                <span>{Math.round(doc.progress * 100)}%</span>
-              )}
-            </span>
-            <ArrowUpRight size={16} className="ws-row-arrow" />
-          </button>
-          {busy(doc.stage) && !["recording", "paused"].includes(doc.stage) && (
+      {items.map((doc, index) => (
+        <div key={doc.id}>
+          {home &&
+            (!index ||
+              day(doc.created_at) !== day(items[index - 1].created_at)) && (
+              <h3 className="day-label">{day(doc.created_at)}</h3>
+            )}
+          <div className="ws-document-row">
             <button
-              className="ws-icon-button"
-              aria-label={t("workspace.cancelJob", { title: doc.title })}
-              onClick={async () => {
-                try {
-                  await api.cancel(doc.id);
-                  await refresh();
-                } catch (e) {
-                  toastError(t("workspace.errors.cancelJob"), e);
-                }
-              }}
+              className="ws-document-main"
+              onClick={() => void openDocument(doc.id)}
             >
-              <X size={16} />
+              <span
+                className={`ws-source-icon ${doc.source}`}
+                aria-hidden="true"
+              >
+                {doc.source === "meeting" ? (
+                  <Avatar identity={doc.id} />
+                ) : doc.source === "file" ? (
+                  <Upload size={18} />
+                ) : (
+                  <Mic size={19} />
+                )}
+              </span>
+              <span className="ws-document-title">
+                <strong>{doc.title}</strong>
+                <span>
+                  {t(`workspace.source.${doc.source}`)} ·{" "}
+                  {new Date(doc.created_at * 1000).toLocaleDateString()}{" "}
+                  {doc.duration > 0 && `· ${duration(doc.duration)}`}
+                  {doc.speaker_count > 0 &&
+                    ` · ${t("workspace.speakerCount", { count: doc.speaker_count })}`}
+                  {doc.folder && ` · ${doc.folder}`}
+                  {doc.notes_available && ` · ${t("workspace.notes")}`}
+                </span>
+              </span>
+              {home && doc.stage === "complete" && !doc.stage_errors?.length ? (
+                <time>{clock(doc.created_at)}</time>
+              ) : (
+                <span className={`ws-status ${doc.stage}`}>
+                  <span />
+                  {doc.segment_count > 0 &&
+                  ((doc.stage_errors ?? []).length > 0 ||
+                    doc.stage === "failed")
+                    ? t("workspace.transcriptReadyWarning")
+                    : t(`workspace.stage.${doc.stage}`)}
+                  {["transcribing", "diarizing", "notes"].includes(doc.stage) &&
+                    (doc.progress ? (
+                      <span>{Math.round(doc.progress * 100)}%</span>
+                    ) : (
+                      <span role="status">
+                        {meetingI18n.t("workspace.personal.loadingModel")}
+                      </span>
+                    ))}
+                </span>
+              )}
+              <ArrowUpRight size={16} className="ws-row-arrow" />
             </button>
-          )}
+            {page === "trash" && (
+              <button
+                className="ws-text-button"
+                onClick={() =>
+                  void api
+                    .trash(doc.id, false)
+                    .then(refresh)
+                    .catch((e) => toast.error(String(e)))
+                }
+              >
+                {meetingI18n.t("workspace.personal.restore")}
+              </button>
+            )}
+            {busy(doc.stage) &&
+              !["recording", "paused"].includes(doc.stage) && (
+                <button
+                  className="ws-icon-button"
+                  aria-label={t("workspace.cancelJob", { title: doc.title })}
+                  onClick={async () => {
+                    try {
+                      await api.cancel(doc.id);
+                      await refresh();
+                    } catch (e) {
+                      toastError(t("workspace.errors.cancelJob"), e);
+                    }
+                  }}
+                >
+                  <X size={16} />
+                </button>
+              )}
+          </div>
         </div>
       ))}
     </div>
@@ -908,8 +1095,9 @@ export default function Workspace({
       <WsSelect
         label={t("workspace.transcriptionModel")}
         value={options.model}
-        onChange={(model) => setOptions({ ...options, model })}
+        onChange={chooseEngine}
         options={[
+          ...speechEngines,
           { value: "qwen3-asr", label: t("workspace.meetingEngines.accurate") },
           { value: "large", label: t("workspace.meetingEngines.large") },
           { value: "turbo", label: t("workspace.meetingEngines.balanced") },
@@ -920,35 +1108,39 @@ export default function Workspace({
           { value: "native", label: t("workspace.currentDictationModel") },
         ]}
       />
-      <WsSelect
-        label={t("workspace.language")}
-        value={options.language}
-        onChange={(language) => setOptions({ ...options, language })}
-        options={[
-          ...new Set([
-            "auto",
-            options.language,
-            ...(assessment?.languages ??
-              (options.model === "qwen3-asr"
-                ? ["English"]
-                : LANGUAGES.filter((l) => l.value !== "auto").map(
-                    (l) => l.value,
-                  ))),
-          ]),
-        ].map((value) => ({
-          value,
-          label:
-            value === "auto"
-              ? t("workspace.autoLanguage")
-              : (LANGUAGES.find((l) => l.value === value)?.label ?? value),
-        }))}
-      />
-      <WsToggle
-        checked={options.speakers}
-        onChange={(speakers) => setOptions({ ...options, speakers })}
-        label={t("workspace.detectSpeakers")}
-        hint={t("workspace.speakersHint")}
-      />
+      {!mixed(options.model) && (
+        <>
+          <WsSelect
+            label={t("workspace.language")}
+            value={options.language}
+            onChange={(language) => setOptions({ ...options, language })}
+            options={[
+              ...new Set([
+                "auto",
+                options.language,
+                ...(assessment?.languages ??
+                  (options.model === "qwen3-asr"
+                    ? ["English"]
+                    : LANGUAGES.filter((l) => l.value !== "auto").map(
+                        (l) => l.value,
+                      ))),
+              ]),
+            ].map((value) => ({
+              value,
+              label:
+                value === "auto"
+                  ? t("workspace.autoLanguage")
+                  : (LANGUAGES.find((l) => l.value === value)?.label ?? value),
+            }))}
+          />
+          <WsToggle
+            checked={options.speakers}
+            onChange={(speakers) => setOptions({ ...options, speakers })}
+            label={t("workspace.detectSpeakers")}
+            hint={`Nemotron 3 · ${t("workspace.speakersHint")}`}
+          />
+        </>
+      )}
       <WsSelect
         label={t("workspace.localNotes")}
         value={options.notes_model ?? ""}
@@ -1005,16 +1197,26 @@ export default function Workspace({
         <nav aria-label={t("workspace.navigation")}>
           {[
             { id: "home", icon: Home },
+            { id: "chat", icon: MessageSquare, label: "Chat" },
             { id: "library", icon: Library },
-          ].map(({ id, icon: Icon }) => (
+            { id: "folder", icon: Folder, label: "Folders" },
+            { id: "person", icon: Users, label: "People" },
+            { id: "company", icon: Building2, label: "Companies" },
+            { id: "recipes", icon: BookOpen, label: "Recipes" },
+            { id: "voice", icon: AudioLines, label: "Voice typing" },
+            { id: "trash", icon: Trash2, label: "Trash" },
+          ].map(({ id, icon: Icon, label }) => (
             <button
               key={id}
               aria-current={page === id ? "page" : undefined}
               className={page === id ? "is-active" : ""}
-              onClick={() => navigate(id)}
+              onClick={() => {
+                if (sound) play("select");
+                void navigate(id);
+              }}
             >
               <Icon size={18} />
-              {t(`workspace.${id}`)}
+              {label ?? t(`workspace.${id}`)}
             </button>
           ))}
         </nav>
@@ -1178,7 +1380,62 @@ export default function Workspace({
             )}
           </div>
         )}
-        <div className="ws-content">
+        {recording?.document_id && selected?.id !== recording.document_id && (
+          <ScreenContext documentId={recording.document_id} live />
+        )}
+        {!selected && !create && home && (
+          <header className="personal-top">
+            {!cloudProvider && (
+              <span className="sr-only">{t("workspace.onDevice")}</span>
+            )}
+            <button
+              aria-label={meetingI18n.t("workspace.personal.searchMeetings")}
+              onClick={() =>
+                void navigate("library").then(() =>
+                  requestAnimationFrame(() =>
+                    document
+                      .querySelector<HTMLInputElement>(".ws-search input")
+                      ?.focus(),
+                  ),
+                )
+              }
+            >
+              <Search size={16} /> {meetingI18n.t("workspace.personal.search")}
+            </button>
+            <button onClick={() => setShowPaste((v) => !v)}>
+              <NotebookPen size={15} />
+              {meetingI18n.t("workspace.personal.pasteTranscript")}
+            </button>
+            <button className="ws-primary" onClick={() => void openNote()}>
+              <Plus size={16} />
+              {meetingI18n.t("workspace.personal.newNote")}
+            </button>
+          </header>
+        )}
+        <div
+          className={`ws-content ${home && !selected && !create ? "personal-home" : ""}`}
+        >
+          {showPaste && !selected && !create && home && (
+            <form
+              className="personal-paste"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void openNote("new", "Imported transcript", paste);
+              }}
+            >
+              <textarea
+                aria-label={meetingI18n.t("workspace.personal.pasteTranscript")}
+                placeholder={meetingI18n.t(
+                  "workspace.personal.pasteATranscriptToKeepOnThis",
+                )}
+                value={paste}
+                onChange={(e) => setPaste(e.target.value)}
+              />
+              <button className="ws-primary" disabled={!paste.trim()}>
+                {meetingI18n.t("workspace.personal.importTranscript")}
+              </button>
+            </form>
+          )}
           {!selected &&
             !create &&
             page !== "settings" &&
@@ -1260,6 +1517,8 @@ export default function Workspace({
           )}
           {selected ? (
             <Transcript
+              onRecord={(draft) => void beginMeeting(draft)}
+              inTrash={page === "trash"}
               saveBarrier={saveBarrier}
               onSetupModels={() => {
                 setPage("settings");
@@ -1267,6 +1526,14 @@ export default function Workspace({
                 setSelected(null);
               }}
               key={`${selected.id}-${busy(selected.stage) ? selected.stage : "editable"}-${openAt ?? ""}`}
+              progress={
+                jobs.find(
+                  (j) =>
+                    j.id === selected.id &&
+                    j.attempt_id === selected.attempt_id &&
+                    j.stage === selected.stage,
+                )?.progress ?? selected.progress
+              }
               document={selected}
               openAt={openAt}
               focusNotes={focusNotesFor === selected.id}
@@ -1378,6 +1645,28 @@ export default function Workspace({
                       <p>{t("workspace.microphoneUnavailable")}</p>
                     )}
                   </div>
+                  {!preparedId && agenda.length > 0 && (
+                    <WsSelect
+                      label={meetingI18n.t("workspace.personal.calendarEvent")}
+                      value={eventId}
+                      onChange={(id) => {
+                        setEventId(id);
+                        setTitle(agenda.find((e) => e.id === id)?.title ?? "");
+                      }}
+                      options={[
+                        { value: "", label: "No event" },
+                        ...agenda.map((e) => ({
+                          value: e.id,
+                          label:
+                            day(e.start) +
+                            " · " +
+                            clock(e.start) +
+                            " · " +
+                            e.title,
+                        })),
+                      ]}
+                    />
+                  )}
                   <label>
                     {t("workspace.title")}
                     <input
@@ -1485,15 +1774,22 @@ export default function Workspace({
                   </button>
                 </div>
               )}
+              {create === "meeting" && <ScreenSetup />}
               <h2>{t("workspace.processing")}</h2>
               <div className="ws-presets">
+                <button
+                  className="ws-secondary"
+                  aria-pressed={options.model === "indic-flex"}
+                  onClick={() => chooseEngine("indic-flex")}
+                >
+                  {meetingI18n.t("workspace.personal.hinglishFlex")}
+                </button>
                 <button
                   className="ws-secondary"
                   aria-pressed={activePreset === "fast"}
                   onClick={() =>
                     setOptions({
-                      ...options,
-                      model: "native",
+                      ...selectEngine(options, "native"),
                       speakers: false,
                       notes_model: null,
                     })
@@ -1506,8 +1802,7 @@ export default function Workspace({
                   aria-pressed={activePreset === "detailed"}
                   onClick={() =>
                     setOptions({
-                      ...options,
-                      model: "qwen3-asr",
+                      ...selectEngine(options, "qwen3-asr"),
                       speakers: false,
                       notes_model: null,
                     })
@@ -1520,8 +1815,7 @@ export default function Workspace({
                   aria-pressed={activePreset === "notes"}
                   onClick={() =>
                     setOptions({
-                      ...options,
-                      model: "qwen3-asr",
+                      ...selectEngine(options, "qwen3-asr"),
                       notes_model: "qwen3.5-9b",
                     })
                   }
@@ -1529,6 +1823,60 @@ export default function Workspace({
                   {t("workspace.presetNotes")}
                 </button>
               </div>
+              {mixed(options.model) && (
+                <section className="mixed-setup">
+                  <strong>
+                    {
+                      speechEngines.find((e) => e.value === options.model)
+                        ?.label
+                    }
+                  </strong>
+                  <p>
+                    {meetingI18n.t(
+                      "workspace.personal.nemotron3SeparatesSpeakersAfterRecordingHindi",
+                    )}
+                  </p>
+                  {missingPacks.length > 0 && (
+                    <>
+                      <p>
+                        {meetingI18n.t("workspace.personal.fromHuggingFace")}{" "}
+                        {missingPacks
+                          .map((p) => p.name + " (" + p.license + ")")
+                          .join(", ")}
+                      </p>
+                      <button
+                        className="ws-secondary"
+                        disabled={!!download || !!installingBundle}
+                        onClick={() => void installBundle()}
+                      >
+                        {installingBundle
+                          ? "Installing " + installingBundle
+                          : "Download missing models · " +
+                            (
+                              missingPacks
+                                .flatMap((p) => p.artifacts)
+                                .reduce((n, a) => n + a.bytes, 0) / 1e9
+                            ).toFixed(2) +
+                            " GB"}
+                      </button>
+                      {installingBundle && (
+                        <>
+                          <progress
+                            value={download?.downloaded}
+                            max={download?.total || 1}
+                          />
+                          <button
+                            className="ws-text-button"
+                            onClick={() => void api.cancelDownload()}
+                          >
+                            {meetingI18n.t("workspace.personal.cancel")}
+                          </button>
+                        </>
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
               <details className="ws-processing-details">
                 <summary>{t("workspace.processingDetails")}</summary>
                 {modelOptions}
@@ -1761,7 +2109,14 @@ export default function Workspace({
                             <div>
                               <h3>{pack.name}</h3>
                               <p>
-                                {t(`workspace.purpose.${pack.purpose}`)} ·{" "}
+                                {pack.purpose === "translation"
+                                  ? "English translation"
+                                  : pack.purpose === "vision"
+                                    ? "Screen understanding"
+                                    : t(
+                                        `workspace.purpose.${pack.purpose}`,
+                                      )}{" "}
+                                ·{" "}
                                 {pack.artifacts.length
                                   ? t("workspace.sizeGB", {
                                       value: (
@@ -1898,7 +2253,13 @@ export default function Workspace({
                       {settingsPage === "models" && (
                         <AdvancedSettings group="runtime" />
                       )}
-                      {settingsPage === "meetings" && <CalendarSettings />}
+                      {settingsPage === "meetings" && (
+                        <>
+                          <CalendarSettings />
+                          <AudioRetention />
+                          <ScreenSetup />
+                        </>
+                      )}
                     </div>
                   ) : (
                     <>
@@ -1935,122 +2296,27 @@ export default function Workspace({
             </section>
           ) : (
             <>
-              <header className="ws-page-header">
-                <div>
-                  <h1>
-                    {t(
-                      page === "home"
-                        ? documents.length
-                          ? "workspace.home"
-                          : "workspace.homeTitle"
-                        : "workspace.library",
-                    )}
-                  </h1>
-                  <p className="ws-description">
-                    {t(
-                      page === "home"
-                        ? "workspace.homeDescription"
-                        : "workspace.libraryDescription",
-                    )}
-                  </p>
-                </div>
-                {!cloudProvider && (
-                  <span className="ws-local-badge">
-                    <ShieldCheck size={15} />
-                    {t("workspace.onDevice")}
-                  </span>
-                )}
-              </header>
-              {documents.length > 0 && (
+              {page === "recipes" ? (
+                <RecipesPage onOpen={onOpen} onSetupEngine={onSetupEngine} />
+              ) : page === "chat" ? (
                 <AskPanel
-                  onOpen={(id, start) => void openDocument(id, start)}
-                  onSetupEngine={() => {
-                    void navigate("settings");
-                    setSettingsPage("meetings");
-                  }}
-                  focusRequest={askFocus}
-                  shortcut={t(
-                    osType === "macos"
-                      ? "workspace.ask.shortcut"
-                      : "workspace.ask.shortcutOther",
-                  )}
-                  meetings={documents.some((doc) => doc.source !== "dictation")}
+                  shortcut="⌘K"
+                  fullPage
+                  onOpen={onOpen}
+                  onSetupEngine={onSetupEngine}
                 />
-              )}
-              {page === "home" && (
+              ) : page in categories ? (
+                <Directory
+                  key={page}
+                  kind={page as keyof typeof categories}
+                  onChoose={(name) => {
+                    setFilter(name);
+                    setPage("library");
+                  }}
+                />
+              ) : page === "voice" ? (
                 <>
-                  {documents.length === 0 && (
-                    <div className="ws-home-actions">
-                      <button
-                        onClick={() => void beginMeeting()}
-                        disabled={!!recording?.document_id}
-                      >
-                        <Headphones size={24} />
-                        <strong>{t("workspace.recordMeeting")}</strong>
-                        <span>{t("workspace.meetingShort")}</span>
-                        <ArrowUpRight size={18} />
-                      </button>
-                      <button onClick={() => void chooseFiles()}>
-                        <Upload size={24} />
-                        <strong>{t("workspace.importAudio")}</strong>
-                        <span>{t("workspace.importShort")}</span>
-                        <ArrowUpRight size={18} />
-                      </button>
-                    </div>
-                  )}
-                  {/* What needs you now first, then dictation, then suggestions. */}
-                  {active.length > 0 && (
-                    <section className="ws-active-jobs">
-                      <h2>{t("workspace.inProgress")}</h2>
-                      {renderRows(active)}
-                    </section>
-                  )}
-                  {attention.length > 0 && (
-                    <section
-                      className="ws-active-jobs"
-                      aria-label={t("workspace.stage.failed")}
-                    >
-                      <div className="ws-section-heading">
-                        <h2>{t("workspace.stage.failed")}</h2>
-                        <button
-                          className="ws-text-button"
-                          onClick={async () => {
-                            await navigate("library");
-                            setFilter("attention");
-                          }}
-                        >
-                          {t("workspace.viewLibrary")}
-                          <ArrowUpRight size={15} />
-                        </button>
-                      </div>
-                      {renderRows(attention.slice(0, 5))}
-                    </section>
-                  )}
-                  {upcoming.length > 0 && (
-                    <section
-                      className="ws-upcoming"
-                      aria-label={t("workspace.upcoming.title")}
-                    >
-                      <h2>{t("workspace.upcoming.title")}</h2>
-                      <ul>
-                        {upcoming.map((event) => (
-                          <li key={event.id}>
-                            <time>{formatEventTime(event)}</time>
-                            <span dir="auto">{event.title}</span>
-                            <button
-                              className="ws-text-button"
-                              onClick={async () => {
-                                await beginMeeting();
-                                setTitle(event.title);
-                              }}
-                            >
-                              {t("workspace.upcoming.takeNotes")}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </section>
-                  )}
+                  <h1>{meetingI18n.t("workspace.personal.voiceTyping")}</h1>
                   <button
                     className={`ws-dictation-strip${dictationReady ? "" : " is-attention"}`}
                     onClick={() => {
@@ -2205,219 +2471,230 @@ export default function Workspace({
                       </button>
                     </section>
                   )}
-                  {calendar &&
-                    !calendar.connected &&
-                    calendar.access !== "unavailable" &&
-                    !calendarCardDismissed &&
-                    documents.some((doc) => doc.source === "meeting") && (
-                      <section
-                        className="ws-suggestion"
-                        aria-label={t("workspace.calendarCard.title")}
-                      >
-                        <CalendarDays size={18} aria-hidden="true" />
-                        <div>
-                          <strong>{t("workspace.calendarCard.title")}</strong>
-                          <p>{t("workspace.calendarCard.body")}</p>
-                        </div>
-                        <button
-                          className="ws-primary"
-                          onClick={async () => {
-                            try {
-                              const status = await api.connectCalendar();
-                              setCalendar(status);
-                              if (status.connected) void loadCalendar();
-                              else if (status.access === "denied")
-                                toast.error(t("workspace.calendar.denied"));
-                            } catch (error) {
-                              toastError(
-                                t("workspace.errors.connectCalendar"),
-                                error,
-                              );
-                            }
-                          }}
-                        >
-                          {t("workspace.calendar.connect")}
-                        </button>
-                        <button
-                          className="ws-text-button"
-                          onClick={() => {
-                            setCalendarCardDismissed(true);
-                            writeSetup("calendar-card-dismissed", true);
-                          }}
-                        >
-                          {t("workspace.cleanupCard.notNow")}
-                        </button>
-                      </section>
-                    )}
                 </>
-              )}
-              <div className="ws-section-heading">
-                <h2>
-                  {t(
-                    page === "home"
-                      ? "workspace.recent"
-                      : "workspace.transcripts",
-                  )}
-                </h2>
-                {page === "home" && (
-                  <button
-                    className="ws-text-button"
-                    onClick={() => navigate("library")}
-                  >
-                    {t("workspace.viewLibrary")}
-                    <ArrowUpRight size={15} />
-                  </button>
-                )}
-              </div>
-              {page === "library" && (
+              ) : (
                 <>
-                  <label className="ws-search">
-                    <Search size={18} />
-                    <input
-                      aria-label={t("workspace.searchLibrary")}
-                      placeholder={t("workspace.searchLibrary")}
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                    {query && (
-                      <button
-                        className="ws-icon-button"
-                        aria-label={t("workspace.clearSearch")}
-                        onClick={() => setQuery("")}
-                      >
-                        <X size={15} />
-                      </button>
-                    )}
-                  </label>
-                  <div className="ws-filters">
-                    {[
-                      "all",
-                      "dictation",
-                      "meeting",
-                      "file",
-                      "saved",
-                      "attention",
-                    ].map((value) => (
-                      <button
-                        key={value}
-                        aria-pressed={filter === value}
-                        className={filter === value ? "is-active" : ""}
-                        onClick={() => setFilter(value)}
-                      >
-                        {t(
-                          value === "attention"
-                            ? "workspace.stage.failed"
-                            : `workspace.filter.${value}`,
-                        )}
-                      </button>
-                    ))}
-                    {folders.length > 0 && (
-                      <Dropdown
-                        ariaLabel={t("workspace.folders.label")}
-                        selectedValue={
-                          filter.startsWith("folder:") ? filter : ""
-                        }
-                        options={[
-                          { value: "", label: t("workspace.folders.all") },
-                          ...folders.map((name) => ({
-                            value: `folder:${name}`,
-                            label: name,
-                          })),
-                        ]}
-                        onSelect={(value) => setFilter(value || "all")}
+                  {home ? (
+                    <>
+                      <h1 className="sr-only">{t("workspace.home")}</h1>
+                      <Agenda
+                        events={upcoming}
+                        connected={!!calendar?.connected}
+                        onConnect={onSetupEngine}
+                        onOpen={(e) => void openNote(e.id, e.title)}
                       />
+                      {active.length > 0 && (
+                        <section className="ws-active-jobs">
+                          <h2>{t("workspace.inProgress")}</h2>
+                          {renderRows(active)}
+                        </section>
+                      )}
+                      {attention.length > 0 && (
+                        <section
+                          className="ws-active-jobs"
+                          aria-label={t("workspace.stage.failed")}
+                        >
+                          <div className="ws-section-heading">
+                            <h2>{t("workspace.stage.failed")}</h2>
+                            <button
+                              className="ws-text-button"
+                              onClick={async () => {
+                                await navigate("library");
+                                setFilter("attention");
+                              }}
+                            >
+                              {t("workspace.viewLibrary")}
+                              <ArrowUpRight size={15} />
+                            </button>
+                          </div>
+                          {renderRows(attention.slice(0, 5))}
+                        </section>
+                      )}
+                    </>
+                  ) : (
+                    <h1>
+                      {page === "trash"
+                        ? "Trash"
+                        : filter.includes(":")
+                          ? filter.substring(filter.indexOf(":") + 1)
+                          : t("workspace.library")}
+                    </h1>
+                  )}
+                  <div className="ws-section-heading">
+                    <h2>
+                      {t(
+                        page === "home"
+                          ? "workspace.recent"
+                          : "workspace.transcripts",
+                      )}
+                    </h2>
+                    {page === "home" && (
+                      <button
+                        className="ws-text-button"
+                        onClick={() => navigate("library")}
+                      >
+                        {t("workspace.viewLibrary")}
+                        <ArrowUpRight size={15} />
+                      </button>
                     )}
                   </div>
-                </>
-              )}
-              {error ? (
-                <div role="alert" className="ws-alert">
-                  <strong>{t("workspace.errors.loadLibrary")}</strong>
-                  <p>{error}</p>
-                  <button onClick={() => void refresh()}>
-                    {t("workspace.retry")}
-                  </button>
-                </div>
-              ) : loading ? (
-                <div className="ws-loading" role="status">
-                  {t("workspace.loading")}
-                </div>
-              ) : documents.length ? (
-                renderRows(
-                  page === "home"
-                    ? documents
-                        .filter(
-                          (d) =>
-                            !busy(d.stage) &&
-                            !attention.slice(0, 5).some((a) => a.id === d.id) &&
-                            // Recent dictations are listed above already.
-                            !(
-                              showsRecentDictations && d.source === "dictation"
-                            ),
-                        )
-                        .slice(0, 8)
-                    : documents,
-                )
-              ) : (
-                <div className="ws-empty">
-                  <Library size={30} />
-                  <h2>
-                    {t(
-                      query || filter !== "all"
-                        ? "workspace.noResults"
-                        : "workspace.emptyTitle",
-                    )}
-                  </h2>
-                  <p>
-                    {t(
-                      query || filter !== "all"
-                        ? "workspace.trySearch"
-                        : "workspace.emptyDescription",
-                    )}
-                  </p>
-                  {!query && filter === "all" && (
+                  {page === "library" && (
+                    <>
+                      <label className="ws-search">
+                        <Search size={18} />
+                        <input
+                          aria-label={t("workspace.searchLibrary")}
+                          placeholder={t("workspace.searchLibrary")}
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                        />
+                        {query && (
+                          <button
+                            className="ws-icon-button"
+                            aria-label={t("workspace.clearSearch")}
+                            onClick={() => setQuery("")}
+                          >
+                            <X size={15} />
+                          </button>
+                        )}
+                      </label>
+                      <div className="ws-filters">
+                        {[
+                          "all",
+                          "dictation",
+                          "meeting",
+                          "file",
+                          "saved",
+                          "attention",
+                        ].map((value) => (
+                          <button
+                            key={value}
+                            aria-pressed={filter === value}
+                            className={filter === value ? "is-active" : ""}
+                            onClick={() => setFilter(value)}
+                          >
+                            {t(
+                              value === "attention"
+                                ? "workspace.stage.failed"
+                                : `workspace.filter.${value}`,
+                            )}
+                          </button>
+                        ))}
+                        {folders.length > 0 && (
+                          <Dropdown
+                            ariaLabel={t("workspace.folders.label")}
+                            selectedValue={
+                              filter.startsWith("folder:") ? filter : ""
+                            }
+                            options={[
+                              { value: "", label: t("workspace.folders.all") },
+                              ...folders.map((name) => ({
+                                value: `folder:${name}`,
+                                label: name,
+                              })),
+                            ]}
+                            onSelect={(value) => setFilter(value || "all")}
+                          />
+                        )}
+                      </div>
+                    </>
+                  )}
+                  {error ? (
+                    <div role="alert" className="ws-alert">
+                      <strong>{t("workspace.errors.loadLibrary")}</strong>
+                      <p>{error}</p>
+                      <button onClick={() => void refresh()}>
+                        {t("workspace.retry")}
+                      </button>
+                    </div>
+                  ) : loading ? (
+                    <div className="ws-loading" role="status">
+                      {t("workspace.loading")}
+                    </div>
+                  ) : documents.length ? (
+                    renderRows(
+                      page === "home"
+                        ? documents
+                            .filter(
+                              (d) =>
+                                !busy(d.stage) &&
+                                !attention
+                                  .slice(0, 5)
+                                  .some((a) => a.id === d.id) &&
+                                d.source !== "dictation",
+                            )
+                            .slice(0, 8)
+                        : documents,
+                    )
+                  ) : (
+                    <div className="ws-empty">
+                      <Library size={30} />
+                      <h2>
+                        {t(
+                          query || filter !== "all"
+                            ? "workspace.noResults"
+                            : "workspace.emptyTitle",
+                        )}
+                      </h2>
+                      <p>
+                        {t(
+                          query || filter !== "all"
+                            ? "workspace.trySearch"
+                            : "workspace.emptyDescription",
+                        )}
+                      </p>
+                      {!query && filter === "all" && (
+                        <button
+                          className="ws-secondary"
+                          onClick={() => void chooseFiles()}
+                        >
+                          {t("workspace.importAudio")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {!home && more && (
                     <button
-                      className="ws-secondary"
-                      onClick={() => void chooseFiles()}
+                      className="ws-secondary ws-load-more"
+                      disabled={loadingMore}
+                      onClick={async () => {
+                        setLoadingMore(true);
+                        const ticket = request.current;
+                        try {
+                          const next = await api.list(
+                            query,
+                            scope,
+                            documents.length,
+                          );
+                          if (ticket !== request.current) return;
+                          setDocuments((current) => [
+                            ...current,
+                            ...next.filter(
+                              (item) =>
+                                !current.some(
+                                  (existing) => existing.id === item.id,
+                                ),
+                            ),
+                          ]);
+                          setMore(next.length === 100);
+                        } catch (e) {
+                          toastError(t("workspace.errors.loadMore"), e);
+                        } finally {
+                          setLoadingMore(false);
+                        }
+                      }}
                     >
-                      {t("workspace.importAudio")}
+                      {t(
+                        loadingMore
+                          ? "workspace.working"
+                          : "workspace.loadMore",
+                      )}
                     </button>
                   )}
-                </div>
-              )}
-              {page === "library" && more && (
-                <button
-                  className="ws-secondary ws-load-more"
-                  disabled={loadingMore}
-                  onClick={async () => {
-                    setLoadingMore(true);
-                    const ticket = request.current;
-                    try {
-                      const next = await api.list(
-                        query,
-                        filter,
-                        documents.length,
-                      );
-                      if (ticket !== request.current) return;
-                      setDocuments((current) => [
-                        ...current,
-                        ...next.filter(
-                          (item) =>
-                            !current.some(
-                              (existing) => existing.id === item.id,
-                            ),
-                        ),
-                      ]);
-                      setMore(next.length === 100);
-                    } catch (e) {
-                      toastError(t("workspace.errors.loadMore"), e);
-                    } finally {
-                      setLoadingMore(false);
-                    }
-                  }}
-                >
-                  {t(loadingMore ? "workspace.working" : "workspace.loadMore")}
-                </button>
+                  {page !== "trash" && (
+                    <div className="personal-composer">{ask}</div>
+                  )}
+                </>
               )}
             </>
           )}

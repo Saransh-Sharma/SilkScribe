@@ -29,25 +29,34 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--identity',default=os.environ.get('APPLE_SIGNING_IDENTITY','-'))
     parser.add_argument('--sign-only',action='store_true')
-    parser.add_argument('--kind',choices=['speech','notes'],default='speech')
+    parser.add_argument('--kind',choices=['speech','notes','vision','translation','hinglish'],default='speech')
     parser.add_argument('--resolve',action='store_true',help='Resolve and lock dependency versions before packaging')
     args=parser.parse_args()
     if platform.system()!='Darwin' or platform.machine()!='arm64': raise SystemExit('The full runtime currently targets Apple Silicon macOS.')
     if not (3,11)<=sys.version_info[:2]<=(3,13): raise SystemExit('Use Python 3.11, 3.12, or 3.13 to build the runtime.')
     work=ROOT/('.build/local-runtime-'+args.kind);work.mkdir(parents=True,exist_ok=True)
     env=work/'venv';python=env/'bin/python'
-    if not python.exists():run(sys.executable,'-m','venv',env)
+    if not args.sign_only and not python.exists():run(sys.executable,'-m','venv',env)
     destination=ROOT/'src-tauri/resources/local-runtime'
     if not args.sign_only:
         run(python,'-m','pip','install','uv')
-        requirements=ROOT/('src-tauri/workers/requirements.txt' if args.kind=='speech' else 'src-tauri/workers/requirements-notes.txt')
+        requirements=ROOT/('src-tauri/workers/requirements.txt' if args.kind=='speech' else f'src-tauri/workers/requirements-{args.kind}.txt')
         lock=ROOT/f'src-tauri/workers/requirements-{args.kind}-macos-arm64.lock'
         if args.resolve or not lock.exists():run(python,'-m','uv','pip','compile',requirements,'--generate-hashes','--output-file',lock,'--python',python)
         run(python,'-m','uv','pip','sync',lock,'--python',python,'--require-hashes')
         packages=['pyannote.audio','qwen_asr','transformers','tokenizers','soundfile','torchcodec','nagisa'] if args.kind=='speech' else ['mlx_lm','mlx','transformers','tokenizers']
+        if args.kind=='vision': packages=['mlx','transformers','tokenizers','mlx_vlm','PIL']
+        entry='vision.py' if args.kind=='vision' else 'worker.py'
+        if args.kind in ('translation','hinglish'):
+            entry='meeting.py'
+            packages=[] if args.kind=='translation' else ['transformers','tokenizers','librosa','soundfile']
         collect=[value for package in packages for value in ['--collect-all',package]]
+        if args.kind=='hinglish': collect+=['--recursive-copy-metadata','transformers']
+        if args.kind=='vision':
+            for dep in ['pyarrow','datasets','cv2','pandas','scipy','mlx_audio']:
+                collect+=['--exclude-module',dep]
         run(python,'-m','PyInstaller','--noconfirm','--onedir','--name',args.kind+'-worker','--distpath',destination,'--workpath',work/'pyinstaller','--specpath',work,
-            *collect, ROOT/'src-tauri/workers/worker.py')
+            *collect, ROOT/'src-tauri/workers'/entry)
     bundle=destination/(args.kind+'-worker')
     # Tauri dereferences resource symlinks. Sign the top-level Python alias as
     # a standalone binary: its framework signature binds a nearby Info.plist
@@ -66,7 +75,7 @@ def main():
             alias.unlink()
     # Tauri dereferences the root libmlx symlink; MLX locates its shaders beside
     # the loaded dylib, so preserve a copy at both possible loading locations.
-    if args.kind=='notes':
+    if args.kind in ('notes','vision') and (bundle/'_internal/mlx/lib/mlx.metallib').exists():
         shaders=bundle/'_internal/mlx/lib/mlx.metallib'
         shutil.copy2(shaders,bundle/'_internal/mlx.metallib')
     entitlements=ROOT/'src-tauri/workers/worker.entitlements'

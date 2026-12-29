@@ -42,6 +42,19 @@ export const NOTE_TEMPLATES = [
 export type NoteTemplate = (typeof NOTE_TEMPLATES)[number];
 
 export const api = {
+  prepare: (
+    title: string,
+    event: string | null = null,
+    text: string | null = null,
+  ) => unwrap(commands.workspacePrepare(title, event, text)),
+  trash: (id: string, remove = true) =>
+    unwrap(commands.workspaceTrash(id, remove)),
+  labels: (
+    id: string | null,
+    kind: string,
+    change: string | null = null,
+    remove = false,
+  ) => unwrap(commands.workspaceLabels(id, kind, change, remove)),
   captureReadiness: async (systemAudio: boolean) => {
     if (platform() !== "macos")
       return { supported: false, microphone: false, system: false };
@@ -72,6 +85,8 @@ export const api = {
   callApps: () => commands.workspaceCallApps(),
   /** Answers a question across the Library, citing its passages. */
   ask: (question: string) => unwrap(commands.workspaceAsk(question)),
+  privateQuestion: (question: string, ids: string[]) =>
+    unwrap(commands.workspacePrivateQuestion(question, ids)),
   cancelAsk: () => commands.workspaceCancelAsk(),
   calendarStatus: () => commands.calendarStatus(),
   connectCalendar: () => unwrap(commands.connectCalendar()),

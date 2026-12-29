@@ -7,6 +7,8 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "./api";
+import { toast } from "sonner";
+import { useChats } from "./recipeLibrary";
 import { SaveQueue } from "./saveQueue";
 import { toastError } from "@/lib/utils/toastError";
 
@@ -17,6 +19,10 @@ const latest = new Map<string, string>();
 // Documents whose notes have already taken focus once, so a remount (e.g. on
 // pause) doesn't pull focus back from wherever the person went.
 const focusedOnce = new Set<string>();
+const activeQueues = new Map<string, SaveQueue<string>>();
+export async function flushPrivateNotes(ids: string[]) {
+  await Promise.all(ids.map((id) => activeQueues.get(id)?.flush()));
+}
 
 const SAVE_DELAY_MS = 500;
 const LIST_ITEM = /^(\s*)([-*•]|\d+[.)])\s+/;
@@ -116,6 +122,12 @@ export function UserNotes({
     onContentChange?.(hasContent);
   }, [hasContent, onContentChange]);
 
+  useEffect(() => {
+    activeQueues.set(documentId, queue.current!);
+    return () => {
+      activeQueues.delete(documentId);
+    };
+  }, [documentId]);
   // Save what's pending when the editor goes away.
   useEffect(
     () => () => {
@@ -127,6 +139,16 @@ export function UserNotes({
 
   const update = (body: string) => {
     if (!loaded) return;
+    const chat = useChats.getState();
+    if (
+      chat.threads.some((thread) =>
+        thread.answers.some(
+          (a) =>
+            a.job.privateNotes && a.documents.some((d) => d.id === documentId),
+        ),
+      )
+    )
+      chat.redact(documentId, true);
     latest.set(documentId, body);
     setText(body);
     queue.current!.enqueue(body);
@@ -137,6 +159,39 @@ export function UserNotes({
         .catch((error) => toastError(t("workspace.errors.saveNotes"), error));
     }, SAVE_DELAY_MS);
   };
+
+  // Append through the editor's own save queue, including any unsaved typing.
+  // Undo only this insertion and never discard later writing.
+  useEffect(() => {
+    if (!loaded) return;
+    function append(event: Event) {
+      const detail = (
+        event as CustomEvent<{ documentId: string; text: string }>
+      ).detail;
+      if (detail.documentId !== documentId || !detail.text.trim()) return;
+      event.preventDefault();
+      const before = latest.get(documentId) ?? "";
+      const after = before + (before ? "\n\n" : "") + detail.text;
+      update(after);
+      toast.success("Added to your notes", {
+        action: {
+          label: "Undo",
+          onClick: () => {
+            const current = latest.get(documentId) ?? "";
+            if (!current.startsWith(after) || !textarea.current) {
+              toast.error(
+                "The note changed. Review the insertion in your notes.",
+              );
+              return;
+            }
+            update(before + current.slice(after.length));
+          },
+        },
+      });
+    }
+    document.addEventListener("silkscribe:append-note", append);
+    return () => document.removeEventListener("silkscribe:append-note", append);
+  });
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (

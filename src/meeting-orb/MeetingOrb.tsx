@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,7 +47,7 @@ export interface MeetingOrbPreview {
   mode: "collapsed" | "expanded";
   phase?: MeetingOrbPhase;
   title?: string;
-  prompt?: MeetingPrompt;
+  prompt?: Omit<MeetingPrompt, "choices"> & { choices?: Reminder[] };
   status?: Partial<RecordingStatus>;
   segments?: LiveSegment[];
   unavailable?: boolean;
@@ -87,6 +88,147 @@ const EMPTY_STATUS: RecordingStatus = {
   mic_gated: false,
 };
 
+type Reminder = {
+  id: string;
+  start: number;
+  title: string | null;
+  join: boolean;
+};
+function CalendarReminder({
+  prompt,
+}: {
+  prompt: MeetingPrompt & { choices: Reminder[] };
+}) {
+  const { t } = useTranslation();
+  const choices = prompt.choices;
+  const [selected, setSelected] = useState(
+    choices.length === 1 ? choices[0].id : "",
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const active = choices.find((c) => c.id === selected);
+  const act = async (action: string) => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await invoke("calendar_prompt", { action, id: selected });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <header className="orb-header">
+        <div className="orb-heading">
+          <p className="orb-title">
+            {choices.length > 1
+              ? "Which meeting?"
+              : (active?.title ?? "Your meeting is starting")}
+          </p>
+          <p className="orb-meta">
+            {prompt.app
+              ? t("calendarFlow.detected", "Call detected in {{app}}. ", {
+                  app: prompt.app.name,
+                })
+              : ""}
+            {t(
+              "calendarFlow.explicit",
+              "Recording starts only when you choose it.",
+            )}
+          </p>
+        </div>
+      </header>
+      {choices.length > 1 && (
+        <div
+          className="orb-choice-list"
+          role="group"
+          aria-label="Choose meeting"
+        >
+          {choices.map((event, index) => (
+            <button
+              key={event.id}
+              className="orb-button"
+              aria-pressed={selected === event.id}
+              onClick={() => setSelected(event.id)}
+            >
+              {new Date(event.start * 1000).toLocaleTimeString([], {
+                hour: "numeric",
+                minute: "2-digit",
+              })}{" "}
+              · {event.title ?? `Meeting ${index + 1}`}
+            </button>
+          ))}
+          <button
+            className="orb-button"
+            aria-pressed={selected === "new"}
+            onClick={() => setSelected("new")}
+          >
+            {t("calendarFlow.new", "New note")}
+          </button>
+        </div>
+      )}
+      {error && (
+        <p className="orb-notice orb-notice-error" role="alert">
+          {error}
+        </p>
+      )}
+      <footer className="orb-footer">
+        <button
+          className="orb-button orb-button-primary"
+          disabled={busy || !selected}
+          onClick={() => void act("open")}
+        >
+          {t("calendarFlow.openNote", "Open note")}
+        </button>
+        {active?.join && (
+          <button
+            className="orb-button"
+            disabled={busy}
+            onClick={() => void act("join")}
+          >
+            {t("calendarFlow.join", "Join")}
+          </button>
+        )}
+        <button
+          className="orb-button"
+          disabled={busy || !selected}
+          onClick={() => void act("start")}
+        >
+          {t("calendarFlow.record", "Start recording")}
+        </button>
+        {active && (
+          <>
+            <button
+              className="orb-button"
+              disabled={busy}
+              onClick={() => void act("snooze")}
+            >
+              {t("calendarFlow.snooze", "Snooze 5 min")}
+            </button>
+            <button
+              className="orb-button"
+              disabled={busy}
+              onClick={() => void act("mute")}
+            >
+              {t("calendarFlow.mute", "Mute series")}
+            </button>
+          </>
+        )}
+        <button
+          className="orb-button orb-button-quiet"
+          disabled={busy}
+          onClick={() => void commands.meetingOrbAnswerPrompt(false)}
+        >
+          {t("calendarFlow.dismiss", "Dismiss")}
+        </button>
+      </footer>
+    </>
+  );
+}
+
 const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<MeetingOrbPhase>(
@@ -95,7 +237,9 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [title, setTitle] = useState(preview?.title ?? "");
   const [prompt, setPrompt] = useState<MeetingPrompt | null>(
-    preview?.prompt ?? null,
+    preview?.prompt
+      ? { ...preview.prompt, choices: preview.prompt.choices ?? [] }
+      : null,
   );
   const [status, setStatus] = useState<RecordingStatus>({
     ...EMPTY_STATUS,
@@ -391,6 +535,29 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
 
   if (phase === "prompt") {
     // A calendar meeting's name says the most; otherwise the call app's.
+    const calendar = prompt as
+      | (MeetingPrompt & { choices?: Reminder[] })
+      | null;
+    if (calendar?.choices?.length) {
+      return (
+        <div
+          className="orb-stage"
+          data-mode="expanded"
+          data-state="prompt"
+          dir={direction}
+        >
+          <section
+            className="orb-card orb-prompt"
+            aria-label="Meeting reminder"
+          >
+            <CalendarReminder
+              key={calendar.choices.map((c) => c.id).join("-")}
+              prompt={{ ...calendar, choices: calendar.choices }}
+            />
+          </section>
+        </div>
+      );
+    }
     const app = prompt?.app?.name ?? title;
     const question = prompt?.title
       ? t("meetingOrb.prompt.titleEvent", { title: prompt.title })

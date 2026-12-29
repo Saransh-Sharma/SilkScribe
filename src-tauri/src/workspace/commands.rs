@@ -260,6 +260,9 @@ pub async fn workspace_retry(
 pub async fn workspace_delete(app: AppHandle, id: String, audio_only: bool) -> Result<(), String> {
     let ws = ws(&app);
     ws.remove(&id, audio_only).map_err(|e| e.to_string())?;
+    if !audio_only {
+        let _ = tauri::Emitter::emit(&app, "workspace-redaction", &id);
+    }
     ws.emit(&app);
     Ok(())
 }
@@ -442,6 +445,7 @@ pub async fn workspace_remove_pack(app: AppHandle, id: String) -> Result<(), Str
         .map_err(|e| e.to_string())?
 }
 fn remove_pack(app: &AppHandle, id: String) -> Result<(), String> {
+    worker::release_idle();
     let workspace = ws(app);
     let _guard = workspace.lock.lock().unwrap();
     if workspace.active.lock().unwrap().is_some() || workspace.installing.load(Ordering::SeqCst) {
@@ -669,6 +673,23 @@ pub async fn workspace_ask(app: AppHandle, question: String) -> Result<AskAnswer
         .map_err(|e| e.to_string())?
 }
 
+/// Answer privately using only the explicitly selected meetings and their typed notes.
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_private_question(
+    app: AppHandle,
+    question: String,
+    document_ids: Vec<String>,
+) -> Result<AskAnswer, String> {
+    let ws = ws(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        ws.private_question(&app, &question, &document_ids)
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Files a document in a folder by name, or takes it out of one with none.
 #[tauri::command]
 #[specta::specta]
@@ -698,7 +719,7 @@ pub async fn workspace_folders(app: AppHandle) -> Result<Vec<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Writes something from meetings by a recipe (see `recipes::RECIPES`), or
+/// Writes something from meetings by a recipe in the local catalog, or
 /// by the person's own instruction with `recipe` "custom". The weekly recap
 /// with no meetings given reads the past week's.
 #[tauri::command]

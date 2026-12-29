@@ -9,7 +9,8 @@ import {
 } from "tauri-plugin-macos-permissions-api";
 import "./App.css";
 import Workspace from "./components/workspace/Workspace";
-import Onboarding, {
+import { CalendarFlow } from "./components/workspace/CalendarFlow";
+import {
   OnboardingPractice,
   OnboardingSetup,
   OnboardingShortcut,
@@ -431,17 +432,18 @@ function App() {
     return (
       <>
         {toaster}
-        <Onboarding
-          onOpenWorkspace={async () => {
+        <CalendarFlow
+          onFinish={async (id) => {
             const result = await commands.completeOnboarding();
             if (result.status === "ok") {
+              if (id) sessionStorage.setItem("ss-open-note", id);
               setHasCompletedOnboarding(true);
               setOnboardingStep("done");
+            } else {
+              throw new Error(String(result.error));
             }
           }}
-          onContinue={handleWelcomeContinue}
-          stepLabels={onboardingStepLabels}
-          activeStep={0}
+          onDictation={handleWelcomeContinue}
         />
       </>
     );

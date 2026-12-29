@@ -313,12 +313,56 @@ if (dictation) {
     diarized: false,
   });
 }
+const trashed = new Set<string>();
+const identities = new Map<string, string>();
+api.trash = async (id, remove = true) => {
+  if (remove) trashed.add(id);
+  else trashed.delete(id);
+  return null;
+};
+api.labels = async () => [];
+api.prepare = async (title, event, text) => {
+  const existing = docs.find((d) => d.id === identities.get(event ?? ""));
+  if (existing) return structuredClone(existing);
+  const id = "note-" + docs.length;
+  if (event) identities.set(event, id);
+  const doc: (typeof docs)[number] = {
+    ...docs[0],
+    id,
+    title: title || "Untitled meeting",
+    source: text ? "file" : "meeting",
+    stage: "complete",
+    duration: 0,
+    notes: null,
+    segments: text
+      ? [
+          {
+            id: "a",
+            text,
+            original_text: text,
+            start: 0,
+            end: 0,
+            speaker: null,
+          },
+        ]
+      : [],
+    speakers: [],
+    turns: [],
+    audio_path: null,
+    live_segments: [],
+  };
+  docs.unshift(doc);
+  return structuredClone(doc);
+};
 api.list = async (query = "", filter = "all") =>
   structuredClone(
     docs
       .filter(
         (d) =>
-          (filter === "all" ||
+          trashed.has(d.id) === (filter === "trash") &&
+          (filter === "trash" ||
+            (filter === "personal" && d.source !== "dictation") ||
+            filter === "all" ||
             filter === d.source ||
             (filter === "saved" && d.saved) ||
             (filter.startsWith("folder:") &&
@@ -459,7 +503,7 @@ api.recordHeadsUp = async (id) => {
 };
 // Starting a meeting adds a recording document with no transcript yet.
 api.start = async (options) => {
-  recordingId = "live-meeting";
+  recordingId = options.prepared_id || "live-meeting";
   docs = [
     {
       ...docs[0],
@@ -553,6 +597,17 @@ commands.changeCalendarRemindersSetting = async () => ({
   data: null,
 });
 // Asking: questions about the screens are answered from the first meeting.
+api.privateQuestion = async (question, ids) => {
+  localStorage.setItem("fixture-private", JSON.stringify([question, ids]));
+  const doc = docs.find(d => ids.includes(d.id));
+  if (!doc) throw Error("No source");
+  const text = await api.userNotes(doc.id);
+  if (!text) return api.ask(question);
+  return {answer: "Your note says " + text + " [p1].", sources: [{
+    id:"p1", title:doc.title, document_id:doc.id, start:null,
+    text,created_at:doc.created_at,
+  }]};
+};
 api.ask = async (question) => {
   localStorage.setItem("fixture-ask", question);
   // ?askNoEngine: no notes engine is downloaded to answer with.

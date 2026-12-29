@@ -259,6 +259,7 @@ fn build_apple_intelligence_bridge() {
 fn build_meeting_bridge() {
     use std::{env, path::PathBuf, process::Command};
     println!("cargo:rerun-if-changed=swift/meeting_capture.swift");
+    println!("cargo:rerun-if-changed=swift/screen_context.swift");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let arch = if env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "aarch64" {
         "arm64"
@@ -276,7 +277,9 @@ fn build_meeting_bridge() {
             &format!("{arch}-apple-macosx11.0"),
             "-O",
             "-c",
+            "-whole-module-optimization",
             "swift/meeting_capture.swift",
+            "swift/screen_context.swift",
             "-o",
         ])
         .arg(&object)
@@ -293,6 +296,10 @@ fn build_meeting_bridge() {
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=meeting_capture");
     for framework in [
+        "Vision",
+        "ImageIO",
+        "CoreGraphics",
+        "CryptoKit",
         "AVFoundation",
         "CoreAudio",
         "AudioToolbox",

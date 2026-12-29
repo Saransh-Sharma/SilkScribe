@@ -6,10 +6,11 @@ import EventKit
 // only read, never changed, and nothing leaves this Mac.
 
 private let store = EKEventStore()
+private let storeLock = NSLock()
 
 private func response(_ object: Any) -> UnsafeMutablePointer<CChar>? {
     guard let data = try? JSONSerialization.data(withJSONObject: object),
-          let text = String(data: data, encoding: .utf8) else { return strdup("[]") }
+          let text = String(data: data, encoding: .utf8) else { return nil }
     return strdup(text)
 }
 
@@ -39,6 +40,8 @@ private func response(_ object: Any) -> UnsafeMutablePointer<CChar>? {
 /// answers, so call it off the main thread. Returns the same codes as
 /// `ss_calendar_access`.
 @_cdecl("ss_calendar_request_access") public func ssCalendarRequestAccess() -> Int32 {
+    storeLock.lock()
+    defer { storeLock.unlock() }
     let done = DispatchSemaphore(value: 0)
     if #available(macOS 14.0, *) {
         store.requestFullAccessToEvents { _, _ in done.signal() }
@@ -71,34 +74,56 @@ private func joinURL(_ event: EKEvent) -> String? {
     return nil
 }
 
-/// Events overlapping [from, to] (Unix seconds), as a JSON array, soonest first.
-/// Called from a background thread every few seconds for the app's lifetime,
-/// so it drains its own autorelease pool rather than growing one forever.
-@_cdecl("ss_calendar_events") public func ssCalendarEvents(_ from: Double, _ to: Double) -> UnsafeMutablePointer<CChar>? {
-    autoreleasepool { calendarEvents(from, to) }
+@_cdecl("ss_calendar_list") public func ssCalendarList() -> UnsafeMutablePointer<CChar>? {
+    storeLock.lock()
+    defer { storeLock.unlock() }
+    return autoreleasepool {
+        guard ssCalendarAccess() == 2 else { return nil }
+        store.refreshSourcesIfNecessary()
+        let primary = store.defaultCalendarForNewEvents?.calendarIdentifier
+        return response(store.calendars(for: .event).map { calendar -> [String: Any] in
+            var color = "#70816a"
+            if let rgb = calendar.cgColor?.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil)?.components, rgb.count >= 3 {
+                color = String(format: "#%02X%02X%02X", Int(rgb[0]*255), Int(rgb[1]*255), Int(rgb[2]*255))
+            }
+            return ["id": calendar.calendarIdentifier, "name": calendar.title + " · " + calendar.source.title,
+                    "primary": calendar.calendarIdentifier == primary,
+                    "selected": calendar.calendarIdentifier == primary,
+                    "shared": calendar.isSubscribed || !calendar.allowsContentModifications,
+                    "color": color]
+        })
+    }
 }
 
-private func calendarEvents(_ from: Double, _ to: Double) -> UnsafeMutablePointer<CChar>? {
-    guard ssCalendarAccess() == 2 else { return response([]) }
-    let predicate = store.predicateForEvents(
-        withStart: Date(timeIntervalSince1970: from),
-        end: Date(timeIntervalSince1970: to),
-        calendars: nil)
-    let events = store.events(matching: predicate)
-        .filter { $0.status != .canceled }
-        .sorted { $0.startDate < $1.startDate }
-        .map { event -> [String: Any] in
+@_cdecl("ss_calendar_events") public func ssCalendarEvents(_ from: Double, _ to: Double, _ ids: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+    storeLock.lock()
+    defer { storeLock.unlock() }
+    return autoreleasepool {
+        guard ssCalendarAccess() == 2,
+              let selected = try? JSONDecoder().decode([String].self, from: Data(String(cString: ids).utf8)),
+              !selected.isEmpty else { return nil }
+        let calendars = store.calendars(for: .event).filter { selected.contains($0.calendarIdentifier) }
+        guard !calendars.isEmpty else { return nil }
+        let predicate = store.predicateForEvents(withStart: Date(timeIntervalSince1970: from),
+            end: Date(timeIntervalSince1970: to), calendars: calendars)
+        let events = store.events(matching: predicate).compactMap { event -> [String: Any]? in
+            guard event.status != .canceled, !event.isAllDay, event.availability != .unavailable,
+                  !(event.attendees ?? []).contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) else { return nil }
+            let otherPeople = (event.attendees ?? []).filter { !$0.isCurrentUser && $0.participantType != .room && $0.participantType != .resource }
             var entry: [String: Any] = [
-                "id": event.calendarItemIdentifier + "@" + String(Int(event.startDate.timeIntervalSince1970)),
+                "uid": event.calendarItemExternalIdentifier ?? event.calendarItemIdentifier,
                 "title": event.title ?? "",
                 "start": event.startDate.timeIntervalSince1970,
                 "end": event.endDate.timeIntervalSince1970,
-                "all_day": event.isAllDay,
-                "calendar": event.calendar?.title ?? "",
-                "attendees": event.attendees?.count ?? 0,
+                "calendar_id": event.calendar.calendarIdentifier,
+                "attendees": otherPeople.count,
             ]
-            if let url = joinURL(event) { entry["join_url"] = url }
+            if event.hasRecurrenceRules || event.isDetached, let original = event.occurrenceDate {
+                entry["original"] = Int(original.timeIntervalSince1970)
+            }
+            if let url = joinURL(event) { entry["link"] = url }
             return entry
         }
-    return response(events)
+        return response(events)
+    }
 }

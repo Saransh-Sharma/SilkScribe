@@ -66,7 +66,7 @@ def verify(bundle, team, offline_health=False):
     health = None
     if offline_health:
         kind = manifest['kind']
-        if kind not in ('speech', 'notes'):
+        if kind not in ('speech', 'notes','vision','translation','hinglish'):
             raise ValueError('Unknown worker kind')
         command = ['sandbox-exec', '-p', '(version 1)(allow default)(deny network*)', str(bundle / (kind + '-worker'))]
         response = subprocess.run(command, input=json.dumps({'protocol': 1, 'task': 'health', 'kind': kind})+'\n', capture_output=True, text=True, timeout=240, check=True)

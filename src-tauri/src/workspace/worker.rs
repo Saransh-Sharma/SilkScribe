@@ -85,6 +85,9 @@ pub fn binary(app: &tauri::AppHandle, notes: bool) -> Result<std::path::PathBuf>
     } else {
         "speech-worker"
     };
+    named_binary(app, name)
+}
+pub fn named_binary(app: &tauri::AppHandle, name: &str) -> Result<std::path::PathBuf> {
     let path = app.path().resolve(
         format!("resources/local-runtime/{name}/{name}"),
         tauri::path::BaseDirectory::Resource,
@@ -120,6 +123,9 @@ fn should_evict(task: Option<&str>, uses_notes_model: bool, available: u64) -> b
 /// legitimately takes as long as it takes.
 fn time_limit(task: Option<&str>) -> Option<Duration> {
     match task {
+        Some("nemotron" | "flex" | "maya" | "trelis" | "translate") => {
+            Some(Duration::from_secs(4 * 3600))
+        }
         Some("health") => Some(Duration::from_secs(240)),
         // Loading the model cold and answering fits well inside this.
         Some("ask") => Some(Duration::from_secs(180)),
@@ -127,6 +133,190 @@ fn time_limit(task: Option<&str>) -> Option<Duration> {
         Some("recipe") => Some(Duration::from_secs(360)),
         _ => None,
     }
+}
+
+// Only one idle engine. The app-wide inference admission lock serializes use.
+// Releasing the child drops all MLX allocations, including its GPU cache.
+struct Warm {
+    key: String,
+    child: Child,
+    created: std::time::Instant,
+}
+static IDLE: Mutex<Option<Warm>> = Mutex::new(None);
+
+fn terminate(mut child: Child) {
+    let _ = child.kill();
+    let _ = child.wait();
+}
+pub fn release_idle() {
+    let idle = IDLE.lock().unwrap().take();
+    if let Some(w) = idle {
+        terminate(w.child)
+    }
+}
+fn ttl(task: &str, available: u64) -> u64 {
+    if available < 3 * 1024 * 1024 * 1024 {
+        0
+    } else if available < 6 * 1024 * 1024 * 1024 {
+        8
+    } else if task == "notes" {
+        20
+    } else {
+        60
+    }
+}
+fn retain(child: Child, key: String, task: &str) {
+    let seconds = ttl(task, super::memory::available());
+    if seconds == 0 {
+        return terminate(child);
+    }
+    let created = std::time::Instant::now();
+    let old = IDLE.lock().unwrap().replace(Warm {
+        key,
+        child,
+        created,
+    });
+    if let Some(w) = old {
+        terminate(w.child)
+    }
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_secs(2));
+        let mut slot = IDLE.lock().unwrap();
+        if !slot.as_ref().is_some_and(|w| w.created == created) {
+            break;
+        }
+        if created.elapsed().as_secs() >= seconds || super::memory::available() < LOW_MEMORY {
+            let w = slot.take().unwrap();
+            drop(slot);
+            terminate(w.child);
+            break;
+        }
+    });
+}
+
+fn run_notes(
+    app: &tauri::AppHandle,
+    runtime: &std::path::Path,
+    model: &std::path::Path,
+    root: &std::path::Path,
+    request: &Value,
+    slot: &Arc<Mutex<Option<Child>>>,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<Value> {
+    use std::io::{BufRead, BufReader};
+    use std::sync::atomic::Ordering;
+    let key = format!(
+        "{}:{}:{}",
+        fingerprint(runtime)?,
+        model.display(),
+        std::fs::read_to_string(model.join("installed.json"))?
+    );
+    let mut idle = IDLE.lock().unwrap().take();
+    let reusable = idle.as_mut().is_some_and(|w| {
+        w.key == key
+            && super::memory::available() >= LOW_MEMORY
+            && matches!(w.child.try_wait(), Ok(None))
+    });
+    let mut child = match idle {
+        Some(w) if reusable => w.child,
+        other => {
+            if let Some(w) = other {
+                terminate(w.child)
+            }
+            super::memory::admit(
+                super::memory::observation(root, model, runtime).as_ref(),
+                super::memory::available(),
+            )?;
+            Command::new(runtime)
+                .env("SILKSCRIBE_KEEP_WARM", "1")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()?
+        }
+    };
+    let mut stdin = child.stdin.take().context("Missing model input")?;
+    let stdout = child.stdout.take().context("Missing model output")?;
+    *slot.lock().unwrap() = Some(child);
+    let message = request.to_string();
+    let handle = app.clone();
+    let report = request["progress_event"]["kind"] == "chat";
+    let exchange = thread::spawn(move || -> Result<_> {
+        writeln!(stdin, "{message}")?;
+        let mut reader = BufReader::new(stdout);
+        loop {
+            let mut line = String::new();
+            reader
+                .by_ref()
+                .take(64 * 1024 * 1024)
+                .read_line(&mut line)?;
+            if !line.ends_with('\n') {
+                bail!("The notes engine stopped before completing the request.")
+            }
+            let response = serde_json::from_str::<Value>(&line)?;
+            if report && response["protocol"] == 1 && response["chat_progress"].is_array() {
+                use tauri::Emitter;
+                let counts = &response["chat_progress"];
+                if let (Some(done), Some(total)) = (counts[0].as_u64(), counts[1].as_u64()) {
+                    if total > 0 && done <= total {
+                        let _ = handle.emit(
+                            "workspace-progress",
+                            serde_json::json!({
+                                "kind":"chat","progress":done as f64/total as f64
+                            }),
+                        );
+                    }
+                }
+                continue;
+            }
+            return Ok((stdin, reader.into_inner(), response));
+        }
+    });
+    let started = std::time::Instant::now();
+    let limit = time_limit(request["task"].as_str()).unwrap_or(Duration::from_secs(3600));
+    while !exchange.is_finished() {
+        if cancelled.load(Ordering::Relaxed) || started.elapsed() > limit {
+            if let Some(child) = slot.lock().unwrap().take() {
+                terminate(child)
+            }
+            if cancelled.load(Ordering::Relaxed) {
+                bail!("Cancelled")
+            }
+            bail!("ask:timeout")
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    let mut child = slot.lock().unwrap().take().context("Worker disappeared")?;
+    let answer = exchange
+        .join()
+        .unwrap_or_else(|_| Err(anyhow::anyhow!("Model stopped")));
+    let (stdin, stdout, response) = match answer {
+        Ok(x) => x,
+        Err(e) => {
+            terminate(child);
+            return Err(e);
+        }
+    };
+    if cancelled.load(Ordering::Relaxed)
+        || response["protocol"] != 1
+        || response.get("error").is_some()
+    {
+        terminate(child);
+        if cancelled.load(Ordering::Relaxed) {
+            bail!("Cancelled")
+        }
+        bail!(
+            "{}",
+            response["error"]
+                .as_str()
+                .unwrap_or("Invalid model response")
+        );
+    }
+    child.stdin = Some(stdin);
+    child.stdout = Some(stdout);
+    let _ = super::memory::record(root, model, runtime, &response["metrics"]);
+    retain(child, key, request["task"].as_str().unwrap_or_default());
+    Ok(response["result"].clone())
 }
 
 pub fn run(
@@ -164,16 +354,21 @@ pub fn run(
     if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
         bail!("Cancelled");
     }
-    let runtime = binary(
-        app,
-        uses_notes_model || (request["task"] == "health" && request["kind"] == "notes"),
-    )?;
+    let runtime = match request["task"].as_str() {
+        Some("nemotron" | "flex") => named_binary(app, "MeetingCore")?,
+        Some("translate") => named_binary(app, "translation-worker")?,
+        Some("maya" | "trelis") => named_binary(app, "hinglish-worker")?,
+        _ => binary(
+            app,
+            uses_notes_model || (request["task"] == "health" && request["kind"] == "notes"),
+        )?,
+    };
     let root = crate::portable::app_data_dir(app)?;
     if let Some(model) = note_model {
-        super::memory::admit(
-            super::memory::observation(&root, model, &runtime).as_ref(),
-            super::memory::available(),
-        )?;
+        return run_notes(app, &runtime, model, &root, &request, child_slot, cancelled);
+    }
+    if request["task"] != "health" {
+        release_idle()
     }
     let mut child = Command::new(&runtime)
         .stdin(Stdio::piped())
@@ -197,11 +392,43 @@ pub fn run(
             .read_to_string(&mut s)
             .map(|_| s)
     });
+    let mut event = request["progress_event"].clone();
+    let app_handle = app.clone();
     let errors = thread::spawn(move || {
-        // Drain logs without retaining transcript content or unbounded output.
-        let mut reader = stderr;
-        let mut buffer = [0u8; 8192];
-        while reader.read(&mut buffer).unwrap_or(0) > 0 {}
+        // Only parse numeric progress. Never copy model diagnostics or speech to logs.
+        use std::io::{BufRead, BufReader};
+        use tauri::Emitter;
+        let mut reader = BufReader::new(stderr);
+        let mut bytes = vec![];
+        loop {
+            bytes.clear();
+            if reader
+                .by_ref()
+                .take(4096)
+                .read_until(b'\n', &mut bytes)
+                .unwrap_or(0)
+                == 0
+            {
+                break;
+            }
+            if event.is_null() || !bytes.starts_with(b"PROGRESS ") {
+                continue;
+            }
+            let line = String::from_utf8_lossy(&bytes);
+            let mut counts = line
+                .split_whitespace()
+                .skip(1)
+                .filter_map(|n| n.parse::<u64>().ok());
+            if let (Some(done), Some(total)) = (counts.next(), counts.next()) {
+                if total > 0 && done <= total {
+                    let start = event["offset"].as_f64().unwrap_or(0.);
+                    let scale = event["scale"].as_f64().unwrap_or(1.);
+                    event["progress"] =
+                        serde_json::json!(start + scale * done as f64 / total as f64);
+                    let _ = app_handle.emit("workspace-progress", &event);
+                }
+            }
+        }
     });
     *child_slot.lock().unwrap() = Some(child);
     let started = std::time::Instant::now();
@@ -246,11 +473,6 @@ pub fn run(
     if !status.success() || response["protocol"] != 1 {
         bail!("Local worker exited unexpectedly");
     }
-    if let Some(model) = note_model {
-        if let Err(error) = super::memory::record(&root, model, &runtime, &response["metrics"]) {
-            log::warn!("Could not save local memory observation: {error}");
-        }
-    }
     Ok(response["result"].clone())
 }
 
@@ -258,6 +480,12 @@ pub fn run(
 mod tests {
     use super::*;
 
+    #[test]
+    fn reuse_never_retain_under_pressure() {
+        assert_eq!(ttl("ask", LOW_MEMORY), 0);
+        assert!(ttl("ask", ASK_HEADROOM) > ttl("notes", ASK_HEADROOM));
+        assert!(ttl("recipe", 4 * 1024 * 1024 * 1024) < ttl("recipe", ASK_HEADROOM));
+    }
     #[test]
     fn questions_keep_the_dictation_engine_when_there_is_room() {
         const GB: u64 = 1024 * 1024 * 1024;

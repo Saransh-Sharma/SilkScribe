@@ -1,6 +1,13 @@
 import unittest
 from worker import validate_notes, chunk_bounds, as_document, validate_answer
 class NotesTests(unittest.TestCase):
+    def test_recap_does_not_turn_politeness_into_approval(self):
+        from worker import recap_text
+        self.assertEqual(recap_text('Sam: By Thursday. Priya: Perfect, thank you.'), 'Sam: By Thursday.')
+        self.assertEqual(recap_text('Thanks for approving the deadline.'), 'Thanks for approving the deadline.')
+        self.assertEqual(recap_text('Yes, thank you.'), 'Yes, thank you.')
+        self.assertEqual(recap_text('Not approved. Thanks!'), 'Not approved.')
+
     def test_rejects_hallucinated_and_missing_sources(self):
         for sources in [[],['invented']]:
             with self.assertRaises(ValueError): validate_notes({'summary':[{'text':'Claim','sources':sources}],'decisions':[],'actions':[]},{'s1'})

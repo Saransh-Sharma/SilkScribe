@@ -1,0 +1,37 @@
+.ws-screen {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ss-text-secondary);
+  margin-block: 6px;
+  min-width: 0;
+}
+.ws-screen-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 10px;
+}
+.ws-screen-line input {
+  accent-color: var(--ss-brand-primary);
+}
+.ws-screen-line progress {
+  width: 5rem;
+  height: 6px;
+}
+.ws-screen-panel {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--ss-border-subtle);
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-bg-surface-alt);
+}
+.ws-screen-panel .ws-text-button {
+  justify-self: start;
+  white-space: normal;
+  text-align: start;
+}

@@ -3,11 +3,15 @@ mod checkpoint;
 pub mod commands;
 mod decode;
 mod export;
+mod hinglish;
 pub mod live;
 mod memory;
 pub mod packs;
+pub mod personal;
+pub mod privacy;
 pub mod readiness;
 pub mod recipes;
+pub mod screen;
 pub(crate) mod store;
 pub mod templates;
 pub mod types;
@@ -88,6 +92,7 @@ impl Workspace {
                 }
             });
         });
+        privacy::start(app, &workspace);
         Ok(workspace)
     }
     pub fn emit(&self, app: &tauri::AppHandle) {
@@ -337,6 +342,13 @@ impl Workspace {
             only_stage
         };
         let notes_only = doc.retry_stage == Some(Stage::Notes);
+        if !notes_only
+            && doc.audio_path.is_none()
+            && !doc.segments.is_empty()
+            && (doc.retry_stage == Some(Stage::Diarizing) || doc.failed_stage != Some(Stage::Notes))
+        {
+            bail!("This recording no longer has audio. Notes can still be generated from the transcript.");
+        }
         if doc.retry_stage == Some(Stage::Diarizing) && doc.segments.is_empty() {
             bail!("Transcribe the audio before identifying speakers.");
         }
@@ -386,6 +398,9 @@ impl Workspace {
             || matches!(doc.stage, Stage::Recording | Stage::Paused | Stage::Queued)
         {
             bail!("Stop this job before deleting it.");
+        }
+        if doc.history_id.is_none() && matches!(doc.source, Source::File | Source::Meeting) {
+            return privacy::remove(&self.store, doc, audio_only);
         }
         if let Some(path) = &doc.audio_path {
             let path = Path::new(path);
@@ -508,8 +523,12 @@ impl Workspace {
                 let r = hound::WavReader::open(&normalized)?;
                 doc.duration = r.duration() as f64 / r.spec().sample_rate as f64;
             }
-            self.stage(app, &mut doc, Stage::Transcribing, 0.0)?;
-            if doc.options.model == "qwen3-asr" {
+            if !hinglish::supported(&doc.options.model) {
+                self.stage(app, &mut doc, Stage::Transcribing, 0.)?;
+            }
+            if hinglish::supported(&doc.options.model) {
+                self.finish_hinglish(app, &mut doc, &normalized)?;
+            } else if doc.options.model == "qwen3-asr" {
                 let model_path = packs::model_path(app, "qwen3-asr")?;
                 let aligner_path = packs::model_path(app, "qwen3-aligner")?;
                 let checkpoint_path = self.store.media.join(format!("{}.qwen-checkpoint", doc.id));
@@ -683,13 +702,16 @@ impl Workspace {
                 let audio = self.store.media.join(format!("{}.pcm.wav", doc.id));
                 let result = worker::run(
                     app,
-                    serde_json::json!({"protocol":1,"task":"diarize","audio_path":audio,"model_path":packs::model_path(app,"community-1")?}),
+                    serde_json::json!({"protocol":1,"task":"nemotron","audio_path":audio,"model_path":packs::model_path(app,"nemotron-3")?,
+                        "progress_event":hinglish::progress(&doc,0.,1.)}),
                     &self.child,
                     &self.cancelled,
                 )?;
                 let turns: Vec<SpeakerTurn> = serde_json::from_value(result["turns"].clone())?;
-                let exclusive: Vec<SpeakerTurn> =
-                    serde_json::from_value(result["exclusive"].clone())?;
+                let exclusive: Vec<_> = hinglish::plan(&turns, doc.duration, 480000)?
+                    .into_iter()
+                    .filter(|turn| !turn.speaker.is_empty())
+                    .collect();
                 for turn in turns.iter().chain(&exclusive) {
                     if !turn.start.is_finite()
                         || !turn.end.is_finite()
@@ -723,6 +745,7 @@ impl Workspace {
             }
             self.store.put_processed(&doc)?;
         }
+        let screen_evidence = screen::apply(self, &mut doc, !notes_only && !speakers_only);
         if let Some(model) = doc.options.notes_model.clone().filter(|_| !speakers_only) {
             if doc.notes.is_none() || notes_only {
                 doc.stage_errors.retain(|e| e.stage != Stage::Notes);
@@ -734,7 +757,7 @@ impl Workspace {
                         .media
                         .join(format!("{}.notes-checkpoint", doc.id));
                     use sha2::{Digest, Sha256};
-                    let note_segments: Vec<serde_json::Value> = doc
+                    let mut note_segments: Vec<serde_json::Value> = doc
                     .segments
                     .iter()
                     .map(|segment| {
@@ -746,6 +769,7 @@ impl Workspace {
                         serde_json::json!({"id":segment.id,"text":segment.text,"speaker":speaker})
                     })
                     .collect();
+                    screen::annotate(&screen_evidence, &doc.segments, &mut note_segments);
                     // The person's own notes: the job keeps their points and
                     // adds cited detail from the transcript ("Enhance").
                     let user_notes = self.store.user_notes(&doc.id)?;
@@ -829,6 +853,29 @@ impl Workspace {
         doc.failed_stage = None;
         doc.retry_stage = None;
         self.stage(app, &mut doc, Stage::Complete, 1.0)?;
+        // A verified meeting mix is playable and can be normalized again.
+        // Keep recovery tracks on any failure, and never touch import sources.
+        if matches!(doc.source, Source::Meeting)
+            && doc.stage_errors.is_empty()
+            && !doc.segments.is_empty()
+        {
+            let mix = self.store.media.join(format!("{}.wav", doc.id));
+            if doc.audio_path.as_deref().map(Path::new) == Some(&mix)
+                && hound::WavReader::open(&mix).is_ok_and(|r| {
+                    let secs = r.duration() as f64 / r.spec().sample_rate as f64;
+                    secs > 0.
+                        && (secs - doc.duration).abs() < 0.05
+                        && r.spec().channels == 1
+                        && r.spec().sample_rate == 16000
+                })
+            {
+                for suffix in ["wav.mic.wav", "wav.system.wav", "pcm.wav"] {
+                    let _ = std::fs::remove_file(
+                        self.store.media.join(format!("{}.{}", doc.id, suffix)),
+                    );
+                }
+            }
+        }
         // Only discard recovery state after the complete document is durable.
         // Explicit note regeneration must start fresh after a successful run.
         for suffix in ["notes-checkpoint", "qwen-checkpoint", "native-checkpoint"] {
@@ -989,6 +1036,7 @@ impl Workspace {
     pub fn ask(&self, app: &tauri::AppHandle, question: &str) -> Result<AskAnswer> {
         // A cancel from before this question mustn't stop it, and one during
         // the search must.
+        let _guard = recipes::acquire().context(ASK_BUSY)?;
         self.ask_cancelled.store(false, Ordering::SeqCst);
         let question = question.trim();
         if question.is_empty() {
@@ -999,10 +1047,10 @@ impl Workspace {
         }
         // Processing holds the background engines, so a question would wait
         // behind it for minutes. Say so now instead.
-        if self.active.lock().unwrap().is_some() {
+        if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
         }
-        let hits = self.store.search_passages(question, 40)?;
+        let hits = self.store.search_meetings(question, 40, false)?;
         let mut documents = std::collections::HashMap::new();
         for hit in &hits {
             if !documents.contains_key(&hit.document_id) {
@@ -1026,11 +1074,12 @@ impl Workspace {
         let request = serde_json::json!({
             "protocol": 1,
             "task": "ask",
+            "progress_event": {"kind":"chat","offset":0,"scale":1},
             "question": question,
             "model_path": model_path,
             "passages": passages.iter().map(|p| serde_json::json!({
                 "id": p.id,
-                "title": p.title,
+                "title": "Meeting",
                 "date": passage_date(p.created_at),
                 "text": p.text,
             })).collect::<Vec<_>>(),
@@ -1047,7 +1096,7 @@ impl Workspace {
         Ok(AskAnswer {
             answer,
             sources,
-            truncated: false,
+            truncated: result["truncated"].as_bool().unwrap_or(false),
         })
     }
 
@@ -1060,30 +1109,81 @@ impl Workspace {
         document_ids: &[String],
         custom: Option<&str>,
     ) -> Result<AskAnswer> {
+        let _guard = recipes::acquire().context(ASK_BUSY)?;
         self.ask_cancelled.store(false, Ordering::SeqCst);
-        let instruction = recipes::instruction(recipe, custom).context("Choose a recipe.")?;
-        if self.active.lock().unwrap().is_some() {
+        if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
         }
         let ids: Vec<String> = if document_ids.is_empty() && recipe == recipes::WEEKLY {
             let since = chrono::Utc::now().timestamp() - recipes::WEEK;
-            self.store.meetings_since(since, recipes::WEEKLY_LIMIT)?
+            self.store
+                .meetings_since(since, recipes::WEEKLY_LIMIT + 1)?
         } else {
             document_ids.to_vec()
         };
-        let documents: Vec<(Document, String)> = ids
-            .iter()
-            .filter_map(|id| self.store.get(id).ok())
-            .filter(|doc| !doc.segments.is_empty())
-            .map(|doc| {
-                let typed = self.store.user_notes(&doc.id).unwrap_or_default();
-                (doc, typed)
-            })
-            .collect();
-        let passages = recipes::passages(&documents, 400);
+        if ids.len() > recipes::WEEKLY_LIMIT {
+            bail!("Choose up to 100 meetings.");
+        }
+        let instruction = recipes::instruction(recipe, custom, ids.len())?;
+        let mut passages = Vec::new();
+        if recipe == recipes::SAMPLE && ids.is_empty() {
+            passages = recipes::sample();
+        } else {
+            for id in &ids {
+                if self.ask_cancelled.load(Ordering::SeqCst) {
+                    bail!("Cancelled");
+                }
+                self.store.available(id)?;
+                recipes::append_speech(&self.store.get(id)?, &mut passages)?;
+            }
+        }
         if passages.is_empty() {
             bail!("{RECIPE_EMPTY}");
         }
+        self.write_from_passages(app, instruction, passages, false)
+    }
+
+    /// Explicit opt-in private Q&A. Recipes cannot request private material.
+    pub fn private_question(
+        &self,
+        app: &tauri::AppHandle,
+        question: &str,
+        document_ids: &[String],
+    ) -> Result<AskAnswer> {
+        let _guard = recipes::acquire().context(ASK_BUSY)?;
+        self.ask_cancelled.store(false, Ordering::SeqCst);
+        if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
+            bail!("{ASK_BUSY}");
+        }
+        if question.trim().is_empty() || question.chars().count() > recipes::CUSTOM_LIMIT {
+            bail!("Enter a question up to 1,000 characters.");
+        }
+        if document_ids.is_empty() || document_ids.len() > recipes::WEEKLY_LIMIT {
+            bail!("Choose between one and 100 meetings.");
+        }
+        let mut passages = Vec::new();
+        for id in document_ids {
+            if self.ask_cancelled.load(Ordering::SeqCst) {
+                bail!("Cancelled");
+            }
+            self.store.available(id)?;
+            let doc = self.store.get(id)?;
+            let notes = self.store.user_notes(id)?;
+            recipes::append_private(&doc, &notes, &mut passages)?;
+        }
+        if passages.is_empty() {
+            bail!("Write a note or choose a meeting with a transcript.");
+        }
+        self.write_from_passages(app, question.to_owned(), passages, true)
+    }
+
+    fn write_from_passages(
+        &self,
+        app: &tauri::AppHandle,
+        instruction: String,
+        passages: Vec<AskSource>,
+        private: bool,
+    ) -> Result<AskAnswer> {
         let model_path = ["qwen3.5-9b", "qwen3.6-27b"]
             .iter()
             .find_map(|id| packs::model_path(app, id).ok())
@@ -1091,11 +1191,13 @@ impl Workspace {
         let request = serde_json::json!({
             "protocol": 1,
             "task": "recipe",
+            "private": private,
+            "progress_event": {"kind":"chat","offset":0,"scale":1},
             "instruction": instruction,
             "model_path": model_path,
             "passages": passages.iter().map(|p| serde_json::json!({
                 "id": p.id,
-                "title": p.title,
+                "title": if p.start.is_some() { "Meeting" } else { "Private personal note" },
                 "date": passage_date(p.created_at),
                 "text": p.text,
             })).collect::<Vec<_>>(),

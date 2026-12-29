@@ -1,12 +1,13 @@
 # Local transcription workspace
 
-The app uses two isolated, bundled workers. Speech uses pyannote.audio 4 and
-Qwen ASR with Transformers 4; notes use MLX with Transformers 5. Do not combine
-these environments. No Python installation is required on the user's machine.
+Speech, translation, vision and note generation use isolated workers. The Mac app
+ships the runtime. It downloads model files on demand and does not need a system
+Python installation. The older Qwen3 ASR worker still needs Transformers 4.
+Keep it separate from the Transformers 5 environments for Maya, Trelis and notes.
 
 ## Build the runtime
 
-On Apple Silicon with Python 3.13:
+On Apple silicon with the Swift toolchain, Bun and uv, build all workers with
 
 ```sh
 bun run local:runtime
@@ -26,7 +27,39 @@ Do not advertise the complete runtime on Intel, Windows, Linux, or the Mac App
 Store until the corresponding package and sandbox checks pass. Existing native
 dictation and native file transcription are retained.
 
-## Publish Community-1
+## Mixed Hindi and English
+
+For a smaller development build, run `bash scripts/local-models/package-hinglish.sh flex`.
+It builds the Swift MeetingCore executable and English translation worker. Use
+`bun run local:runtime:hinglish` for Maya and Trelis as well. Use
+`bun run local:runtime:vision` for SmolVLM. All three ASR choices require
+macOS 15 or newer on Apple silicon. Rebuild before launching the app to copy
+the workers into its resources. Set `APPLE_SIGNING_IDENTITY` for distribution.
+
+Use **Record meeting** or **Import audio**, choose **Hinglish · Flex**, then
+download missing dependencies. Expand the engine options for Maya or Trelis.
+Choose a local notes model separately. Under meeting settings, connect a
+[calendar](../../docs/calendar-release.md) or opt into window analysis. Screen
+analysis is optional. The standard live preview stays on the dictation engine.
+
+MeetingCore uses [FluidAudio](https://github.com/FluidInference/FluidAudio)
+0.17.4. The build script fixes one unsigned exponent subtraction in the SwiftPM
+scratch checkout. It does not alter global Swift packages. Flex uses
+[Bodhan AI Indic-Transcribe Flex](https://huggingface.co/bodhan-ai/indic-transcribe-flex)
+via [simple-voice's Core ML conversion](https://huggingface.co/simple-voice/indic-transcribe-flex-coreml).
+Review the Indic Open Model License before distributing. Model weights are
+downloaded directly from the pinned Hugging Face revisions. No hosted inference
+is included. Run `python3 scripts/local-models/meeting-packs.py` to reproduce
+the six new entries in the existing manifest. If upstream changed, review the
+revision and license before updating the pin.
+
+The conversion accepts at most 15 seconds per clip. Nemotron runs on the full
+meeting, followed by bounded per-speaker clips. Simultaneous speech remains
+unattributed. The optional ASR engines use 30-second windows. A separate local
+translation worker processes the resulting lines in memory before storage.
+Accuracy, especially for dates, names and crosstalk, needs human review.
+
+## Publish Community-1 (legacy worker only)
 
 The official weights are gated. There is no HF login or token field in the app.
 A publisher with approved access runs:

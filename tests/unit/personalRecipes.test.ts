@@ -1,0 +1,140 @@
+import { expect, test } from "bun:test";
+import {
+  recipes,
+  stages,
+  matches,
+  personalCopy,
+  editedRecipe,
+  validation,
+  emptySelection,
+  needs,
+  recipeRequest,
+  validSnapshot,
+  snapshot,
+  filterSources,
+} from "../../src/components/workspace/recipeLibrary";
+import type { DocumentSummary } from "../../src/bindings";
+
+const meeting = (
+  id: string,
+  source: "meeting" | "file" | "dictation" = "meeting",
+): DocumentSummary => ({
+  id,
+  title: "Pilot " + id,
+  attempt_id: "a",
+  revision: 4,
+  segment_count: 2,
+  source,
+  created_at: 1000,
+  duration: 20,
+  stage: "complete",
+  progress: 1,
+  saved: false,
+  speaker_count: 2,
+  notes_available: true,
+  stage_errors: [],
+});
+test("53 distinct reviewed recipes, six featured and 67 placements", () => {
+  expect(new Set(recipes.map((r) => r.id)).size).toBe(53);
+  expect(recipes.filter((r) => r.featured)).toHaveLength(6);
+  expect(
+    Object.keys(stages).map(
+      (s) => recipes.filter((r) => r.stages.includes(s)).length,
+    ),
+  ).toEqual([32, 6, 12, 17]);
+  for (const query of [
+    "1:1",
+    "TLDR",
+    "todo",
+    "schedule follow up meeting",
+    "create linear ticket",
+    "write follow up email",
+  ]) {
+    expect(recipes.some((r) => matches(r, query))).toBe(true);
+  }
+});
+for (const recipe of recipes) {
+  test(
+    recipe.name +
+      " requires positive evidence and prepares a bounded local request",
+    () => {
+      const scope = {
+        ...emptySelection,
+        kind:
+          recipe.requires === "folder"
+            ? "folder"
+            : recipe.requires === "date"
+              ? "date"
+              : "all",
+      };
+      const params = [scope, "Asha", "Pilot review Friday"] as const;
+      expect(needs(recipe, [], ...params)).not.toBe("");
+      expect(needs(recipe, [meeting("pilot")], ...params)).toBe("");
+      if (recipe.input)
+        expect(needs(recipe, [meeting("demo")], scope, "", "Pilot")).toBe(
+          recipe.input,
+        );
+      if (recipe.scope === "single")
+        expect(needs(recipe, [meeting("1"), meeting("2")], ...params)).not.toBe(
+          "",
+        );
+      expect(recipe.prompt.length).toBeGreaterThan(65);
+      expect(recipe.example).toBeTruthy();
+      const output = recipeRequest(recipe, "Asha", "");
+      expect(output).toEqual({ recipe: recipe.id, input: "Asha" });
+      expect(
+        recipeRequest(personalCopy(recipe), "Asha", "").input.length,
+      ).toBeLessThan(1000);
+    },
+  );
+}
+test("edits are independent from catalog updates and duplicate names are blocked", () => {
+  const orig = recipes[1];
+  const saved = personalCopy(orig);
+  const edit = editedRecipe(
+    saved,
+    "Best questions",
+    "Ask one question",
+    "Me",
+    "single",
+  );
+  expect(edit.parent).toBe(orig.id);
+  expect(edit.id).toBe(saved.id);
+  expect(edit.version).toBe(2);
+  expect(orig.prompt).not.toBe(edit.prompt);
+  expect(validation([edit], personalCopy(orig, "Best questions"))).toContain(
+    "already",
+  );
+  expect(validation([edit], edit)).toBe("");
+});
+test("a whole week includes more than 12 eligible meetings, excludes dictation and invalidates modified evidence", () => {
+  const docs = Array.from({ length: 24 }, (_, i) => meeting(String(i)));
+  const all = [
+    ...docs,
+    meeting("dictation", "dictation"),
+    { ...meeting("empty"), segment_count: 0 },
+    meeting("file", "file"),
+  ];
+  const scope = filterSources(
+    all,
+    { ...emptySelection, kind: "week" },
+    2000000,
+  );
+  expect(scope).toHaveLength(25);
+  const selected = filterSources(all, {
+    ...emptySelection,
+    kind: "selected",
+    ids: ["3", "7", "dictation"],
+  });
+  expect(selected.map((d) => d.id)).toEqual(["3", "7"]);
+  const before = selected.map(snapshot);
+  expect(validSnapshot(before, docs)).toBe(true);
+  expect(
+    validSnapshot(
+      before,
+      docs.filter((d) => d.id !== "7"),
+    ),
+  ).toBe(false);
+  docs[3].revision++;
+  expect(validSnapshot(before, docs)).toBe(false);
+});
