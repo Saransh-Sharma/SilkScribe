@@ -74,10 +74,15 @@ function EngineChoice({
   const { t } = useTranslation();
   const [engines, setEngines] = useState<Engine[]>();
   const [chosen, setChosen] = useState("");
+  const [memoryLimited, setMemoryLimited] = useState<string[]>([]);
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let current = true;
     async function assess() {
       const available: Engine[] = [];
+      const limited: string[] = [];
+      setEngines(undefined);
+      setMemoryLimited([]);
       const candidates = mixed(doc.options.model)
         ? speechEngines
         : [
@@ -100,7 +105,15 @@ function EngineChoice({
           notes_model: null,
           notes_template: null,
         });
-        if (!result.can_process) continue;
+        if (!result.can_process) {
+          if (
+            result.issues.length &&
+            result.issues.every((item) => item.code === "memory")
+          ) {
+            limited.push(engine.label);
+          }
+          continue;
+        }
         if (engine.value === "native") {
           if (
             result.transcription_model === doc.options.model ||
@@ -114,6 +127,7 @@ function EngineChoice({
         } else available.push(engine);
       }
       if (current) {
+        setMemoryLimited(limited);
         setEngines(available);
         setChosen(available[0]?.value ?? "");
       }
@@ -127,7 +141,7 @@ function EngineChoice({
     return () => {
       current = false;
     };
-  }, [doc.options.model, t]);
+  }, [doc.options.model, t, refresh]);
   return (
     <>
       <p>
@@ -167,13 +181,29 @@ function EngineChoice({
             {t("workspace.versions.start", "Create comparison")}
           </button>
         </div>
-      ) : (
+      ) : memoryLimited.length ? null : (
         <p role="status">
           {t(
             "workspace.versions.none",
             "Install another transcription engine to compare results.",
           )}
         </p>
+      )}
+      {!!memoryLimited.length && (
+        <div className="ws-actions">
+          <span role="status">
+            {t("workspace.readiness.memory", {
+              model: memoryLimited.join(", "),
+            })}
+          </span>
+          <button
+            type="button"
+            disabled={locked}
+            onClick={() => setRefresh((count) => count + 1)}
+          >
+            {t("workspace.versions.recheck", "Check again")}
+          </button>
+        </div>
       )}
       {doc.notes_candidate && (
         <p>

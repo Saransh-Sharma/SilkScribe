@@ -7,11 +7,18 @@ const names = {
   flex: "Indic-Transcribe Flex",
   maya: "Maya",
   trelis: "Trelis Whisper",
-  translate: "English translation",
 };
 
+function seconds(language: string, value: number) {
+  return new Intl.NumberFormat(language, {
+    style: "unit",
+    unit: "second",
+    unitDisplay: "narrow",
+  }).format(value);
+}
+
 function Loading() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [start] = useState(Date.now);
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
@@ -24,7 +31,9 @@ function Loading() {
   return (
     <span>
       <span role="status">{t("workspace.personal.loadingModel")}</span>
-      {elapsed > 1 && <span aria-hidden="true"> · {elapsed}s</span>}
+      {elapsed > 1 && (
+        <span aria-hidden="true"> · {seconds(i18n.language, elapsed)}</span>
+      )}
     </span>
   );
 }
@@ -38,7 +47,13 @@ export function WorkProgress({
   progress: number;
   fallback?: string | null;
 }) {
-  const name = work ? names[work.task] : fallback;
+  const { i18n, t } = useTranslation();
+  const name =
+    work?.task === "translate"
+      ? t("workspace.englishTranslation", "English translation")
+      : work
+        ? names[work.task]
+        : fallback;
   return (
     <span className="ws-work-progress">
       {name && <span>{name} · </span>}
@@ -47,7 +62,8 @@ export function WorkProgress({
           <Loading key={work.task} />
         ) : work.task === "nemotron" ? (
           <span>
-            {Math.floor(work.done / 16000)} / {Math.ceil(work.total / 16000)} s
+            {seconds(i18n.language, Math.floor(work.done / 16000))} /{" "}
+            {seconds(i18n.language, Math.ceil(work.total / 16000))}
           </span>
         ) : (
           <span>

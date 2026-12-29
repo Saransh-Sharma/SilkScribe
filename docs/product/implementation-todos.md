@@ -41,10 +41,12 @@ These checkboxes track delivered work and separate outstanding release checks. T
 ## Follow-up after merging PR #7
 
 - [x] Reconcile the model catalog and smoke commands with direct Nemotron downloads. Remove obsolete speaker dependencies.
-- [ ] Verify interrupted downloads, checkpoint reuse, silence-aware splitting, load progress, memory admission and short retries.
-- [ ] Exercise alternate transcript review, protected edits, undo and redo in an isolated build.
+- [x] Test download cancellation and activation recovery, checkpoint identity, silence-aware splitting, load progress, memory admission and bounded retries.
+- [x] Verify alternate transcript comparisons, protected corrections, section undo and redo in native store and browser tests.
+- [ ] Exercise alternate engines in the signed desktop app on saved audio.
 - [x] Exercise Apple Vision on rendered call windows and verify changes to the selected source invalidate stale context.
-- [ ] Compare three engines over the same synthetic audio, reporting timing and errors separately from real meeting quality.
+- [x] Add the [paired worker comparison](../../scripts/local-models/QUALIFICATION.md). The ten-minute synthetic Nemotron pass separated two voices. Local Rust checks passed 258 tests plus both opt-in tests. Worker and model tooling passed 39 and 17 tests.
+- [ ] Complete all three ten-minute ASR runs under controlled load. The first Flex run stopped at 9 of 148 clips after 16m32s with concurrent compilers and memory pressure. No valid ASR score was produced.
 - [ ] Recheck packaging, run the platform checks, review and merge the follow-up.
 
 ## Verification
