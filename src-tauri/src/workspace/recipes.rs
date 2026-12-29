@@ -2,12 +2,67 @@
 //! Only approved speech and explicitly supplied inputs may reach a draft.
 use super::types::{AskSource, Document, Source};
 use anyhow::{bail, Result};
-use std::sync::OnceLock;
+use std::{
+    process::Child,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc, Mutex, OnceLock,
+    },
+};
 
-/// Both commands share one cancellation flag and child process slot.
-pub fn acquire() -> Option<std::sync::MutexGuard<'static, ()>> {
-    static GENERATION: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    GENERATION.try_lock().ok()
+#[derive(Default)]
+enum Owner {
+    #[default]
+    Idle,
+    Chat,
+    Rewrite(String),
+}
+
+/// Questions, recipes and inline rewrites share one local generation slot.
+/// Only successful acquisition registers a Stop target.
+#[derive(Default)]
+pub(super) struct AskWorker {
+    owner: Mutex<Owner>,
+    pub(super) child: Arc<Mutex<Option<Child>>>,
+    pub(super) cancelled: AtomicBool,
+}
+
+pub(super) struct Generation<'a>(&'a AskWorker);
+
+impl Drop for Generation<'_> {
+    fn drop(&mut self) {
+        *self.0.owner.lock().unwrap() = Owner::Idle;
+    }
+}
+
+impl AskWorker {
+    pub(super) fn acquire(&self, rewrite_id: Option<&str>) -> Result<Generation<'_>> {
+        let mut owner = self.owner.lock().unwrap();
+        if !matches!(*owner, Owner::Idle) {
+            bail!("{}", super::ASK_BUSY);
+        }
+        self.cancelled.store(false, Ordering::SeqCst);
+        *owner = match rewrite_id {
+            Some(id) => Owner::Rewrite(id.to_owned()),
+            None => Owner::Chat,
+        };
+        Ok(Generation(self))
+    }
+
+    pub(super) fn cancel(&self, request_id: Option<&str>) {
+        // Hold ownership through kill. A delayed Stop must never observe one
+        // generation's ID and then kill its successor's process.
+        let owner = self.owner.lock().unwrap();
+        match (&*owner, request_id) {
+            (Owner::Chat, None) => {}
+            (Owner::Rewrite(active), Some(id)) if active == id => {}
+            _ => return,
+        }
+        self.cancelled.store(true, Ordering::SeqCst);
+        if let Some(child) = self.child.lock().unwrap().as_mut() {
+            let _ = child.kill();
+        }
+    }
 }
 
 pub const WEEKLY: &str = "weekly_recap";
@@ -119,7 +174,7 @@ pub fn visit(
                         "Private personal note"
                     }
                     .into(),
-                    created_at: doc.created_at,
+                    created_at: doc.meeting_date.unwrap_or(doc.created_at),
                     start,
                     text: fragment.to_string(),
                 },
@@ -406,6 +461,38 @@ mod tests {
         store::tests_support::document,
         types::{NoteItem, Notes, Speaker},
     };
+
+    #[test]
+    fn stop_cannot_cancel_another_generation() -> Result<()> {
+        let worker = AskWorker::default();
+        let cancelled = || worker.cancelled.load(Ordering::SeqCst);
+        let chat = worker.acquire(None)?;
+        assert!(worker.acquire(Some("busy")).is_err());
+        worker.cancel(Some("busy"));
+        assert!(!cancelled());
+        worker.cancel(None);
+        assert!(cancelled());
+        drop(chat);
+
+        let first = worker.acquire(Some("first"))?;
+        assert!(!cancelled());
+        assert!(worker.acquire(Some("other")).is_err());
+        worker.cancel(Some("other"));
+        worker.cancel(None);
+        assert!(!cancelled());
+        worker.cancel(Some("first"));
+        assert!(cancelled());
+        drop(first);
+
+        let second = worker.acquire(Some("second"))?;
+        worker.cancel(Some("first"));
+        assert!(!cancelled());
+        drop(second);
+        let _next_chat = worker.acquire(None)?;
+        worker.cancel(Some("second"));
+        assert!(!cancelled());
+        Ok(())
+    }
 
     #[test]
     fn all_recipes_support_evidence_and_missing_input() {

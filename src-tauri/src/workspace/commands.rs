@@ -30,6 +30,72 @@ pub async fn workspace_list(
 pub async fn workspace_get(app: AppHandle, id: String) -> Result<Document, String> {
     ws(&app).store.get(&id).map_err(|e| e.to_string())
 }
+// Change local metadata atomically. Keep the creation, retention and occurrence
+// clocks intact. The expected override prevents an older open view undoing a
+// concurrent date change without invalidating unrelated transcript evidence.
+fn set_meeting_date(
+    store: &super::store::Store,
+    id: &str,
+    expected_revision: u32,
+    expected_date: Option<i64>,
+    date: Option<i64>,
+) -> anyhow::Result<()> {
+    use chrono::{Datelike, TimeZone};
+    if let Some(value) = date {
+        let local = chrono::Local.timestamp_opt(value, 0).single();
+        anyhow::ensure!(
+            local.is_some_and(|d| (1900..=9999).contains(&d.year())),
+            "Choose a valid meeting date."
+        );
+    }
+    let changed = store.conn()?.execute(
+        "UPDATE workspace_documents SET body=json_set(body,'$.meeting_date',?4)
+         WHERE id=?1 AND json_extract(body,'$.source') IN ('meeting','file')
+         AND json_extract(body,'$.stage')='complete'
+         AND json_extract(body,'$.revision')=?2 AND json_extract(body,'$.meeting_date') IS ?3
+         AND id NOT IN (SELECT document_id FROM personal_trash)
+         AND id NOT IN (SELECT document_id FROM privacy_cleanup)",
+        rusqlite::params![id, expected_revision, expected_date, date],
+    )?;
+    anyhow::ensure!(
+        changed == 1,
+        "The note changed or is unavailable. Reopen it to edit the date."
+    );
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_set_meeting_date(
+    app: AppHandle,
+    id: String,
+    expected_revision: u32,
+    expected_date: Option<i64>,
+    date: Option<i64>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let workspace = ws(&app);
+        // Retry and removal may read and replace a whole document. Serialize
+        // this metadata update with both, even though it is a single UPDATE.
+        let _guard = workspace
+            .lock
+            .lock()
+            .map_err(|_| "The workspace is unavailable. Restart SilkScribe.".to_owned())?;
+        set_meeting_date(
+            &workspace.store,
+            &id,
+            expected_revision,
+            expected_date,
+            date,
+        )
+        .map_err(|e| e.to_string())?;
+        workspace.emit(&app);
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn workspace_import_batches(app: AppHandle) -> Result<Vec<ImportBatch>, String> {
@@ -749,6 +815,62 @@ pub async fn workspace_run_recipe(
 
 #[tauri::command]
 #[specta::specta]
-pub fn workspace_cancel_ask(app: AppHandle) {
-    ws(&app).cancel_ask();
+pub fn workspace_cancel_ask(app: AppHandle, request_id: Option<String>) {
+    ws(&app).cancel_ask(request_id.as_deref());
+}
+
+#[cfg(test)]
+mod meeting_date_tests {
+    use super::set_meeting_date;
+    use crate::workspace::{
+        store::{tests_support::document, Store},
+        types::{Source, Stage},
+    };
+    use anyhow::Result;
+
+    #[test]
+    fn local_meeting_date_preserves_calendar_and_retention_and_rejects_stale_writes() -> Result<()>
+    {
+        let dir = tempfile::tempdir()?;
+        let db = Store::new(dir.path())?;
+        let mut doc = document();
+        doc.stage = Stage::Complete;
+        db.put(&doc)?;
+        let conn = db.conn()?;
+        conn.execute("INSERT INTO personal_events VALUES('event',?1)", [&doc.id])?;
+        conn.execute(
+            "INSERT INTO personal_occurrences VALUES(?1,'series',123)",
+            [&doc.id],
+        )?;
+        conn.execute("INSERT INTO privacy_audio VALUES(?1,999)", [&doc.id])?;
+        let edit = |expected, next| set_meeting_date(&db, &doc.id, doc.revision, expected, next);
+        let when = Some(1_767_225_600);
+        edit(None, when)?;
+        assert!(edit(None, Some(200)).is_err());
+        assert!(edit(when, Some(i64::MAX)).is_err());
+        assert!(set_meeting_date(&db, &doc.id, doc.revision + 1, when, None).is_err());
+        let saved = db.get(&doc.id)?;
+        assert_eq!(saved.created_at, doc.created_at);
+        assert_eq!(saved.meeting_date, when);
+        assert_eq!(saved.revision, doc.revision);
+        assert_eq!(db.summaries(None, None, 1, 0)?[0].created_at, 1_767_225_600);
+        assert!(conn.query_row("SELECT EXISTS(SELECT 1 FROM personal_events JOIN personal_occurrences USING(document_id)
+            JOIN privacy_audio USING(document_id) WHERE document_id=?1 AND event='event' AND series='series' AND starts_at=123 AND expires=999)",[&doc.id],|r|r.get::<_,bool>(0))?);
+        edit(when, None)?;
+        assert_eq!(
+            db.summaries(None, None, 1, 0)?[0].created_at,
+            doc.created_at
+        );
+        conn.execute("INSERT INTO personal_trash VALUES(?1,100)", [&doc.id])?;
+        assert!(edit(None, when).is_err());
+        conn.execute("DELETE FROM personal_trash", [])?;
+        db.update(&doc.id, |d| d.stage = Stage::Recording)?;
+        assert!(edit(None, when).is_err());
+        db.update(&doc.id, |d| {
+            d.stage = Stage::Complete;
+            d.source = Source::Dictation;
+        })?;
+        assert!(edit(None, when).is_err());
+        Ok(())
+    }
 }

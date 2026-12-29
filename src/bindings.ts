@@ -1212,6 +1212,14 @@ async workspaceEdit(edit: DocumentEdit) : Promise<Result<Document, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async workspaceSetMeetingDate(id: string, expectedRevision: number, expectedDate: number | null, date: number | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_set_meeting_date", { id, expectedRevision, expectedDate, date }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async workspaceCancel(id: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("workspace_cancel", { id }) };
@@ -1266,8 +1274,8 @@ async workspacePrivateQuestion(question: string, documentIds: string[], model: s
     else return { status: "error", error: e  as any };
 }
 },
-async workspaceCancelAsk() : Promise<void> {
-    await TAURI_INVOKE("workspace_cancel_ask");
+async workspaceCancelAsk(requestId: string | null) : Promise<void> {
+    await TAURI_INVOKE("workspace_cancel_ask", { requestId });
 },
 async workspaceDelete(id: string, audioOnly: boolean) : Promise<Result<null, string>> {
     try {
@@ -1430,6 +1438,27 @@ async workspaceNoteImages(id: string, change: PrivateImageChange | null) : Promi
 async workspacePrepare(title: string, event: string | null, text: string | null) : Promise<Result<Document, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("workspace_prepare", { title, event, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Personal meetings and imports, plus explicit dictation requests.
+ * The caller computes local midnight
+ * boundaries in Unix seconds, including timezone and DST transitions.
+ */
+async workspaceLibrary(query: string | null, filter: string | null, offset: number, from: number | null, to: number | null) : Promise<Result<DocumentSummary[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_library", { query, filter, offset, from, to }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceMoveToFolder(ids: string[], folder: string, fromFolder: string | null) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_move_to_folder", { ids, folder, fromFolder }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1880,12 +1909,12 @@ consent?: ConsentRecord | null;
 /**
  * The Library folder it's filed in, by name; none for unfiled.
  */
-folder?: string | null }
+folder?: string | null; meeting_date?: number | null }
 export type DocumentEdit = { id: string; expected_revision: number; title: string; segments: Segment[]; speakers: Speaker[]; notes: Notes | null; turns?: SpeakerTurn[] | null; saved: boolean }
 /**
- * Compact Library/Activity projection. Transcript content stays behind workspace_get.
+ * Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
  */
-export type DocumentSummary = { attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
+export type DocumentSummary = { meeting_date?: number | null; match_segment_id?: string | null; match_excerpt?: string | null; folders?: string[]; attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
 export type EarlierMeeting = { id: string; title: string; start: number; decisions: string[]; actions: string[]; summary: string[]; notes: string | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type ExportContent = { original_text?: boolean; transcript: boolean; notes: boolean; speakers: boolean }
@@ -1984,7 +2013,7 @@ export type MemoryObservation = { peak_bytes: number; samples: number }
 export type ModelDownloadPreflight = { model_id: string; free_bytes: number; required_bytes: number; model_size_bytes: number; partial_bytes: number; recommended_headroom_bytes: number; has_enough_space: boolean }
 export type ModelInfo = { id: string; name: string; description: string; filename: string; url: string | null; sha256: string | null; size_mb: number; is_downloaded: boolean; is_downloading: boolean; partial_size: number; is_directory: boolean; engine_type: EngineType; accuracy_score: number; speed_score: number; supports_translation: boolean; is_recommended: boolean; supported_languages: string[]; supports_language_selection: boolean; is_custom: boolean }
 export type ModelLoadStatus = { is_loaded: boolean; current_model: string | null }
-export type ModelPack = { id: string; name: string; purpose: string; revision: string; license: string; languages: string[]; artifacts: Artifact[]; minimum_memory_gb: number; installed?: boolean }
+export type ModelPack = { id: string; name: string; purpose: string; revision: string; license: string; languages: string[]; artifacts: Artifact[]; minimum_memory_gb: number; installed?: boolean; staged_bytes?: number }
 export type ModelUnloadTimeout = "never" | "immediately" | "min_2" | "min_5" | "min_10" | "min_15" | "hour_1" | "sec_5"
 /**
  * Exact source text retained when a note is generated or created.

@@ -67,3 +67,40 @@
   max-height: 60vh;
   margin-block: 8px;
 }
+.private-rewrite {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--ss-border-default);
+  border-radius: var(--ss-radius-md);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.private-rewrite p {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--ss-text-secondary);
+}
+.private-rewrite label {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+.private-rewrite input {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--ss-border-default);
+  border-radius: 6px;
+  background: var(--ss-bg-elevated);
+  color: var(--ss-text-primary);
+}
+.private-rewrite-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.private-rewrite progress {
+  max-width: 60px;
+  margin-inline-end: 8px;
+}

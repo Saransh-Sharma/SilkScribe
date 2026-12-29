@@ -1,0 +1,68 @@
+.ws-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.ws-library-actions,
+.ws-date-range,
+.ws-bulk-file {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-block: 12px;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+}
+.ws-library-actions {
+  justify-content: space-between;
+}
+.ws-date-range label,
+.ws-pick-visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ws-library-tools input:not([type="checkbox"]) {
+  color: var(--ss-text-primary);
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-default);
+  border-radius: var(--ss-radius-sm);
+  font-size: 13px;
+  padding: 6px 9px;
+  max-width: 100%;
+  min-width: 0;
+}
+.ws-bulk-file {
+  background: var(--ss-bg-surface-alt);
+  padding: 12px;
+  border-radius: var(--ss-radius-sm);
+}
+.ws-bulk-file input[type="text"] {
+  flex: 1 1 150px;
+}
+.ws-bulk-file small {
+  flex-basis: 100%;
+  font-size: 12px;
+}
+.ws-pick-row {
+  padding: 14px 10px;
+  cursor: pointer;
+}
+.ws-pick-row input,
+.ws-pick-visible input {
+  accent-color: var(--ss-brand-primary);
+  width: 16px;
+  height: 16px;
+}
+.ws-document-title > .ws-match-excerpt {
+  font-size: 12px;
+  color: var(--ss-text-secondary);
+  overflow-wrap: anywhere;
+}
+.ws-segment[data-library-match] {
+  box-shadow: inset 3px 0 var(--ss-brand-primary);
+  background: var(--ss-bg-surface-alt);
+}

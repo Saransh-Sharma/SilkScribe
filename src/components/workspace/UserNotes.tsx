@@ -16,6 +16,7 @@ import {
   Redo2,
   Eye,
   Pencil,
+  MessageSquareText,
 } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { commands, type PrivateReference } from "@/bindings";
@@ -35,6 +36,7 @@ import {
   type Format,
 } from "./privateEditor";
 import { usePrivateImages } from "./PrivateImages";
+import { PrivateRewrite, selectedBullet, type Bullet } from "./PrivateRewrite";
 import "./privateEditor.css";
 
 const SAVE_DELAY_MS = 500;
@@ -83,6 +85,7 @@ function createSession(id: string) {
   return {
     history,
     queue,
+    savedRevision: () => revision,
     focused: false,
     loaded: false,
     active: 0,
@@ -138,6 +141,7 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
   const { history, queue } = session;
   const [entry, setEntry] = useState(history.current);
   const [preview, setPreview] = useState(session.preview);
+  const [rewrite, setRewrite] = useState<Bullet>();
   const [loaded, setLoaded] = useState(session.loaded);
   const [failed, setFailed] = useState(session.failed);
   const textarea = useRef<HTMLTextAreaElement>(null);
@@ -146,15 +150,24 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
   const { body, blocks } = entry;
   const images = usePrivateImages(documentId);
 
-  async function save() {
+  async function flush() {
     clearTimeout(timer.current);
     try {
       await queue.flush();
       session.failed = false;
       setFailed(false);
+      return session.savedRevision();
     } catch (error) {
       session.failed = true;
       setFailed(true);
+      throw error;
+    }
+  }
+
+  async function save() {
+    try {
+      await flush();
+    } catch (error) {
       toastError(t("workspace.errors.saveNotes"), error);
     }
   }
@@ -195,6 +208,7 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
   useEffect(() => onContentChange?.(hasContent), [hasContent, onContentChange]);
 
   function changed(reposition = true) {
+    setRewrite(undefined);
     document.dispatchEvent(
       new CustomEvent("silkscribe:private-edited", { detail: documentId }),
     );
@@ -315,6 +329,62 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
     }
   }
 
+  function askForRewrite() {
+    if (textarea.current) history.select(selection(textarea.current));
+    const target = selectedBullet(history.current);
+    if (!target) {
+      toast.error(
+        t(
+          "workspace.editor.rewritePick",
+          "Place the cursor in one bullet or select it first.",
+        ),
+      );
+      textarea.current?.focus();
+      return;
+    }
+    if (target.original.length > 2000) {
+      toast.error(
+        t(
+          "workspace.editor.rewriteLimit",
+          "Choose a bullet under 2,000 characters.",
+        ),
+      );
+      return;
+    }
+    setRewrite(target);
+  }
+  function replaceBullet(target: Bullet, replacement: string, edited: boolean) {
+    const current = history.current;
+    if (
+      current.blocks[target.line] !== target.block ||
+      current.body.slice(target.first, target.last) !== target.original
+    ) {
+      setRewrite(undefined);
+      toast.error(
+        t(
+          "workspace.editor.rewriteChanged",
+          "Your note changed. Select the bullet again.",
+        ),
+      );
+      return;
+    }
+    const start = target.first + target.prefix.length;
+    const body =
+      current.body.slice(0, start) +
+      replacement +
+      current.body.slice(target.last);
+    const next = replaceText(current, body, {
+      start,
+      end: start + replacement.length,
+      scroll: current.scroll,
+    });
+    next.blocks[target.line] = {
+      ...next.blocks[target.line],
+      origin: edited ? "edited_assistant" : "assistant",
+    };
+    update(next);
+    textarea.current?.focus();
+  }
   const actions = [
     [
       Heading2,
@@ -345,6 +415,12 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
       t("workspace.editor.indent", "Indent"),
       () => format("indent"),
       false,
+    ],
+    [
+      MessageSquareText,
+      t("workspace.editor.rewriteBullet", "Ask chat to rewrite this bullet"),
+      askForRewrite,
+      !!rewrite,
     ],
     [
       Undo2,
@@ -391,6 +467,7 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
             aria-label={mode}
             onClick={() => {
               restore.current = true;
+              setRewrite(undefined);
               session.preview = !preview;
               setPreview(!preview);
             }}
@@ -400,6 +477,20 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
           </button>
         </div>
       </div>
+      {rewrite && (
+        <PrivateRewrite
+          documentId={documentId}
+          target={rewrite}
+          save={flush}
+          onClose={() => {
+            setRewrite(undefined);
+            textarea.current?.focus();
+          }}
+          onApply={(replacement, edited) =>
+            replaceBullet(rewrite, replacement, edited)
+          }
+        />
+      )}
       {failed && (
         <div role="alert">
           {t(

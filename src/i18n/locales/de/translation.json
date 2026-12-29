@@ -961,6 +961,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Privater Chat zu diesem Listenpunkt",
+      "rewriteTitle": "Einen Listenpunkt umformulieren",
+      "rewriteLocal": "Das lokale Modell erhält nur diesen Listenpunkt und deine Anfrage. Dieser Chat wird nicht im Verlauf gespeichert.",
+      "rewriteReview": "Vorgeschlagene Formulierung",
+      "rewriteAsk": "Änderung anfragen",
+      "rewriteExample": "Kürze den Text und behalte die Frist bei",
+      "rewriteProgress": "Listenpunkt wird umformuliert",
+      "rewriteLoading": "Lokaler Vorschlag wird vorbereitet…",
+      "rewriteApply": "Listenpunkt ersetzen",
+      "rewriteRevise": "Anfrage ändern",
+      "rewriteSuggest": "Umformulierung vorschlagen",
+      "rewriteStop": "Umformulierung stoppen",
+      "rewriteDiscard": "Vorschlag verwerfen",
+      "rewriteShorter": "Versuche es mit einer kürzeren Anweisung.",
+      "rewritePick": "Setze den Cursor in einen Listenpunkt oder wähle ihn aus.",
+      "rewriteLimit": "Wähle einen Listenpunkt mit weniger als 2.000 Zeichen.",
+      "rewriteChanged": "Deine Notiz hat sich geändert. Wähle den Listenpunkt erneut aus.",
+      "rewriteBullet": "Diesen Listenpunkt im Chat umformulieren lassen"
+    },
+    "date": {
+      "title": "Meetingdatum ändern",
+      "edit": "Meetingdatum ändern, {{date}}",
+      "field": "Meetingdatum",
+      "save": "Datum speichern",
+      "reset": "Ursprüngliches Datum verwenden, {{date}}",
+      "error": "Das Meetingdatum konnte nicht gespeichert werden",
+      "help": "Dadurch ändert sich die Position der Notiz in deiner Bibliothek. Dein Kalender und die Aufbewahrungsdauer der Aufnahme bleiben unverändert."
+    },
+    "cite": {
+      "shared": "Geteilter Text",
+      "visual": "Mögliche Darstellung",
+      "context": "Während der zitierten Passage auf dem Bildschirm zu sehen. Vergleiche den Inhalt mit dem Transkript, bevor du dich darauf verlässt."
+    },
     "home": "Startseite",
     "library": "Bibliothek",
     "settings": "Einstellungen",
@@ -1051,6 +1085,18 @@
     "chooseFiles": "Dateien auswählen…",
     "processing": "Verarbeitung",
     "setupNeeded": "Einige Engines sind noch nicht eingerichtet. Jetzt aufnehmen, später verarbeiten.",
+    "libraryTools": {
+      "nameRule": "Verwende 1 bis 80 Zeichen ohne Steuerzeichen.",
+      "select": "Auswählen",
+      "selectPage": "Erste {{count}} auswählen",
+      "selected": "Ausgewählt · {{count}}",
+      "move": "In Ordner verschieben",
+      "add": "Zum Ordner hinzufügen",
+      "moveHint": "Aus {{folder}} entfernen und andere Ordner beibehalten.",
+      "keep": "Bestehende Ordner beibehalten.",
+      "filed": "In {{folder}} abgelegt",
+      "order": "Das Enddatum darf nicht vor dem Startdatum liegen."
+    },
     "englishTranslation": "Englische Übersetzung",
     "recheckMemory": "Erneut prüfen",
     "modelSetup": "Engines einrichten",
@@ -1450,6 +1496,7 @@
       "failed": "Teilen-Menü konnte nicht geöffnet werden"
     },
     "folders": {
+      "noPrimary": "Kein Hauptordner",
       "label": "Ordner",
       "none": "Kein Ordner",
       "new": "Neuer Ordner …",

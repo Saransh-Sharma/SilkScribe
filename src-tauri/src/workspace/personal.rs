@@ -246,6 +246,56 @@ pub async fn workspace_trash(app: AppHandle, id: String, remove: bool) -> Result
     ws.emit(&app);
     Ok(())
 }
+/// Personal meetings and imports, plus explicit dictation requests.
+/// The caller computes local midnight
+/// boundaries in Unix seconds, including timezone and DST transitions.
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_library(
+    app: AppHandle,
+    query: Option<String>,
+    filter: Option<String>,
+    offset: u32,
+    from: Option<i64>,
+    to: Option<i64>,
+) -> Result<Vec<DocumentSummary>, String> {
+    let ws = state(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        ws.store
+            .library(
+                query.as_deref(),
+                filter.as_deref(),
+                offset as usize,
+                from,
+                to,
+            )
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_move_to_folder(
+    app: AppHandle,
+    ids: Vec<String>,
+    folder: String,
+    from_folder: Option<String>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = state(&app);
+        let _guard = ws.lock.lock().unwrap();
+        ws.store
+            .move_to_folder(&ids, &folder, from_folder.as_deref())
+            .map_err(|e| e.to_string())?;
+        ws.emit(&app);
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn labels(
     store: &Store,
     id: Option<String>,
@@ -258,32 +308,64 @@ fn labels(
         "Unknown category"
     );
     let mut conn = store.conn()?;
-    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let tx = if id.is_some() && change.is_some() {
+        conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?
+    } else {
+        conn.transaction()?
+    };
     if let (Some(id), Some(label)) = (&id, change) {
-        store.available(id)?;
         let label = label.trim();
         ensure!(
-            !label.is_empty() && label.chars().count() <= 80,
+            !label.is_empty()
+                && label.chars().count() <= 80
+                && !label.chars().any(char::is_control),
             "Use a name of 1–80 characters."
         );
         ensure!(
             tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM workspace_documents WHERE id=?1)",
+                "SELECT EXISTS(SELECT 1 FROM workspace_documents WHERE id=?1
+                 AND id NOT IN (SELECT document_id FROM personal_trash))",
                 [id],
                 |r| r.get::<_, bool>(0)
             )?,
             "Note removed"
         );
-        tx.execute(
-            if remove {
-                "DELETE FROM personal_labels WHERE document_id=?1 AND kind=?2 AND label=?3"
-            } else {
-                "INSERT OR IGNORE INTO personal_labels VALUES(?1,?2,?3)"
-            },
-            params![id, kind, label],
-        )?;
+        if remove {
+            tx.execute(
+                "DELETE FROM personal_labels WHERE document_id=?1 AND kind=?2 AND label=?3",
+                params![id, kind, label],
+            )?;
+            if kind == "folder" {
+                // Legacy documents and a bulk move can both set a primary.
+                // Clear a duplicate secondary label in the same transaction.
+                tx.execute(
+                    "UPDATE workspace_documents SET body=json_remove(body,'$.folder')
+                    WHERE id=?1 AND json_extract(body,'$.folder')=?2",
+                    params![id, label],
+                )?;
+            }
+        } else {
+            tx.execute(
+                "INSERT OR IGNORE INTO personal_labels(document_id,kind,label)
+                SELECT id,?2,?3 FROM workspace_documents WHERE id=?1
+                  AND (?2<>'folder' OR json_extract(body,'$.folder') IS NOT ?3)",
+                params![id, kind, label],
+            )?;
+        }
     }
-    let values=tx.prepare("SELECT DISTINCT label FROM personal_labels WHERE (?1 IS NULL OR document_id=?1) AND kind=?2 AND document_id NOT IN (SELECT document_id FROM personal_trash) ORDER BY label COLLATE NOCASE")?.query_map(params![id,kind],|r|r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+    let values = tx
+        .prepare(
+            "SELECT label FROM personal_labels
+            WHERE (?1 IS NULL OR document_id=?1) AND kind=?2
+              AND document_id NOT IN (SELECT document_id FROM personal_trash)
+        UNION SELECT json_extract(body,'$.folder') AS label FROM workspace_documents
+            WHERE ?2='folder' AND (?1 IS NULL OR id=?1)
+              AND json_extract(body,'$.folder') IS NOT NULL
+              AND id NOT IN (SELECT document_id FROM personal_trash)
+        ORDER BY label COLLATE NOCASE,label",
+        )?
+        .query_map(params![id, kind], |r| r.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
     tx.commit()?;
     Ok(values)
 }
@@ -298,7 +380,18 @@ pub async fn workspace_labels(
     change: Option<String>,
     remove: bool,
 ) -> Result<Vec<String>, String> {
-    labels(&state(&app).store, id, kind, change, remove).map_err(|e| e.to_string())
+    tauri::async_runtime::spawn_blocking(move || {
+        let ws = state(&app);
+        let changed = id.is_some() && change.is_some();
+        let _guard = changed.then(|| ws.lock.lock().unwrap());
+        let values = labels(&ws.store, id, kind, change, remove).map_err(|e| e.to_string())?;
+        if changed {
+            ws.emit(&app);
+        }
+        Ok(values)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[cfg(test)]
 mod tests {
@@ -382,6 +475,69 @@ mod tests {
         assert_eq!(store.user_notes(&prepare()?.id)?, "saffron");
         store.delete(&doc.id)?;
         assert_ne!(prepare()?.id, doc.id);
+        Ok(())
+    }
+    #[test]
+    fn bulk_moves_change_only_the_requested_membership_and_preserve_search_scope() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let store = Store::new(root.path())?;
+        let prepare =
+            || store.prepare_note("Review".into(), None, Some("Scope needle".into()), None);
+        let first = prepare()?;
+        let second = prepare()?;
+        let ids = [first.id.clone(), second.id.clone()];
+        let folder = |id: &str, name: Option<&str>, remove| {
+            labels(
+                &store,
+                Some(id.into()),
+                "folder".into(),
+                name.map(String::from),
+                remove,
+            )
+        };
+        store.set_folder(&first.id, Some("Start".into()))?;
+        store.set_folder(&second.id, Some("Existing".into()))?;
+        folder(&second.id, Some("Start"), false)?;
+        folder(&first.id, Some("Existing"), false)?;
+        // A historical series rule can have duplicated the primary.
+        store.conn()?.execute(
+            "INSERT INTO personal_labels VALUES(?1,'folder','Start')",
+            [&first.id],
+        )?;
+        labels(
+            &store,
+            Some(first.id.clone()),
+            "person".into(),
+            Some("Sam".into()),
+            false,
+        )?;
+        let find = |filter| store.library(Some("Scope needle"), Some(filter), 0, None, None);
+        assert_eq!(find("folder:Start")?.len(), 2);
+        store.move_to_folder(&ids, "  Finish  ", Some("Start"))?;
+        assert!(find("folder:Start")?.is_empty());
+        assert_eq!(find("folder:Existing")?.len(), 2);
+        assert_eq!(find("person:Sam")?.len(), 1);
+        for summary in find("folder:Finish")? {
+            assert_eq!(summary.folder.as_deref(), Some("Finish"));
+            assert_eq!(summary.folders, ["Existing", "Finish"]);
+        }
+        store.move_to_folder(&ids, "Extra", None)?;
+        assert_eq!(
+            folder(&first.id, None, false)?,
+            ["Existing", "Extra", "Finish"]
+        );
+        assert_eq!(
+            folder(&first.id, Some("Extra"), true)?,
+            ["Existing", "Finish"]
+        );
+        assert_eq!(folder(&first.id, Some("Existing"), true)?, ["Finish"]);
+        assert_eq!(store.get(&first.id)?.revision, first.revision);
+        store.trash(&second.id, true)?;
+        assert!(folder(&second.id, Some("Work"), false).is_err());
+        assert_eq!(store.folders()?, ["Finish"]);
+        assert_eq!(find("folder:Finish")?.len(), 1);
+        store.trash(&second.id, false)?;
+        assert_eq!(find("folder:Finish")?.len(), 2);
         Ok(())
     }
 }

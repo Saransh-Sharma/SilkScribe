@@ -15,7 +15,8 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
+import { flushSync } from "react-dom";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -86,6 +87,8 @@ import { CalendarSettings } from "./CalendarSettings";
 import { AskPanel } from "./AskPanel";
 import "./workspace.css";
 import "./personal.css";
+import "./library.css";
+import { bounds, LibraryTools, noDates } from "./LibraryTools";
 import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
 import { RecipesPage } from "./RecipesPage";
 import { ScreenSetup, ScreenContext } from "./ScreenContext";
@@ -253,6 +256,29 @@ export default function Workspace({
   const [selected, setSelected] = useState<Document | null>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
+  const [dates, setDates] = useState(noDates);
+  const [checked, setChecked] = useState<string[] | null>(null);
+  // Keep this above LibraryTools so leaving and reopening Library cannot
+  // start a second selection while the first transaction is still settling.
+  const [movingNotes, setMovingNotes] = useState(false);
+  const inLibrary = page === "library";
+  const eligible = documents
+    .filter((d) => d.source !== "dictation")
+    .map((d) => d.id);
+  useEffect(() => {
+    // Selection must never include hidden results when a scope changes.
+    setChecked(null);
+  }, [query, filter, dates, page, selected?.id]);
+  useEffect(() => {
+    // A workspace update can arrive before the move command returns. Keep
+    // its submitted selection intact until it succeeds or fails.
+    if (movingNotes) return;
+    setChecked((previous) => {
+      if (!previous?.length) return previous;
+      const visible = new Set(documents.map((item) => item.id));
+      return previous.filter((id) => visible.has(id));
+    });
+  }, [documents, movingNotes]);
   // Library folders in use, for the folder filter.
   const [folders, setFolders] = useState<string[]>([]);
   useEffect(() => {
@@ -428,12 +454,12 @@ export default function Workspace({
     import("@/bindings").WorkspaceStorage | null
   >(null);
   useEffect(() => {
-    if (page === "settings")
+    if (page === "settings" || create)
       void api
         .storage()
         .then(setStorage)
         .catch(() => {});
-  }, [page, settingsPage, packs]);
+  }, [page, settingsPage, packs, create]);
   const [readinessCheck, setReadinessCheck] = useState(0);
   useEffect(() => {
     let current = true;
@@ -457,11 +483,20 @@ export default function Workspace({
   const request = useRef(0);
   const home = page === "home";
   const scope = home ? "personal" : page === "trash" ? "trash" : filter;
+  const pageOfResults = useCallback(
+    async (offset: number) => {
+      if (!inLibrary) return api.list(query, scope, offset);
+      if (dates.through && dates.from > dates.through) return [];
+      const { from, to } = bounds(dates);
+      return api.library(query, scope, offset, from, to);
+    },
+    [inLibrary, query, scope, dates],
+  );
   const refresh = useCallback(async () => {
     const ticket = ++request.current;
     try {
       const [items, activeJobs, batches, needsAttention] = await Promise.all([
-        api.list(query, scope),
+        pageOfResults(0),
         api.list("", "jobs"),
         api.importBatches(),
         api.list("", "attention"),
@@ -478,9 +513,11 @@ export default function Workspace({
     } finally {
       if (ticket === request.current) setLoading(false);
     }
-  }, [query, scope]);
+  }, [pageOfResults]);
   useEffect(() => {
+    request.current++;
     setLoading(true);
+    setMore(false);
     const timer = setTimeout(() => void refresh(), 150);
     return () => clearTimeout(timer);
   }, [refresh]);
@@ -637,6 +674,32 @@ export default function Workspace({
       );
       if (disposed) progressOff();
       else cleanups.push(progressOff);
+      // Home and the reminder orb share a native Join command. Only the
+      // main editor can confirm that the requested note actually opened.
+      const joinOff = await listen<{
+        id: string;
+        ack: string;
+        expires_at: number;
+      }>(
+        "workspace-join-note",
+        async ({ payload }) => {
+          if (
+            disposed ||
+            !/^calendar-note-ack-[A-Za-z0-9_-]{43}$/.test(payload?.ack)
+          )
+            return;
+          const { id, ack, expires_at } = payload;
+          const current = () =>
+            !disposed && Number.isFinite(expires_at) && Date.now() < expires_at;
+          const opened =
+            current() &&
+            (await openDocumentRef.current(id, null, undefined, current));
+          await emitTo({ kind: "App" }, ack, { id, opened }).catch(() => {});
+        },
+        { target: "main" },
+      );
+      if (disposed) joinOff();
+      else cleanups.push(joinOff);
       // The meeting orb's "Open" button.
       const openOff = await listen<string>(
         "workspace-open-document",
@@ -748,6 +811,7 @@ export default function Workspace({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const navigate = async (next: string, focusMain = true) => {
+    openTicket.current++;
     if (saveBarrier.current && !(await saveBarrier.current())) return;
     if (next !== page) {
       request.current++;
@@ -759,6 +823,8 @@ export default function Workspace({
     setCreate(null);
     setQuery("");
     setFilter("all");
+    setDates(noDates);
+    setChecked(null);
     if (focusMain)
       requestAnimationFrame(() =>
         document.getElementById("main-content")?.focus(),
@@ -881,31 +947,73 @@ export default function Workspace({
   };
   // Where to start in the transcript that opens, e.g. from a citation.
   const [openAt, setOpenAt] = useState<number | null>(null);
+  const [openSegment, setOpenSegment] = useState<string | null>(null);
   // The meeting just started from here, whose notes take focus once.
   const [focusNotesFor, setFocusNotesFor] = useState<string | null>(null);
   // Bumped on every open, so the transcript takes focus once per open.
   const [openToken, setOpenToken] = useState(0);
   // Only the latest open wins when opens overlap.
   const openTicket = useRef(0);
-  const openDocument = async (id: string, at: number | null = null) => {
-    if (saveBarrier.current && !(await saveBarrier.current())) return;
+  const openDocument = async (
+    id: string,
+    at: number | null = null,
+    match?: Pick<DocumentSummary, "match_segment_id" | "revision">,
+    joinPending?: () => boolean,
+  ): Promise<boolean> => {
     const ticket = ++openTicket.current;
+    const barrier = saveBarrier.current;
+    const current = () =>
+      ticket === openTicket.current &&
+      (!joinPending || (joinPending() && barrier === saveBarrier.current));
     try {
+      if (barrier && !(await barrier())) return false;
+      if (!current()) return false;
       const doc = await api.get(id);
-      if (ticket !== openTicket.current) return;
-      setOpenAt(at);
-      setOpenToken((token) => token + 1);
-      setSelected(doc);
-      setCreate(null);
+      if (!current() || doc?.id !== id) return false;
+      // New edits can arrive during the fetch. A failed save keeps the old
+      // page and draft intact and tells native Join to leave the link closed.
+      if (joinPending && barrier && !(await barrier())) return false;
+      if (!current()) return false;
+      const commit = () => {
+        if (joinPending) setPage("library");
+        setOpenAt(at);
+        // A replacement transcript may reuse IDs at different timestamps.
+        setOpenSegment(
+          match && doc.revision === match.revision
+            ? (match.match_segment_id ?? null)
+            : null,
+        );
+        setOpenToken((token) => token + 1);
+        setSelected(doc);
+        setCreate(null);
+      };
+      if (joinPending) {
+        flushSync(commit);
+        return joinPending() && selectedRef.current?.id === id;
+      }
+      commit();
+      return true;
     } catch (e) {
-      if (ticket === openTicket.current)
-        toastError(t("workspace.errors.openTranscript"), e);
+      if (current()) toastError(t("workspace.errors.openTranscript"), e);
+      return false;
     }
   };
   const openDocumentRef = useRef(openDocument);
   openDocumentRef.current = openDocument;
   const active = jobs;
   const [installingBundle, setInstallingBundle] = useState("");
+  const remaining = (pack: ModelPack) =>
+    Math.max(
+      0,
+      pack.artifacts.reduce((sum, item) => sum + item.bytes, 0) -
+        (pack.staged_bytes || 0),
+    );
+  const displayBytes = (bytes: number) =>
+    new Intl.NumberFormat(meetingI18n.language, {
+      style: "unit",
+      unit: bytes >= 1e9 ? "gigabyte" : bytes >= 1e6 ? "megabyte" : "byte",
+      maximumFractionDigits: 2,
+    }).format(bytes / (bytes >= 1e9 ? 1e9 : bytes >= 1e6 ? 1e6 : 1));
   const missingPacks = packs.filter(
     (pack) =>
       [options.model, "nemotron-3", "indic-mt"].includes(pack.id) &&
@@ -1005,7 +1113,7 @@ export default function Workspace({
     />
   );
 
-  const renderRows = (items: ActiveDocument[]) => (
+  const renderRows = (items: ActiveDocument[], libraryResults = false) => (
     <div className="ws-document-list">
       {items.map((doc, index) => (
         <div key={doc.id}>
@@ -1015,9 +1123,37 @@ export default function Workspace({
               <h3 className="day-label">{day(doc.created_at)}</h3>
             )}
           <div className="ws-document-row">
+            {libraryResults &&
+              checked !== null &&
+              doc.source !== "dictation" && (
+                <label className="ws-pick-row">
+                  <input
+                    type="checkbox"
+                    aria-label={doc.title}
+                    checked={checked.includes(doc.id)}
+                    disabled={
+                      movingNotes ||
+                      (checked.length >= 100 && !checked.includes(doc.id))
+                    }
+                    onChange={(e) =>
+                      setChecked(
+                        e.target.checked
+                          ? [...checked, doc.id]
+                          : checked.filter((id) => id !== doc.id),
+                      )
+                    }
+                  />
+                </label>
+              )}
             <button
               className="ws-document-main"
-              onClick={() => void openDocument(doc.id)}
+              onClick={() =>
+                void openDocument(
+                  doc.id,
+                  null,
+                  libraryResults ? doc : undefined,
+                )
+              }
             >
               <span
                 className={`ws-source-icon ${doc.source}`}
@@ -1039,9 +1175,14 @@ export default function Workspace({
                   {doc.duration > 0 && `· ${duration(doc.duration)}`}
                   {doc.speaker_count > 0 &&
                     ` · ${t("workspace.speakerCount", { count: doc.speaker_count })}`}
-                  {doc.folder && ` · ${doc.folder}`}
+                  {!!doc.folders?.length
+                    ? ` · ${doc.folders.join(" · ")}`
+                    : doc.folder && ` · ${doc.folder}`}
                   {doc.notes_available && ` · ${t("workspace.notes")}`}
                 </span>
+                {libraryResults && doc.match_excerpt && (
+                  <span className="ws-match-excerpt">{doc.match_excerpt}</span>
+                )}
               </span>
               {home && doc.stage === "complete" && !doc.stage_errors?.length ? (
                 <time>{clock(doc.created_at)}</time>
@@ -1557,6 +1698,7 @@ export default function Workspace({
               }
               document={selected}
               openAt={openAt}
+              openSegment={openSegment}
               focusNotes={focusNotesFor === selected.id}
               openToken={openToken}
               onBack={() => {
@@ -1871,15 +2013,24 @@ export default function Workspace({
                         onClick={() => void installBundle()}
                       >
                         {installingBundle
-                          ? "Installing " + installingBundle
-                          : "Download missing models · " +
-                            (
-                              missingPacks
-                                .flatMap((p) => p.artifacts)
-                                .reduce((n, a) => n + a.bytes, 0) / 1e9
-                            ).toFixed(2) +
-                            " GB"}
+                          ? t("workspace.downloading") +
+                            " · " +
+                            installingBundle
+                          : t("workspace.download") +
+                            " · " +
+                            displayBytes(
+                              missingPacks.reduce(
+                                (n, pack) => n + remaining(pack),
+                                0,
+                              ),
+                            )}
                       </button>
+                      {storage && (
+                        <p>
+                          {t("workspace.freeStorage")} ·{" "}
+                          {displayBytes(storage.free_bytes)}
+                        </p>
+                      )}
                       {installingBundle && (
                         <>
                           <progress
@@ -2172,7 +2323,7 @@ export default function Workspace({
                               <h3>{pack.name}</h3>
                               <p>
                                 {pack.purpose === "translation"
-                                  ? "English translation"
+                                  ? t("workspace.englishTranslation")
                                   : pack.purpose === "vision"
                                     ? "Screen understanding"
                                     : t(
@@ -2196,6 +2347,13 @@ export default function Workspace({
                                   gb: pack.minimum_memory_gb,
                                 })}
                               </p>
+                              {!!pack.staged_bytes &&
+                                download?.id !== pack.id && (
+                                  <p>
+                                    {t("workspace.download")} ·{" "}
+                                    {displayBytes(remaining(pack))}
+                                  </p>
+                                )}
                               {download?.id === pack.id && (
                                 <WsMeter
                                   variant="progress"
@@ -2212,6 +2370,7 @@ export default function Workspace({
                               className="ws-secondary"
                               disabled={
                                 (pack.installed &&
+                                  !pack.staged_bytes &&
                                   verification[pack.id] !== false) ||
                                 !!download ||
                                 !!verifying ||
@@ -2220,8 +2379,11 @@ export default function Workspace({
                               onClick={async () => {
                                 setDownload({
                                   id: pack.id,
-                                  downloaded: 0,
-                                  total: 1,
+                                  downloaded: pack.staged_bytes || 0,
+                                  total: pack.artifacts.reduce(
+                                    (n, a) => n + a.bytes,
+                                    0,
+                                  ),
                                 });
                                 try {
                                   await api.install(pack.id);
@@ -2229,7 +2391,6 @@ export default function Workspace({
                                     ...current,
                                     [pack.id]: true,
                                   }));
-                                  await loadPacks();
                                 } catch (e) {
                                   toastError(
                                     t("workspace.errors.installEngine"),
@@ -2237,10 +2398,12 @@ export default function Workspace({
                                   );
                                 } finally {
                                   setDownload(null);
+                                  await loadPacks();
                                 }
                               }}
                             >
                               {pack.installed &&
+                              !pack.staged_bytes &&
                               verification[pack.id] !== false ? (
                                 <>
                                   <Check size={15} />
@@ -2248,9 +2411,11 @@ export default function Workspace({
                                 </>
                               ) : (
                                 t(
-                                  verification[pack.id] === false
-                                    ? "modelSelector.retryDownload"
-                                    : "workspace.download",
+                                  pack.staged_bytes
+                                    ? "workspace.resume"
+                                    : verification[pack.id] === false
+                                      ? "modelSelector.retryDownload"
+                                      : "workspace.download",
                                 )
                               )}
                             </button>
@@ -2294,9 +2459,10 @@ export default function Workspace({
                                 )}
                               </span>
                             )}
-                            {pack.installed && (
+                            {(pack.installed || !!pack.staged_bytes) && (
                               <button
                                 className="ws-text-button"
+                                disabled={!!verifying || !!download}
                                 onClick={() => setRemovePack(pack.id)}
                               >
                                 {t("workspace.removeModel")}
@@ -2659,6 +2825,20 @@ export default function Workspace({
                           />
                         )}
                       </div>
+                      <LibraryTools
+                        range={dates}
+                        setRange={setDates}
+                        checked={checked}
+                        setChecked={setChecked}
+                        moving={movingNotes}
+                        setMoving={setMovingNotes}
+                        eligible={loading || error ? [] : eligible}
+                        folders={folders}
+                        sourceFolder={
+                          filter.startsWith("folder:") ? filter.slice(7) : null
+                        }
+                        refresh={() => void refreshRef.current()}
+                      />
                     </>
                   )}
                   {error ? (
@@ -2687,32 +2867,42 @@ export default function Workspace({
                             )
                             .slice(0, 8)
                         : documents,
+                      inLibrary,
                     )
                   ) : (
                     <div className="ws-empty">
                       <Library size={30} />
                       <h2>
                         {t(
-                          query || filter !== "all"
+                          query ||
+                            filter !== "all" ||
+                            dates.from ||
+                            dates.through
                             ? "workspace.noResults"
                             : "workspace.emptyTitle",
                         )}
                       </h2>
                       <p>
                         {t(
-                          query || filter !== "all"
+                          query ||
+                            filter !== "all" ||
+                            dates.from ||
+                            dates.through
                             ? "workspace.trySearch"
                             : "workspace.emptyDescription",
                         )}
                       </p>
-                      {!query && filter === "all" && (
-                        <button
-                          className="ws-secondary"
-                          onClick={() => void chooseFiles()}
-                        >
-                          {t("workspace.importAudio")}
-                        </button>
-                      )}
+                      {!query &&
+                        filter === "all" &&
+                        !dates.from &&
+                        !dates.through && (
+                          <button
+                            className="ws-secondary"
+                            onClick={() => void chooseFiles()}
+                          >
+                            {t("workspace.importAudio")}
+                          </button>
+                        )}
                     </div>
                   )}
                   {!home && more && (
@@ -2723,11 +2913,7 @@ export default function Workspace({
                         setLoadingMore(true);
                         const ticket = request.current;
                         try {
-                          const next = await api.list(
-                            query,
-                            scope,
-                            documents.length,
-                          );
+                          const next = await pageOfResults(documents.length);
                           if (ticket !== request.current) return;
                           setDocuments((current) => [
                             ...current,

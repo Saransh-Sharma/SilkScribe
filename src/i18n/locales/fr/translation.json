@@ -962,6 +962,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Discussion privée sur cette puce",
+      "rewriteTitle": "Reformuler une puce",
+      "rewriteLocal": "Le modèle local reçoit uniquement cette puce et votre demande. Cette discussion ne figure pas dans l’historique.",
+      "rewriteReview": "Texte proposé",
+      "rewriteAsk": "Demander une modification",
+      "rewriteExample": "Raccourcis le texte en conservant l’échéance",
+      "rewriteProgress": "Reformulation de la puce",
+      "rewriteLoading": "Préparation d’une suggestion sur cet appareil…",
+      "rewriteApply": "Remplacer la puce",
+      "rewriteRevise": "Modifier la demande",
+      "rewriteSuggest": "Proposer une reformulation",
+      "rewriteStop": "Arrêter la reformulation",
+      "rewriteDiscard": "Ignorer la suggestion",
+      "rewriteShorter": "Essayez une consigne plus courte pour cette puce.",
+      "rewritePick": "Placez d’abord le curseur dans une puce ou sélectionnez-la.",
+      "rewriteLimit": "Choisissez une puce de moins de 2 000 caractères.",
+      "rewriteChanged": "Votre note a changé. Sélectionnez à nouveau la puce.",
+      "rewriteBullet": "Demander au chat de reformuler cette puce"
+    },
+    "date": {
+      "title": "Modifier la date de la réunion",
+      "edit": "Modifier la date de la réunion, {{date}}",
+      "field": "Date de la réunion",
+      "save": "Enregistrer la date",
+      "reset": "Utiliser la date d’origine, {{date}}",
+      "error": "Impossible d’enregistrer la date de la réunion",
+      "help": "Cette modification déplace la note dans votre bibliothèque. Votre calendrier et la durée de conservation de l’audio restent inchangés."
+    },
+    "cite": {
+      "shared": "Texte partagé",
+      "visual": "Élément visuel possible",
+      "context": "Ce contenu était visible à l’écran pendant le passage cité. Vérifiez-le dans la transcription avant de vous y fier."
+    },
     "home": "Accueil",
     "library": "Bibliothèque",
     "settings": "Paramètres",
@@ -1052,6 +1086,18 @@
     "chooseFiles": "Choisir des fichiers…",
     "processing": "Traitement",
     "setupNeeded": "Certains moteurs ne sont pas encore configurés. Enregistrez maintenant, traitez plus tard.",
+    "libraryTools": {
+      "nameRule": "Utilisez de 1 à 80 caractères, sans caractères de contrôle.",
+      "select": "Sélectionner",
+      "selectPage": "Les {{count}} premiers",
+      "selected": "Sélection · {{count}}",
+      "move": "Déplacer vers le dossier",
+      "add": "Ajouter au dossier",
+      "moveHint": "Retirer de {{folder}} et conserver les autres dossiers.",
+      "keep": "Conserver les dossiers existants.",
+      "filed": "Classé dans {{folder}}",
+      "order": "La date de fin doit suivre ou égaler la date de début."
+    },
     "englishTranslation": "Traduction en anglais",
     "recheckMemory": "Vérifier à nouveau",
     "modelSetup": "Configurer les moteurs",
@@ -1456,6 +1502,7 @@
       "failed": "Impossible d’ouvrir le menu de partage"
     },
     "folders": {
+      "noPrimary": "Aucun dossier principal",
       "label": "Dossier",
       "none": "Aucun dossier",
       "new": "Nouveau dossier…",

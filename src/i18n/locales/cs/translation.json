@@ -963,6 +963,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Soukromý chat o této odrážce",
+      "rewriteTitle": "Přeformulovat jednu odrážku",
+      "rewriteLocal": "Místní model dostane pouze tuto odrážku a váš požadavek. Chat se neuloží do historie.",
+      "rewriteReview": "Navrhované znění",
+      "rewriteAsk": "Jak text upravit?",
+      "rewriteExample": "Zkrať text a zachovej termín",
+      "rewriteProgress": "Přeformulování odrážky",
+      "rewriteLoading": "Připravuji návrh na tomto zařízení…",
+      "rewriteApply": "Nahradit odrážku",
+      "rewriteRevise": "Upravit požadavek",
+      "rewriteSuggest": "Navrhnout úpravu",
+      "rewriteStop": "Zastavit úpravu",
+      "rewriteDiscard": "Zahodit návrh",
+      "rewriteShorter": "Zkuste zadat kratší pokyn pro tuto odrážku.",
+      "rewritePick": "Nejprve umístěte kurzor do jedné odrážky nebo ji vyberte.",
+      "rewriteLimit": "Vyberte odrážku kratší než 2 000 znaků.",
+      "rewriteChanged": "Poznámka se změnila. Vyberte odrážku znovu.",
+      "rewriteBullet": "Požádat chat o přeformulování této odrážky"
+    },
+    "date": {
+      "title": "Upravit datum schůze",
+      "edit": "Upravit datum schůze, {{date}}",
+      "field": "Datum schůze",
+      "save": "Uložit datum",
+      "reset": "Použít původní datum, {{date}}",
+      "error": "Datum schůze se nepodařilo uložit",
+      "help": "Změní se umístění poznámky v knihovně. Kalendář i doba uchování zvukového záznamu zůstanou beze změny."
+    },
+    "cite": {
+      "shared": "Sdílený text",
+      "visual": "Možný obrazový prvek",
+      "context": "Tento obsah byl na obrazovce během citované pasáže. Před použitím ho porovnejte s přepisem."
+    },
     "home": "Domů",
     "library": "Knihovna",
     "settings": "Nastavení",
@@ -1053,6 +1087,18 @@
     "chooseFiles": "Vybrat soubory…",
     "processing": "Zpracování",
     "setupNeeded": "Některé moduly ještě nejsou nastavené. Nahrajte teď a zpracujte později.",
+    "libraryTools": {
+      "nameRule": "Použijte 1 až 80 znaků bez řídicích znaků.",
+      "select": "Vybrat",
+      "selectPage": "Prvních {{count}}",
+      "selected": "Vybráno · {{count}}",
+      "move": "Přesunout do složky",
+      "add": "Přidat do složky",
+      "moveHint": "Odebrat ze složky {{folder}} a ponechat v ostatních.",
+      "keep": "Ponechat stávající složky.",
+      "filed": "Uloženo do složky {{folder}}",
+      "order": "Konec nesmí předcházet začátku."
+    },
     "englishTranslation": "Překlad do angličtiny",
     "recheckMemory": "Zkontrolovat znovu",
     "modelSetup": "Nastavit moduly",
@@ -1462,6 +1508,7 @@
       "failed": "Nabídku sdílení se nepodařilo otevřít"
     },
     "folders": {
+      "noPrimary": "Bez hlavní složky",
       "label": "Složka",
       "none": "Bez složky",
       "new": "Nová složka…",

@@ -89,7 +89,7 @@ export const api = {
     unwrap(commands.workspaceAsk(question, chatModel())),
   privateQuestion: (question: string, ids: string[]) =>
     unwrap(commands.workspacePrivateQuestion(question, ids, chatModel())),
-  cancelAsk: () => commands.workspaceCancelAsk(),
+  cancelAsk: () => commands.workspaceCancelAsk(null),
   calendarStatus: () => commands.calendarStatus(),
   connectCalendar: () => unwrap(commands.connectCalendar()),
   disconnectCalendar: () => commands.disconnectCalendar(),
@@ -154,6 +154,15 @@ export const api = {
     format: string,
     content: import("@/bindings").ExportContent,
   ) => unwrap(commands.workspaceExportPreview(id, format, content)),
+  library: (
+    query: string,
+    filter: string,
+    offset: number,
+    from: number | null,
+    to: number | null,
+  ) => unwrap(commands.workspaceLibrary(query, filter, offset, from, to)),
+  moveToFolder: (ids: string[], folder: string, fromFolder: string | null) =>
+    unwrap(commands.workspaceMoveToFolder(ids, folder, fromFolder)),
   list: (query = "", filter = "all", offset = 0) =>
     unwrap(commands.workspaceList(query, filter, offset)),
   get: async (id: string) => {

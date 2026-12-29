@@ -322,7 +322,6 @@ api.trash = async (id, remove = true) => {
   else trashed.delete(id);
   return null;
 };
-api.labels = async () => [];
 api.prepare = async (title, event, text) => {
   const existing = docs.find((d) => d.id === identities.get(event ?? ""));
   if (existing) return structuredClone(existing);
@@ -363,11 +362,65 @@ if (params.has("largeLibrary")) {
     title: "Design " + i,
   }));
 }
-api.list = async (query = "", filter = "all", offset = 0) =>
+const extraFolders = new Map<string, string[]>();
+const memberships = (doc: Document) => [
+  ...new Set(
+    [doc.folder, ...(extraFolders.get(doc.id) ?? [])].filter(
+      (s): s is string => !!s,
+    ),
+  ),
+];
+api.labels = async (id, kind, name, remove = false) => {
+  if (kind !== "folder") return [];
+  if (id === null) return api.folders();
+  const doc = docs.find((d) => d.id === id)!;
+  if (name) {
+    const extra = new Set(extraFolders.get(id));
+    if (remove) {
+      extra.delete(name);
+      if (doc.folder === name) doc.folder = null;
+    } else if (doc.folder !== name) extra.add(name);
+    extraFolders.set(id, [...extra]);
+  }
+  return memberships(doc).sort();
+};
+api.moveToFolder = async (ids, folder, source) => {
+  if (params.has("pauseMove")) {
+    await new Promise<void>((resolve) =>
+      window.addEventListener("fixture:finish-move", () => resolve(), {
+        once: true,
+      }),
+    );
+  }
+  for (const id of ids) {
+    const doc = docs.find((d) => d.id === id)!;
+    extraFolders.set(
+      id,
+      memberships(doc).filter((f) => f !== source && f !== folder),
+    );
+    doc.folder = folder;
+  }
+  return null;
+};
+api.list = (query = "", filter = "all", offset = 0) =>
+  fixtureList(query, filter, offset, null, null, false);
+api.library = (query, filter, offset, from, to) =>
+  fixtureList(query, filter, offset, from, to, true);
+const fixtureList = async (
+  query: string,
+  filter: string,
+  offset: number,
+  from: number | null,
+  to: number | null,
+  library: boolean,
+) =>
   structuredClone(
     docs
       .filter(
         (d) =>
+          (!library || filter === "dictation" || d.source !== "dictation") &&
+          (from === null || (d.meeting_date ?? d.created_at) >= from) &&
+          (to === null || (d.meeting_date ?? d.created_at) < to) &&
           trashed.has(d.id) === (filter === "trash") &&
           (filter === "trash" ||
             (filter === "personal" && d.source !== "dictation") ||
@@ -375,7 +428,7 @@ api.list = async (query = "", filter = "all", offset = 0) =>
             filter === d.source ||
             (filter === "saved" && d.saved) ||
             (filter.startsWith("folder:") &&
-              d.folder === filter.slice("folder:".length)) ||
+              memberships(d).includes(filter.slice("folder:".length))) ||
             (filter === "attention" &&
               (["failed", "interrupted"].includes(d.stage) ||
                 (d.stage === "complete" && !!d.stage_errors?.length)))) &&
@@ -384,23 +437,34 @@ api.list = async (query = "", filter = "all", offset = 0) =>
             .includes(query.toLowerCase()),
       )
       .slice(offset, offset + 100)
-      .map((d) => ({
-        id: d.id,
-        attempt_id: d.attempt_id ?? "",
-        revision: d.revision,
-        title: d.title,
-        folder: d.folder ?? null,
-        source: d.source,
-        created_at: d.created_at,
-        duration: d.duration,
-        stage: d.stage,
-        progress: d.progress,
-        saved: d.saved,
-        stage_errors: d.stage_errors ?? [],
-        segment_count: d.segments.length,
-        speaker_count: d.speakers.length,
-        notes_available: !!d.notes,
-      })),
+      .map((d) => {
+        const match = query.trim()
+          ? d.segments.find((s) =>
+              s.text.toLowerCase().includes(query.trim().toLowerCase()),
+            )
+          : undefined;
+        return {
+          id: d.id,
+          folders: memberships(d),
+          match_segment_id: match?.id ?? null,
+          match_excerpt: match?.text ?? null,
+          attempt_id: d.attempt_id ?? "",
+          revision: d.revision,
+          title: d.title,
+          folder: d.folder ?? null,
+          source: d.source,
+          meeting_date: d.meeting_date,
+          created_at: d.meeting_date ?? d.created_at,
+          duration: d.duration,
+          stage: d.stage,
+          progress: d.progress,
+          saved: d.saved,
+          stage_errors: d.stage_errors ?? [],
+          segment_count: d.segments.length,
+          speaker_count: d.speakers.length,
+          notes_available: !!d.notes,
+        };
+      }),
   );
 draftStorage.get = async (id) =>
   JSON.parse(localStorage.getItem(`fixture-db-draft-${id}`) || "null");
@@ -438,6 +502,17 @@ const swaps = new Map<
   string,
   { action: string; previous: Document["notes"]; revision: number }
 >();
+reviewApi.meetingDate = async (id, revision, previous, date) => {
+  const doc = docs.find((d) => d.id === id);
+  if (
+    !doc ||
+    doc.revision !== revision ||
+    (doc.meeting_date ?? null) !== previous
+  )
+    throw Error("Date conflict");
+  doc.meeting_date = date;
+  return null;
+};
 reviewApi.notes = async (id, action, revision) => {
   const entry = swaps.get(id);
   if (!entry || entry.revision !== revision) return null;
@@ -529,7 +604,21 @@ api.remove = async (id, audioOnly) => {
   if (!audioOnly) docs = docs.filter((d) => d.id !== id);
   return null;
 };
-api.packs = async () => [];
+api.packs = async () =>
+  params.has("resuming")
+    ? ["indic-flex", "nemotron-3", "indic-mt"].map((id, index) => ({
+        id,
+        name: id,
+        purpose: "asr",
+        revision: "1",
+        license: "fixture",
+        languages: ["hi"],
+        minimum_memory_gb: 1,
+        installed: index === 2,
+        staged_bytes: index === 0 ? 100000000 : 0,
+        artifacts: [{ path: "fixture", url: "", sha256: "", bytes: 500000000 }],
+      }))
+    : [];
 api.runtime = async () => {
   if (new URLSearchParams(location.search).has("runtimeFailure")) {
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -563,13 +652,18 @@ api.status = async () => ({
   system_level: 0,
   error: null,
 });
-api.folders = async () =>
-  [
-    ...new Set(docs.map((d) => d.folder).filter((f): f is string => !!f)),
-  ].sort();
+api.folders = async () => [...new Set(docs.flatMap(memberships))].sort();
 api.setFolder = async (id, folder) => {
   const doc = docs.find((item) => item.id === id);
-  if (doc) doc.folder = folder ?? undefined;
+  if (doc) {
+    extraFolders.set(
+      id,
+      (extraFolders.get(id) ?? []).filter(
+        (f) => f !== folder && f !== doc.folder,
+      ),
+    );
+    doc.folder = folder ?? undefined;
+  }
   return null;
 };
 api.recordHeadsUp = async (id) => {

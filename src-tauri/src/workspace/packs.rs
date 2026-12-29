@@ -26,6 +26,9 @@ pub struct ModelPack {
     pub minimum_memory_gb: u32,
     #[serde(default)]
     pub installed: bool,
+    // Staged bytes are a progress estimate until the installer verifies hashes.
+    #[serde(default)]
+    pub staged_bytes: u64,
 }
 pub fn valid_relative(path: &str) -> bool {
     !path.is_empty()
@@ -125,6 +128,44 @@ fn resume_response(
     }
 }
 
+fn staged_bytes(temp: &Path, files: &[Artifact]) -> u64 {
+    if !temp.is_dir() {
+        return 0;
+    }
+    files
+        .iter()
+        .filter_map(|artifact| {
+            let file = checked_child(temp, &artifact.path).ok()?.metadata().ok()?;
+            (file.is_file() && file.len() <= artifact.bytes).then_some(file.len())
+        })
+        .sum()
+}
+
+// Only the exclusive installer cleans staging. Catalog reads never delete
+// files. Reclaim oversized remnants before measuring available space, so
+// they cannot prevent their own replacement on a near-full disk.
+fn prepare_staging(temp: &Path, files: &[Artifact]) -> Result<u64> {
+    let mut existing = 0;
+    for artifact in files {
+        if !valid_relative(&artifact.path)
+            || artifact.path == "installed.json"
+            || artifact.sha256.len() != 64
+            || !artifact.url.starts_with("https://")
+        {
+            bail!("Invalid model artifact manifest");
+        }
+        let path = checked_child(temp, &artifact.path)?;
+        match path.metadata() {
+            Ok(meta) if !meta.is_file() => bail!("Invalid staged model file"),
+            Ok(meta) if meta.len() > artifact.bytes => std::fs::remove_file(path)?,
+            Ok(meta) => existing += meta.len(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(existing)
+}
+
 pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
     let path = app.path().resolve(
         "resources/local-models.json",
@@ -166,6 +207,11 @@ pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
                                 )
                         })
             });
+        // During repair, a same-size damaged installation can still have
+        // a valid marker. Its paused replacement lives in staging as usual.
+        pack.staged_bytes = checked_child(&root, &format!(".{}.download", pack.id))
+            .map(|temp| staged_bytes(&temp, &pack.artifacts))
+            .unwrap_or(0);
     }
     Ok(packs)
 }
@@ -228,17 +274,7 @@ pub async fn install(
         .timeout(std::time::Duration::from_secs(1800))
         .build()?;
     let total = pack.artifacts.iter().map(|a| a.bytes).sum::<u64>();
-    let existing = pack
-        .artifacts
-        .iter()
-        .map(|a| {
-            checked_child(&temp, &a.path)
-                .ok()
-                .and_then(|p| p.metadata().ok())
-                .map(|m| m.len().min(a.bytes))
-                .unwrap_or(0)
-        })
-        .sum::<u64>();
+    let existing = prepare_staging(&temp, &pack.artifacts)?;
     if fs4::available_space(&root)? < total.saturating_sub(existing) + 512 * 1024 * 1024 {
         bail!("Not enough disk space. Free some up and try again — your progress is saved.");
     }
@@ -247,13 +283,6 @@ pub async fn install(
     for artifact in &pack.artifacts {
         if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
             bail!("Download paused. Resume anytime.");
-        }
-        if !valid_relative(&artifact.path)
-            || artifact.path == "installed.json"
-            || artifact.sha256.len() != 64
-            || !artifact.url.starts_with("https://")
-        {
-            bail!("Invalid model artifact manifest");
         }
         let path = checked_child(&temp, &artifact.path)?;
         std::fs::create_dir_all(path.parent().context("Invalid model storage path")?)?;
@@ -293,11 +322,11 @@ pub async fn install(
                     file.sync_all()?;
                     bail!("Download paused. Resume anytime.");
                 }
-                file.write_all(&chunk)?;
-                offset += chunk.len() as u64;
-                if offset > artifact.bytes {
+                if chunk.len() as u64 > artifact.bytes.saturating_sub(offset) {
                     bail!("Model download exceeds its manifest size");
                 }
+                file.write_all(&chunk)?;
+                offset += chunk.len() as u64;
                 let _ = app.emit(
                     "workspace-download",
                     serde_json::json!({"id":id,"downloaded":complete+offset,"total":total}),
@@ -326,6 +355,9 @@ pub async fn install(
         }
         complete += offset;
     }
+    // The committed metadata must not vary with the number of download attempts.
+    let mut pack = pack;
+    pack.staged_bytes = 0;
     let marker = checked_child(&temp, "installed.json")?;
     let file = std::fs::File::create(marker)?;
     serde_json::to_writer_pretty(&file, &pack)?;
@@ -337,6 +369,52 @@ pub async fn install(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn staged_progress_counts_only_resumable_regular_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let artifact = |path: &str| Artifact {
+            path: path.into(),
+            bytes: 5,
+            url: String::new(),
+            sha256: String::new(),
+        };
+        std::fs::write(dir.path().join("part"), b"123").unwrap();
+        std::fs::write(dir.path().join("done"), b"12345").unwrap();
+        std::fs::write(dir.path().join("invalid"), b"123456").unwrap();
+        assert_eq!(
+            staged_bytes(
+                dir.path(),
+                &[
+                    artifact("part"),
+                    artifact("done"),
+                    artifact("invalid"),
+                    artifact("absent")
+                ]
+            ),
+            8
+        );
+    }
+
+    #[test]
+    fn installer_reclaims_oversized_files_before_computing_free_space() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path();
+        let files = ["part", "stale", "missing"].map(|name| Artifact {
+            path: name.into(),
+            bytes: 5,
+            url: "https://example.invalid/model".into(),
+            sha256: "0".repeat(64),
+        });
+        std::fs::write(path.join("part"), b"123")?;
+        std::fs::write(path.join("stale"), b"123456")?;
+        assert_eq!(staged_bytes(path, &files), 3);
+        assert!(path.join("stale").exists());
+        assert_eq!(prepare_staging(path, &files)?, 3);
+        assert!(!path.join("stale").exists());
+        assert_eq!(std::fs::read(path.join("part"))?, b"123");
+        Ok(())
+    }
 
     #[test]
     fn stalled_connections_are_pausable() {
@@ -388,7 +466,10 @@ mod tests {
         activate(root, "flex", &staging).unwrap();
         assert_eq!(std::fs::read_to_string(marker).unwrap(), "new");
         std::fs::create_dir(&backup).unwrap();
+        std::fs::create_dir(&staging).unwrap();
+        std::fs::write(staging.join("weights"), "partial").unwrap();
         remove(root, "flex").unwrap();
+        assert!(!staging.exists());
         recover(root, "flex").unwrap();
         assert!(!root.join("flex").exists());
     }
@@ -474,6 +555,7 @@ mod verification_tests {
             artifacts: vec![artifact],
             minimum_memory_gb: 1,
             installed: true,
+            staged_bytes: 0,
         };
         std::fs::write(dir.path().join("model.bin"), b"good").unwrap();
         assert!(verify_at(dir.path(), &pack).unwrap().valid);

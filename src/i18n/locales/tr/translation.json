@@ -961,6 +961,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Bu madde hakkında özel sohbet",
+      "rewriteTitle": "Bir maddeyi yeniden yaz",
+      "rewriteLocal": "Yerel modele yalnızca bu madde ve isteğiniz iletilir. Bu sohbet geçmişe kaydedilmez.",
+      "rewriteReview": "Önerilen metin",
+      "rewriteAsk": "Değişiklik iste",
+      "rewriteExample": "Metni kısalt ve son tarihi koru",
+      "rewriteProgress": "Madde yeniden yazılıyor",
+      "rewriteLoading": "Bu cihazda bir öneri hazırlanıyor…",
+      "rewriteApply": "Maddeyi değiştir",
+      "rewriteRevise": "İsteği düzenle",
+      "rewriteSuggest": "Yeni metin öner",
+      "rewriteStop": "Yeniden yazmayı durdur",
+      "rewriteDiscard": "Öneriyi sil",
+      "rewriteShorter": "Bu madde için daha kısa bir talimat deneyin.",
+      "rewritePick": "Önce imleci bir maddenin içine yerleştirin veya o maddeyi seçin.",
+      "rewriteLimit": "2.000 karakterden kısa bir madde seçin.",
+      "rewriteChanged": "Notunuz değişti. Maddeyi tekrar seçin.",
+      "rewriteBullet": "Sohbetten bu maddeyi yeniden yazmasını iste"
+    },
+    "date": {
+      "title": "Toplantı tarihini düzenle",
+      "edit": "Toplantı tarihini düzenle, {{date}}",
+      "field": "Toplantı tarihi",
+      "save": "Tarihi kaydet",
+      "reset": "İlk tarihi kullan, {{date}}",
+      "error": "Toplantı tarihi kaydedilemedi",
+      "help": "Notun kütüphanedeki yeri değişir. Takviminiz ve ses kaydının saklama süresi aynı kalır."
+    },
+    "cite": {
+      "shared": "Paylaşılan metin",
+      "visual": "Olası görsel",
+      "context": "Alıntılanan konuşma sırasında ekranda görünüyordu. Kullanmadan önce transkriptle karşılaştırın."
+    },
     "home": "Ana Sayfa",
     "library": "Kütüphane",
     "settings": "Ayarlar",
@@ -1051,6 +1085,18 @@
     "chooseFiles": "Dosya seç…",
     "processing": "İşleme",
     "setupNeeded": "Bazı motorlar henüz kurulmadı. Şimdi kaydet, sonra işle.",
+    "libraryTools": {
+      "nameRule": "Kontrol karakterleri içermeyen 1–80 karakter kullanın.",
+      "select": "Seç",
+      "selectPage": "İlk {{count}} öğeyi seç",
+      "selected": "Seçilen · {{count}}",
+      "move": "Klasöre taşı",
+      "add": "Klasöre ekle",
+      "moveHint": "{{folder}} klasöründen kaldır ve diğer klasörlerde tut.",
+      "keep": "Mevcut klasörleri koru.",
+      "filed": "{{folder}} klasörüne kaydedildi",
+      "order": "Bitiş tarihi başlangıçtan önce olamaz."
+    },
     "englishTranslation": "İngilizce çeviri",
     "recheckMemory": "Yeniden kontrol et",
     "modelSetup": "Motorları kur",
@@ -1450,6 +1496,7 @@
       "failed": "Paylaşım menüsü açılamadı"
     },
     "folders": {
+      "noPrimary": "Ana klasör yok",
       "label": "Klasör",
       "none": "Klasör yok",
       "new": "Yeni klasör…",

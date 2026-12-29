@@ -956,15 +956,120 @@ pub fn offer(app: &AppHandle, call: Option<crate::app_context::FocusedApp>) {
     }
 }
 
+// Resolve the occurrence from the current calendar, never a URL provided
+// by a webview. Apply the time check after merging provider copies so an
+// out-of-date export cannot override a moved or ended direct invitation.
+fn join_target(
+    db: &Store,
+    id: &str,
+    reminder_start: Option<f64>,
+    at: f64,
+) -> Result<(CalendarEvent, String), String> {
+    let event = db
+        .filtered(false, reminder_start.is_some(), |e| e.id == id)
+        .into_iter()
+        .find(|e| e.end > at && reminder_start.is_none_or(|start| start == e.start))
+        .ok_or("This meeting has changed. Open the agenda.")?;
+    let url = event
+        .join_url
+        .as_deref()
+        .and_then(|link| find_link(link).filter(|valid| valid == link))
+        .ok_or("No supported meeting link.")?;
+    Ok((event, url))
+}
+
+fn note_opened(payload: &str, expected: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(payload)
+        .is_ok_and(|reply| reply["id"] == expected && reply["opened"] == true)
+}
+
+/// A delivered event only says that IPC succeeded. The main editor still has
+/// to save any dirty note, load this document and commit navigation. Give each
+/// attempt a fresh response channel so late replies cannot authorize a retry.
+async fn open_join_note(app: &AppHandle, id: &str) -> Result<(), String> {
+    use tauri::Listener;
+
+    const WAIT: Duration = Duration::from_secs(15);
+    let token = providers::random().map_err(|_| "Couldn’t prepare Join. Try again.")?;
+    let ack = format!("calendar-note-ack-{token}");
+    let expected = id.to_owned();
+    let (send, mut receive) = tauri::async_runtime::channel(1);
+    let listener = app.once(ack.clone(), move |event| {
+        let _ = send.try_send(note_opened(event.payload(), &expected));
+    });
+    let request = serde_json::json!({
+        "id": id, "ack": ack, "expires_at": ((now() + WAIT.as_secs_f64()) * 1000.) as i64,
+    });
+    let result = match app.emit_to("main", "workspace-join-note", request) {
+        Err(_) => Err("Couldn’t open the note. Try Join again."),
+        Ok(()) => match tokio::time::timeout(WAIT, receive.recv()).await {
+            Ok(Some(true)) => Ok(()),
+            Ok(_) => Err("Couldn’t open the note. Check your unsaved changes and try Join again."),
+            Err(_) => Err("The note didn’t open in time. Try Join again."),
+        },
+    };
+    app.unlisten(listener);
+    result.map_err(str::to_owned)
+}
+
+async fn join_meeting(
+    app: &AppHandle,
+    id: &str,
+    reminder_start: Option<f64>,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let resolve = || join_target(&lock(app).db, id, reminder_start, now());
+    let (event, url) = resolve()?;
+    // Preparing is idempotent on the occurrence ID, including moved meetings.
+    // Never start capture from Join, even when the alert detected a call app.
+    let note = crate::workspace::personal::workspace_prepare(
+        app.clone(),
+        event.title,
+        Some(event.id),
+        None,
+    )
+    .await?;
+    crate::show_main_window(app);
+    open_join_note(app, &note.id).await?;
+    // Sync or disconnect may have completed while the note was being saved.
+    let (current, link) = resolve()?;
+    if current.start != event.start || link != url {
+        return Err("This meeting has changed. Open the agenda.".into());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|_| "Your note is ready, but the meeting link couldn’t open. Try Join again.")?;
+    // Leave a failed Join retryable and never dismiss a different reminder.
+    if crate::meeting_orb::meeting_orb_snapshot(app.clone())
+        .prompt
+        .is_some_and(|p| {
+            p.choices
+                .iter()
+                .any(|choice| choice.id == id && choice.start == current.start)
+        })
+    {
+        crate::meeting_orb::dismiss_prompt(app);
+    }
+    Ok(())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn calendar_prompt(app: AppHandle, action: String, id: String) -> Result<(), String> {
     use crate::meeting_orb;
-    use tauri_plugin_opener::OpenerExt;
+    if action == "join-home" {
+        return join_meeting(&app, &id, None).await;
+    }
     let mut prompt = meeting_orb::meeting_orb_snapshot(app.clone())
         .prompt
         .ok_or("This prompt expired.")?;
     let choice = prompt.choices.iter().find(|c| c.id == id);
+    if action == "join" {
+        let selected = choice
+            .filter(|c| c.join)
+            .ok_or("Choose a meeting with a call link.")?;
+        return join_meeting(&app, &id, Some(selected.start)).await;
+    }
     let event = if id == "new" {
         None
     } else {
@@ -979,15 +1084,6 @@ pub async fn calendar_prompt(app: AppHandle, action: String, id: String) -> Resu
         )
     };
     match action.as_str() {
-        "join" => {
-            let url = event
-                .and_then(|e| e.join_url)
-                .ok_or("No supported meeting link.")?;
-            app.opener()
-                .open_url(url, None::<&str>)
-                .map_err(|_| "Couldn’t open meeting link.")?;
-            return Ok(());
-        }
         "snooze" | "mute" => {
             let mut state = lock(&app);
             let mut db = state.db.clone();
@@ -1172,6 +1268,117 @@ mod agenda_tests {
             ..Default::default()
         }
     }
+    #[test]
+    fn join_requires_an_explicit_success_for_the_requested_note() {
+        assert!(note_opened(r#"{"id":"one","opened":true}"#, "one"));
+        for reply in [
+            r#"{"id":"two","opened":true}"#,
+            r#"{"id":"one","opened":false}"#,
+            r#"{"id":"one","opened":"true"}"#,
+            r#"{"id":"one"}"#,
+            "invalid",
+        ] {
+            assert!(!note_opened(reply, "one"));
+        }
+    }
+
+    #[test]
+    fn join_resolves_the_selected_occurrence_even_when_the_series_reuses_a_room() {
+        let mut db = Store::default();
+        let mut account = source("google");
+        let room = "https://meet.google.com/abc-defg-hij";
+        for row in &mut account.rows {
+            row.join_url = Some(room.into());
+        }
+        let first = account.rows[0].id.clone();
+        let second = account.rows[1].id.clone();
+        let series = account.rows[0].series.clone();
+        db.sources.insert("google".into(), account);
+        assert_ne!(first, second);
+        for start in [None, Some(100.)] {
+            let (event, link) = join_target(&db, &second, start, 150.).unwrap();
+            assert_eq!(event.id, second);
+            assert_eq!(link, room);
+        }
+        assert!(join_target(&db, "new", None, 150.).is_err());
+        assert!(join_target(&db, &second, None, 200.).is_err());
+        db.muted_series.insert(series);
+        assert!(join_target(&db, &first, Some(100.), 150.).is_err());
+        assert!(join_target(&db, &first, None, 150.).is_ok());
+        db.sources.get_mut("google").unwrap().account.paused = true;
+        assert!(join_target(&db, &first, None, 150.).is_err());
+    }
+
+    #[test]
+    fn filtered_direct_occurrence_never_revives_an_exported_call_link() {
+        let mut db = Store::default();
+        let mut file = source("file");
+        let id = file.rows[0].id.clone();
+        file.rows[0].join_url = Some("https://zoom.us/j/1".into());
+        db.sources.insert("file".into(), file);
+        let mut direct = source("google");
+        direct.rows[0].attendees = 0;
+        direct.rows[0].join_url = None;
+        db.sources.insert("google".into(), direct);
+        // The organizer removed the call. The updated solo event is hidden.
+        assert!(db.agenda(false, false).iter().all(|event| event.id != id));
+        assert!(join_target(&db, &id, None, 150.).is_err());
+        assert!(join_target(&db, &id, Some(100.), 150.).is_err());
+
+        let direct = db.sources.get_mut("google").unwrap();
+        direct.rows[0].join_url = Some("https://zoom.us/j/2".into());
+        direct.account.calendars[0].muted = true;
+        assert!(join_target(&db, &id, Some(100.), 150.).is_err());
+        assert_eq!(
+            join_target(&db, &id, None, 150.).unwrap().1,
+            "https://zoom.us/j/2"
+        );
+
+        // A moved direct event outside the reminder window also wins.
+        let direct = db.sources.get_mut("google").unwrap();
+        direct.account.calendars[0].muted = false;
+        direct.rows[0].start = 500.;
+        direct.rows[0].end = 600.;
+        assert!(db
+            .filtered(false, true, |event| event.start < 300.)
+            .iter()
+            .all(|event| event.id != id));
+        db.sources.get_mut("google").unwrap().account.calendars[0].selected = false;
+        assert_eq!(
+            join_target(&db, &id, Some(100.), 150.).unwrap().1,
+            "https://zoom.us/j/1"
+        );
+    }
+
+    #[test]
+    fn join_rejects_stale_reminders_and_invalid_stored_links() {
+        let mut db = Store::default();
+        let mut snapshot = source("file");
+        let id = snapshot.rows[0].id.clone();
+        snapshot.rows[0].join_url = Some("https://zoom.us/j/1".into());
+        db.sources.insert("file".into(), snapshot);
+        let mut fresh = source("google");
+        fresh.rows[0].start = 120.;
+        fresh.rows[0].join_url = Some("https://zoom.us/j/2".into());
+        db.sources.insert("google".into(), fresh);
+        assert!(join_target(&db, &id, Some(100.), 150.).is_err());
+        let (moved, link) = join_target(&db, &id, Some(120.), 150.).unwrap();
+        assert_eq!(moved.id, id);
+        assert_eq!(link, "https://zoom.us/j/2");
+        for invalid in [
+            None,
+            Some("https://zoom.us.example.com/j/2"),
+            Some("file:///tmp/demo"),
+            Some("prefix https://zoom.us/j/2"),
+            Some("https://user@zoom.us/j/2"),
+            Some("https://zoom.us/j/1 https://zoom.us/j/2"),
+        ] {
+            db.sources.get_mut("google").unwrap().rows[0].join_url = invalid.map(String::from);
+            assert!(join_target(&db, &id, None, 150.).is_err());
+            assert!(join_target(&db, &id, Some(120.), 150.).is_err());
+        }
+    }
+
     #[test]
     fn duplicates_reconcile_without_merging_other_occurrences() {
         let mut db = Store::default();

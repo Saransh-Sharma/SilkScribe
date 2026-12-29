@@ -54,8 +54,7 @@ pub struct Workspace {
     pub import_cancelled: AtomicBool,
     /// A question's worker, kept apart from the processing job's so stopping
     /// one doesn't stop the other. Questions wait for processing to finish.
-    pub ask_child: Arc<Mutex<Option<Child>>>,
-    pub ask_cancelled: AtomicBool,
+    ask_worker: recipes::AskWorker,
 }
 impl Workspace {
     pub fn new(app: &tauri::AppHandle) -> Result<Arc<Self>> {
@@ -74,8 +73,7 @@ impl Workspace {
             download_cancelled: AtomicBool::new(false),
             importing: AtomicBool::new(false),
             import_cancelled: AtomicBool::new(false),
-            ask_child: Arc::new(Mutex::new(None)),
-            ask_cancelled: AtomicBool::new(false),
+            ask_worker: recipes::AskWorker::default(),
         });
         // The Library can catch up on the next history update; a launch that
         // fails every time can't.
@@ -128,6 +126,7 @@ impl Workspace {
             title,
             source,
             created_at: chrono::Utc::now().timestamp(),
+            meeting_date: None,
             duration: 0.0,
             stage: Stage::Interrupted,
             progress: 0.0,
@@ -1092,7 +1091,7 @@ fn assemble_passages(
             id: format!("p{}", passages.len() + 1),
             document_id: doc.id.clone(),
             title: doc.title.clone(),
-            created_at: doc.created_at,
+            created_at: doc.meeting_date.unwrap_or(doc.created_at),
             start,
             text,
         });
@@ -1145,8 +1144,7 @@ impl Workspace {
     ) -> Result<AskAnswer> {
         // A cancel from before this question mustn't stop it, and one during
         // the search must.
-        let _guard = recipes::acquire().context(ASK_BUSY)?;
-        self.ask_cancelled.store(false, Ordering::SeqCst);
+        let _guard = self.ask_worker.acquire(None)?;
         let question = question.trim();
         if question.is_empty() {
             bail!("Ask a question first.");
@@ -1190,7 +1188,12 @@ impl Workspace {
                 "text": p.text,
             })).collect::<Vec<_>>(),
         });
-        let result = worker::run(app, request, &self.ask_child, &self.ask_cancelled)?;
+        let result = worker::run(
+            app,
+            request,
+            &self.ask_worker.child,
+            &self.ask_worker.cancelled,
+        )?;
         let answer = result["answer"].as_str().unwrap_or_default().to_string();
         let sources = result["citations"]
             .as_array()
@@ -1216,8 +1219,10 @@ impl Workspace {
         custom: Option<&str>,
         model: Option<&str>,
     ) -> Result<AskAnswer> {
-        let _guard = recipes::acquire().context(ASK_BUSY)?;
-        self.ask_cancelled.store(false, Ordering::SeqCst);
+        if recipe == "rewrite_bullet" {
+            return self.rewrite_bullet(app, document_ids, custom.unwrap_or_default(), model);
+        }
+        let _guard = self.ask_worker.acquire(None)?;
         if recipe == "live_question" {
             return self.live_question(app, document_ids, custom.unwrap_or_default(), model);
         }
@@ -1280,7 +1285,12 @@ impl Workspace {
             "question":question,"model_path":model_path,
             "passages":passages.iter().map(recipes::passage).collect::<Vec<_>>(),
         });
-        let result = worker::run(app, request, &self.ask_child, &self.ask_cancelled)?;
+        let result = worker::run(
+            app,
+            request,
+            &self.ask_worker.child,
+            &self.ask_worker.cancelled,
+        )?;
         if !self.meeting_active.load(Ordering::SeqCst)
             || self
                 .live
@@ -1306,8 +1316,7 @@ impl Workspace {
         document_ids: &[String],
         model: Option<&str>,
     ) -> Result<AskAnswer> {
-        let _guard = recipes::acquire().context(ASK_BUSY)?;
-        self.ask_cancelled.store(false, Ordering::SeqCst);
+        let _guard = self.ask_worker.acquire(None)?;
         if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
         }
@@ -1331,7 +1340,7 @@ impl Workspace {
     ) -> Result<AskAnswer> {
         let model_path = chat_engine(app, model, false);
         let check = || -> Result<()> {
-            if self.ask_cancelled.load(Ordering::SeqCst) {
+            if self.ask_worker.cancelled.load(Ordering::SeqCst) {
                 bail!("Cancelled");
             }
             if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
@@ -1348,7 +1357,12 @@ impl Workspace {
                 "model_path":model_path.as_ref().context(ASK_NO_ENGINE)?,
                 "passages":passages,
             });
-            worker::run(app, request, &self.ask_child, &self.ask_cancelled)
+            worker::run(
+                app,
+                request,
+                &self.ask_worker.child,
+                &self.ask_worker.cancelled,
+            )
         });
         if sample {
             for p in recipes::sample() {
@@ -1388,11 +1402,8 @@ impl Workspace {
     }
 
     /// Stops a question being answered, or a recipe being written.
-    pub fn cancel_ask(&self) {
-        self.ask_cancelled.store(true, Ordering::SeqCst);
-        if let Some(child) = self.ask_child.lock().unwrap().as_mut() {
-            let _ = child.kill();
-        }
+    pub fn cancel_ask(&self, request_id: Option<&str>) {
+        self.ask_worker.cancel(request_id);
     }
 }
 
@@ -1551,8 +1562,7 @@ mod section_retry_tests {
             download_cancelled: AtomicBool::new(false),
             importing: AtomicBool::new(false),
             import_cancelled: AtomicBool::new(false),
-            ask_child: Arc::new(Mutex::new(None)),
-            ask_cancelled: AtomicBool::new(false),
+            ask_worker: recipes::AskWorker::default(),
         };
         let mut doc =
             Workspace::new_document("Meeting".into(), Source::Meeting, JobOptions::default());

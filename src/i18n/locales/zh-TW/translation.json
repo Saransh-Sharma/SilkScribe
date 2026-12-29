@@ -961,6 +961,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "關於此項目的私人對話",
+      "rewriteTitle": "改寫一個清單項目",
+      "rewriteLocal": "本機模型只會收到此項目和你的要求。這段對話不會存入歷史紀錄。",
+      "rewriteReview": "建議替換文字",
+      "rewriteAsk": "提出修改要求",
+      "rewriteExample": "精簡文字並保留截止日期",
+      "rewriteProgress": "正在改寫項目",
+      "rewriteLoading": "正在本機產生建議…",
+      "rewriteApply": "取代此項目",
+      "rewriteRevise": "修改要求",
+      "rewriteSuggest": "提供改寫建議",
+      "rewriteStop": "停止改寫",
+      "rewriteDiscard": "捨棄改寫",
+      "rewriteShorter": "請嘗試使用更簡短的修改指示。",
+      "rewritePick": "請先將游標放在一個清單項目內，或選取該項目。",
+      "rewriteLimit": "請選擇少於 2,000 個字元的清單項目。",
+      "rewriteChanged": "筆記已變更，請重新選取該項目。",
+      "rewriteBullet": "請聊天助理改寫此項目"
+    },
+    "date": {
+      "title": "編輯會議日期",
+      "edit": "編輯會議日期（{{date}}）",
+      "field": "會議日期",
+      "save": "儲存日期",
+      "reset": "還原原始日期（{{date}}）",
+      "error": "無法儲存會議日期",
+      "help": "這會變更筆記在檔案庫中的位置。行事曆與音訊保留期限維持不變。"
+    },
+    "cite": {
+      "shared": "分享的文字",
+      "visual": "推測的畫面內容",
+      "context": "引用的發言期間，螢幕上顯示了這些內容。使用前請先與逐字稿核對。"
+    },
     "home": "首頁",
     "library": "檔案庫",
     "settings": "設定",
@@ -1051,6 +1085,18 @@
     "chooseFiles": "選擇檔案…",
     "processing": "處理",
     "setupNeeded": "部分引擎尚未設定。現在錄音，稍後處理。",
+    "libraryTools": {
+      "nameRule": "請輸入 1 至 80 個字元，不含控制字元。",
+      "select": "選取",
+      "selectPage": "選取前 {{count}} 筆",
+      "selected": "已選取 · {{count}}",
+      "move": "移至資料夾",
+      "add": "加入資料夾",
+      "moveHint": "從 {{folder}} 移除，保留其他資料夾。",
+      "keep": "保留現有資料夾。",
+      "filed": "已存入 {{folder}}",
+      "order": "結束日期不能早於開始日期。"
+    },
     "englishTranslation": "翻譯成英文",
     "recheckMemory": "重新檢查",
     "modelSetup": "設定引擎",
@@ -1446,6 +1492,7 @@
       "failed": "無法開啟分享選單"
     },
     "folders": {
+      "noPrimary": "無主要資料夾",
       "label": "資料夾",
       "none": "無資料夾",
       "new": "新增資料夾…",
