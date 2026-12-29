@@ -7,6 +7,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  LockKeyhole,
   Heading2,
   List,
   ListTodo,
@@ -443,6 +444,10 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
     <section className="ws-user-notes" aria-labelledby={`notes-${documentId}`}>
       <div className="private-heading">
         <h2 id={`notes-${documentId}`}>{t("workspace.yourNotes")}</h2>
+        <span className="ws-private-label">
+          <LockKeyhole size={12} aria-hidden />
+          {t("workspace.personal.privateOnThisDevice")}
+        </span>
         <div
           role="group"
           aria-label={t("workspace.editor.format", "Format private notes")}

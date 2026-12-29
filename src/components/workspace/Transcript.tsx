@@ -10,13 +10,20 @@ import type { WorkDetail } from "./progress";
 import { SectionRail } from "../../ui/rare/SectionRail";
 import { compactNotes } from "./setupStorage";
 import meetingI18n from "i18next";
-import { useEffect, useRef, useState, useMemo } from "react";
+import { memo, useEffect, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
   Download,
+  Check,
+  NotebookPen,
+  Pencil,
+  Plus,
+  X,
+  Play,
+  LockKeyhole,
   Search,
   Bookmark,
   RotateCcw,
@@ -64,6 +71,9 @@ import { FolderPicker, useFiling } from "./FolderPicker";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { toastError } from "@/lib/utils/toastError";
+
+// Keep the other faces still when playback changes speaker or a search advances.
+const SpeakerAvatar = memo(Avatar);
 
 /** Names for the call apps a meeting can capture by itself. */
 const CALL_APP_NAMES: Record<string, string> = {
@@ -220,8 +230,10 @@ export function Transcript({
     [initial, doc, tab, inTrash, conflict, canRestore],
   );
   const [search, setSearch] = useState("");
+  const findInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState("");
   const [playhead, setPlayhead] = useState(0);
+  const [playing, setPlaying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [selectedTurns, setSelectedTurns] = useState<Set<string>>(new Set());
   const [follow, setFollow] = useState(false);
@@ -259,8 +271,8 @@ export function Transcript({
   const sourceButton = useRef<HTMLButtonElement | null>(null);
   const labelSource = useSourceLabel();
   const sourceSegments = useMemo(
-    () => new Map(doc.segments.map((s) => [s.id, s])),
-    [doc.segments],
+    () => new Map((tab === "notes" ? doc.segments : []).map((s) => [s.id, s])),
+    [doc.segments, tab],
   );
   useEffect(() => {
     if (evidence) evidencePanel.current?.focus({ preventScroll: true });
@@ -618,15 +630,21 @@ export function Transcript({
         }),
     })),
   ];
-  const matches = useMemo(
-    () =>
-      doc.segments.filter(
-        (s) =>
-          search &&
-          s.text.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-      ),
-    [doc.segments, search],
-  );
+  const query = search.trim().toLocaleLowerCase();
+  const matches = useMemo(() => {
+    const hits: number[] = [];
+    if (query) {
+      doc.segments.forEach((segment, index) => {
+        if (segment.text.toLocaleLowerCase().includes(query)) hits.push(index);
+      });
+    }
+    return hits;
+  }, [doc.segments, query]);
+  const clearFind = () => {
+    setSearch("");
+    setMatchIndex(-1);
+    findInput.current?.focus();
+  };
   const reviewItems = useMemo(() => {
     const pending = new Set(doc.review_sources);
     return doc.segments.flatMap((segment, index) => {
@@ -638,6 +656,18 @@ export function Transcript({
         : [];
     });
   }, [doc.review_sources, doc.segments]);
+  const speakers = useMemo(() => {
+    const names = new Map(doc.speakers.map((s) => [s.id, s.name]));
+    const choices = doc.speakers.map((s) => ({ value: s.id, label: s.name }));
+    return {
+      names,
+      choices,
+      choicesWithUnknown: [
+        { value: "", label: t("workspace.unknownSpeaker") },
+        ...choices,
+      ],
+    };
+  }, [doc.speakers, t]);
   const visibleSegments = doc.segments.slice(
     segmentPage * 100,
     (segmentPage + 1) * 100,
@@ -651,7 +681,17 @@ export function Transcript({
           : matches.length - 1
         : (matchIndex + direction + matches.length) % matches.length;
     setMatchIndex(index);
-    seek(matches[index].start);
+    // Find is for reading, including pasted turns that may have identical
+    // timestamps. Jump by identity without starting audio behind the reader.
+    const hit = matches[index];
+    const target = doc.segments[hit];
+    setSegmentPage(Math.floor(hit / 100));
+    setFollow(false);
+    requestAnimationFrame(() =>
+      document
+        .getElementById(doc.id + "-" + target.id)
+        ?.scrollIntoView({ block: "center" }),
+    );
   };
   const sections = tab === "notes" && doc.notes ? itemSections(doc.notes) : [];
   const railItems =
@@ -693,6 +733,20 @@ export function Transcript({
       ref={root}
       tabIndex={-1}
       aria-label={initial.title || t("workspace.title")}
+      onKeyDown={(event) => {
+        if (
+          (event.metaKey || event.ctrlKey) &&
+          event.key.toLowerCase() === "f" &&
+          !event.altKey &&
+          !event.shiftKey &&
+          findInput.current &&
+          event.currentTarget.contains(event.target as Node)
+        ) {
+          event.preventDefault();
+          findInput.current.focus();
+          findInput.current.select();
+        }
+      }}
     >
       {conflict && (
         <div className="ws-alert" role="alert">
@@ -741,7 +795,8 @@ export function Transcript({
           <ArrowLeft size={16} />
           {t("workspace.back")}
         </button>
-        <span className="ws-save-state" role="status">
+        <span className="ws-save-state" role="status" data-save={saveState}>
+          {saveState === "saved" && <Check aria-hidden size={13} />}
           {t(`workspace.${saveState}`)}
         </span>
         {saveState === "saveFailed" && (
@@ -750,6 +805,7 @@ export function Transcript({
         <button
           className="ws-icon-button"
           aria-label={t("workspace.saved")}
+          title={t("workspace.saved")}
           aria-pressed={doc.saved}
           disabled={locked}
           onClick={() => change({ ...doc, saved: !doc.saved })}
@@ -790,9 +846,7 @@ export function Transcript({
           <Download size={16} aria-hidden="true" />
           <Dropdown
             selectedValue={null}
-            placeholder={meetingI18n.t(
-              "workspace.personal.exportPersonalArchive",
-            )}
+            placeholder={t("workspace.export")}
             ariaLabel={t("workspace.export")}
             options={(doc.history_id
               ? ["txt", "md", "json"]
@@ -815,6 +869,7 @@ export function Transcript({
         <button
           className="ws-icon-button"
           aria-label={t("workspace.delete")}
+          title={t("workspace.delete")}
           onClick={() => setRemove("all")}
           disabled={locked}
         >
@@ -829,38 +884,44 @@ export function Transcript({
         disabled={locked}
         onChange={(e) => change({ ...doc, title: e.target.value })}
       />
-      <p className="ws-meta">
-        {t(`workspace.source.${doc.source}`)} ·{" "}
-        <MeetingDate
-          created={doc.created_at}
-          date={doc.meeting_date}
-          editable={
-            !locked &&
-            !inTrash &&
-            doc.stage === "complete" &&
-            doc.source !== "dictation"
-          }
-          onSave={async (next) => {
-            if (!(await flush())) return false;
-            await reviewApi.meetingDate(
-              doc.id,
-              latest.current.revision,
-              doc.meeting_date ?? null,
-              next,
-            );
-            if (mounted.current) {
-              latest.current = { ...latest.current, meeting_date: next };
-              setDoc((current) => ({ ...current, meeting_date: next }));
-              onVersionChanged(latest.current);
-              onUpdated();
+      <p className="ws-meta ws-meeting-meta">
+        <span>{t(`workspace.source.${doc.source}`)}</span>
+        <span>
+          <MeetingDate
+            created={doc.created_at}
+            date={doc.meeting_date}
+            editable={
+              !locked &&
+              !inTrash &&
+              doc.stage === "complete" &&
+              doc.source !== "dictation"
             }
-            return true;
-          }}
-        />{" "}
-        · {duration(doc.duration)}
+            onSave={async (next) => {
+              if (!(await flush())) return false;
+              await reviewApi.meetingDate(
+                doc.id,
+                latest.current.revision,
+                doc.meeting_date ?? null,
+                next,
+              );
+              if (mounted.current) {
+                latest.current = { ...latest.current, meeting_date: next };
+                setDoc((current) => ({ ...current, meeting_date: next }));
+                onVersionChanged(latest.current);
+                onUpdated();
+              }
+              return true;
+            }}
+          />
+        </span>
+        {doc.duration > 0 && <span>{duration(doc.duration)}</span>}
         {/* A dictation may have been cleaned up by a cloud provider. */}
-        {(doc.source !== "dictation" || !cloudProvider) &&
-          ` · ${t("workspace.localOnly")}`}
+        {(doc.source !== "dictation" || !cloudProvider) && (
+          <span>
+            <LockKeyhole size={12} aria-hidden />
+            {t("workspace.localOnly")}
+          </span>
+        )}
       </p>
       {doc.consent && (
         <p className="ws-meta ws-consent-record">
@@ -1161,7 +1222,13 @@ export function Transcript({
           </div>
         )}
       {doc.audio_path && (
-        <div className="ws-player">
+        <div
+          className="ws-player"
+          onPlaying={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
+          onWaiting={() => setPlaying(false)}
+        >
           <AudioPlayer
             className="ws-player-transport"
             src={playbackPath ? convertFileSrc(playbackPath) : undefined}
@@ -1245,29 +1312,6 @@ export function Transcript({
       {!!doc.segments.length && (
         <>
           {" "}
-          <div className="ws-review-controls">
-            <button
-              className="ws-secondary"
-              disabled={locked}
-              aria-pressed={editing}
-              onClick={() => setEditing(!editing)}
-            >
-              {t(
-                editing
-                  ? "workspace.finishEditing"
-                  : "workspace.editTranscript",
-              )}
-            </button>
-            {doc.audio_path && (
-              <button
-                className="ws-text-button"
-                aria-pressed={follow}
-                onClick={() => setFollow(!follow)}
-              >
-                {t("workspace.followPlayback")}
-              </button>
-            )}
-          </div>
           {reviewItems.length > 0 && (
             <details className="ws-source-review">
               <summary>
@@ -1332,46 +1376,84 @@ export function Transcript({
               </ul>
             </details>
           )}
-          <div
-            className="ws-tabs"
-            role="tablist"
-            aria-label={t("workspace.documentViews")}
-          >
-            {["transcript", "notes", "speakers"].map((view) => (
+          <div className="ws-view-switcher">
+            <div
+              className="ws-tabs"
+              role="tablist"
+              aria-label={t("workspace.documentViews")}
+            >
+              {["transcript", "notes", "speakers"].map((view) => (
+                <button
+                  key={view}
+                  role="tab"
+                  aria-selected={tab === view}
+                  id={`tab-${view}`}
+                  aria-controls={`panel-${view}`}
+                  tabIndex={tab === view ? 0 : -1}
+                  onKeyDown={(e) => {
+                    const views = ["transcript", "notes", "speakers"];
+                    let index = views.indexOf(view);
+                    const rtl = document.documentElement.dir === "rtl";
+                    if (e.key === "ArrowRight")
+                      index = (index + (rtl ? 2 : 1)) % 3;
+                    else if (e.key === "ArrowLeft")
+                      index = (index + (rtl ? 1 : 2)) % 3;
+                    else if (e.key === "Home") index = 0;
+                    else if (e.key === "End") index = 2;
+                    else return;
+                    e.preventDefault();
+                    setTab(views[index]);
+                    requestAnimationFrame(() =>
+                      document.getElementById(`tab-${views[index]}`)?.focus(),
+                    );
+                  }}
+                  onClick={() => setTab(view)}
+                >
+                  {view === "speakers" ? (
+                    <Users size={16} />
+                  ) : view === "notes" ? (
+                    <NotebookPen size={16} />
+                  ) : (
+                    <FileText size={16} />
+                  )}
+                  {t(`workspace.${view}`)}
+                  {view === "speakers" && doc.speakers.length > 0 && (
+                    <span aria-hidden="true">{doc.speakers.length}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <div className="ws-review-controls">
               <button
-                key={view}
-                role="tab"
-                aria-selected={tab === view}
-                id={`tab-${view}`}
-                aria-controls={`panel-${view}`}
-                tabIndex={tab === view ? 0 : -1}
-                onKeyDown={(e) => {
-                  const views = ["transcript", "notes", "speakers"];
-                  let index = views.indexOf(view);
-                  const rtl = document.documentElement.dir === "rtl";
-                  if (e.key === "ArrowRight")
-                    index = (index + (rtl ? 2 : 1)) % 3;
-                  else if (e.key === "ArrowLeft")
-                    index = (index + (rtl ? 1 : 2)) % 3;
-                  else if (e.key === "Home") index = 0;
-                  else if (e.key === "End") index = 2;
-                  else return;
-                  e.preventDefault();
-                  setTab(views[index]);
-                  requestAnimationFrame(() =>
-                    document.getElementById(`tab-${views[index]}`)?.focus(),
-                  );
+                className="ws-secondary"
+                disabled={locked}
+                aria-pressed={editing && tab === "transcript"}
+                onClick={() => {
+                  setTab("transcript");
+                  setEditing(tab !== "transcript" || !editing);
                 }}
-                onClick={() => setTab(view)}
               >
-                {view === "speakers" ? (
-                  <Users size={16} />
+                {editing && tab === "transcript" ? (
+                  <Check size={14} aria-hidden />
                 ) : (
-                  <FileText size={16} />
-                )}{" "}
-                {t(`workspace.${view}`)}
+                  <Pencil size={14} aria-hidden />
+                )}
+                {t(
+                  editing && tab === "transcript"
+                    ? "workspace.finishEditing"
+                    : "workspace.editTranscript",
+                )}
               </button>
-            ))}
+              {doc.audio_path && (
+                <button
+                  className="ws-text-button"
+                  aria-pressed={follow}
+                  onClick={() => setFollow(!follow)}
+                >
+                  {t("workspace.followPlayback")}
+                </button>
+              )}
+            </div>
           </div>
         </>
       )}
@@ -1383,10 +1465,22 @@ export function Transcript({
           aria-label={!doc.segments.length ? "Meeting notebook" : undefined}
         >
           {!!doc.segments.length && (
-            <label className="ws-search">
-              <Search size={17} />
+            <div className="ws-search">
+              <Search size={16} aria-hidden />
               <input
+                ref={findInput}
                 value={search}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    findMatch(event.shiftKey ? -1 : 1);
+                  } else if (event.key === "Escape" && search) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    clearFind();
+                  }
+                }}
                 onChange={(e) => {
                   setSearch(e.target.value);
                   setMatchIndex(-1);
@@ -1394,11 +1488,21 @@ export function Transcript({
                 placeholder={t("workspace.searchTranscript")}
                 aria-label={t("workspace.searchTranscript")}
               />
-            </label>
+              {search && (
+                <button
+                  className="ws-icon-button"
+                  aria-label={t("workspace.clearSearch")}
+                  onClick={clearFind}
+                >
+                  <X aria-hidden size={15} />
+                </button>
+              )}
+            </div>
           )}
-          {search && (
+          {query && (
             <div className="ws-find-controls">
-              <span>
+              <span role="status">
+                {matches[matchIndex] !== undefined && `${matchIndex + 1} / `}
                 {t("workspace.matchCount", { count: matches.length })}
               </span>
               <button disabled={!matches.length} onClick={() => findMatch(-1)}>
@@ -1485,10 +1589,7 @@ export function Transcript({
                   disabled={locked || !selectedTurns.size}
                   selectedValue={null}
                   placeholder={t("workspace.assignSelectedSpeaker")}
-                  options={doc.speakers.map((s) => ({
-                    value: s.id,
-                    label: s.name,
-                  }))}
+                  options={speakers.choices}
                   onSelect={(speaker) => {
                     change({
                       ...doc,
@@ -1507,7 +1608,10 @@ export function Transcript({
                 id={`${doc.id}-${segment.id}`}
                 tabIndex={segment.id === openSegment ? -1 : undefined}
                 data-library-match={segment.id === openSegment || undefined}
-                className={`ws-segment ${playhead >= segment.start && playhead < segment.end ? "is-playing" : ""}`}
+                data-find-current={
+                  doc.segments[matches[matchIndex]] === segment || undefined
+                }
+                className={`ws-segment ${playing && playhead >= segment.start && playhead < segment.end ? "is-playing" : ""}`}
               >
                 <button
                   className="ws-timestamp"
@@ -1519,6 +1623,7 @@ export function Transcript({
                 <button
                   className="ws-evidence-trigger"
                   aria-label={t("workspace.evidence")}
+                  title={t("workspace.evidence")}
                   onClick={(e) => {
                     const source = spokenSource(
                       segment.id,
@@ -1557,13 +1662,7 @@ export function Transcript({
                       ariaLabel={t("workspace.speaker")}
                       disabled={locked}
                       selectedValue={segment.speaker ?? ""}
-                      options={[
-                        { value: "", label: t("workspace.unknownSpeaker") },
-                        ...doc.speakers.map((s) => ({
-                          value: s.id,
-                          label: s.name,
-                        })),
-                      ]}
+                      options={speakers.choicesWithUnknown}
                       onSelect={(value) =>
                         change({
                           ...doc,
@@ -1579,28 +1678,26 @@ export function Transcript({
                   {!editing && (
                     <div className="ws-reading-turn">
                       {segment.speaker && (
-                        <Avatar
+                        <SpeakerAvatar
                           identity={doc.id + ":" + segment.speaker}
                           speaking={
-                            playhead > 0 &&
+                            playing &&
                             playhead >= segment.start &&
                             playhead < segment.end
                           }
                         />
                       )}
-                      <strong>
-                        {
-                          doc.speakers.find((s) => s.id === segment.speaker)
-                            ?.name
-                        }
-                      </strong>
+                      {segment.speaker && (
+                        <strong>
+                          {speakers.names.get(segment.speaker) ??
+                            t("workspace.unknownSpeaker")}
+                        </strong>
+                      )}
                       <p
                         dir="auto"
                         className={
-                          search &&
-                          segment.text
-                            .toLocaleLowerCase()
-                            .includes(search.toLocaleLowerCase())
+                          query &&
+                          segment.text.toLocaleLowerCase().includes(query)
                             ? "ws-match"
                             : ""
                         }
@@ -1701,12 +1798,13 @@ export function Transcript({
                 })
               }
             >
+              <Plus size={15} aria-hidden />
               {t("workspace.newSpeaker")}
             </button>
             {doc.speakers.map((s) => (
               <div className="ws-speaker-row" key={s.id}>
                 <span className="ws-speaker-avatar">
-                  <Users size={18} />
+                  <SpeakerAvatar identity={doc.id + ":" + s.id} />
                 </span>
                 <input
                   aria-label={t("workspace.speakerName")}
@@ -1732,9 +1830,11 @@ export function Transcript({
                     )
                   }
                 >
+                  <Play size={13} aria-hidden />
                   {t("workspace.speakerSample")}
                 </button>
                 <Dropdown
+                  disabled={locked || doc.speakers.length < 2}
                   selectedValue={null}
                   placeholder={t("workspace.mergeSpeaker")}
                   ariaLabel={t("workspace.mergeSpeaker")}
@@ -2297,7 +2397,11 @@ export function Transcript({
               </label>
             ))}
           {["md", "json", "txt"].includes(exportFormat ?? "") && (
-            <p className="ws-meta">
+            <p
+              className="ws-meta ws-export-privacy"
+              data-included={exportContent.notes}
+            >
+              <LockKeyhole size={14} aria-hidden />
               {t(
                 "workspace.editor.exportPrivacy",
                 "Selecting Notes includes your private writing in the saved file.",
@@ -2328,7 +2432,9 @@ export function Transcript({
         description={t("workspace.mergePreview", {
           from: doc.speakers.find((s) => s.id === merge?.from)?.name,
           to: doc.speakers.find((s) => s.id === merge?.to)?.name,
-          count: doc.segments.filter((s) => s.speaker === merge?.from).length,
+          count: merge
+            ? doc.segments.filter((s) => s.speaker === merge.from).length
+            : 0,
         })}
         confirmLabel={t("workspace.merge")}
         cancelLabel={t("workspace.cancel")}

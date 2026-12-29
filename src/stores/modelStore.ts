@@ -319,6 +319,9 @@ export const useModelStore = create<ModelsStore>()(
 
     initialize: async () => {
       if (get().initialized) return;
+      // Claim the one-time initialization before awaiting IPC. Fast page
+      // switches must not register the download listeners twice.
+      set({ initialized: true });
 
       const { loadModels, loadCurrentModel, checkFirstRun } = get();
 
@@ -471,8 +474,6 @@ export const useModelStore = create<ModelsStore>()(
         get().loadModels();
         get().loadCurrentModel();
       });
-
-      set({ initialized: true });
     },
   })),
 );

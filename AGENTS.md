@@ -21,7 +21,7 @@ Run one development server per port. For CMake compatibility, use `CMAKE_POLICY_
 
 The Silero VAD ships in `src-tauri/resources/models/`. Native dictation weights download through the app. On Apple silicon macOS 15 or later, see [meeting workers](scripts/local-models/README.md) for setup. `bun run local:runtime` builds the full set of executables. It can take substantial time and disk space. Select individual workers for focused tests. The packaged app downloads weights separately as needed.
 
-For release builds see [the build CLI](docs/build-cli.md) and [Mac release checks](docs/direct-download-release.md). `bun run tauri build` uses the normal Tauri configuration. After replacing `Banner.png` or `Menu Bar Icon.png`, run `bun run brand:sync` and `bun run build`.
+For release builds see [the build CLI](docs/build-cli.md) and [Mac release checks](docs/direct-download-release.md). `bun run tauri build` uses the normal Tauri configuration. After replacing `Banner.png` or `src/assets/silkscribe.svg`, run `bun run brand:sync` and `bun run build`.
 
 ## Code map
 

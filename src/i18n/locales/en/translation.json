@@ -1080,7 +1080,7 @@
     "resume": "Resume",
     "pause": "Pause",
     "stopTranscribe": "Stop and transcribe",
-    "meetingHelp": "We’ll record both sides, then transcribe when you stop.",
+    "meetingHelp": "Choose your audio sources. Transcription runs after you stop recording.",
     "importHelp": "Pick files and how to process them. Keep working while they transcribe.",
     "meetingTitle": "Untitled meeting",
     "microphone": "Microphone",
@@ -1676,7 +1676,18 @@
     "contextDetail": "Text is read on this Mac. SmolVLM can interpret shared slides and diagrams when installed.",
     "finalOnly": "These choices apply to final meeting transcripts or imported recordings. Voice typing controls the live preview.",
     "visionGroup": "Screen understanding",
-    "speechGroup": "Meeting speech and speakers"
+    "speechGroup": "Meeting speech and speakers",
+    "collection": {
+      "noAgenda": "No upcoming meetings. Start a note whenever you like.",
+      "connectCalendar": "Connect a calendar to prepare notes before a call.",
+      "directoryError": "Couldn’t load this list.",
+      "startQuestion": "Try a question",
+      "decisions": "What decisions did we make?",
+      "owners": "Who agreed to do what, and by when?",
+      "unresolved": "Which questions are still open?",
+      "noSources": "Choose a meeting with a transcript above, or import a recording to get started.",
+      "recentRecipes": "Recently used"
+    }
   },
   "audioPlayer": {
     "play": "Play",
@@ -1685,7 +1696,20 @@
     "error": "Couldn’t play this audio.",
     "retry": "Try again"
   },
+  "desktop": {
+    "record": "Record",
+    "pinned": "Pinned",
+    "pinnedNote": "Pinned note · {{title}}",
+    "pinHint": "Save a meeting to pin it here.",
+    "openFolder": "Open folder · {{name}}",
+    "meetings": "Meetings",
+    "folders": "Folders",
+    "people": "People",
+    "companies": "Companies",
+    "trash": "Trash"
+  },
   "calendarFlow": {
+    "home": "Open Home",
     "sample": "Sample agenda",
     "today": "Today",
     "prevWeek": "Previous week",
@@ -1713,5 +1737,21 @@
     "draftReview": "Draft for review",
     "credits": "Interface credits",
     "jump": "Jump to section"
+  },
+  "voice": {
+    "micHelp": "Capture speech for dictation.",
+    "engine": "Dictation engine",
+    "allEngines": "All engines",
+    "setup": "Voice typing setup",
+    "back": "Back to meetings",
+    "dismissFailed": "Couldn’t dismiss this suggestion",
+    "history": "All dictations",
+    "loadFailed": "Couldn’t load recent dictations.",
+    "count": "Dictations today",
+    "emptyTitle": "No recent dictations",
+    "emptyBody": "When you dictate, open a passage here to review it, copy the text or teach SilkScribe a spelling.",
+    "preferences": "Shortcut & engine",
+    "intro": "Speak in any app and insert text at your cursor.",
+    "practice": "Try your shortcut"
   }
 }

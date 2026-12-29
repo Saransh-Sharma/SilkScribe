@@ -218,7 +218,7 @@ test("Arabic layout uses translated text and RTL tab navigation", async ({
   await page.setViewportSize({ width: 720, height: 840 });
   await page.goto(fixture + "?lang=ar&dir=rtl&theme=dark");
   await expect(
-    page.getByRole("heading", { name: arabic.workspace.home, exact: true }),
+    page.getByRole("heading", { name: arabic.desktop.meetings, exact: true }),
   ).toBeVisible();
   await page.getByText("Product design review", { exact: true }).click();
   const tab = page.getByRole("tab", {
@@ -1111,6 +1111,7 @@ test("collapsed settings sections keep their controls out of reach", async ({
 }) => {
   await page.goto(`${fixture}?dictation=ready`);
   await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("tab", { name: "Dictation", exact: true }).click();
   const space = page.getByRole("switch", { name: "Add space after pasting" });
   await expect(space).toHaveCount(0);
   await page.getByRole("button", { name: "Transcription" }).click();
@@ -1248,7 +1249,7 @@ test("settings has eight sections as tabs, with each control in one place", asyn
     "Engines",
     "Privacy & storage",
   ]);
-  await expect(page.getByRole("tab", { name: "Dictation" })).toHaveAttribute(
+  await expect(page.getByRole("tab", { name: "General" })).toHaveAttribute(
     "aria-selected",
     "true",
   );
@@ -1433,4 +1434,111 @@ test("Hinglish uses a fixed mixed preset, supports both alternatives and leaves 
   await expect
     .poll(async () => (await selection()).meeting.language)
     .toBe("auto");
+});
+
+test("voice permissions stay inside the notebook and can be left immediately", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?dictation=setup");
+  await expect(
+    page.getByRole("heading", { name: "Meetings", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
+  const strip = page.getByRole("button", { name: /^Dictation/ });
+  await expect(strip).toContainText("Finish setup");
+  await strip.click();
+  await expect(
+    page.getByRole("button", { name: "Home", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back to meetings" }).click();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
+});
+
+test("Home keeps the unsubmitted paste on Escape and search focuses Library", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  const toggle = page.getByRole("button", { name: "Paste transcript" });
+  await toggle.click();
+  const input = page.getByRole("textbox", { name: "Paste transcript" });
+  await expect(input).toBeFocused();
+  await input.fill("Sample transcript");
+  await page.keyboard.press("Escape");
+  await expect(toggle).toBeFocused();
+  await toggle.click();
+  await expect(input).toHaveValue("Sample transcript");
+  await page.keyboard.press("Control+Shift+f");
+  await expect(page.locator(".ws-search input")).toBeFocused();
+});
+
+test("app startup keeps preinstalled speech models out of meeting onboarding", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1060, height: 780 });
+  await page.goto(fixture + "?dictation=setup&startup=fresh");
+  const home = page.getByRole("button", { name: "Open Home" });
+  await expect(home).toBeVisible();
+  await page.screenshot({ path: "artifacts/workspace-welcome.png" });
+  await home.click();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("heading", { name: "Recent", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Dictation is off")).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-model-probe",
+    "yes",
+  );
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-requested",
+    "yes",
+  );
+});
+
+test("keyboard search finds transcript text without starting playback", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  await page.getByText("Product design review", { exact: true }).click();
+  await page.getByRole("tab", { name: "Notes", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Edit transcript", exact: true })
+    .click();
+  await expect(
+    page.getByRole("tab", { name: "Transcript", exact: true }),
+  ).toHaveAttribute("aria-selected", "true");
+  await page
+    .getByRole("textbox", { name: "Transcript at 0:02" })
+    .press("Control+f");
+  const find = page.getByRole("textbox", { name: "Find", exact: true });
+  await expect(find).toBeFocused();
+  await find.fill("screens");
+  await find.press("Enter");
+  await expect(page.locator(".ws-segment[data-find-current]")).toHaveCount(1);
+  await find.press("Escape");
+  await expect(find).toHaveValue("");
+  await expect(page.locator(".ws-segment[data-find-current]")).toHaveCount(0);
+});
+
+test("voice practice and recent history stay reachable in a compact window", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 820, height: 640 });
+  await page.goto(fixture + "?dictation=ready&theme=dark");
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
+  const practice = page.getByRole("button", { name: "Try your shortcut" });
+  await expect(practice).toBeVisible();
+  await page.screenshot({ path: "artifacts/workspace-voice.png" });
+  await practice.click();
+  await expect(
+    page.getByRole("button", { name: "Back to meetings" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page
+    .getByRole("button", { name: "All dictations", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Dictations", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
 });

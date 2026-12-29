@@ -15,12 +15,14 @@ bun run tauri dev --config '{"identifier":"com.silkscribe.qa.local"}'
 
 This keeps the trial library and downloads in a different application data directory. Reuse that identifier to resume. Local meeting AI requires the [Apple silicon workers](../../BUILD.md#build-the-apple-silicon-meeting-engines). The browser fixture is useful for layout checks and simulates native commands.
 
-Choose **Get started → Skip for now** and continue to Home. If you choose **Join a meeting now**, you'll land in a blank note. Return to Home to start the example. No meeting starts recording just because you opened it.
+Choose **Open Home** for a direct start, or **Get started → Skip for now** to review reminders first. On the next launch, check that Home opens with **Coming up** even with microphone and Accessibility permissions off. If you choose **Join a meeting now**, you'll land in a blank note. Return to Home to start the example. No meeting starts recording just because you opened it.
+
+In **Settings → General**, switch Graphite between Light and Dark, then select System to follow the Mac. Open a saved meeting from **Pinned** and confirm that the bookmark and title survive a relaunch. The upload arrow next to **Record** opens **Import audio**.
 
 ## 1. Find the original words
 
 - [ ] Open [launch-review.vtt](./examples/launch-review.vtt) as plain text. Copy the entire file including `WEBVTT`. Choose **Home → Paste transcript**, paste the text and choose **Import transcript**. Look for **Imported transcript** in your library.
-- [ ] Search the transcript for “approved”. Check the three passages below. Text imports have no audio track. A timestamp in text alone cannot play sound.
+- [ ] With focus in the transcript, use **⌘F** to find “approved”. Use Return and Shift-Return to move between matches and Escape to clear the search. Check the three passages below. Text imports have no audio track. A timestamp in text alone cannot play sound.
 - [ ] Write “Private rehearsal code PEAR-729” in **Your notes**. Close the note, reopen it from Library, quit and relaunch. Confirm the text is still there.
 - [ ] Try a transcript-only export. Read the preview and the saved file. Look for the speaker names, all three turns and the absence of the rehearsal code. Including notes in a personal archive can include private material.
 

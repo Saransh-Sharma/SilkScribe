@@ -32,6 +32,12 @@ import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   Home,
+  CalendarDays,
+  SlidersHorizontal,
+  Keyboard,
+  WandSparkles,
+  BookText,
+  HardDrive,
   Library,
   Settings,
   Mic,
@@ -43,7 +49,6 @@ import {
   X,
   Cpu,
   ShieldCheck,
-  Sparkles,
   Folder,
   Building2,
   MessageSquare,
@@ -82,7 +87,8 @@ import { LANGUAGES } from "@/lib/constants/languages";
 import { useSettings } from "@/hooks/useSettings";
 import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { useOsType } from "@/hooks/useOsType";
-import { formatKeyCombination } from "@/lib/utils/keyboard";
+import { VoicePage } from "./VoicePage";
+import { useModelStore } from "@/stores/modelStore";
 import {
   chatModel,
   compactNotes,
@@ -96,6 +102,9 @@ import { AskPanel } from "./AskPanel";
 import "./workspace.css";
 import "./personal.css";
 import "./library.css";
+import "./collectionViews.css";
+import "./meetingDetail.css";
+import "./desktop.css";
 import { bounds, LibraryTools, noDates } from "./LibraryTools";
 import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
 import { RecipesPage } from "./RecipesPage";
@@ -106,27 +115,27 @@ import { toastError } from "@/lib/utils/toastError";
 import { speechEngines, mixed, selectEngine } from "./meetingModels";
 /** Settings sections, in the order they're listed. */
 const SETTINGS_PAGES = [
-  { id: "general" },
-  { id: "dictation" },
-  { id: "ai" },
-  { id: "dictionary" },
-  { id: "meetings" },
-  { id: "audio" },
-  { id: "models" },
-  { id: "history" },
+  { id: "general", icon: SlidersHorizontal },
+  { id: "dictation", icon: Keyboard },
+  { id: "ai", icon: WandSparkles },
+  { id: "dictionary", icon: BookText },
+  { id: "meetings", icon: CalendarDays },
+  { id: "audio", icon: AudioLines },
+  { id: "models", icon: Cpu },
+  { id: "history", icon: HardDrive },
 ] as const;
 type SettingsPageId = (typeof SETTINGS_PAGES)[number]["id"];
 
 export default function Workspace({
   renderSettings,
-  onSetupDictation,
+  onDictationEnabled,
 }: {
   renderSettings: (section: SettingsSection) => ReactNode;
-  onSetupDictation: () => void;
+  onDictationEnabled?: () => void;
 }) {
   const { t } = useTranslation();
   useChatRecovery();
-  const { settings, refreshSettings, updateSetting } = useSettings();
+  const { settings, updateSetting } = useSettings();
   // Dictation text goes to this cloud provider, if any; claims of staying on
   // this device are only shown when they're true.
   const cloudProvider = cloudCleanupProvider(settings);
@@ -142,63 +151,6 @@ export default function Workspace({
       .catch((error) => toastError(t("workspace.errors.copyMessage"), error));
   };
   const osType = useOsType();
-  const [dictationSummary, setDictationSummary] = useState<
-    import("@/bindings").DictationSummary | null
-  >(null);
-  useEffect(() => {
-    let current = true;
-    const load = () => {
-      void api
-        .dictationSummary()
-        .then((summary) => current && setDictationSummary(summary))
-        .catch(() => {});
-    };
-    load();
-    let off: (() => void) | undefined;
-    void listen("history-updated", load)
-      .then((unlisten) => {
-        if (current) off = unlisten;
-        else unlisten();
-      })
-      .catch(() => {});
-    window.addEventListener("focus", load);
-    return () => {
-      current = false;
-      off?.();
-      window.removeEventListener("focus", load);
-    };
-  }, []);
-  const copyText = (text: string, original = false) =>
-    writeText(text)
-      .then(() =>
-        toast.success(
-          t(original ? "workspace.copiedOriginal" : "workspace.copied"),
-        ),
-      )
-      .catch((error) => toastError(t("workspace.errors.copyText"), error));
-  // Offer on-device AI cleanup once, to people who don't have it on every
-  // dictation yet and whose Mac can run it.
-  const [cleanupSuggested, setCleanupSuggested] = useState(false);
-  const cleanupCovered =
-    !settings ||
-    settings.ai_cleanup_card_dismissed ||
-    (settings.post_process_enabled && settings.ai_cleanup_on_main);
-  useEffect(() => {
-    if (cleanupCovered) {
-      setCleanupSuggested(false);
-      return;
-    }
-    let current = true;
-    void api
-      .onDeviceCleanupAvailable()
-      .then((available) => {
-        if (current) setCleanupSuggested(available);
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [cleanupCovered]);
   // Upcoming meetings from the calendar, once it's connected.
   const [calendar, setCalendar] = useState<
     import("@/bindings").CalendarStatus | null
@@ -210,6 +162,7 @@ export default function Workspace({
   const [eventId, setEventId] = useState("");
   const [agenda, setAgenda] = useState<typeof upcoming>([]);
   const [paste, setPaste] = useState("");
+  const pasteToggle = useRef<HTMLButtonElement>(null);
   const [showPaste, setShowPaste] = useState(false);
   const calendarRequest = useRef(0);
   const [calendarFailed, setCalendarFailed] = useState(false);
@@ -233,7 +186,9 @@ export default function Workspace({
   }, []);
   useEffect(() => {
     void loadCalendar();
-    const timer = window.setInterval(() => void loadCalendar(), 60_000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadCalendar();
+    }, 60_000);
     window.addEventListener("focus", loadCalendar);
     return () => {
       calendarRequest.current++;
@@ -241,32 +196,19 @@ export default function Workspace({
       window.removeEventListener("focus", loadCalendar);
     };
   }, [loadCalendar]);
-  const [dictationReady, setDictationReady] = useState(false);
-  useEffect(() => {
-    let current = true;
-    const check = () => {
-      if (!settings?.selected_model) {
-        setDictationReady(false);
-        return;
-      }
-      void api
-        .dictationReady(settings.selected_model)
-        .then((ready) => {
-          if (current) setDictationReady(ready);
-        })
-        .catch(() => {
-          if (current) setDictationReady(false);
-        });
-    };
-    check();
-    window.addEventListener("focus", check);
-    return () => {
-      current = false;
-      window.removeEventListener("focus", check);
-    };
-  }, [settings?.selected_model]);
   const [page, setPage] = useState("home");
-  const [settingsPage, setSettingsPage] = useState<SettingsPageId>("dictation");
+  const [settingsPage, setSettingsPage] = useState<SettingsPageId>("general");
+  // The model catalogue manages voice engine downloads. Install its
+  // listeners once on first use and keep in-flight downloads across pages.
+  useEffect(() => {
+    if (
+      isTauri() &&
+      (page === "voice" ||
+        (page === "settings" && settingsPage === "dictation"))
+    ) {
+      void useModelStore.getState().initialize();
+    }
+  }, [page, settingsPage]);
   const [documents, setDocuments] = useState<ActiveDocument[]>([]);
   const [attention, setAttention] = useState<DocumentSummary[]>([]);
   const [jobs, setJobs] = useState<ActiveDocument[]>([]);
@@ -283,6 +225,8 @@ export default function Workspace({
   // start a second selection while the first transaction is still settling.
   const [movingNotes, setMovingNotes] = useState(false);
   const inLibrary = page === "library";
+  const libraryVisible = useRef(inLibrary);
+  libraryVisible.current = inLibrary;
   const eligible = documents
     .filter((d) => d.source !== "dictation")
     .map((d) => d.id);
@@ -300,15 +244,43 @@ export default function Workspace({
       return previous.filter((id) => visible.has(id));
     });
   }, [documents, movingNotes]);
-  // Library folders in use, for the folder filter.
+  // Read only summaries. Coalesce native change bursts and keep this work
+  // independent of typing, search, audio levels and transcription progress.
   const [folders, setFolders] = useState<string[]>([]);
+  const [pinned, setPinned] = useState<Pick<DocumentSummary, "id" | "title">[]>(
+    [],
+  );
+  const [sidebarVersion, updateSidebar] = useState(0);
   useEffect(() => {
-    if (page !== "library") return;
-    api
-      .folders()
-      .then(setFolders)
-      .catch(() => setFolders([]));
-  }, [page, documents]);
+    let current = true;
+    const timer = window.setTimeout(
+      () => {
+        void api
+          .folders()
+          .then((names) => {
+            if (current) setFolders(names);
+          })
+          .catch(() => {});
+        void api
+          .list("", "saved")
+          .then((items) => {
+            if (current)
+              setPinned(
+                items
+                  .filter((d) => d.source !== "dictation")
+                  .slice(0, 3)
+                  .map(({ id, title }) => ({ id, title })),
+              );
+          })
+          .catch(() => {});
+      },
+      sidebarVersion ? 180 : 0,
+    );
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+  }, [sidebarVersion, selected?.id]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
@@ -477,7 +449,7 @@ export default function Workspace({
     import("@/bindings").WorkspaceStorage | null
   >(null);
   useEffect(() => {
-    if (page === "settings" || create)
+    if ((page === "settings" && settingsPage === "history") || create)
       void api
         .storage()
         .then(setStorage)
@@ -487,6 +459,7 @@ export default function Workspace({
   useEffect(() => {
     let current = true;
     setAssessment(null);
+    if (!create) return;
     void api
       .assess(options)
       .then((result) => {
@@ -542,9 +515,9 @@ export default function Workspace({
     request.current++;
     setLoading(true);
     setMore(false);
-    const timer = setTimeout(() => void refresh(), 150);
+    const timer = setTimeout(() => void refresh(), query ? 150 : 0);
     return () => clearTimeout(timer);
-  }, [refresh]);
+  }, [refresh, query]);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
 
@@ -668,6 +641,7 @@ export default function Workspace({
         [
           "workspace-updated",
           () => {
+            updateSidebar((v) => v + 1);
             void refreshRef.current();
             const doc = selectedRef.current;
             if (doc && busy(doc.stage)) {
@@ -684,7 +658,7 @@ export default function Workspace({
         [
           "history-updated",
           () => {
-            void refreshRef.current();
+            if (libraryVisible.current) void refreshRef.current();
           },
         ],
       ] as const) {
@@ -813,7 +787,11 @@ export default function Workspace({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const navigate = async (next: string, focusMain = true) => {
+  const navigate = async (
+    next: string,
+    focusMain = true,
+    nextFilter = "all",
+  ) => {
     openTicket.current++;
     if (saveBarrier.current && !(await saveBarrier.current())) return;
     if (next !== page) {
@@ -825,16 +803,30 @@ export default function Workspace({
     setSelected(null);
     setCreate(null);
     setQuery("");
-    setFilter("all");
+    setFilter(nextFilter);
     setDates(noDates);
     setChecked(null);
-    if (focusMain)
-      requestAnimationFrame(() =>
-        document.getElementById("main-content")?.focus(),
-      );
+    // Main is persistent. A later animation frame can steal focus from a
+    // field the user has already started typing in on the next screen.
+    if (focusMain) document.getElementById("main-content")?.focus();
   };
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+  // Closing a tray window keeps its webview alive. Leave optional setup on
+  // close, but preserve open editors, files and any active meeting.
+  useEffect(() => {
+    if (page !== "voice" || selected || create || !isTauri()) return;
+    const off = listen(
+      "notebook-window-hidden",
+      () => void navigateRef.current("home", false),
+    );
+    return () => {
+      void off.then((stop) => stop()).catch(() => {});
+    };
+  }, [page, selected, create]);
+  useEffect(() => {
+    document.getElementById("main-content")?.scrollTo(0, 0);
+  }, [page, create, selected?.id, settingsPage]);
   const chooseFiles = async () => {
     if (saveBarrier.current && !(await saveBarrier.current())) return;
     if (files.length && create !== "import") {
@@ -990,6 +982,7 @@ export default function Workspace({
     at: number | null = null,
     match?: Pick<DocumentSummary, "match_segment_id" | "revision">,
     joinPending?: () => boolean,
+    origin?: "pinned",
   ): Promise<boolean> => {
     const ticket = ++openTicket.current;
     const barrier = saveBarrier.current;
@@ -1006,7 +999,8 @@ export default function Workspace({
       if (joinPending && barrier && !(await barrier())) return false;
       if (!current()) return false;
       const commit = () => {
-        if (joinPending) setPage("library");
+        if (joinPending || (origin === "pinned" && page === "trash"))
+          setPage("library");
         setOpenAt(at);
         // A replacement transcript may reuse IDs at different timestamps.
         setOpenSegment(
@@ -1084,13 +1078,25 @@ export default function Workspace({
       );
       setFocusNotesFor(note.id);
       setShowPaste(false);
-      setPaste("");
+      if (text !== null) setPaste("");
       await openDocument(note.id);
       if (sound) play("open");
       void refresh();
     } catch (e) {
       toast.error(String(e));
     }
+  };
+  const findMeeting = () =>
+    void navigateRef
+      .current("library", false)
+      .then(() =>
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLInputElement>(".ws-search input")?.focus(),
+        ),
+      );
+  const closePaste = () => {
+    setShowPaste(false);
+    pasteToggle.current?.focus();
   };
   const openNoteRef = useRef(openNote);
   openNoteRef.current = openNote;
@@ -1110,7 +1116,20 @@ export default function Workspace({
           listen("calendar-updated", () => void loadCalendar()),
         ];
     const keys = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        document.querySelector("dialog[open], [aria-modal=true]")
+      )
+        return;
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === "f"
+      ) {
+        e.preventDefault();
+        findMeeting();
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "n") {
         e.preventDefault();
         void openNoteRef.current();
       }
@@ -1369,33 +1388,47 @@ export default function Workspace({
       </a>
       <aside className="ws-sidebar">
         <div className="ws-brand">
-          <SilkScribeWordmark height={30} />
+          <SilkScribeWordmark height={25} width={130} />
         </div>
         <div className="ws-create-actions">
           <button
             className="ws-primary"
             disabled={!!recordingId}
+            aria-label={t("workspace.recordMeeting")}
+            title={t("workspace.recordMeeting")}
             onClick={() => void beginMeeting()}
           >
             <Mic size={17} />
-            {t("workspace.recordMeeting")}
+            {t("desktop.record")}
           </button>
-          <button className="ws-secondary" onClick={() => void chooseFiles()}>
-            <Upload size={16} />
-            {t("workspace.importAudio")}
+          <button
+            className="ws-secondary"
+            aria-label={t("workspace.importAudio")}
+            title={t("workspace.importAudio")}
+            onClick={() => void chooseFiles()}
+          >
+            <Upload size={17} />
           </button>
         </div>
         <nav aria-label={t("workspace.navigation")}>
           {[
             { id: "home", icon: Home },
-            { id: "chat", icon: MessageSquare, label: "Chat" },
             { id: "library", icon: Library },
-            { id: "folder", icon: Folder, label: "Folders" },
-            { id: "person", icon: Users, label: "People" },
-            { id: "company", icon: Building2, label: "Companies" },
-            { id: "recipes", icon: BookOpen, label: "Recipes" },
-            { id: "voice", icon: AudioLines, label: "Voice typing" },
-            { id: "trash", icon: Trash2, label: "Trash" },
+            {
+              id: "chat",
+              icon: MessageSquare,
+              label: t("workspace.personal.chat"),
+            },
+            {
+              id: "recipes",
+              icon: BookOpen,
+              label: t("workspace.personal.recipes"),
+            },
+            {
+              id: "voice",
+              icon: AudioLines,
+              label: t("workspace.personal.voiceTyping"),
+            },
           ].map(({ id, icon: Icon, label }) => (
             <button
               key={id}
@@ -1408,6 +1441,51 @@ export default function Workspace({
             >
               <Icon size={18} />
               {label ?? t(`workspace.${id}`)}
+            </button>
+          ))}
+          <button
+            className="ss-nav-label"
+            onClick={() => void navigate("library", true, "saved")}
+            aria-label={t("desktop.pinned")}
+          >
+            {t("desktop.pinned")}
+            <ArrowUpRight size={14} />
+          </button>
+          {pinned.map(({ id, title }) => (
+            <button
+              key={id}
+              className="ss-shortcut ss-pin"
+              title={title}
+              aria-label={t("desktop.pinnedNote", { title })}
+              onClick={() =>
+                void openDocument(id, null, undefined, undefined, "pinned")
+              }
+            >
+              <i aria-hidden="true">{Array.from(title.trim())[0]}</i>
+              <span>{title} ↗</span>
+            </button>
+          ))}
+          {!pinned.length && (
+            <p className="ss-pin-hint">{t("desktop.pinHint")}</p>
+          )}
+          <button
+            className={`ss-nav-label ${page === "folder" ? "is-active" : ""}`}
+            aria-current={page === "folder" ? "page" : undefined}
+            onClick={() => void navigate("folder")}
+          >
+            {t("desktop.folders")}
+            <ArrowUpRight size={14} />
+          </button>
+          {folders.slice(0, 4).map((name) => (
+            <button
+              key={name}
+              className={`ss-shortcut ss-folder ${inLibrary && filter === "folder:" + name ? "is-active" : ""}`}
+              title={name}
+              aria-label={t("desktop.openFolder", { name })}
+              onClick={() => void navigate("library", true, "folder:" + name)}
+            >
+              <Folder size={16} fill="currentColor" />
+              <span>{name}</span>
             </button>
           ))}
         </nav>
@@ -1437,6 +1515,22 @@ export default function Workspace({
               <Settings size={18} />
               {t("workspace.settings")}
             </button>
+            {[
+              { id: "person", icon: Users, label: t("desktop.people") },
+              { id: "company", icon: Building2, label: t("desktop.companies") },
+              { id: "trash", icon: Trash2, label: t("desktop.trash") },
+            ].map(({ id, icon: Icon, label }) => (
+              <button
+                key={id}
+                aria-label={label}
+                title={label}
+                aria-current={page === id ? "page" : undefined}
+                className={page === id ? "is-active" : ""}
+                onClick={() => void navigate(id)}
+              >
+                <Icon size={17} />
+              </button>
+            ))}
           </nav>
         </div>
       </aside>
@@ -1521,45 +1615,58 @@ export default function Workspace({
         )}
         {!selected && !create && home && (
           <header className="personal-top">
+            <h1 className="sr-only">{t("desktop.meetings")}</h1>
             {!cloudProvider && (
               <span className="sr-only">{t("workspace.onDevice")}</span>
             )}
             <button
-              aria-label={meetingI18n.t("workspace.personal.searchMeetings")}
-              onClick={() =>
-                void navigate("library").then(() =>
-                  requestAnimationFrame(() =>
-                    document
-                      .querySelector<HTMLInputElement>(".ws-search input")
-                      ?.focus(),
-                  ),
-                )
-              }
+              aria-keyshortcuts="Meta+Shift+F Control+Shift+F"
+              title={osType === "macos" ? "⇧⌘F" : "Ctrl+Shift+F"}
+              aria-label={t("workspace.personal.searchMeetings")}
+              onClick={findMeeting}
             >
-              <Search size={16} /> {meetingI18n.t("workspace.personal.search")}
+              <Search size={16} /> {t("workspace.personal.search")}
             </button>
-            <button onClick={() => setShowPaste((v) => !v)}>
+            <button
+              ref={pasteToggle}
+              aria-expanded={showPaste}
+              aria-controls={showPaste ? "paste-panel" : undefined}
+              onClick={() => setShowPaste((v) => !v)}
+            >
               <NotebookPen size={15} />
-              {meetingI18n.t("workspace.personal.pasteTranscript")}
+              {t("workspace.personal.pasteTranscript")}
             </button>
-            <button className="ws-primary" onClick={() => void openNote()}>
+            <button
+              className="ws-primary"
+              aria-keyshortcuts="Meta+N Control+N"
+              title={osType === "macos" ? "⌘N" : "Ctrl+N"}
+              onClick={() => void openNote()}
+            >
               <Plus size={16} />
-              {meetingI18n.t("workspace.personal.newNote")}
+              {t("workspace.personal.newNote")}
             </button>
           </header>
         )}
         <div
-          className={`ws-content ${home && !selected && !create ? "personal-home" : ""}`}
+          className={`ws-content ${selected ? "ss-review-view" : create ? "ss-create-view" : home ? "personal-home" : inLibrary || page === "trash" ? "ss-library-view" : ""}`}
         >
           {showPaste && !selected && !create && home && (
             <form
               className="personal-paste"
+              id="paste-panel"
+              onKeyDown={(event) => {
+                if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  closePaste();
+                }
+              }}
               onSubmit={(e) => {
                 e.preventDefault();
                 void openNote("new", "Imported transcript", paste);
               }}
             >
               <textarea
+                autoFocus
                 aria-label={meetingI18n.t("workspace.personal.pasteTranscript")}
                 placeholder={meetingI18n.t(
                   "workspace.personal.pasteATranscriptToKeepOnThis",
@@ -1567,9 +1674,18 @@ export default function Workspace({
                 value={paste}
                 onChange={(e) => setPaste(e.target.value)}
               />
-              <button className="ws-primary" disabled={!paste.trim()}>
-                {meetingI18n.t("workspace.personal.importTranscript")}
-              </button>
+              <div className="ss-paste-actions">
+                <button
+                  className="ws-text-button"
+                  type="button"
+                  onClick={closePaste}
+                >
+                  {t("workspace.cancel")}
+                </button>
+                <button className="ws-primary" disabled={!paste.trim()}>
+                  {meetingI18n.t("workspace.personal.importTranscript")}
+                </button>
+              </div>
             </form>
           )}
           {!selected &&
@@ -1694,7 +1810,10 @@ export default function Workspace({
                 setSelected(null);
                 void refresh();
               }}
-              onUpdated={() => void refresh()}
+              onUpdated={() => {
+                updateSidebar((v) => v + 1);
+                void refresh();
+              }}
             />
           ) : create ? (
             <section className="ws-creation">
@@ -1706,6 +1825,11 @@ export default function Workspace({
                 {t("workspace.back")}
               </button>
               <h1>
+                {create === "meeting" ? (
+                  <Mic aria-hidden="true" />
+                ) : (
+                  <AudioLines aria-hidden="true" />
+                )}
                 {t(
                   create === "meeting"
                     ? "workspace.recordMeeting"
@@ -1882,7 +2006,7 @@ export default function Workspace({
                   )}
                   {files.map((file, i) => (
                     <div key={`${file}-${i}`}>
-                      <Upload size={16} />
+                      <AudioLines size={17} />
                       <span>
                         {file.split(/[\\/]/).pop()}
                         {inspections.find((item) => item.path === file) && (
@@ -1928,7 +2052,11 @@ export default function Workspace({
               )}
               {create === "meeting" && <ScreenSetup />}
               <h2>{t("workspace.processing")}</h2>
-              <div className="ws-presets">
+              <div
+                className="ws-presets"
+                role="group"
+                aria-label={t("workspace.processing")}
+              >
                 <button
                   className="ws-secondary"
                   aria-pressed={options.model === "indic-flex"}
@@ -2184,13 +2312,26 @@ export default function Workspace({
                         : event.key === "ArrowUp" || event.key === "ArrowLeft"
                           ? -1
                           : 0;
-                    if (!step) return;
+                    if (!step && event.key !== "Home" && event.key !== "End")
+                      return;
                     event.preventDefault();
+                    const current = ids.findIndex(
+                      (id) =>
+                        document.activeElement?.id === `settings-tab-${id}`,
+                    );
                     const next =
-                      ids[
-                        (ids.indexOf(settingsPage) + step + ids.length) %
-                          ids.length
-                      ];
+                      event.key === "Home"
+                        ? ids[0]
+                        : event.key === "End"
+                          ? ids[ids.length - 1]
+                          : ids[
+                              ((current < 0
+                                ? ids.indexOf(settingsPage)
+                                : current) +
+                                step +
+                                ids.length) %
+                                ids.length
+                            ];
                     setSettingsPage(next);
                     document.getElementById(`settings-tab-${next}`)?.focus();
                   }}
@@ -2206,6 +2347,7 @@ export default function Workspace({
                       className={settingsPage === item.id ? "is-active" : ""}
                       onClick={() => setSettingsPage(item.id)}
                     >
+                      <item.icon size={16} aria-hidden="true" />
                       {t(`workspace.settingsTabs.${item.id}`)}
                     </button>
                   ))}
@@ -2578,168 +2720,20 @@ export default function Workspace({
                   }}
                 />
               ) : page === "voice" ? (
-                <>
-                  <h1>{meetingI18n.t("workspace.personal.voiceTyping")}</h1>
-                  <button
-                    className={`ws-dictation-strip${dictationReady ? "" : " is-attention"}`}
-                    onClick={() => {
-                      navigate("settings");
-                      setSettingsPage("dictation");
-                      if (!dictationReady) onSetupDictation();
-                    }}
-                  >
-                    <Mic size={18} />
-                    <span>
-                      <strong>{t("workspace.dictation")}</strong>{" "}
-                      {dictationReady ? (
-                        <>
-                          {t("workspace.stage.complete")} ·{" "}
-                          <kbd>
-                            {formatKeyCombination(
-                              settings?.bindings.transcribe?.current_binding ??
-                                "",
-                              osType,
-                            )}
-                          </kbd>{" "}
-                          ·{" "}
-                          {t(
-                            settings?.push_to_talk === false
-                              ? "workspace.pressToTalk"
-                              : settings?.tap_to_lock
-                                ? "workspace.holdOrTap"
-                                : "workspace.holdToTalk",
-                          )}
-                        </>
-                      ) : (
-                        t("workspace.dictationHelp")
-                      )}
-                    </span>
-                    <ArrowUpRight size={16} />
-                  </button>
-                  {dictationSummary &&
-                    dictationSummary.recent.some(
-                      (entry) => entry.transcription_text.trim() !== "",
-                    ) && (
-                      <section
-                        className="ws-dictation-summary"
-                        aria-label={t("workspace.recentDictation")}
-                      >
-                        <dl>
-                          <div>
-                            <dt>{t("workspace.wordsToday")}</dt>
-                            <dd>
-                              {dictationSummary.words_today.toLocaleString()}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>{t("workspace.streak")}</dt>
-                            <dd>
-                              {t("workspace.streakDays", {
-                                count: dictationSummary.current_streak_days,
-                              })}
-                            </dd>
-                          </div>
-                        </dl>
-                        <ul>
-                          {dictationSummary.recent
-                            .filter(
-                              (entry) => entry.transcription_text.trim() !== "",
-                            )
-                            .map((entry) => {
-                              const text =
-                                entry.post_processed_text ??
-                                entry.transcription_text;
-                              const original =
-                                entry.post_processed_text &&
-                                entry.post_processed_text !==
-                                  entry.transcription_text
-                                  ? entry.transcription_text
-                                  : null;
-                              return (
-                                <li key={entry.id}>
-                                  <button
-                                    className="ws-dictation-text"
-                                    onClick={() =>
-                                      void openDocument(`dictation-${entry.id}`)
-                                    }
-                                  >
-                                    <span dir="auto">{text}</span>
-                                    <time>
-                                      {new Date(
-                                        entry.timestamp * 1000,
-                                      ).toLocaleTimeString([], {
-                                        hour: "numeric",
-                                        minute: "2-digit",
-                                      })}
-                                    </time>
-                                  </button>
-                                  <button
-                                    className="ws-text-button"
-                                    onClick={() => void copyText(text)}
-                                  >
-                                    {t("workspace.copy")}
-                                  </button>
-                                  {original && (
-                                    <button
-                                      className="ws-text-button"
-                                      onClick={() =>
-                                        void copyText(original, true)
-                                      }
-                                    >
-                                      {t("workspace.copyOriginal")}
-                                    </button>
-                                  )}
-                                </li>
-                              );
-                            })}
-                        </ul>
-                      </section>
-                    )}
-                  {cleanupSuggested && (
-                    <section
-                      className="ws-suggestion"
-                      aria-label={t("workspace.cleanupCard.title")}
-                    >
-                      <Sparkles size={18} aria-hidden="true" />
-                      <div>
-                        <strong>{t("workspace.cleanupCard.title")}</strong>
-                        <p>{t("workspace.cleanupCard.body")}</p>
-                      </div>
-                      <button
-                        className="ws-primary"
-                        onClick={async () => {
-                          try {
-                            await api.enableOnDeviceCleanup();
-                            setCleanupSuggested(false);
-                            await refreshSettings();
-                          } catch (error) {
-                            toastError(
-                              t("workspace.errors.enableCleanup"),
-                              error,
-                            );
-                          }
-                        }}
-                      >
-                        {t("workspace.cleanupCard.turnOn")}
-                      </button>
-                      <button
-                        className="ws-text-button"
-                        onClick={async () => {
-                          setCleanupSuggested(false);
-                          await api.dismissCleanupSuggestion().catch(() => {});
-                          void refreshSettings();
-                        }}
-                      >
-                        {t("workspace.cleanupCard.notNow")}
-                      </button>
-                    </section>
-                  )}
-                </>
+                <VoicePage
+                  onDictationEnabled={onDictationEnabled}
+                  onHome={() => void navigate("home")}
+                  onHistory={() => void navigate("library", true, "dictation")}
+                  onOpen={openDocument}
+                  onSettings={(tab) => {
+                    void navigate("settings");
+                    setSettingsPage(tab);
+                  }}
+                />
               ) : (
                 <>
                   {home ? (
                     <>
-                      <h1 className="sr-only">{t("workspace.home")}</h1>
                       <Agenda
                         events={upcoming}
                         connected={!!calendar?.connected}
@@ -2791,7 +2785,7 @@ export default function Workspace({
                   ) : (
                     <h1>
                       {page === "trash"
-                        ? "Trash"
+                        ? t("desktop.trash")
                         : filter.includes(":")
                           ? filter.substring(filter.indexOf(":") + 1)
                           : t("workspace.library")}
@@ -2886,7 +2880,10 @@ export default function Workspace({
                         sourceFolder={
                           filter.startsWith("folder:") ? filter.slice(7) : null
                         }
-                        refresh={() => void refreshRef.current()}
+                        refresh={() => {
+                          updateSidebar((v) => v + 1);
+                          void refreshRef.current();
+                        }}
                       />
                     </>
                   )}

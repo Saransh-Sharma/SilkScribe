@@ -4,36 +4,37 @@ name: "SilkScribe Product Design"
 description: "A personal meeting notebook for Mac. Warm paper, serif meeting titles, compact controls and a clear path from each decision to its source."
 sources:
   theme: "src/theme.css"
+  notebook: "src/components/workspace/desktop.css"
   meetingLayout: "src/components/workspace/workspace.css"
   personalLayout: "src/components/workspace/personal.css"
   indicator: "src/overlay/RecordingOverlay.css"
 colors:
   primitive-green: "#2d705d"
-  primitive-pink: "#a51f48"
+  primitive-copper: "#904520"
   primitive-gold: "#d2a343"
   primitive-red: "#b52a36"
   primitive-sand: "#9a7132"
-  neutral-ivory: "#f7f5f1"
-  neutral-cream: "#f0ede7"
+  neutral-ivory: "#faf9f7"
+  neutral-cream: "#f1efeb"
   neutral-mist: "rgba(70, 48, 41, 0.075)"
   neutral-stone: "rgba(70, 48, 41, 0.12)"
   neutral-sand-gray: "rgba(70, 48, 41, 0.22)"
   neutral-umber: "#534a46"
   neutral-ink: "#211b19"
-  dark-ink-0: "#121010"
-  dark-ink-1: "rgba(30, 26, 25, 0.84)"
-  dark-ink-2: "rgba(43, 37, 35, 0.76)"
-  dark-ink-3: "rgba(55, 47, 44, 0.92)"
+  dark-ink-0: "#262625"
+  dark-ink-1: "#323231"
+  dark-ink-2: "#313130"
+  dark-ink-3: "#3c3b39"
   dark-border-1: "rgba(255, 242, 234, 0.1)"
   dark-border-2: "rgba(255, 242, 234, 0.18)"
-  dark-text-1: "#f7f1ed"
-  dark-text-2: "#d8ceca"
-  dark-text-3: "#9d918c"
+  dark-text-1: "#f6f4ef"
+  dark-text-2: "#c1bfb9"
+  dark-text-3: "#aaa9a3"
   dark-disabled: "#706661"
-  canvas: "#f7f5f1"
-  surface: "rgba(255, 255, 255, 0.72)"
+  canvas: "#faf9f7"
+  surface: "#ffffff"
   surface-alt: "rgba(240, 237, 231, 0.7)"
-  elevated: "rgba(255, 255, 255, 0.9)"
+  elevated: "#ffffff"
   text-primary: "#211b19"
   text-secondary: "#534a46"
   text-tertiary: "#6f6561"
@@ -42,9 +43,9 @@ colors:
   border-subtle: "rgba(70, 48, 41, 0.075)"
   border-default: "rgba(70, 48, 41, 0.12)"
   border-strong: "rgba(70, 48, 41, 0.22)"
-  brand-primary: "#a51f48"
+  brand-primary: "#904520"
   on-primary: "#fffaf5"
-  brand-secondary: "#a51f48"
+  brand-secondary: "#904520"
   on-secondary: "#fffaf5"
   brand-highlight: "#d2a343"
   on-highlight: "#211b19"
@@ -52,28 +53,28 @@ colors:
   warning: "#d2a343"
   danger: "#b52a36"
   info: "#9a7132"
-  action-primary: "#a51f48"
-  action-primary-hover: "#90193d"
-  action-primary-pressed: "#771333"
+  action-primary: "#904520"
+  action-primary-hover: "#7a3818"
+  action-primary-pressed: "#632d16"
   action-disabled: "rgba(70, 48, 41, 0.22)"
   action-danger: "#b52a36"
   action-danger-hover: "#a80f12"
-  action-focus: "#a51f48"
-  accent-selection: "#a51f48"
+  action-focus: "#904520"
+  accent-selection: "#904520"
   accent-glow: "#d2a343"
-  dark-brand-primary: "#d94d75"
-  dark-action-primary: "#c83b66"
-  dark-action-primary-hover: "#da4c76"
-  dark-action-primary-pressed: "#ad2c54"
+  dark-brand-primary: "#ffc396"
+  dark-action-primary: "#ffc396"
+  dark-action-primary-hover: "#ffd4af"
+  dark-action-primary-pressed: "#efad7b"
 typography:
   agenda-title:
-    fontFamily: "ui-serif, Georgia, serif"
+    fontFamily: "Georgia, ui-serif, serif"
     fontSize: "26px"
     fontWeight: 500
     lineHeight: 1.25
     letterSpacing: "-0.72px"
   meeting-title:
-    fontFamily: "ui-serif, Georgia, serif"
+    fontFamily: "Georgia, ui-serif, serif"
     fontSize: "31px"
     fontWeight: 500
     lineHeight: 1.2
@@ -215,21 +216,21 @@ components:
     width: "52px"
     height: "28px"
   sidebar:
-    backgroundColor: "color-mix(in srgb, var(--paper), #bda680 7%)"
+    backgroundColor: "var(--ss-sidebar)"
     borderColor: "{colors.border-subtle}"
-    width: "192px"
+    width: "212px"
   agenda:
     backgroundColor: "{colors.surface}"
     borderColor: "{colors.border-subtle}"
-    rounded: "15px"
-    padding: "12px 16px"
+    rounded: "19px"
+    padding: "18px 25px"
   home:
-    maxWidth: "700px"
-    padding: "20px 44px 0"
+    maxWidth: "825px"
+    padding: "4px clamp(22px, 4vw, 52px) 0"
   reading:
     maxWidth: "800px"
   onboarding-shell:
-    backgroundColor: "rgba(255, 255, 255, 0.9)"
+    backgroundColor: "#ffffff"
     borderColor: "{colors.border-default}"
     rounded: "{rounded.onboarding-card}"
     shadow: "{shadows.lift}"
@@ -237,8 +238,8 @@ components:
     textColor: "var(--ov-ink)"
     borderColor: "var(--ov-rim)"
     rounded: "{rounded.pill}"
-    width: "220px"
-    height: "62px"
+    width: "246px"
+    height: "47px"
     shadow: "{shadows.overlay-lift}"
 ---
 
@@ -269,36 +270,36 @@ Keep visible text and underlying scope in sync. A recipe about this week must si
 
 [Workspace CSS](src/components/workspace/workspace.css) sets the base. [Personal layout](src/components/workspace/personal.css) applies the meeting-specific overrides. Use those files and the [theme](src/theme.css) as the implementation reference.
 
-- **Navigation.** A warm tinted rail holds the wordmark, Record meeting, Import audio, navigation and settings. Its desktop width is 192 px. The personal layout reduces it to 165 px at 820 px and 132 px at 610 px. Let labels wrap and keep keyboard names meaningful when a control becomes compact.
-- **Home.** The centered column has a 700 px maximum width and 44 px side padding on a wide window. Group events by local day. Give the title the flexible track and let time wrap before dropping an action.
+- **Navigation.** The [signature mark](src/assets/silkscribe.svg) sits beside an italic Georgia wordmark. Keep Record and Import audio together. Show up to three saved meetings and four folder shortcuts. The section headings open the full collections. The [desktop layout](src/components/workspace/desktop.css) uses 190–212 px on wide screens, 168 px at 980 px and 140 px at 680 px. Let labels wrap and keep keyboard names meaningful when a control becomes compact.
+- **Home.** The centered column has a 825 px maximum width and up to 52 px side padding on a wide window. Group events by local day. Give the title the flexible track and let time wrap before dropping an action.
 - **Reading.** Use an 800 px maximum width. Keep the title prominent and filing controls compact. Allow folder names and toolbar controls to wrap. Preserve the cursor and scroll position through saves, evidence review and background processing.
 - **Density.** Use the shared spacing steps of 4, 8, 12, 16, 20, 24, 32 and 40 px. A thin divider separates adjacent rows. Reserve a filled panel for items that share a purpose, such as an agenda or a group of preferences.
 - **Depth.** Keep permanent content flat. Reserve stronger shadows for menus, tooltips and dialogs that sit above the current task.
 
 ## Type and color
 
-Serif headings make a meeting read like a document. Use the system serif stack with Georgia as fallback for the agenda and reading title. The rest of the interface uses bundled Manrope and platform fallbacks. Use monospace for paths, shortcuts and diagnostics.
+Serif headings make a meeting read like a document. Lead with Georgia for the agenda and use a system serif fallback. The rest of the interface uses bundled Manrope and platform fallbacks. Use monospace for paths, shortcuts and diagnostics.
 
 | Role                      | Reference                               | Reason                                              |
 | ------------------------- | --------------------------------------- | --------------------------------------------------- |
-| Meeting title             | 31 px, 500, 1.2 line height             | Keeps the document recognizable during edits        |
+| Meeting title             | 26–36 px, 500, 1.25 line height         | Keeps the document recognizable during edits        |
 | Agenda heading            | 26 px, 500, 1.25 line height            | Sets the day’s reading rhythm                       |
 | Workspace body            | 13 px, 1.55 line height at the shell    | Fits a full conversation without crowding labels    |
 | General interface         | 15 px, 500, 1.5 line height at the root | Gives settings and onboarding room for explanations |
 | Secondary time and status | 12 px where the layout calls for it     | Helps a reader scan dates, progress and provenance  |
 
-Use semantic tokens in components. The front matter records the visual vocabulary. CSS resolves appearance, translucency and interaction states.
+Use semantic tokens in components. Graphite follows the system by default. Light uses warm paper and copper. Dark uses charcoal and peach. Keep green for success and red for errors. The front matter records the visual vocabulary. CSS resolves appearance, translucency and interaction states.
 
 | Token                  | Light     | Dark      | Use                              |
 | ---------------------- | --------- | --------- | -------------------------------- |
-| `--ss-bg-canvas`       | `#f7f5f1` | `#121010` | Page                             |
-| `--ss-text-primary`    | `#211b19` | `#f7f1ed` | Text and titles                  |
-| `--ss-text-secondary`  | `#534a46` | `#d8ceca` | Explanations                     |
-| `--ss-text-tertiary`   | `#6f6561` | `#9d918c` | Timestamps and quiet labels      |
-| `--ss-brand-primary`   | `#a51f48` | `#d94d75` | Meeting actions, links and focus |
-| `--ss-action-primary`  | `#a51f48` | `#c83b66` | Shared primary controls          |
-| `--ss-state-success`   | `#2d705d` | `#62a68d` | Ready and complete               |
-| `--ss-brand-highlight` | `#d2a343` | `#d2a343` | Small highlights and progress    |
+| `--ss-bg-canvas`       | `#faf9f7` | `#262625` | Page                             |
+| `--ss-text-primary`    | `#211b19` | `#f6f4ef` | Text and titles                  |
+| `--ss-text-secondary`  | `#534a46` | `#c1bfb9` | Explanations                     |
+| `--ss-text-tertiary`   | `#6f6561` | `#aaa9a3` | Timestamps and quiet labels      |
+| `--ss-brand-primary`   | `#904520` | `#ffc396` | Meeting actions, links and focus |
+| `--ss-action-primary`  | `#904520` | `#ffc396` | Notebook primary controls        |
+| `--ss-state-success`   | `#2d705d` | `#8bcbb0` | Ready and complete               |
+| `--ss-brand-highlight` | `#d2a343` | `#edc775` | Small highlights and progress    |
 
 The active navigation row uses a quiet tinted background and stronger type. Pair error and review colors with plain text or a named icon. Check contrast on the composited background, including a dark window over a light desktop.
 
@@ -312,7 +313,7 @@ The active navigation row uses a quiet tinted background and stronger type. Pair
 
 **Engine setup.** Show the engine name, current stage and one useful next step. Show measured download bytes, elapsed loading time, duration for speaker separation or completed turns for recognition and translation. A first load has no reliable completion estimate. Keep typing available while work proceeds.
 
-**Inputs and actions.** Shared [buttons](src/components/ui/Button.tsx) use 36, 40 and 44 px minimum heights by size. The sidebar uses compact 34 px create actions. Use the shared focus treatment and a specific accessible name for each icon. Keep a visible label near selectors for input device, engine, template and export format.
+**Inputs and actions.** Shared [buttons](src/components/ui/Button.tsx) use 36, 40 and 44 px minimum heights by size. The sidebar uses compact 42 px create actions. Use the shared focus treatment and a specific accessible name for each icon. Keep a visible label near selectors for input device, engine, template and export format.
 
 **Settings.** Group related preferences in rows. A setting’s label names the behavior and its explanation describes the consequence. Keep a clear path back to an unfinished meeting setup after installing a missing engine.
 
@@ -320,7 +321,7 @@ The active navigation row uses a quiet tinted background and stronger type. Pair
 
 Use short feedback for a completed gesture. [Meeting cues](src/components/workspace/meetingCues.ts) render Ruido audio locally and delegate playback to the native mixer. Respect the configured output, cancellation and recording state. Keep all important outcomes visible when audio is muted.
 
-The [voice typing indicator](src/overlay/RecordingOverlay.css) starts with a 220 × 62 px pill inside a [400 × 116 native window](src-tauri/src/overlay.rs). Its painted light and dark surfaces remain visible over a changing desktop. Its size varies with the message. The [meeting orb](src/meeting-orb/MeetingOrb.tsx) is a separate window for a running call and its controls.
+The [voice typing indicator](src/overlay/RecordingOverlay.css) starts with a 246 × 47 px pill inside a [400 × 116 native window](src-tauri/src/overlay.rs). Its painted light and dark surfaces remain visible over a changing desktop. Signal draws 30 bars from measured energy using [one SVG path](src/overlay/SignalWave.tsx) at most 20 times per second. The timer starts at 0:00. Longer status messages expand the pill. Reduced motion replaces the bars with a labeled light. The [meeting orb](src/meeting-orb/MeetingOrb.tsx) is a separate window for a running call and its controls.
 
 Use the theme’s 90 ms press and 140 ms hover timings for shared controls. Transitions that communicate a change of state may use 240 ms. Under reduced motion, disable nonessential animation, keep speaker states legible and make navigation immediate.
 

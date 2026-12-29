@@ -476,7 +476,34 @@ const backdropStyle = (name: string): React.CSSProperties =>
       }
     : { backgroundColor: BACKDROPS[name] ?? BACKDROPS.dark };
 
+// Exercise the real listener lifecycle without opening an audio device.
+const interactiveOverlay = view === "overlay" && params.has("interactive");
+if (interactiveOverlay) {
+  mockWindows("overlay");
+  mockIPC(
+    (cmd) => (cmd === "get_app_settings" ? { app_language: "en" } : undefined),
+    { shouldMockEvents: true },
+  );
+  Object.assign(window, {
+    fixtureSignal: (state: string, level?: number) =>
+      state === "level"
+        ? emit("mic-level", Array(16).fill(level))
+        : state === "hide"
+          ? emit("hide-overlay")
+          : emit("show-overlay", {
+              state,
+              theme: params.get("theme") ?? "system",
+            }),
+  });
+}
 const OverlayFixture = () => {
+  if (interactiveOverlay)
+    return (
+      <div className="h-[100dvh]" style={backdropStyle("busy")}>
+        <RecordingOverlay />
+      </div>
+    );
+
   const state = (params.get("state") ?? "recording") as OverlayState;
   const withDetail = params.get("detail") === "1";
   // A spoken command (`mode=command|edit|write`), with the instruction heard.

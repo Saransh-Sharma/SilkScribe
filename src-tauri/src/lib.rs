@@ -143,11 +143,8 @@ fn should_force_show_permissions_window(_app: &AppHandle) -> bool {
     false
 }
 
-/// Engines this small are cheap enough to keep warm for everyone.
-const PRELOAD_ALWAYS_MAX_MB: u64 = 600;
-/// Larger engines are only kept warm for people who dictate regularly: the
-/// default unload timeout is Never, so preloading them would hold gigabytes for
-/// someone who only records meetings.
+/// Installed speech engines can serve only as caption providers. Keep them
+/// cold at notebook launch until there is recent evidence of voice typing.
 const PRELOAD_RECENT_DICTATION_SECS: i64 = 7 * 24 * 60 * 60;
 
 /// Loads the dictation engine in the background at launch, so the first
@@ -171,7 +168,7 @@ fn preload_dictation_engine(
         return;
     }
 
-    let dictated_recently = || {
+    let dictated_recently = {
         history_manager
             .get_latest_entry()
             .ok()
@@ -180,10 +177,15 @@ fn preload_dictation_engine(
                 chrono::Utc::now().timestamp() - entry.timestamp <= PRELOAD_RECENT_DICTATION_SECS
             })
     };
-    if model.size_mb <= PRELOAD_ALWAYS_MAX_MB || dictated_recently() {
-        log::info!("Preloading dictation engine '{}'", model.id);
-        transcription_manager.initiate_model_load();
+    if !dictated_recently {
+        return;
     }
+    #[cfg(target_os = "macos")]
+    if !workspace::allow_optional_inference() {
+        return;
+    }
+    log::info!("Preloading dictation engine '{}'", model.id);
+    transcription_manager.initiate_model_load();
 }
 
 fn initialize_core_logic(app_handle: &AppHandle) {
@@ -515,11 +517,11 @@ pub fn run(cli_args: CliArgs) {
 
             let mut win_builder =
                 tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("SilkScribe")
+                    .title(app.config().product_name.as_deref().unwrap_or("SilkScribe"))
                     .inner_size(1360.0, 920.0)
-                    .min_inner_size(1180.0, 820.0)
+                    .min_inner_size(820.0, 640.0)
                     .resizable(true)
-                    .maximizable(false)
+                    .maximizable(true)
                     .visible(false);
 
             if let Some(data_dir) = portable::data_dir() {
@@ -572,7 +574,9 @@ pub fn run(cli_args: CliArgs) {
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
                 api.prevent_close();
-                let _res = window.hide();
+                if window.hide().is_ok() && window.label() == "main" {
+                    let _ = window.emit("notebook-window-hidden", ());
+                }
 
                 let settings = get_settings(window.app_handle());
                 let tray_visible =

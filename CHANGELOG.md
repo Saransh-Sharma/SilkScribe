@@ -8,6 +8,10 @@ These changes describe the development branch. Feature availability depends on d
 
 ### Added
 
+- **Graphite and Signal.** Follow macOS appearance or choose light or dark. Jump to saved meetings and folders from the sidebar. During dictation, a compact timer and waveform replace the previous GPU canvas.
+- **Meetings first.** Open Home straight from the welcome screen. Voice typing setup stays in the sidebar and requests permission only when you choose that workflow. Find a passage with ⌘F in a transcript and use ⇧⌘F to search the library.
+- **Lighter startup.** The voice engine catalog loads when you open Voice typing or Dictation settings. A downloaded model alone no longer starts warmup. On Mac, memory pressure can defer warmup even after a recent dictation.
+
 - **Recording controls.** Measured microphone and computer levels drive the recorder light. Paused, gated, stale and saving states stop responding to old samples. The audio player now tracks native media events.
 - **Meeting navigation.** Switch from upcoming calls to a calendar week, jump to a section of a long note and preview favorite or recent recipes before running them. Add line breaks in questions with Shift+Enter. Email drafts retain their review and copy checks.
 - **Model progress.** See the current processing step, download progress and verification. Pack download notifications are throttled during transfers.

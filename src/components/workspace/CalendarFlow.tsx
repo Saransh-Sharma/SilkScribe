@@ -11,7 +11,7 @@ import {
   Monitor,
   NotebookPen,
   Bell,
-  Keyboard,
+  ArrowRight,
   LoaderCircle,
 } from "lucide-react";
 import type { CalendarStatus, CalendarEvent } from "@/bindings";
@@ -118,9 +118,8 @@ function initialStep(onboarding: boolean): Step {
 
 type Props = {
   onFinish?: (openId?: string) => Promise<void>;
-  onDictation?: () => void;
 };
-export function CalendarFlow({ onFinish, onDictation }: Props) {
+export function CalendarFlow({ onFinish }: Props) {
   const { t } = useTranslation();
   const { getSetting, updateSetting } = useSettings();
   const onboarding = !!onFinish;
@@ -631,7 +630,7 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
           ? 1
           : 0;
   const page = (
-    <section className="cal-flow" aria-label={steps[step]}>
+    <section data-step={step} className="cal-flow" aria-label={steps[step]}>
       {onboarding && (
         <header className="cal-brand">
           <SilkScribeWordmark height={32} />
@@ -719,9 +718,9 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
               {t("calendarFlow.urgent", "Join a meeting now")}
             </button>
           </div>
-          <button className="cal-link" onClick={onDictation}>
-            <Keyboard size={16} />
-            {t("calendarFlow.voice", "Set up voice typing")}
+          <button className="cal-link" onClick={() => void finish()}>
+            {t("calendarFlow.home", "Open Home")}
+            <ArrowRight size={16} />
           </button>
         </>
       )}

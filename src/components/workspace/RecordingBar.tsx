@@ -107,7 +107,7 @@ function BarContents({
   const busy = operation !== null;
   const gated = status.mic_gated && !status.paused;
   return (
-    <div className="ws-recording-bar">
+    <div className="ws-recording-bar" data-state={signal.state}>
       <div className="ss-recording-controls">
         <span className="ss-capture-indicator">
           <GlowOrb size={24} state={signal.state} level={signal.level} />
@@ -132,20 +132,25 @@ function BarContents({
         </div>
         <button
           disabled={busy}
-          className="ws-icon-button"
-          aria-label={t(status.paused ? "workspace.resume" : "workspace.pause")}
+          className="ws-secondary ss-capture-toggle"
           onClick={() => control(status.paused ? "resume" : "pause")}
         >
-          {status.paused ? <Play size={17} /> : <Pause size={17} />}
+          {status.paused ? (
+            <Play size={14} aria-hidden />
+          ) : (
+            <Pause size={14} aria-hidden />
+          )}
+          {t(status.paused ? "workspace.resume" : "workspace.pause")}
         </button>
       </div>
       <div className="ss-recording-actions">
         <button
           disabled={busy}
-          className="ws-secondary"
+          className="ws-secondary ss-capture-stop"
           onClick={() => control("stop")}
         >
-          <Square size={14} /> {t("workspace.stopTranscribe")}
+          <Square size={12} fill="currentColor" aria-hidden />{" "}
+          {t("workspace.stopTranscribe")}
         </button>
         <button
           disabled={busy}

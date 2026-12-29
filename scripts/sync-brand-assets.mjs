@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -8,9 +9,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
 const SOURCE_BANNER = path.join(ROOT, "Banner.png");
-const SOURCE_ICON = path.join(ROOT, "Menu Bar Icon.png");
 
 const FRONTEND_ASSETS_DIR = path.join(ROOT, "src", "assets");
+const SOURCE_ICON = path.join(FRONTEND_ASSETS_DIR, "silkscribe.svg");
 const TAURI_RESOURCES_DIR = path.join(ROOT, "src-tauri", "resources");
 const TAURI_ICONS_DIR = path.join(ROOT, "src-tauri", "icons");
 
@@ -55,13 +56,13 @@ async function generateFrontendAssets() {
     .webp({ quality: 82, alphaQuality: 100 })
     .toFile(BANNER_UI);
 
-  await sharp(SOURCE_ICON)
+  await sharp(SOURCE_ICON, { density: 288 })
     .resize(256, 256, {
       fit: "contain",
       background: { r: 0, g: 0, b: 0, alpha: 0 },
       withoutEnlargement: true,
     })
-    .webp({ quality: 84, alphaQuality: 100 })
+    .webp({ lossless: true })
     .toFile(MENU_BAR_ICON_UI);
 
   await Promise.all(
@@ -86,20 +87,15 @@ function circleSvg({ fill = "none", stroke = "none", strokeWidth = 0 }) {
   );
 }
 
-function buildBaseIcon({ tint } = {}) {
-  let pipeline = sharp(SOURCE_ICON)
-    .resize(TRAY_ICON_SIZE, TRAY_ICON_SIZE, {
-      fit: "contain",
-      background: { r: 0, g: 0, b: 0, alpha: 0 },
-      withoutEnlargement: true,
-    })
-    .ensureAlpha();
-
-  if (tint) {
-    pipeline = pipeline.tint(tint);
-  }
-
-  return pipeline.png().toBuffer();
+async function buildBaseIcon({ template = false } = {}) {
+  const svg = await fs.readFile(SOURCE_ICON, "utf8");
+  // macOS uses only the alpha channel of template icons. Keep the signature
+  // and spark on transparent pixels, otherwise the menu shows a solid tile.
+  const glyph = template ? svg.replace(/<rect\b[^>]*\/>/, "") : svg;
+  return sharp(Buffer.from(glyph))
+    .resize(TRAY_ICON_SIZE, TRAY_ICON_SIZE)
+    .png()
+    .toBuffer();
 }
 
 async function composeTrayIcon({ baseBuffer, overlays = [], outputPath }) {
@@ -124,7 +120,7 @@ async function composeTrayIcon({ baseBuffer, overlays = [], outputPath }) {
 }
 
 async function generateTrayIcons() {
-  const templateBase = await buildBaseIcon({ tint: COLORS.white });
+  const templateBase = await buildBaseIcon({ template: true });
   const colorBase = await buildBaseIcon();
 
   const recordingTemplateBadge = circleSvg({ fill: COLORS.white });
@@ -193,7 +189,7 @@ async function generateTrayIcons() {
 }
 
 async function generateLogoPng() {
-  await sharp(SOURCE_ICON)
+  await sharp(SOURCE_ICON, { density: 576 })
     .resize(512, 512, {
       fit: "contain",
       background: { r: 0, g: 0, b: 0, alpha: 0 },
@@ -203,18 +199,35 @@ async function generateLogoPng() {
     .toFile(path.join(TAURI_ICONS_DIR, "logo.png"));
 }
 
-function regenerateTauriIcons() {
-  execFileSync("bun", ["run", "tauri", "icon", "Menu Bar Icon.png"], {
-    cwd: ROOT,
-    stdio: "inherit",
-  });
+async function regenerateTauriIcons() {
+  // Tauri creates mobile icon trees too. Only install desktop assets.
+  const output = await fs.mkdtemp(path.join(os.tmpdir(), "silkscribe-icons-"));
+  try {
+    execFileSync(
+      "bun",
+      ["run", "tauri", "icon", SOURCE_ICON, "--output", output],
+      {
+        cwd: ROOT,
+        stdio: "inherit",
+      },
+    );
+    for (const entry of await fs.readdir(output, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      await fs.copyFile(
+        path.join(output, entry.name),
+        path.join(TAURI_ICONS_DIR, entry.name),
+      );
+    }
+  } finally {
+    await fs.rm(output, { recursive: true, force: true });
+  }
 }
 
 async function main() {
   await ensureSourceAssets();
   await generateFrontendAssets();
   await generateTrayIcons();
-  regenerateTauriIcons();
+  await regenerateTauriIcons();
   await generateLogoPng();
 }
 

@@ -8,18 +8,18 @@ An invitation can open the same page before, during and after the call. Write do
 
 - **You have a call now.** Choose **Join a meeting now**. This shortcut opens a note immediately. Use the invitation you already have to join the actual call. You can set up recording or a calendar later.
 - **You have a few minutes.** Choose **Get started**. Select a source below, review what it offers, choose calendars and reminders, then check the next event in **Coming up**. The example agenda on the welcome screen uses fictional meetings.
-- **You prefer to keep a manual schedule.** Choose **Skip for now**. Start from Home with a blank note or existing audio. Come back through **Calendars** on Home or **Settings → Meetings & notes** whenever you like.
-- **You only need dictation today.** Choose **Set up voice typing**. The voice shortcut has its own setup.
+- **You prefer to keep a manual schedule.** Choose **Open Home** to skip calendar setup and reminders. Start from Home with a blank note or existing audio. Come back through **Calendars** on Home or **Settings → Meetings & notes** whenever you like.
+- **You only need dictation today.** Choose **Open Home → Voice typing → Finish setup**. The voice shortcut has its own setup.
 
 ## Choose how to bring in events
 
-| Source | Setup | When the schedule changes |
-| --- | --- | --- |
-| Calendars on this Mac | Allow macOS calendar access, then select individual calendars. macOS may call this Full Access. SilkScribe reads the calendars you select. | Refresh the source after the Mac receives changes. |
-| Google | Choose the Google connection in a configured build. Sign in through the system browser, review the requested calendar access and return to SilkScribe. | Use Refresh now for recent changes or Reconnect after access expires. |
-| Microsoft | Choose Microsoft and authorize the calendar read request. A work account may require administrator approval. | A revoked account can be reconnected without deleting your notes. |
-| Calendar file | Choose **Import or subscribe** and select an iCalendar `.ics` file. Review the preview before accepting it. The parser limits file size to 4 MiB and bounds recurrence expansion. | An imported file is a snapshot. Use **Reimport** with a new export. |
-| Subscription | Enter an HTTPS or webcal address. A private link can grant access to anyone who knows it. Keep it out of screenshots and support logs. | Refresh the feed or replace a rotated address. The importer requires a public destination, upgrades webcal to HTTPS and rejects redirects and embedded usernames. |
+| Source                | Setup                                                                                                                                                                             | When the schedule changes                                                                                                                                         |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Calendars on this Mac | Allow macOS calendar access, then select individual calendars. macOS may call this Full Access. SilkScribe reads the calendars you select.                                        | Refresh the source after the Mac receives changes.                                                                                                                |
+| Google                | Choose the Google connection in a configured build. Sign in through the system browser, review the requested calendar access and return to SilkScribe.                            | Use Refresh now for recent changes or Reconnect after access expires.                                                                                             |
+| Microsoft             | Choose Microsoft and authorize the calendar read request. A work account may require administrator approval.                                                                      | A revoked account can be reconnected without deleting your notes.                                                                                                 |
+| Calendar file         | Choose **Import or subscribe** and select an iCalendar `.ics` file. Review the preview before accepting it. The parser limits file size to 4 MiB and bounds recurrence expansion. | An imported file is a snapshot. Use **Reimport** with a new export.                                                                                               |
+| Subscription          | Enter an HTTPS or webcal address. A private link can grant access to anyone who knows it. Keep it out of screenshots and support logs.                                            | Refresh the feed or replace a rotated address. The importer requires a public destination, upgrades webcal to HTTPS and rejects redirects and embedded usernames. |
 
 Direct Google and Microsoft connections require desktop OAuth clients in the build. If a connection says **Unavailable in this build**, use a Mac calendar or a file instead. Full Mac calendar integration requires a compatible desktop build. A successful file import does not test provider sign-in.
 
@@ -33,15 +33,15 @@ Direct Google and Microsoft connections require desktop OAuth clients in the bui
 
 ## Fix a connection
 
-| Symptom | What to check |
-| --- | --- |
-| The agenda is empty | Check selected calendars, paused connections, the last successful refresh and the solo-event preference. Try a timed test invitation with a guest or a supported link. |
-| macOS granted write-only access | In **System Settings → Privacy & Security → Calendars**, grant Full Access if you want this connection. Return and choose **Check again**. |
-| The browser was closed or timed out | Retry from SilkScribe to get a fresh sign-in request. Check the account and requested permissions in the browser. |
-| The same invitation appears twice | Compare the source, occurrence time and calendar selection. Independently created events can have distinct IDs even with identical titles. Deselect an unwanted duplicate calendar if appropriate. |
-| The wrong call would open | Stop and refresh the active source. An old file can be out of date. SilkScribe rechecks the occurrence and link before opening it. |
-| One account stops refreshing | Check that source's status, connectivity and Keychain access. Reconnect the affected account. Other sources and authored notes remain independent. |
-| You no longer want a connection | **Pause** temporarily or choose **Disconnect** to remove its credentials and cached events from this Mac. Your notes and independently connected copies stay. Revoke provider-side access separately if needed. |
+| Symptom                             | What to check                                                                                                                                                                                                   |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The agenda is empty                 | Check selected calendars, paused connections, the last successful refresh and the solo-event preference. Try a timed test invitation with a guest or a supported link.                                          |
+| macOS granted write-only access     | In **System Settings → Privacy & Security → Calendars**, grant Full Access if you want this connection. Return and choose **Check again**.                                                                      |
+| The browser was closed or timed out | Retry from SilkScribe to get a fresh sign-in request. Check the account and requested permissions in the browser.                                                                                               |
+| The same invitation appears twice   | Compare the source, occurrence time and calendar selection. Independently created events can have distinct IDs even with identical titles. Deselect an unwanted duplicate calendar if appropriate.              |
+| The wrong call would open           | Stop and refresh the active source. An old file can be out of date. SilkScribe rechecks the occurrence and link before opening it.                                                                              |
+| One account stops refreshing        | Check that source's status, connectivity and Keychain access. Reconnect the affected account. Other sources and authored notes remain independent.                                                              |
+| You no longer want a connection     | **Pause** temporarily or choose **Disconnect** to remove its credentials and cached events from this Mac. Your notes and independently connected copies stay. Revoke provider-side access separately if needed. |
 
 ## How the local agenda works
 

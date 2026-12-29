@@ -69,3 +69,12 @@ for (const multiple of [false, true]) {
     );
   });
 }
+
+test("the first screen can go straight to meetings without voice setup", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  await expect(page.getByText("Set up voice typing")).toHaveCount(0);
+  await page.getByRole("button", { name: "Open Home" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-open", "home");
+});

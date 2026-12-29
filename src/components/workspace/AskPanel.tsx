@@ -11,7 +11,10 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  ArrowUpLeft,
   CalendarRange,
+  Plus,
+  Trash2,
   MessageCircleQuestion,
   BookOpen,
   X,
@@ -542,7 +545,7 @@ export function AskPanel({
         />
       )}
       {header && !initialRecipe && (
-        <div className="rc-row">
+        <div className="rc-row ss-thread-tools">
           <LockKeyhole size={14} aria-hidden="true" />
           <select
             aria-label={meetingI18n.t("workspace.personal.privateChats")}
@@ -572,8 +575,12 @@ export function AskPanel({
             type="button"
             className="ws-text-button"
             disabled={busy}
-            onClick={() => changeThread(makeThread(context))}
+            onClick={() => {
+              changeThread(makeThread(context));
+              input.current?.focus();
+            }}
           >
+            <Plus size={15} aria-hidden="true" />
             {meetingI18n.t("workspace.personal.newChat")}
           </button>
           {thread.answers.length > 0 && (
@@ -586,6 +593,7 @@ export function AskPanel({
                 changeThread(makeThread(context));
               }}
             >
+              <Trash2 size={14} aria-hidden="true" />
               {meetingI18n.t("workspace.personal.deleteChat")}
             </button>
           )}
@@ -730,7 +738,7 @@ export function AskPanel({
         />
       )}
       {!recipe && !isLive && (documentId || fullPage || expanded) && (
-        <label className="rc-row ws-meta">
+        <label className="rc-row ws-meta ss-private-choice">
           <input
             type="checkbox"
             disabled={busy}
@@ -925,6 +933,52 @@ export function AskPanel({
           )}
         </div>
       )}
+      {fullPage &&
+        !previous &&
+        !recipe &&
+        !busy &&
+        !question &&
+        !error &&
+        !sources.error &&
+        !sources.loading &&
+        (chosen.length ? (
+          <div className="ss-ask-prompts">
+            <h2>{t("workspace.collection.startQuestion", "Try a question")}</h2>
+            {[
+              t(
+                "workspace.collection.decisions",
+                "What decisions did we make?",
+              ),
+              t(
+                "workspace.collection.owners",
+                "Who agreed to do what, and by when?",
+              ),
+              t(
+                "workspace.collection.unresolved",
+                "Which questions are still open?",
+              ),
+            ].map((prompt) => (
+              <button
+                type="button"
+                key={prompt}
+                onClick={() => {
+                  setQuestion(prompt);
+                  input.current?.focus();
+                }}
+              >
+                {prompt}
+                <ArrowUpLeft size={16} aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="ss-ask-empty" role="status">
+            {t(
+              "workspace.collection.noSources",
+              "Choose a meeting with a transcript above, or import a recording to get started.",
+            )}
+          </p>
+        ))}
       {browse && (
         <dialog
           className="rc-dialog"

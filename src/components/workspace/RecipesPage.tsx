@@ -6,6 +6,7 @@ import {
   BookOpen,
   CalendarDays,
   Check,
+  Clock3,
   Copy,
   Grid2X2,
   List,
@@ -359,7 +360,8 @@ export function RecipesPage({
   startCreating = false,
 }: Props) {
   const library = useLibrary();
-  const { list, saved, put, setList, remove } = library;
+  const { list, saved, put, setList, remove, recent } = library;
+  const [recentOnly, setRecentOnly] = useState(false);
   const [mine, setMine] = useState(false);
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState<Stage>();
@@ -372,10 +374,22 @@ export function RecipesPage({
   const [undo, setUndo] = useState<Recipe>();
   const page = useRef<HTMLElement>(null);
   const scroll = useRef(0);
+  const returnTile = useRef<number>();
+  const search = useRef<HTMLInputElement>(null);
+  const recentRecipes = recent.flatMap((id) => {
+    const recipe =
+      saved.find((r) => r.id === id) ?? recipes.find((r) => r.id === id);
+    return recipe ? [recipe] : [];
+  });
   function container() {
     return page.current?.closest("dialog, .ws-main");
   }
-  function show(r: Recipe) {
+  function show(r: Recipe, tile: HTMLButtonElement) {
+    // The same recipe can appear in Featured and a collection.
+    // Restore the exact occurrence without holding a detached DOM subtree.
+    returnTile.current = Array.from(
+      page.current?.querySelectorAll(".rc-tile") ?? [],
+    ).indexOf(tile);
     scroll.current = container()?.scrollTop ?? 0;
     setDetail(r);
   }
@@ -383,12 +397,31 @@ export function RecipesPage({
     setStage(undefined);
     setQuery("");
     setFavorite(false);
+    setRecentOnly(false);
   }
   useLayoutEffect(() => {
     const element = container();
     if (element) element.scrollTop = detail || editor ? 0 : scroll.current;
+    if (editor) {
+      page.current
+        ?.querySelector<HTMLInputElement>(".rc-editor input")
+        ?.focus({ preventScroll: true });
+    } else if (detail) {
+      page.current
+        ?.querySelector<HTMLButtonElement>(".rc-detail > .rc-row button")
+        ?.focus({ preventScroll: true });
+    } else if (returnTile.current !== undefined) {
+      const tile =
+        page.current?.querySelectorAll<HTMLButtonElement>(".rc-tile")[
+          returnTile.current
+        ];
+      (tile ?? search.current)?.focus({ preventScroll: true });
+      returnTile.current = undefined;
+    }
   }, [editor, detail?.id]);
-  const shown = (mine ? sorted(saved) : recipes).filter(
+  const shown = (
+    mine ? sorted(saved) : recentOnly ? recentRecipes : recipes
+  ).filter(
     (r) =>
       matches(r, query) &&
       (!mine || !favorite || r.favorite) &&
@@ -404,7 +437,7 @@ export function RecipesPage({
               key={r.id}
               type="button"
               className="rc-tile"
-              onClick={() => show(r)}
+              onClick={(event) => show(r, event.currentTarget)}
             >
               <span className={"rc-icon rc-" + r.stages[0]}>
                 <Icon size={17} />
@@ -440,6 +473,8 @@ export function RecipesPage({
     setEditor(undefined);
     setDetail(r);
     setMine(true);
+    scroll.current = 0;
+    returnTile.current = 0;
     clear();
     setTrying(false);
     setUndo(existing);
@@ -608,6 +643,7 @@ export function RecipesPage({
           {trying && (
             <AskPanel
               initialRecipe={item}
+              focusRequest={1}
               key={item.id}
               onOpen={onOpen}
               onSetupEngine={onSetupEngine}
@@ -671,7 +707,26 @@ export function RecipesPage({
           <label className="rc-search">
             <Search size={16} />
             <input
+              ref={search}
               type="search"
+              onKeyDown={(event) => {
+                if (
+                  event.nativeEvent.isComposing ||
+                  event.nativeEvent.keyCode === 229
+                )
+                  return;
+                if (event.key === "Enter" && shown.length === 1) {
+                  event.preventDefault();
+                  page.current
+                    ?.querySelector<HTMLButtonElement>(".rc-tile")
+                    ?.click();
+                }
+                if (event.key === "Escape" && query) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setQuery("");
+                }
+              }}
               aria-label={meetingI18n.t("workspace.personal.searchRecipes")}
               placeholder={meetingI18n.t(
                 "workspace.personal.searchRecipesByNameDescriptionOrCreator",
@@ -680,14 +735,33 @@ export function RecipesPage({
               onChange={(e) => setQuery(e.target.value)}
             />
           </label>
-          <div className="rc-row">
+          <div className="rc-row ss-recipe-filters">
+            {!mine && recentRecipes.length > 0 && (
+              <button
+                className="rc-chip"
+                aria-pressed={recentOnly}
+                onClick={() => {
+                  setRecentOnly(!recentOnly);
+                  setStage(undefined);
+                }}
+              >
+                <Clock3 size={14} aria-hidden="true" />
+                {meetingI18n.t(
+                  "workspace.collection.recentRecipes",
+                  "Recently used",
+                )}
+              </button>
+            )}
             {!mine &&
               stageKeys.map((key) => (
                 <button
                   className="rc-chip"
                   key={key}
                   aria-pressed={stage === key}
-                  onClick={() => setStage(stage === key ? undefined : key)}
+                  onClick={() => {
+                    setStage(stage === key ? undefined : key);
+                    setRecentOnly(false);
+                  }}
                 >
                   {stages[key]}
                 </button>
@@ -702,7 +776,7 @@ export function RecipesPage({
                 {meetingI18n.t("workspace.personal.favorites")}
               </button>
             )}
-            {(query || stage || favorite) && (
+            {(query || stage || favorite || recentOnly) && (
               <button className="ws-text-button" onClick={clear}>
                 {meetingI18n.t("workspace.personal.clearFilters")}
               </button>
@@ -725,10 +799,19 @@ export function RecipesPage({
                 {mine && !saved.length ? "Explore Discover" : "Show all"}
               </button>
             </div>
-          ) : stage || query || mine ? (
+          ) : stage || query || mine || recentOnly ? (
             <>
               <h2>
-                {stage ? stages[stage] : mine ? "My recipes" : "Search results"}{" "}
+                {stage
+                  ? stages[stage]
+                  : mine
+                    ? "My recipes"
+                    : recentOnly
+                      ? meetingI18n.t(
+                          "workspace.collection.recentRecipes",
+                          "Recently used",
+                        )
+                      : "Search results"}{" "}
                 · {shown.length}
               </h2>
               {cards(shown)}

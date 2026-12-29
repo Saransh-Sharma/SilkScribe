@@ -43,3 +43,45 @@
     flex-basis: 100%;
   }
 }
+
+.ws-main .ws-recording-bar {
+  gap: 8px 16px;
+  background: var(--ss-bg-canvas);
+  box-shadow: 0 3px 10px var(--ss-border-subtle);
+}
+.ws-recording-bar .ss-recording-controls {
+  flex: 1 1 auto;
+  gap: 8px 14px;
+}
+.ws-recording-bar .ss-capture-indicator {
+  gap: 8px;
+}
+.ws-recording-bar .ws-time {
+  font-size: 13px;
+}
+.ws-recording-bar .ws-secondary {
+  min-height: 32px;
+  padding: 6px 10px;
+  gap: 6px;
+  font-size: 12px;
+  border-radius: 8px;
+  white-space: normal;
+}
+.ws-recording-bar[data-state="paused"] .ss-capture-toggle {
+  color: var(--ss-brand-on-primary);
+  background: var(--ss-brand-primary);
+}
+.ws-recording-bar .ss-capture-stop svg {
+  color: var(--ss-state-danger);
+}
+.ws-recording-bar .ss-recording-actions .ws-text-button {
+  min-height: 32px;
+}
+.ws-recording-bar > p {
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-recording-bar .ss-capture-source .ws-meter-fill {
+    transition: none;
+  }
+}

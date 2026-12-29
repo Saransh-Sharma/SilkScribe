@@ -4,6 +4,8 @@ import i18next from "i18next";
 import { I18nextProvider, initReactI18next } from "react-i18next";
 import arabic from "@/i18n/locales/ar/translation.json";
 import translation from "@/i18n/locales/en/translation.json";
+import App from "@/App";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import Workspace from "@/components/workspace/Workspace";
 import { reviewApi } from "@/components/workspace/reviewApi";
 import type { TranscriptVersion } from "@/bindings";
@@ -240,7 +242,7 @@ if (params.has("consent"))
   };
 if (params.has("empty")) docs = [];
 // ?dictation=ready|setup seeds the settings store (commands.* aren't mocked)
-// and a dictation document, so Home's dictation strip can be exercised.
+// and a dictation document to exercise the Voice typing page.
 const dictation = params.get("dictation");
 if (dictation) {
   useSettingsStore.setState({
@@ -1038,9 +1040,43 @@ api.retry = async (
   }
   return null;
 };
+// Exercise the real startup decision, including a downloaded preview engine
+// on a Mac with insertion and microphone access denied.
+const startup = params.get("startup");
+if (startup) {
+  mockWindows("main");
+  mockIPC(
+    (cmd) => {
+      if (cmd === "get_app_settings")
+        return {
+          ...useSettingsStore.getState().settings,
+          has_completed_onboarding:
+            startup === "returning" ||
+            localStorage.getItem("welcome") === "complete",
+        };
+      if (cmd === "complete_onboarding")
+        localStorage.setItem("welcome", "complete");
+      if (cmd === "get_model_info") {
+        document.body.dataset.modelProbe = "yes";
+        return { is_downloaded: true };
+      }
+      if (cmd.startsWith("plugin:macos-permissions|request_"))
+        document.body.dataset.requested = "yes";
+      if (cmd.startsWith("plugin:macos-permissions|check_")) return false;
+      return null;
+    },
+    { shouldMockEvents: true },
+  );
+}
 createRoot(document.getElementById("root")!).render(
   <I18nextProvider i18n={i18n}>
-    <Toaster />
-    <Workspace renderSettings={() => null} onSetupDictation={() => {}} />
+    {startup ? (
+      <App />
+    ) : (
+      <>
+        {" "}
+        <Toaster /> <Workspace renderSettings={() => null} />{" "}
+      </>
+    )}
   </I18nextProvider>,
 );

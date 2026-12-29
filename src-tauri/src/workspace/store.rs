@@ -909,6 +909,7 @@ impl Store {
         });
         doc.speakers = edit.speakers;
         doc.speakers.extend(retained);
+        doc.title = edit.title;
         doc.saved = edit.saved;
         if let Some(notes) = &edit.notes {
             validate_notes(notes, &doc.segments)?;
@@ -1986,6 +1987,46 @@ mod tests {
         assert!(render(&d, "srt").is_err());
         assert!(render(&d, "vtt").is_err());
     }
+    #[test]
+    fn title_only_edit_survives_reopening_and_updates_search() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut doc = document();
+        doc.title = "Imported transcript".into();
+        let store = Store::new(dir.path()).unwrap();
+        store.put(&doc).unwrap();
+        let mut edit = DocumentEdit {
+            id: doc.id.clone(),
+            expected_revision: doc.revision,
+            title: "   ".into(),
+            pending_review: None,
+            turns: None,
+            segments: doc.segments,
+            speakers: doc.speakers,
+            notes: doc.notes,
+            saved: doc.saved,
+        };
+        assert!(store.edit(edit.clone()).is_err());
+        edit.title = "Launch decision (sample)".into();
+        let saved = store.edit(edit.clone()).unwrap();
+        assert_eq!(saved.title, edit.title);
+        drop(store);
+
+        let reopened = Store::new(dir.path()).unwrap();
+        assert_eq!(reopened.get(&doc.id).unwrap().title, edit.title);
+        let found = reopened
+            .summaries(Some("Launch decision"), None, 10, 0)
+            .unwrap();
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].title, edit.title);
+        assert!(reopened
+            .summaries(Some("Imported transcript"), None, 10, 0)
+            .unwrap()
+            .is_empty());
+        edit.title = "Stale edit".into();
+        assert!(reopened.edit(edit).is_err());
+        assert_eq!(reopened.get(&doc.id).unwrap().title, saved.title);
+    }
+
     #[test]
     fn edits_preserve_original_and_reject_stale_revisions() {
         let dir = tempfile::tempdir().unwrap();

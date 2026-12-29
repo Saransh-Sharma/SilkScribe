@@ -1,0 +1,309 @@
+/* The library, directories, recipe catalog and private chat share a reading
+   measure and a single accent. Keep embedded meeting and Home tools compact. */
+.ws-shell :is(.ss-library-view, .personal-directory, .rc-page, .rc-full-chat) {
+  --collection-ink: var(--ss-brand-primary);
+  --collection-tint: color-mix(in srgb, var(--collection-ink) 9%, transparent);
+  container-type: inline-size;
+}
+.ws-shell
+  :is(.ss-library-view, .personal-directory, .rc-page, .rc-full-chat)
+  h1 {
+  font:
+    500 clamp(28px, 5cqi, 36px) / 1.2 ui-serif,
+    Georgia,
+    serif;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.ws-shell :is(.rc-page, .rc-full-chat) .ws-eyebrow {
+  color: var(--collection-ink);
+  margin-bottom: 6px !important;
+}
+.ws-shell :is(.ss-library-view, .personal-directory) > .ws-search,
+.ws-shell .rc-page > .rc-search {
+  min-height: 43px;
+  border-radius: 12px;
+  padding: 9px 13px;
+  font-size: 14px;
+}
+.ws-shell :is(.ss-library-view, .personal-directory) > .ws-search:focus-within,
+.ws-shell .rc-page > .rc-search:focus-within {
+  outline-color: var(--collection-ink);
+}
+.ws-shell .ss-library-view {
+  max-width: 980px;
+}
+.ss-library-view > .ws-section-heading {
+  margin: 22px 0 10px;
+}
+.ss-library-view .ws-filters {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ss-library-view .ws-filters > button {
+  border-radius: 99px;
+  padding: 6px 12px;
+}
+.ss-library-view .ws-filters > button:hover,
+.ss-library-view .ws-library-actions button:hover {
+  color: var(--collection-ink);
+  background: var(--ss-bg-surface);
+}
+.ss-library-view .ws-filters > button.is-active,
+.ss-library-view .ws-library-actions button[aria-expanded="true"],
+.ws-shell .rc-page .rc-chip[aria-pressed="true"],
+.rc-full-chat .rc-chip[aria-expanded="true"] {
+  background: var(--collection-tint);
+  color: var(--collection-ink);
+}
+.ss-library-view .ws-library-actions button {
+  min-height: 30px;
+  padding-inline: 9px;
+  border-radius: 9px;
+}
+.ss-library-view :is(.ws-date-range, .ws-bulk-file) {
+  padding: 12px;
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-default);
+  border-radius: 12px;
+}
+.ss-library-view .ws-document-list {
+  border-block-start: 1px solid var(--ss-border-default);
+}
+.ss-library-view .ws-document-row {
+  padding-inline: 8px;
+}
+.ss-library-view .ws-document-row:is(:hover, :focus-within) {
+  background: var(--ss-bg-surface);
+}
+.ss-library-view .ws-document-row:has(.ws-pick-row input:checked) {
+  background: var(--collection-tint);
+}
+.ss-library-view .ws-document-main {
+  padding-block: 13px;
+}
+.ss-library-view .ws-document-title strong {
+  font-size: 14px;
+}
+.ss-library-view .ws-document-title > span {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ss-library-view .ws-source-icon {
+  width: 36px;
+  height: 36px;
+  background: var(--collection-tint);
+  color: var(--collection-ink);
+}
+.ss-library-view .ws-source-icon.meeting {
+  background: transparent;
+}
+.ss-library-view .ws-status {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-width: 35%;
+}
+.ss-library-view .ws-status > span:first-child {
+  flex: none;
+}
+
+/* A searchable address book. Individual rows wrap long names or details. */
+.ws-shell .personal-directory {
+  max-width: 800px;
+}
+.personal-directory > header {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.ss-directory-total {
+  color: var(--ss-text-tertiary);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.ss-directory-empty,
+.ss-ask-empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 14px;
+  color: var(--ss-text-secondary);
+  padding: 38px 20px;
+  background: var(--ss-bg-surface-alt);
+  border-radius: 14px;
+}
+.personal-directory :is(.ss-directory-empty button, .ws-load-more) {
+  width: fit-content;
+}
+.ss-directory-items {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 4px 18px;
+}
+.personal-directory .ss-directory-items button {
+  text-align: start;
+  padding: 13px 10px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.ss-directory-items button > svg {
+  flex: none;
+  color: var(--collection-ink);
+}
+.ss-directory-items button > svg:last-child {
+  color: var(--ss-text-tertiary);
+}
+.personal-directory .ss-directory-items button:is(:hover, :focus-visible) {
+  background: var(--ss-bg-surface);
+  color: var(--collection-ink);
+}
+
+/* Recipes read as a catalog in grid view and a compact index in list view. */
+.ws-shell .rc-page > .rc-tabs button[aria-pressed="true"] {
+  color: var(--collection-ink);
+}
+.rc-page .ss-recipe-filters {
+  gap: 7px;
+  margin-block-start: -7px;
+}
+.rc-page .rc-grid .rc-tile {
+  border-radius: 14px;
+  padding: 16px;
+  gap: 11px;
+}
+.rc-page .rc-list {
+  gap: 0;
+  border-block-start: 1px solid var(--ss-border-default);
+}
+.rc-page .rc-list .rc-tile {
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-block-end: 1px solid var(--ss-border-subtle);
+  padding-block: 14px;
+  padding-inline-start: 10px;
+}
+.rc-page .rc-list .rc-description {
+  -webkit-line-clamp: 2;
+}
+.rc-page .rc-tile .rc-description {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.rc-page .rc-grid .rc-tile:is(:hover, :focus-visible),
+.rc-page .rc-list .rc-tile:is(:hover, :focus-visible) {
+  background: var(--ss-bg-elevated);
+  border-color: var(--collection-ink);
+}
+.rc-page .rc-tile:is(:hover, :focus-visible) .rc-arrow {
+  color: var(--collection-ink);
+}
+.rc-page .rc-detail > .rc-card,
+.rc-page .rc-editor .rc-card {
+  padding: clamp(14px, 3cqi, 24px);
+}
+.rc-page .rc-detail .rc-example {
+  border-inline-start-color: var(--collection-ink);
+}
+
+/* Chat starts with source selection. Suggested questions only fill the input. */
+.ws-shell .rc-full-chat {
+  max-width: 780px;
+  margin-inline: auto;
+  gap: 16px;
+}
+.rc-full-chat .ss-thread-tools {
+  padding-block: 4px 16px;
+  border-bottom: 1px solid var(--ss-border-default);
+}
+.rc-full-chat .ss-thread-tools > svg {
+  color: var(--collection-ink);
+}
+.rc-full-chat .ss-thread-tools select {
+  flex: 1 1 160px;
+  min-width: 0;
+  width: 0;
+}
+.rc-full-chat .ss-thread-tools button:has(.lucide-trash-2):hover {
+  color: var(--ss-state-danger);
+}
+.rc-full-chat .ss-private-choice {
+  cursor: pointer;
+  accent-color: var(--collection-ink);
+}
+.rc-full-chat .ss-private-choice:has(:checked) {
+  color: var(--collection-ink);
+  font-weight: 600;
+}
+.ws-shell .rc-full-chat .ws-ask-form {
+  background: color-mix(in srgb, var(--ss-bg-surface) 80%, var(--ss-bg-canvas));
+  border-radius: 16px;
+  padding: 10px 10px 10px 16px;
+}
+.rc-full-chat > .ws-ask-result > h3 {
+  font:
+    500 21px/1.35 ui-serif,
+    Georgia,
+    serif;
+}
+.rc-full-chat > .ws-ask-result > .rc-row:last-child {
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--ss-border-subtle);
+}
+.ss-ask-prompts {
+  display: grid;
+  margin-top: 12px;
+}
+.ss-ask-prompts > h2 {
+  margin-bottom: 8px;
+}
+.ss-ask-prompts > button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: start;
+  padding: 13px 4px;
+  color: var(--ss-text-secondary);
+  border-block-end: 1px solid var(--ss-border-subtle);
+}
+.ss-ask-prompts > button > svg {
+  flex: none;
+  color: var(--collection-ink);
+}
+.ss-ask-prompts > button:is(:hover, :focus-visible) {
+  color: var(--collection-ink);
+  background: var(--collection-tint);
+}
+@container (max-width: 520px) {
+  .ss-library-view .ws-document-main {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 5px 10px;
+  }
+  .ss-library-view .ws-source-icon {
+    width: 30px;
+    height: 30px;
+  }
+  .ss-library-view .ws-document-main > .ws-status {
+    grid-column: 2;
+    max-width: 100%;
+  }
+  .ss-library-view .ws-row-arrow,
+  .rc-full-chat .ws-ask-form kbd {
+    display: none;
+  }
+  .ss-library-view .ws-document-title strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .rc-full-chat .ss-thread-tools select {
+    flex-basis: calc(100% - 28px);
+  }
+}

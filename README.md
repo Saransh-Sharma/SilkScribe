@@ -10,14 +10,16 @@ _Fictional meeting from the [interactive website](site/README.md). This README d
 
 ## Try a meeting in two minutes
 
-1. Open **Home → Paste transcript**. Paste the contents of the [sample launch review](docs/product/examples/launch-review.vtt) including the first line. Choose **Import transcript**.
-2. Search for “approved”. Read Dev’s exact words. The launch moved to Monday and the budget is still pending.
+1. On first launch, choose **Open Home**. Select **Paste transcript**. Paste the contents of the [sample launch review](docs/product/examples/launch-review.vtt) including the first line. Choose **Import transcript**.
+2. Open **Transcript** and use **⌘F** to find “approved”. Read Dev’s exact words. The launch moved to Monday and the budget is still pending.
 3. Add a private thought in **Your notes**. Close the meeting and find it again in **Library**. These steps work without a model, a calendar or a microphone.
 4. With a local notes model installed, generate notes and try **Draft a follow-up email**. Check who owns Thursday’s update and preview the text before sharing.
 
 For a real recording, get everyone’s permission first. **Record meeting** captures your microphone and selected computer audio without inviting a bot. Use **Stop and transcribe** for the final transcript. Audio imports also support playback. Pasted text keeps supplied timestamps without creating a recording.
 
 ## One place for your work
+
+Graphite follows your Mac from a warm light page to charcoal after dark. Pin a meeting with the bookmark button or jump to a folder from the sidebar. Hold your voice shortcut in another app and a small Signal indicator shows how long you’ve been speaking and whether the microphone is picking up audio.
 
 | Before                                                                                                                 | During                                                                                                               | After                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

@@ -10,8 +10,8 @@ import React, {
 } from "react";
 import { useTranslation } from "react-i18next";
 import "./RecordingOverlay.css";
-import GpuWaveformStage from "./GpuWaveformStage";
-import { WAVEFORM_BUCKET_COUNT } from "./waveformConfig";
+import { SignalWave, type LevelSink } from "./SignalWave";
+import { Check, CircleAlert, Minus, MicOff } from "lucide-react";
 import i18n, { syncLanguageFromSettings } from "@/i18n";
 import { getLanguageDirection } from "@/lib/utils/rtl";
 
@@ -84,9 +84,6 @@ const trimToEnd = (text: string) => {
   return `…${(space >= 0 && space < 16 ? tail.slice(space + 1) : tail).trimStart()}`;
 };
 
-const ENERGY_ATTACK = 0.5;
-const ENERGY_RELEASE = 0.12;
-
 const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
 
 const resolveTheme = (
@@ -141,13 +138,11 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
   const [resolvedTheme, setResolvedTheme] =
     useState<ResolvedOverlayTheme>(readDocumentTheme);
   const theme = previewTheme ?? resolvedTheme;
-  const levelsRef = useRef<number[]>(Array(WAVEFORM_BUCKET_COUNT).fill(0));
-  const waveformSinkRef = useRef<((levels: number[]) => void) | null>(null);
+  const waveformSinkRef: LevelSink = useRef(null);
+  const [session, setSession] = useState(0);
   const isVisibleRef = useRef(false);
   const overlayStateRef = useRef<OverlayState>("recording");
   const recordingStartedAtRef = useRef<number | null>(null);
-  const pillRef = useRef<HTMLDivElement | null>(null);
-  const energyRef = useRef(0);
   const themePreferenceRef = useRef<OverlayThemePreference>("system");
   const direction = getLanguageDirection(i18n.language);
 
@@ -164,15 +159,6 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
     return () => media.removeEventListener("change", update);
   }, []);
   const simple = reduced || previewSimple;
-  const shouldRenderGpuWaveform = visible && isRecording && !simple;
-  const bindWaveform = useCallback((pushLevels: (levels: number[]) => void) => {
-    waveformSinkRef.current = pushLevels;
-    pushLevels(levelsRef.current);
-  }, []);
-  const unbindWaveform = useCallback(() => {
-    waveformSinkRef.current = null;
-  }, []);
-
   /** Push the resolved theme onto the document so the CSS token layer picks
    *  it up, exactly as the main window does. */
   const applyTheme = useCallback((preference: OverlayThemePreference) => {
@@ -272,10 +258,10 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
           isVisibleRef.current = true;
           if (nextOverlay.state === "recording") {
             if (!nextOverlay.locked || recordingStartedAtRef.current === null) {
-              levelsRef.current.fill(0);
-              recordingStartedAtRef.current = Date.now();
+              setSession((id) => id + 1);
+              recordingStartedAtRef.current = performance.now();
               setElapsedSeconds(0);
-              heardAtRef.current = Date.now();
+              heardAtRef.current = performance.now();
               silentRef.current = false;
               setSilent(false);
             }
@@ -284,8 +270,6 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
           } else {
             setPartial("");
             recordingStartedAtRef.current = null;
-            energyRef.current = 0;
-            pillRef.current?.style.setProperty("--overlay-energy", "0");
           }
           setOverlay(nextOverlay);
           setIsVisible(true);
@@ -300,9 +284,6 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
         listen("hide-overlay", () => {
           isVisibleRef.current = false;
           setPartial("");
-          levelsRef.current.fill(0);
-          energyRef.current = 0;
-          pillRef.current?.style.setProperty("--overlay-energy", "0");
           recordingStartedAtRef.current = null;
           setElapsedSeconds(0);
           setIsVisible(false);
@@ -310,37 +291,27 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
         listen<number[]>("mic-level", (event) => {
           if (!isVisibleRef.current || overlayStateRef.current !== "recording")
             return;
-          const newLevels = event.payload;
-          const nextLevels = levelsRef.current;
-          let sum = 0;
+          // Native visualizer sends normalized frequency buckets. Collapse them
+          // into one measured RMS sample for the time history.
+          const levels = event.payload;
+          let sumSquares = 0;
           let loudest = 0;
-          for (let index = 0; index < WAVEFORM_BUCKET_COUNT; index += 1) {
-            const value = boundedLevel(newLevels[index] ?? 0);
-            nextLevels[index] = value;
-            sum += value;
+          for (const bucket of levels) {
+            const value = boundedLevel(bucket);
+            sumSquares += value * value;
             loudest = Math.max(loudest, value);
           }
           if (loudest > SILENCE_FLOOR) {
-            heardAtRef.current = Date.now();
+            heardAtRef.current = performance.now();
             if (silentRef.current) {
               silentRef.current = false;
               setSilent(false);
             }
           }
 
-          if (waveformSinkRef.current) {
-            waveformSinkRef.current(nextLevels);
-
-            const average = sum / WAVEFORM_BUCKET_COUNT;
-            const shaped = Math.min(1, Math.pow(average, 0.55) * 1.5);
-            const smoothing =
-              shaped > energyRef.current ? ENERGY_ATTACK : ENERGY_RELEASE;
-            energyRef.current += (shaped - energyRef.current) * smoothing;
-            pillRef.current?.style.setProperty(
-              "--overlay-energy",
-              energyRef.current.toFixed(3),
-            );
-          }
+          waveformSinkRef.current?.(
+            loudest > SILENCE_FLOOR ? Math.sqrt(sumSquares / levels.length) : 0,
+          );
         }),
       ]);
 
@@ -370,19 +341,24 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
       }
 
       setElapsedSeconds(
-        Math.floor((Date.now() - recordingStartedAtRef.current) / 1000),
+        Math.floor((performance.now() - recordingStartedAtRef.current) / 1000),
       );
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [isRecording, visible, previewState]);
+  }, [isRecording, visible, previewState, session]);
 
   const payload = previewPayload ?? overlay;
   const mode = payload.mode;
 
-  const showElapsed = isRecording && elapsedSeconds >= 5;
   const isCommand = isRecording && mode === "command";
   const isLocked = isRecording && Boolean(payload.locked);
+  const tag = [
+    isCommand && t("overlay.command.tag"),
+    isLocked && t("overlay.handsFree.tag"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const stateLabel = isLocked
     ? t("overlay.handsFree.listening")
     : isCommand
@@ -422,7 +398,8 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
     if (previewState || !isRecording || !visible || silent) return;
     let timer: number;
     const checkSilence = () => {
-      const remaining = SILENCE_WARNING_MS - (Date.now() - heardAtRef.current);
+      const remaining =
+        SILENCE_WARNING_MS - (performance.now() - heardAtRef.current);
       if (remaining > 0) {
         timer = window.setTimeout(checkSilence, remaining);
       } else {
@@ -452,9 +429,9 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
       data-position={payload.position ?? "bottom"}
     >
       <div
-        ref={pillRef}
         className={`overlay-pill ${visible ? "is-visible" : ""}`}
         data-state={state}
+        data-tagged={Boolean(tag)}
         data-has-detail={detailText ? "true" : "false"}
         data-has-partial={partialLine || silenceLine ? "true" : "false"}
         role="status"
@@ -462,52 +439,61 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
         aria-atomic="true"
         aria-label={announcement}
       >
-        <div className="overlay-grain" aria-hidden="true" />
-        <div className="overlay-sheen" aria-hidden="true" />
-
-        <div className="overlay-waveform-bay" aria-hidden="true">
-          {visible && isRecording && (
-            <GlowOrb state="recording" level={0} size={28} />
-          )}
-          {visible && isRecording && simple ? (
-            <span className="overlay-lightweight-label">
-              {t("overlay.listening")}
-            </span>
-          ) : shouldRenderGpuWaveform ? (
-            <GpuWaveformStage
-              initialLevels={levelsRef.current}
-              isActive={!showsSilence}
-              theme={theme}
-              onReady={bindWaveform}
-              onTeardown={unbindWaveform}
-            />
-          ) : (
-            <div className="gpu-waveform-host is-dormant" aria-hidden="true" />
-          )}
-        </div>
-
-        <div className="overlay-spine" aria-hidden="true">
-          <div className="overlay-node overlay-node-echo" />
-          <div className="overlay-node overlay-node-lead" />
-          <div className="overlay-ring" />
-        </div>
-
-        {isCommand || isLocked || showElapsed ? (
-          <div
-            className="overlay-timer"
-            data-mode={isCommand ? "command" : undefined}
-            data-locked={isLocked ? "true" : undefined}
-            aria-hidden="true"
-          >
-            {[
-              isCommand ? t("overlay.command.tag") : null,
-              isLocked ? t("overlay.handsFree.tag") : null,
-              showElapsed ? formatElapsed(elapsedSeconds) : null,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+        {isRecording ? (
+          <div className="overlay-waveform-bay" aria-hidden="true">
+            <GlowOrb state="recording" level={0} size={33} />
+            {simple ? (
+              <span className="overlay-lightweight-label">
+                {t("overlay.listening")}
+              </span>
+            ) : visible ? (
+              <SignalWave key={session} sink={waveformSinkRef} />
+            ) : null}
+            {tag && (
+              <span
+                className="overlay-timer"
+                data-mode={isCommand ? "command" : undefined}
+                data-locked={isLocked || undefined}
+              >
+                {tag}
+              </span>
+            )}
+            <time
+              className={tag ? "overlay-clock" : "overlay-clock overlay-timer"}
+              dir="ltr"
+            >
+              {formatElapsed(elapsedSeconds)}
+            </time>
           </div>
-        ) : null}
+        ) : (
+          <>
+            <span className="overlay-node-lead" aria-hidden="true">
+              {state === "success" ? (
+                <Check size={17} />
+              ) : state === "error" ? (
+                <CircleAlert size={17} />
+              ) : state === "cancelled" ? (
+                <Minus size={17} />
+              ) : state === "empty" ? (
+                <MicOff size={16} />
+              ) : (
+                <GlowOrb state="saving" level={0} size={26} />
+              )}
+            </span>
+            <div className="overlay-copy" key={state}>
+              <div className="overlay-label">{stateLabel}</div>
+              {detailText && (
+                <div
+                  className="overlay-detail"
+                  data-quoted={isQuoted}
+                  dir="auto"
+                >
+                  {detailText}
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
         {partialLine ? (
           // Not announced: it changes every second and the pasted text is
@@ -525,18 +511,6 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
             {silenceLine}
           </div>
         ) : null}
-
-        <div className="overlay-copy" key={state}>
-          <div className="overlay-label">{stateLabel}</div>
-          {detailText ? (
-            <div
-              className="overlay-detail"
-              data-quoted={isQuoted ? "true" : "false"}
-            >
-              {detailText}
-            </div>
-          ) : null}
-        </div>
       </div>
     </div>
   );

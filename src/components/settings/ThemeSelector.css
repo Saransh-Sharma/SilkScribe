@@ -24,19 +24,19 @@
 .ss-theme-color {
   position: absolute;
   inset: 0;
-  --nav: #ebe4dc;
-  --page: #fdfaf7;
+  --nav: #f1efeb;
+  --page: #faf9f7;
   --stroke: #cfbbb8;
   --heading: #5f4f50;
-  --active: #a51f48;
+  --active: #904520;
   background: linear-gradient(90deg, var(--nav) 24%, var(--page) 24%);
 }
 .ss-theme-color[data-palette="dark"] {
-  --nav: #30292c;
-  --page: #221f22;
+  --nav: #1d1d1c;
+  --page: #262625;
   --heading: #f7eee7;
   --stroke: #60555a;
-  --active: #e66a91;
+  --active: #ffc396;
 }
 .ss-theme-color + .ss-theme-color {
   clip-path: polygon(60% 0, 100% 0, 100% 100%, 34% 100%);

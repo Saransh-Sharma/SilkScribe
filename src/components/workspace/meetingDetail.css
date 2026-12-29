@@ -1,0 +1,321 @@
+/* Shared reading surface for a meeting, an imported file and a dictation. */
+.ws-transcript {
+  --detail-accent: var(--ss-brand-primary);
+  --detail-wash: color-mix(in srgb, var(--detail-accent) 9%, transparent);
+  max-width: 800px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+.ws-transcript .ws-toolbar {
+  gap: 5px 9px;
+  border-bottom: 1px solid var(--ss-border-subtle);
+  padding-bottom: 10px;
+  margin-bottom: 21px;
+}
+.ws-transcript .ws-save-state,
+.ws-transcript .ws-meeting-meta,
+.ws-meeting-meta > span,
+.ws-private-label,
+.ws-view-switcher,
+.ws-transcript .ws-actions,
+.ws-export-privacy {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ws-transcript .ws-save-state[data-save="saved"] svg,
+.ws-transcript .ws-icon-button[aria-pressed="true"],
+.ws-transcript .ws-timestamp:enabled:hover,
+.ws-private-label,
+.ws-transcript .ws-evidence-trigger:hover {
+  color: var(--detail-accent);
+}
+.ws-transcript .ws-save-state[data-save="saveFailed"],
+.ws-transcript .ws-toolbar > button:last-child:enabled:hover {
+  color: var(--ss-state-danger);
+}
+.ws-transcript .ws-secondary,
+.ws-transcript .ws-primary,
+.ws-transcript .ws-player .ss-control,
+.ws-transcript .ws-export .ss-control,
+.ws-transcript .ws-speaker-row .ss-control {
+  min-height: 32px;
+  min-width: 0;
+  padding: 6px 10px;
+  gap: 6px;
+  border-radius: 8px;
+  font-size: 12px;
+  white-space: normal;
+}
+.ws-transcript .ws-export > :last-child {
+  min-width: 0;
+}
+.ws-transcript .ws-export .ss-control {
+  border-color: var(--ss-border-default);
+}
+.ws-shell .ws-transcript .ws-title-input {
+  font:
+    500 32px/1.25 ui-serif,
+    Georgia,
+    serif;
+  font-size: clamp(26px, 3.3vw, 36px) !important;
+  letter-spacing: -0.03em;
+  color: var(--ss-text-primary);
+  margin-bottom: 5px;
+  text-overflow: ellipsis;
+}
+.ws-transcript .ws-title-input:enabled:hover {
+  box-shadow: 0 1px var(--ss-border-default);
+}
+.ws-transcript > .ws-meta {
+  font-size: 12px;
+  margin-bottom: 6px !important;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-meeting-meta > span:first-child {
+  color: var(--detail-accent);
+  font-weight: 600;
+}
+.ws-transcript .personal-filing {
+  gap: 4px 16px;
+  font-size: 12px;
+  color: var(--ss-text-secondary);
+  margin-block: 10px 12px;
+}
+.ws-transcript .personal-filing > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.ws-transcript .personal-filing summary {
+  cursor: pointer;
+}
+.ws-transcript .personal-filing details[open] {
+  flex-basis: 100%;
+}
+.ws-transcript .ws-player {
+  padding: 9px 12px;
+  gap: 6px 12px;
+  background: var(--ss-bg-canvas);
+  border-block: 1px solid var(--ss-border-default);
+  border-radius: 0;
+}
+.ws-transcript .ws-player input[type="range"] {
+  min-inline-size: 0;
+}
+.ws-transcript .ws-player-transport {
+  min-width: min(100%, 230px);
+}
+/* Only the recording may own the top edge during capture. */
+.ws-recording-bar ~ .ws-content .ws-player,
+.ws-transcript:has(.ws-player) .ws-bulk-speakers {
+  position: static;
+}
+.ws-view-switcher {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 16px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ss-border-default);
+}
+.ws-view-switcher .ws-review-controls,
+.ws-view-switcher .ws-tabs {
+  margin: 0;
+  gap: 4px;
+  border: 0;
+  flex-wrap: wrap;
+}
+.ws-view-switcher .ws-tabs button,
+.ws-view-switcher .ws-text-button {
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ss-text-secondary);
+}
+.ws-view-switcher .ws-tabs button[aria-selected="true"],
+.ws-view-switcher button[aria-pressed="true"] {
+  color: var(--detail-accent);
+  background: var(--detail-wash);
+  font-weight: 600;
+}
+.ws-view-switcher .ws-tabs button:hover,
+.ws-transcript .ws-find-controls button:enabled:hover {
+  background: var(--ss-bg-surface);
+}
+.ws-view-switcher .ws-tabs span {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-transcript .ws-search {
+  border-radius: 9px;
+  padding: 2px 10px;
+  min-height: 38px;
+}
+.ws-transcript .ws-find-controls {
+  margin: 3px 0;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+  gap: 3px;
+}
+.ws-find-controls span {
+  margin-inline-end: auto;
+  font-variant-numeric: tabular-nums;
+}
+.ws-transcript .ws-segments {
+  margin-top: 10px;
+}
+.ws-transcript .ws-segment {
+  gap: clamp(6px, 1vw, 12px);
+  padding: 17px 6px;
+  border-bottom: 1px solid var(--ss-border-subtle);
+  scroll-margin-block-start: 110px;
+}
+.ws-transcript .ws-segment[data-find-current] {
+  border-inline-start-color: var(--detail-accent);
+  background: var(--detail-wash);
+}
+.ws-transcript .ws-reading-turn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+}
+.ws-transcript .ws-reading-turn > svg {
+  margin: 0;
+  width: 25px;
+  height: 25px;
+}
+.ws-transcript .ws-reading-turn strong {
+  margin: 0;
+  color: var(--detail-accent);
+  font-size: 13px;
+}
+.ws-transcript .ws-reading-turn p {
+  flex-basis: 100%;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.ws-transcript :is(.ws-segment, .ws-note-item) textarea,
+.ws-transcript .ws-speaker-row input {
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 5px 7px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.ws-transcript .ws-segment textarea,
+.ws-transcript .ws-speaker-row input,
+.ws-transcript .ws-note-item textarea:hover {
+  background: var(--ss-bg-surface);
+  border-color: var(--ss-border-default);
+}
+.ws-transcript .ws-speaker-row {
+  gap: 9px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ss-border-subtle);
+}
+.ws-transcript .ws-speaker-row input {
+  min-width: min(100%, 120px);
+  flex: 1;
+}
+.ws-speaker-row > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--detail-accent);
+  min-height: 32px;
+  padding-inline: 6px;
+}
+.ws-speakers fieldset > p:first-child {
+  color: var(--ss-text-secondary);
+  margin-block: 0 10px;
+}
+.ws-transcript .ws-user-notes {
+  margin-block: 14px;
+  padding-block: 5px 10px;
+  border-bottom: 1px solid var(--ss-border-subtle);
+}
+.ws-transcript .private-heading {
+  justify-content: flex-start;
+  gap: 5px 12px;
+}
+.ws-transcript .private-heading h2 {
+  font-size: 14px;
+  margin: 0;
+}
+.ws-private-label {
+  font-size: 11px;
+}
+.ws-transcript .private-heading [role="group"] {
+  margin-inline-start: auto;
+}
+.ws-transcript .ws-user-notes textarea {
+  padding: 10px;
+  background: var(--ss-bg-surface);
+  border-color: var(--ss-border-subtle);
+  min-height: 140px;
+}
+.ws-transcript .ws-live-transcript {
+  margin-top: 14px;
+}
+.ws-live-layout > .ws-ask {
+  grid-column: 1/-1;
+}
+.ws-transcript .ws-actions {
+  gap: 8px 14px;
+  flex-wrap: wrap;
+}
+.ws-transcript .ws-notes-actions {
+  margin: 10px 0;
+}
+.ws-transcript .ws-actions:has(> h2) {
+  margin-top: 20px;
+}
+.ws-transcript .ws-actions > h2 {
+  margin: 0;
+  margin-inline-end: auto;
+}
+.ws-transcript .ws-note-item {
+  padding-block: 9px;
+}
+.ws-transcript .ws-source-review,
+.ws-export-privacy[data-included="true"] {
+  background: color-mix(in srgb, var(--ss-state-warning) 12%, transparent);
+}
+.ws-transcript .ws-source-review li + li {
+  border-top: 1px solid var(--ss-border-default);
+}
+.ws-transcript .ws-evidence {
+  background: var(--ss-bg-canvas);
+  border-color: var(--ss-border-strong);
+}
+/* The export preview is portaled outside the main window content. */
+.ss-dialog-panel:has(.ws-export-content) {
+  max-width: 580px;
+  max-height: 90dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--ss-bg-canvas);
+}
+.ws-export-content label {
+  cursor: pointer;
+  min-height: 28px;
+}
+.ws-export-content .ws-export-privacy {
+  flex-basis: 100%;
+  margin: 0 0 10px !important;
+  padding: 8px;
+  gap: 8px;
+  border-radius: 6px;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+}
+.ws-export-privacy svg {
+  flex-shrink: 0;
+}
+.ws-export-preview {
+  user-select: text;
+  background: var(--ss-bg-surface);
+}

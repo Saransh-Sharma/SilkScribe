@@ -964,6 +964,13 @@
       "action": "إصلاح"
     }
   },
+  "desktop": {
+    "meetings": "الاجتماعات",
+    "folders": "المجلدات",
+    "people": "الأشخاص",
+    "companies": "الشركات",
+    "trash": "سلة المهملات"
+  },
   "workspace": {
     "editor": {
       "rewriteChat": "محادثة خاصة عن هذه النقطة",

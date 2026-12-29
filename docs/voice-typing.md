@@ -4,11 +4,13 @@ Dictate a reply while your cursor is in Mail, turn a spoken shortcut into a save
 
 ## First dictation
 
-1. On the welcome screen choose **Set up voice typing**, or open **Voice typing** from the main app. Select a speech model for your languages. Download it while online. Try a smaller model first if memory is limited.
+1. Choose **Open Home** on the welcome screen. In the sidebar, choose **Voice typing → Finish setup**. You can use **Back to meetings** at any time. Select a speech model for your languages. Download it while online. Try a smaller model first if memory is limited.
 2. Select your input device. Allow microphone access. On macOS, enable **System Settings → Privacy & Security → Accessibility** for the copy you actually launched so SilkScribe can insert text. Reopen the app if prompted.
 3. Choose a shortcut that is free in the apps you use. In hold mode, speak while holding the keys and release to finish. In toggle mode, press once to begin and once to finish.
 4. Put the cursor in a blank document, say “Send the revised launch plan by Thursday” and finish. Check that the words land at the cursor once. Try cancelling a second attempt.
 5. Add an unusual name to your dictionary. Try a replacement for a regularly misheard term and a snippet for a phrase you reuse. Retest in a plain text editor before using it in a form.
+
+Watch the Signal indicator while holding the shortcut. The dots rise with incoming audio and the counter shows elapsed time. Release to transcribe. If the microphone stays quiet, check the input device before trying again. With Reduce Motion on, the listener uses a label and a light.
 
 Speech recognition can run locally. Optional post-processing may send text, selected text or context to the provider you configure. Check the provider and prompt before using it with confidential content. Leave remote cleanup off for a local-only test. Review history and retention settings before using a shared machine.
 

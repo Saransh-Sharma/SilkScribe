@@ -8,6 +8,8 @@ mod grounding;
 mod hinglish;
 pub mod live;
 mod memory;
+#[cfg(target_os = "macos")]
+pub(crate) use memory::optional_allowed as allow_optional_inference;
 pub mod packs;
 pub mod personal;
 pub mod privacy;
