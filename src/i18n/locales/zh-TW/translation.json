@@ -1086,6 +1086,7 @@
     "processing": "處理",
     "setupNeeded": "部分引擎尚未設定。現在錄音，稍後處理。",
     "libraryTools": {
+      "nameRule": "請輸入 1 至 80 個字元，不含控制字元。",
       "select": "選取",
       "selectPage": "選取前 {{count}} 筆",
       "selected": "已選取 · {{count}}",

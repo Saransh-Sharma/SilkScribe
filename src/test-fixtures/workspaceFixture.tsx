@@ -385,6 +385,13 @@ api.labels = async (id, kind, name, remove = false) => {
   return memberships(doc).sort();
 };
 api.moveToFolder = async (ids, folder, source) => {
+  if (params.has("pauseMove")) {
+    await new Promise<void>((resolve) =>
+      window.addEventListener("fixture:finish-move", () => resolve(), {
+        once: true,
+      }),
+    );
+  }
   for (const id of ids) {
     const doc = docs.find((d) => d.id === id)!;
     extraFolders.set(

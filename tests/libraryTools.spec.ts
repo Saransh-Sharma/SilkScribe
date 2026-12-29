@@ -166,3 +166,65 @@ test("the primary picker and Organize show the same folders after a bulk move", 
   await expect(updated).toContainText("Ongoing");
   await expect(updated).not.toContainText("· Product");
 });
+
+test("a pending move protects its selection across filter changes and Library remounts", async ({
+  page,
+}) => {
+  await library(page, "?pauseMove");
+  const select = page.getByRole("button", { name: "Select", exact: true });
+  const first = page.getByRole("checkbox", { name: "Product design review" });
+  const second = page.getByRole("checkbox", { name: /Elena/ });
+  await select.click();
+  await first.check();
+  await page.getByLabel("Folder name").fill("Planning");
+  await page.getByRole("button", { name: "Add to folder" }).click();
+  await expect(first).toBeDisabled();
+  await expect(second).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Date range" })).toBeDisabled();
+  await page.getByRole("button", { name: "Files", exact: true }).click();
+  await expect(page.locator(".ws-document-row")).toHaveCount(1);
+  await expect(select).toBeDisabled();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(select).toBeHidden();
+  await page.getByRole("button", { name: "Library", exact: true }).click();
+  await expect(page.locator(".ws-document-row")).toHaveCount(2);
+  await expect(select).toBeDisabled();
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("fixture:finish-move")),
+  );
+  await expect(
+    page
+      .locator(".ws-document-row")
+      .filter({ hasText: "Product design review" }),
+  ).toContainText("Planning");
+  await expect(
+    page.locator(".ws-document-row").filter({ hasText: "Elena" }),
+  ).not.toContainText("Planning");
+  await select.click();
+  await second.check();
+  await expect(second).toBeChecked();
+  await expect(first).not.toBeChecked();
+});
+
+test("folder input counts Unicode code points and never submits an overlong name", async ({
+  page,
+}) => {
+  await library(page);
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Product design review" }).check();
+  const input = page.getByLabel("Folder name");
+  const add = page.getByRole("button", { name: "Add to folder" });
+  const rule = page.locator(".ws-bulk-file").getByRole("alert");
+  const valid = "📁".repeat(80);
+  await input.fill(valid + "a");
+  await expect(rule).toContainText("1–80");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  await expect(add).toBeDisabled();
+  await input.press("Enter");
+  await expect(input).toHaveValue(valid + "a");
+  await input.fill("  " + valid + "  ");
+  await expect(rule).toBeHidden();
+  await expect(add).toBeEnabled();
+  await add.click();
+  await expect(page.locator(".ws-document-row").first()).toContainText(valid);
+});

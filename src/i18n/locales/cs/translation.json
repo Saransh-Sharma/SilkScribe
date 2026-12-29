@@ -1088,6 +1088,7 @@
     "processing": "Zpracování",
     "setupNeeded": "Některé moduly ještě nejsou nastavené. Nahrajte teď a zpracujte později.",
     "libraryTools": {
+      "nameRule": "Použijte 1 až 80 znaků bez řídicích znaků.",
       "select": "Vybrat",
       "selectPage": "Prvních {{count}}",
       "selected": "Vybráno · {{count}}",

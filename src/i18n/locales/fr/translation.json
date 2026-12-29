@@ -1087,6 +1087,7 @@
     "processing": "Traitement",
     "setupNeeded": "Certains moteurs ne sont pas encore configurés. Enregistrez maintenant, traitez plus tard.",
     "libraryTools": {
+      "nameRule": "Utilisez de 1 à 80 caractères, sans caractères de contrôle.",
       "select": "Sélectionner",
       "selectPage": "Les {{count}} premiers",
       "selected": "Sélection · {{count}}",

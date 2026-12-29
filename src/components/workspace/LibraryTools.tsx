@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState, type Dispatch, type SetStateAction } from "react";
 import { CalendarDays, ListChecks, FolderInput, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -26,7 +26,9 @@ type Props = {
   folders: string[];
   sourceFolder: string | null;
   checked: string[] | null;
-  setChecked: (next: string[] | null) => void;
+  setChecked: Dispatch<SetStateAction<string[] | null>>;
+  moving: boolean;
+  setMoving: (next: boolean) => void;
   eligible: string[];
   refresh: () => void;
 };
@@ -38,33 +40,40 @@ export function LibraryTools({
   sourceFolder,
   checked,
   setChecked,
+  moving,
+  setMoving,
   eligible,
   refresh,
 }: Props) {
   const { t } = useTranslation();
   const [datesOpen, showDates] = useState(false);
   const [destination, setDestination] = useState("");
-  const [moving, setMoving] = useState(false);
+  const errorId = useId();
   const activeDates = !!(range.from || range.through);
   const invalid = range.from && range.through && range.through < range.from;
   const selected = checked?.length ?? 0;
-  const target = destination.trim();
+  // Rust trim() uses Unicode White_Space, and chars() counts code points.
+  // HTML maxLength would count a supplementary character twice.
+  const target = destination.replace(
+    /^\p{White_Space}+|\p{White_Space}+$/gu,
+    "",
+  );
+  const invalidName = [...target].length > 80 || /\p{Cc}/u.test(target);
+  const canMove =
+    !!selected &&
+    !!target &&
+    !invalidName &&
+    target !== sourceFolder &&
+    !moving;
   const visible = eligible.slice(0, 100);
   const picked =
     visible.length > 0 && visible.every((id) => checked?.includes(id));
   async function move() {
-    if (
-      !checked ||
-      !checked.length ||
-      !target ||
-      target === sourceFolder ||
-      moving
-    )
-      return;
+    if (!checked || !canMove) return;
     setMoving(true);
     try {
       await api.moveToFolder(checked, target, sourceFolder);
-      setChecked(null);
+      setChecked((current) => (current === checked ? null : current));
       setDestination("");
       toast.success(t("workspace.libraryTools.filed", { folder: target }));
       refresh();
@@ -76,12 +85,13 @@ export function LibraryTools({
   }
 
   return (
-    <div className="ws-library-tools">
+    <div className="ws-library-tools" aria-busy={moving}>
       <div className="ws-library-actions">
         <button
           type="button"
           className="ws-text-button"
           aria-expanded={datesOpen || activeDates}
+          disabled={moving}
           onClick={() => {
             if (activeDates) setRange(noDates);
             showDates(!activeDates && !datesOpen);
@@ -94,7 +104,7 @@ export function LibraryTools({
         {checked === null ? (
           <button
             type="button"
-            disabled={!eligible.length}
+            disabled={moving || !eligible.length}
             className="ws-text-button"
             onClick={() => setChecked([])}
           >
@@ -121,6 +131,7 @@ export function LibraryTools({
             {t("workspace.personal.fromDate")}
             <input
               type="date"
+              disabled={moving}
               value={range.from}
               max={range.through || undefined}
               onChange={(e) =>
@@ -132,6 +143,7 @@ export function LibraryTools({
             {t("workspace.personal.throughDate")}
             <input
               type="date"
+              disabled={moving}
               value={range.through}
               min={range.from || undefined}
               onChange={(e) =>
@@ -169,7 +181,8 @@ export function LibraryTools({
             list="ws-destinations"
             aria-label={t("workspace.folders.name")}
             placeholder={t("workspace.folders.name")}
-            maxLength={100}
+            aria-invalid={invalidName}
+            aria-describedby={invalidName ? errorId : undefined}
             value={destination}
             disabled={moving}
             onChange={(e) => setDestination(e.currentTarget.value)}
@@ -181,11 +194,7 @@ export function LibraryTools({
                 <option key={f} value={f} />
               ))}
           </datalist>
-          <button
-            type="submit"
-            className="ws-primary"
-            disabled={!selected || !target || target === sourceFolder || moving}
-          >
+          <button type="submit" className="ws-primary" disabled={!canMove}>
             <FolderInput size={15} />
             {t(
               sourceFolder
@@ -193,6 +202,11 @@ export function LibraryTools({
                 : "workspace.libraryTools.add",
             )}
           </button>
+          {invalidName && (
+            <small role="alert" id={errorId}>
+              {t("workspace.libraryTools.nameRule")}
+            </small>
+          )}
           <small>
             {sourceFolder
               ? t("workspace.libraryTools.moveHint", { folder: sourceFolder })

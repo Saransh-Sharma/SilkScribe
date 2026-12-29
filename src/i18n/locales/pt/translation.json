@@ -1087,6 +1087,7 @@
     "processing": "Processamento",
     "setupNeeded": "Alguns mecanismos ainda não estão configurados. Grave agora e processe depois.",
     "libraryTools": {
+      "nameRule": "Use de 1 a 80 caracteres, sem caracteres de controle.",
       "select": "Selecionar",
       "selectPage": "Primeiros {{count}}",
       "selected": "Seleção · {{count}}",

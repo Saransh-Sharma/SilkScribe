@@ -1086,6 +1086,7 @@
     "processing": "Xử lý",
     "setupNeeded": "Một số công cụ chưa được thiết lập. Hãy ghi ngay và xử lý sau.",
     "libraryTools": {
+      "nameRule": "Nhập từ 1 đến 80 ký tự, không dùng ký tự điều khiển.",
       "select": "Chọn",
       "selectPage": "Chọn {{count}} mục đầu",
       "selected": "Đã chọn · {{count}}",

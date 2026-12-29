@@ -15,7 +15,8 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
+import { flushSync } from "react-dom";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -257,6 +258,9 @@ export default function Workspace({
   const [filter, setFilter] = useState("all");
   const [dates, setDates] = useState(noDates);
   const [checked, setChecked] = useState<string[] | null>(null);
+  // Keep this above LibraryTools so leaving and reopening Library cannot
+  // start a second selection while the first transaction is still settling.
+  const [movingNotes, setMovingNotes] = useState(false);
   const inLibrary = page === "library";
   const eligible = documents
     .filter((d) => d.source !== "dictation")
@@ -266,12 +270,15 @@ export default function Workspace({
     setChecked(null);
   }, [query, filter, dates, page, selected?.id]);
   useEffect(() => {
+    // A workspace update can arrive before the move command returns. Keep
+    // its submitted selection intact until it succeeds or fails.
+    if (movingNotes) return;
     setChecked((previous) => {
       if (!previous?.length) return previous;
       const visible = new Set(documents.map((item) => item.id));
       return previous.filter((id) => visible.has(id));
     });
-  }, [documents]);
+  }, [documents, movingNotes]);
   // Library folders in use, for the folder filter.
   const [folders, setFolders] = useState<string[]>([]);
   useEffect(() => {
@@ -667,6 +674,32 @@ export default function Workspace({
       );
       if (disposed) progressOff();
       else cleanups.push(progressOff);
+      // Home and the reminder orb share a native Join command. Only the
+      // main editor can confirm that the requested note actually opened.
+      const joinOff = await listen<{
+        id: string;
+        ack: string;
+        expires_at: number;
+      }>(
+        "workspace-join-note",
+        async ({ payload }) => {
+          if (
+            disposed ||
+            !/^calendar-note-ack-[A-Za-z0-9_-]{43}$/.test(payload?.ack)
+          )
+            return;
+          const { id, ack, expires_at } = payload;
+          const current = () =>
+            !disposed && Number.isFinite(expires_at) && Date.now() < expires_at;
+          const opened =
+            current() &&
+            (await openDocumentRef.current(id, null, undefined, current));
+          await emitTo({ kind: "App" }, ack, { id, opened }).catch(() => {});
+        },
+        { target: "main" },
+      );
+      if (disposed) joinOff();
+      else cleanups.push(joinOff);
       // The meeting orb's "Open" button.
       const openOff = await listen<string>(
         "workspace-open-document",
@@ -778,6 +811,7 @@ export default function Workspace({
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const navigate = async (next: string, focusMain = true) => {
+    openTicket.current++;
     if (saveBarrier.current && !(await saveBarrier.current())) return;
     if (next !== page) {
       request.current++;
@@ -924,25 +958,44 @@ export default function Workspace({
     id: string,
     at: number | null = null,
     match?: Pick<DocumentSummary, "match_segment_id" | "revision">,
-  ) => {
-    if (saveBarrier.current && !(await saveBarrier.current())) return;
+    joinPending?: () => boolean,
+  ): Promise<boolean> => {
     const ticket = ++openTicket.current;
+    const barrier = saveBarrier.current;
+    const current = () =>
+      ticket === openTicket.current &&
+      (!joinPending || (joinPending() && barrier === saveBarrier.current));
     try {
+      if (barrier && !(await barrier())) return false;
+      if (!current()) return false;
       const doc = await api.get(id);
-      if (ticket !== openTicket.current) return;
-      setOpenAt(at);
-      // A replacement transcript may reuse IDs at different timestamps.
-      setOpenSegment(
-        match && doc.revision === match.revision
-          ? (match.match_segment_id ?? null)
-          : null,
-      );
-      setOpenToken((token) => token + 1);
-      setSelected(doc);
-      setCreate(null);
+      if (!current() || doc?.id !== id) return false;
+      // New edits can arrive during the fetch. A failed save keeps the old
+      // page and draft intact and tells native Join to leave the link closed.
+      if (joinPending && barrier && !(await barrier())) return false;
+      if (!current()) return false;
+      const commit = () => {
+        if (joinPending) setPage("library");
+        setOpenAt(at);
+        // A replacement transcript may reuse IDs at different timestamps.
+        setOpenSegment(
+          match && doc.revision === match.revision
+            ? (match.match_segment_id ?? null)
+            : null,
+        );
+        setOpenToken((token) => token + 1);
+        setSelected(doc);
+        setCreate(null);
+      };
+      if (joinPending) {
+        flushSync(commit);
+        return joinPending() && selectedRef.current?.id === id;
+      }
+      commit();
+      return true;
     } catch (e) {
-      if (ticket === openTicket.current)
-        toastError(t("workspace.errors.openTranscript"), e);
+      if (current()) toastError(t("workspace.errors.openTranscript"), e);
+      return false;
     }
   };
   const openDocumentRef = useRef(openDocument);
@@ -1079,7 +1132,8 @@ export default function Workspace({
                     aria-label={doc.title}
                     checked={checked.includes(doc.id)}
                     disabled={
-                      checked.length >= 100 && !checked.includes(doc.id)
+                      movingNotes ||
+                      (checked.length >= 100 && !checked.includes(doc.id))
                     }
                     onChange={(e) =>
                       setChecked(
@@ -2776,6 +2830,8 @@ export default function Workspace({
                         setRange={setDates}
                         checked={checked}
                         setChecked={setChecked}
+                        moving={movingNotes}
+                        setMoving={setMovingNotes}
                         eligible={loading || error ? [] : eligible}
                         folders={folders}
                         sourceFolder={

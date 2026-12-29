@@ -6,8 +6,25 @@ test.beforeEach(async ({ page }) => {
     const calls: unknown[] = [];
     const events = new Map<string, number>();
     const callbacks = new Map<number, (message: unknown) => void>();
+    const replies = new Map<string, (opened: boolean) => void>();
+    const acks: unknown[] = [];
+    let nonce = 0;
+    function requestJoin(id: string, timeout = 15000) {
+      const ack = "calendar-note-ack-" + String(++nonce).padStart(43, "A");
+      return new Promise<boolean>((resolve, reject) => {
+        const callback = callbacks.get(events.get("workspace-join-note")!);
+        if (!callback) {
+          reject(new Error("Main editor is not listening for Join"));
+          return;
+        }
+        replies.set(ack, resolve);
+        callback({ payload: { id, ack, expires_at: Date.now() + timeout } });
+      });
+    }
     Object.assign(window, {
       joinCalls: calls,
+      joinAcks: acks,
+      requestJoin,
       __TAURI_EVENT_PLUGIN_INTERNALS__: {
         unregisterListener: (_event: string, id: number) =>
           callbacks.delete(id),
@@ -20,12 +37,28 @@ test.beforeEach(async ({ page }) => {
         },
         invoke: async (
           command: string,
-          args: { event: string; handler: number },
+          args: {
+            event: string;
+            handler: number;
+            target?: { kind: string };
+            payload?: { id: string; opened: boolean };
+          },
         ) => {
           switch (command) {
             case "plugin:event|listen":
               events.set(args.event, args.handler);
               return args.handler;
+            case "plugin:event|emit_to":
+              if (
+                args.target?.kind === "App" &&
+                args.payload &&
+                replies.has(args.event)
+              ) {
+                acks.push(args.payload);
+                replies.get(args.event)?.(args.payload.opened);
+                replies.delete(args.event);
+              }
+              return null;
             case "meeting_orb_snapshot":
               return {
                 phase: "prompt",
@@ -47,11 +80,11 @@ test.beforeEach(async ({ page }) => {
               const note = Object.keys(localStorage).find((key) =>
                 key.startsWith("fixture-notes-"),
               );
-              if (note) {
-                const callback = events.get("workspace-open-document")!;
-                callbacks.get(callback)?.({
-                  payload: note.slice("fixture-notes-".length),
-                });
+              if (
+                note &&
+                !(await requestJoin(note.slice("fixture-notes-".length)))
+              ) {
+                throw "Couldn’t open the note.";
               }
               return null;
             }
@@ -88,6 +121,9 @@ test("Home Join retries the occurrence and reopens prepared notes without record
   await expect(
     page.getByRole("button", { name: "Record this meeting" }),
   ).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(window, "joinAcks")))
+    .toEqual([{ id: expect.any(String), opened: true }]);
   const request = { action: "join-home", id: "standup@1" };
   expect(await page.evaluate(() => Reflect.get(window, "joinCalls"))).toEqual([
     request,
@@ -111,5 +147,73 @@ test("orb Join needs an explicit choice and only sends the chosen occurrence", a
   expect(await page.evaluate(() => Reflect.get(window, "joinCalls"))).toEqual([
     request,
     request,
+  ]);
+});
+
+test("a Join from the alert keeps the current note on a failed save and acknowledges a fresh retry", async ({
+  page,
+}) => {
+  await page.goto("/playwright/workspace-fixture.html?calendar");
+  await page
+    .getByRole("region", { name: "Coming up" })
+    .getByText("Team standup")
+    .click();
+  const draft = page.getByRole("textbox", { name: "Your notes" });
+  await expect(draft).toBeVisible();
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (
+        key.startsWith("fixture-notes-") &&
+        !Reflect.get(window, "allowDraftSave")
+      )
+        throw new Error("Test disk full");
+      return save.call(this, key, value);
+    };
+  });
+  await draft.fill("Keep this unsaved thought");
+  const request = () =>
+    page.evaluate(() => Reflect.get(window, "requestJoin")("one"));
+  expect(await request()).toBe(false);
+  await expect(draft).toHaveValue("Keep this unsaved thought");
+  await expect(
+    page.locator('input[value="Product design review"]'),
+  ).toHaveCount(0);
+  await page.evaluate(() => Reflect.set(window, "allowDraftSave", true));
+  expect(await request()).toBe(true);
+  await expect(
+    page.locator('input[value="Product design review"]'),
+  ).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "joinAcks"))).toEqual([
+    { id: "one", opened: false },
+    { id: "one", opened: true },
+  ]);
+  expect(
+    await page.evaluate(() =>
+      Object.keys(localStorage).some(
+        (key) =>
+          key.startsWith("fixture-notes-") &&
+          localStorage.getItem(key) === "Keep this unsaved thought",
+      ),
+    ),
+  ).toBe(true);
+});
+
+test("an expired Join or a missing note never authorizes navigation", async ({
+  page,
+}) => {
+  await page.goto("/playwright/workspace-fixture.html?calendar");
+  const agenda = page.getByRole("region", { name: "Coming up" });
+  await expect(agenda).toBeVisible();
+  expect(
+    await page.evaluate(() => Reflect.get(window, "requestJoin")("one", -100)),
+  ).toBe(false);
+  expect(
+    await page.evaluate(() => Reflect.get(window, "requestJoin")("missing")),
+  ).toBe(false);
+  await expect(agenda).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "joinAcks"))).toEqual([
+    { id: "one", opened: false },
+    { id: "missing", opened: false },
   ]);
 });

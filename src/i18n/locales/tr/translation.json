@@ -1086,6 +1086,7 @@
     "processing": "İşleme",
     "setupNeeded": "Bazı motorlar henüz kurulmadı. Şimdi kaydet, sonra işle.",
     "libraryTools": {
+      "nameRule": "Kontrol karakterleri içermeyen 1–80 karakter kullanın.",
       "select": "Seç",
       "selectPage": "İlk {{count}} öğeyi seç",
       "selected": "Seçilen · {{count}}",

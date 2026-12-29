@@ -1088,6 +1088,7 @@
     "processing": "Przetwarzanie",
     "setupNeeded": "Niektóre silniki nie są jeszcze skonfigurowane. Nagraj teraz, a przetwórz później.",
     "libraryTools": {
+      "nameRule": "Użyj od 1 do 80 znaków bez znaków sterujących.",
       "select": "Wybierz",
       "selectPage": "Pierwsze {{count}}",
       "selected": "Wybrano · {{count}}",

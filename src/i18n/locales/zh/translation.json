@@ -1086,6 +1086,7 @@
     "processing": "处理",
     "setupNeeded": "部分引擎尚未设置。现在录音，稍后处理。",
     "libraryTools": {
+      "nameRule": "请输入 1 至 80 个字符，不含控制字符。",
       "select": "选择",
       "selectPage": "选择前 {{count}} 条",
       "selected": "已选 · {{count}}",

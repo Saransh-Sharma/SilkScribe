@@ -156,6 +156,7 @@ pub async fn workspace_note_blocks(
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BulletEdit {
+    request_id: String,
     revision: u32,
     line: usize,
     original: String,
@@ -211,7 +212,6 @@ impl BulletEdit {
 }
 
 impl Workspace {
-    /// Called only under run_recipe's shared local generation lock.
     pub(super) fn rewrite_bullet(
         &self,
         app: &AppHandle,
@@ -221,6 +221,18 @@ impl Workspace {
     ) -> Result<super::types::AskAnswer> {
         ensure!(ids.len() == 1 && input.len() < 16_384, "Choose one bullet.");
         let edit: BulletEdit = serde_json::from_str(input).context("Choose one bullet.")?;
+        ensure!(
+            !edit.request_id.trim().is_empty() && edit.request_id.len() <= 64,
+            "Invalid rewrite ID."
+        );
+        let _guard = self.ask_worker.acquire(Some(&edit.request_id))?;
+        ensure!(
+            !self
+                .meeting_active
+                .load(std::sync::atomic::Ordering::SeqCst)
+                && self.active.lock().unwrap().is_none(),
+            super::ASK_BUSY
+        );
         let selected = || {
             self.store.available(&ids[0])?;
             edit.checked_text(&notebook(&self.store, &ids[0], None)?)
@@ -232,7 +244,12 @@ impl Workspace {
             "instruction":format!("Rewrite just this private bullet in English. Preserve its meaning, names, numbers, dates and uncertainty. Return one line, no list marker or explanation. Requested edit: {}", edit.instruction),
             "passages":[{"id":"p1","text":text}],
         });
-        let result = super::worker::run(app, request, &self.ask_child, &self.ask_cancelled)?;
+        let result = super::worker::run(
+            app,
+            request,
+            &self.ask_worker.child,
+            &self.ask_worker.cancelled,
+        )?;
         selected()?;
         BulletEdit::suggestion(&result)
     }
@@ -250,6 +267,7 @@ mod tests {
             blocks: vec![],
         };
         let mut edit = BulletEdit {
+            request_id: "test-request".into(),
             revision: 3,
             line: 1,
             original: "  - [x] Call Sam".into(),

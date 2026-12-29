@@ -1086,6 +1086,7 @@
     "processing": "처리 중",
     "setupNeeded": "일부 엔진이 아직 설정되지 않았습니다. 지금 녹음하고 나중에 처리하세요.",
     "libraryTools": {
+      "nameRule": "제어 문자를 제외하고 1~80자로 입력하세요.",
       "select": "선택",
       "selectPage": "처음 {{count}}개 선택",
       "selected": "선택됨 · {{count}}",

@@ -150,15 +150,24 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
   const { body, blocks } = entry;
   const images = usePrivateImages(documentId);
 
-  async function save() {
+  async function flush() {
     clearTimeout(timer.current);
     try {
       await queue.flush();
       session.failed = false;
       setFailed(false);
+      return session.savedRevision();
     } catch (error) {
       session.failed = true;
       setFailed(true);
+      throw error;
+    }
+  }
+
+  async function save() {
+    try {
+      await flush();
+    } catch (error) {
       toastError(t("workspace.errors.saveNotes"), error);
     }
   }
@@ -472,10 +481,7 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
         <PrivateRewrite
           documentId={documentId}
           target={rewrite}
-          save={async () => {
-            await queue.flush();
-            return session.savedRevision();
-          }}
+          save={flush}
           onClose={() => {
             setRewrite(undefined);
             textarea.current?.focus();

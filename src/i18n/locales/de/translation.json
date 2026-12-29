@@ -1086,6 +1086,7 @@
     "processing": "Verarbeitung",
     "setupNeeded": "Einige Engines sind noch nicht eingerichtet. Jetzt aufnehmen, später verarbeiten.",
     "libraryTools": {
+      "nameRule": "Verwende 1 bis 80 Zeichen ohne Steuerzeichen.",
       "select": "Auswählen",
       "selectPage": "Erste {{count}} auswählen",
       "selected": "Ausgewählt · {{count}}",

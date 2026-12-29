@@ -89,7 +89,7 @@ export const api = {
     unwrap(commands.workspaceAsk(question, chatModel())),
   privateQuestion: (question: string, ids: string[]) =>
     unwrap(commands.workspacePrivateQuestion(question, ids, chatModel())),
-  cancelAsk: () => commands.workspaceCancelAsk(),
+  cancelAsk: () => commands.workspaceCancelAsk(null),
   calendarStatus: () => commands.calendarStatus(),
   connectCalendar: () => unwrap(commands.connectCalendar()),
   disconnectCalendar: () => commands.disconnectCalendar(),

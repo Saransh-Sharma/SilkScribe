@@ -1087,6 +1087,7 @@
     "processing": "Procesando",
     "setupNeeded": "Algunos motores aún no están configurados. Graba ahora y procesa después.",
     "libraryTools": {
+      "nameRule": "Usa de 1 a 80 caracteres sin caracteres de control.",
       "select": "Seleccionar",
       "selectPage": "Los primeros {{count}}",
       "selected": "Selección · {{count}}",

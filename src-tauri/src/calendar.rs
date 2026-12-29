@@ -978,6 +978,40 @@ fn join_target(
     Ok((event, url))
 }
 
+fn note_opened(payload: &str, expected: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(payload)
+        .is_ok_and(|reply| reply["id"] == expected && reply["opened"] == true)
+}
+
+/// A delivered event only says that IPC succeeded. The main editor still has
+/// to save any dirty note, load this document and commit navigation. Give each
+/// attempt a fresh response channel so late replies cannot authorize a retry.
+async fn open_join_note(app: &AppHandle, id: &str) -> Result<(), String> {
+    use tauri::Listener;
+
+    const WAIT: Duration = Duration::from_secs(15);
+    let token = providers::random().map_err(|_| "Couldn’t prepare Join. Try again.")?;
+    let ack = format!("calendar-note-ack-{token}");
+    let expected = id.to_owned();
+    let (send, mut receive) = tauri::async_runtime::channel(1);
+    let listener = app.once(ack.clone(), move |event| {
+        let _ = send.try_send(note_opened(event.payload(), &expected));
+    });
+    let request = serde_json::json!({
+        "id": id, "ack": ack, "expires_at": ((now() + WAIT.as_secs_f64()) * 1000.) as i64,
+    });
+    let result = match app.emit_to("main", "workspace-join-note", request) {
+        Err(_) => Err("Couldn’t open the note. Try Join again."),
+        Ok(()) => match tokio::time::timeout(WAIT, receive.recv()).await {
+            Ok(Some(true)) => Ok(()),
+            Ok(_) => Err("Couldn’t open the note. Check your unsaved changes and try Join again."),
+            Err(_) => Err("The note didn’t open in time. Try Join again."),
+        },
+    };
+    app.unlisten(listener);
+    result.map_err(str::to_owned)
+}
+
 async fn join_meeting(
     app: &AppHandle,
     id: &str,
@@ -996,8 +1030,7 @@ async fn join_meeting(
     )
     .await?;
     crate::show_main_window(app);
-    app.emit_to("main", "workspace-open-document", note.id)
-        .map_err(|_| "Couldn’t open the note.")?;
+    open_join_note(app, &note.id).await?;
     // Sync or disconnect may have completed while the note was being saved.
     let (current, link) = resolve()?;
     if current.start != event.start || link != url {
@@ -1235,6 +1268,20 @@ mod agenda_tests {
             ..Default::default()
         }
     }
+    #[test]
+    fn join_requires_an_explicit_success_for_the_requested_note() {
+        assert!(note_opened(r#"{"id":"one","opened":true}"#, "one"));
+        for reply in [
+            r#"{"id":"two","opened":true}"#,
+            r#"{"id":"one","opened":false}"#,
+            r#"{"id":"one","opened":"true"}"#,
+            r#"{"id":"one"}"#,
+            "invalid",
+        ] {
+            assert!(!note_opened(reply, "one"));
+        }
+    }
+
     #[test]
     fn join_resolves_the_selected_occurrence_even_when_the_series_reuses_a_room() {
         let mut db = Store::default();

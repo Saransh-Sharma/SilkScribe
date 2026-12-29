@@ -1274,8 +1274,8 @@ async workspacePrivateQuestion(question: string, documentIds: string[], model: s
     else return { status: "error", error: e  as any };
 }
 },
-async workspaceCancelAsk() : Promise<void> {
-    await TAURI_INVOKE("workspace_cancel_ask");
+async workspaceCancelAsk(requestId: string | null) : Promise<void> {
+    await TAURI_INVOKE("workspace_cancel_ask", { requestId });
 },
 async workspaceDelete(id: string, audioOnly: boolean) : Promise<Result<null, string>> {
     try {

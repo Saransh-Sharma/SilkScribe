@@ -1087,6 +1087,7 @@
     "processing": "Processing",
     "setupNeeded": "Some engines aren’t set up yet. Record now and process later.",
     "libraryTools": {
+      "nameRule": "Use 1–80 characters without control characters.",
       "select": "Select",
       "selectPage": "Select first {{count}}",
       "selected": "Selected · {{count}}",

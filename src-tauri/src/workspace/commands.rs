@@ -77,7 +77,10 @@ pub async fn workspace_set_meeting_date(
         let workspace = ws(&app);
         // Retry and removal may read and replace a whole document. Serialize
         // this metadata update with both, even though it is a single UPDATE.
-        let _guard = workspace.lock.lock().unwrap();
+        let _guard = workspace
+            .lock
+            .lock()
+            .map_err(|_| "The workspace is unavailable. Restart SilkScribe.".to_owned())?;
         set_meeting_date(
             &workspace.store,
             &id,
@@ -812,8 +815,8 @@ pub async fn workspace_run_recipe(
 
 #[tauri::command]
 #[specta::specta]
-pub fn workspace_cancel_ask(app: AppHandle) {
-    ws(&app).cancel_ask();
+pub fn workspace_cancel_ask(app: AppHandle, request_id: Option<String>) {
+    ws(&app).cancel_ask(request_id.as_deref());
 }
 
 #[cfg(test)]

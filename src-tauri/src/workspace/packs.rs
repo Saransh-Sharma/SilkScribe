@@ -141,6 +141,31 @@ fn staged_bytes(temp: &Path, files: &[Artifact]) -> u64 {
         .sum()
 }
 
+// Only the exclusive installer cleans staging. Catalog reads never delete
+// files. Reclaim oversized remnants before measuring available space, so
+// they cannot prevent their own replacement on a near-full disk.
+fn prepare_staging(temp: &Path, files: &[Artifact]) -> Result<u64> {
+    let mut existing = 0;
+    for artifact in files {
+        if !valid_relative(&artifact.path)
+            || artifact.path == "installed.json"
+            || artifact.sha256.len() != 64
+            || !artifact.url.starts_with("https://")
+        {
+            bail!("Invalid model artifact manifest");
+        }
+        let path = checked_child(temp, &artifact.path)?;
+        match path.metadata() {
+            Ok(meta) if !meta.is_file() => bail!("Invalid staged model file"),
+            Ok(meta) if meta.len() > artifact.bytes => std::fs::remove_file(path)?,
+            Ok(meta) => existing += meta.len(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Ok(existing)
+}
+
 pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
     let path = app.path().resolve(
         "resources/local-models.json",
@@ -249,7 +274,7 @@ pub async fn install(
         .timeout(std::time::Duration::from_secs(1800))
         .build()?;
     let total = pack.artifacts.iter().map(|a| a.bytes).sum::<u64>();
-    let existing = staged_bytes(&temp, &pack.artifacts);
+    let existing = prepare_staging(&temp, &pack.artifacts)?;
     if fs4::available_space(&root)? < total.saturating_sub(existing) + 512 * 1024 * 1024 {
         bail!("Not enough disk space. Free some up and try again — your progress is saved.");
     }
@@ -258,13 +283,6 @@ pub async fn install(
     for artifact in &pack.artifacts {
         if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
             bail!("Download paused. Resume anytime.");
-        }
-        if !valid_relative(&artifact.path)
-            || artifact.path == "installed.json"
-            || artifact.sha256.len() != 64
-            || !artifact.url.starts_with("https://")
-        {
-            bail!("Invalid model artifact manifest");
         }
         let path = checked_child(&temp, &artifact.path)?;
         std::fs::create_dir_all(path.parent().context("Invalid model storage path")?)?;
@@ -304,11 +322,11 @@ pub async fn install(
                     file.sync_all()?;
                     bail!("Download paused. Resume anytime.");
                 }
-                file.write_all(&chunk)?;
-                offset += chunk.len() as u64;
-                if offset > artifact.bytes {
+                if chunk.len() as u64 > artifact.bytes.saturating_sub(offset) {
                     bail!("Model download exceeds its manifest size");
                 }
+                file.write_all(&chunk)?;
+                offset += chunk.len() as u64;
                 let _ = app.emit(
                     "workspace-download",
                     serde_json::json!({"id":id,"downloaded":complete+offset,"total":total}),
@@ -376,6 +394,26 @@ mod tests {
             ),
             8
         );
+    }
+
+    #[test]
+    fn installer_reclaims_oversized_files_before_computing_free_space() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path();
+        let files = ["part", "stale", "missing"].map(|name| Artifact {
+            path: name.into(),
+            bytes: 5,
+            url: "https://example.invalid/model".into(),
+            sha256: "0".repeat(64),
+        });
+        std::fs::write(path.join("part"), b"123")?;
+        std::fs::write(path.join("stale"), b"123456")?;
+        assert_eq!(staged_bytes(path, &files), 3);
+        assert!(path.join("stale").exists());
+        assert_eq!(prepare_staging(path, &files)?, 3);
+        assert!(!path.join("stale").exists());
+        assert_eq!(std::fs::read(path.join("part"))?, b"123");
+        Ok(())
     }
 
     #[test]

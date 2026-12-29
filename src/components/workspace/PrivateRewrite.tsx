@@ -43,14 +43,16 @@ export function PrivateRewrite({
   const [replacement, setReplacement] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const request = useRef<symbol>();
+  const request = useRef<string>();
   const running = useRef(false);
   const instructionBox = useRef<HTMLInputElement>(null);
   const reviewBox = useRef<HTMLInputElement>(null);
 
   function stop() {
+    const id = request.current;
     request.current = undefined;
-    if (running.current) void commands.workspaceCancelAsk().catch(() => {});
+    if (running.current && id)
+      void commands.workspaceCancelAsk(id).catch(() => {});
     running.current = false;
   }
   useEffect(() => () => stop(), []);
@@ -63,7 +65,7 @@ export function PrivateRewrite({
   }
   async function submit() {
     if (!instruction.trim() || request.current) return;
-    const ticket = Symbol();
+    const ticket = crypto.randomUUID();
     request.current = ticket;
     setBusy(true);
     setError("");
@@ -76,6 +78,7 @@ export function PrivateRewrite({
           "rewrite_bullet",
           [documentId],
           JSON.stringify({
+            request_id: ticket,
             line: target.line,
             original: target.original,
             revision,
