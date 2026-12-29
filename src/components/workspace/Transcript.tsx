@@ -5,6 +5,7 @@ import {
 } from "./TranscriptVersions";
 import { captureMerge, revertMerge } from "./speakerUndo";
 import { WorkProgress } from "./WorkProgress";
+import { meetingTiming } from "./meetingTiming";
 import type { WorkDetail } from "./progress";
 import { compactNotes } from "./setupStorage";
 import meetingI18n from "i18next";
@@ -192,10 +193,30 @@ export function Transcript({
   const [tab, setTab] = useState(() =>
     !openSegment &&
     openAt === null &&
-    initial.source === "meeting" &&
+    (initial.source === "meeting" || meetingTiming.targets(initial.id)) &&
     initial.segments.length
       ? "notes"
       : "transcript",
+  );
+  useEffect(
+    () =>
+      meetingTiming.observed(initial, () => {
+        const panel = root.current?.querySelector("#panel-notes");
+        if (
+          !panel?.isConnected ||
+          !panel.getClientRects().length ||
+          document.hidden ||
+          tab !== "notes" ||
+          inTrash ||
+          conflict ||
+          canRestore ||
+          doc.revision !== initial.revision ||
+          doc.attempt_id !== initial.attempt_id
+        )
+          return 0;
+        return panel.querySelectorAll(".ws-note-item").length;
+      }),
+    [initial, doc, tab, inTrash, conflict, canRestore],
   );
   const [search, setSearch] = useState("");
   const [preview, setPreview] = useState("");

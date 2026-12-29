@@ -66,6 +66,7 @@ import {
   type ModelPack,
 } from "./api";
 import { Transcript } from "./Transcript";
+import { meetingTiming } from "./meetingTiming";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { Preferences } from "./Preferences";
 import { Dropdown } from "../ui/Dropdown";
@@ -603,6 +604,14 @@ export default function Workspace({
   }, [create, preparedId, upcoming]);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  useEffect(() => {
+    window.addEventListener("pagehide", meetingTiming.leave);
+    return () => {
+      window.removeEventListener("pagehide", meetingTiming.leave);
+      meetingTiming.leave();
+    };
+  }, []);
+  useEffect(() => meetingTiming.selection(selected?.id), [selected?.id]);
   const loadPacks = async () => {
     try {
       const models = await api.packs();
@@ -879,6 +888,11 @@ export default function Workspace({
     }
   };
   const submit = async () => {
+    const timing =
+      create === "import" && files.length === 1
+        ? meetingTiming.begin("import")
+        : undefined;
+    let measuredImport: string | undefined;
     setWorking(true);
     try {
       if (create === "meeting") {
@@ -915,6 +929,8 @@ export default function Workspace({
         // Persist before IPC so a process exit cannot lose the retry identity.
         writeSetup("import-request", importRequest.current);
         const result = await api.import(files, options, importRequest.current);
+        if (timing?.imported(result.documents))
+          measuredImport = result.documents[0].id;
         setImportErrors(result.errors);
         setFiles(result.remaining_paths);
         writeSetup("pending-files", result.remaining_paths);
@@ -926,8 +942,11 @@ export default function Workspace({
       }
       setCreate(null);
       setPage("library");
+      if (measuredImport && !(await openDocument(measuredImport)))
+        timing?.failed();
       await refresh();
     } catch (e) {
+      timing?.failed();
       toastError(t("workspace.errors.startImport"), e);
     } finally {
       setWorking(false);
@@ -935,12 +954,17 @@ export default function Workspace({
     }
   };
   const control = async (operation: string) => {
+    const id = recordingRef.current?.document_id;
+    const timing =
+      operation === "stop" && id ? meetingTiming.begin("stop", id) : undefined;
+    if (timing) meetingTiming.selection(selectedRef.current?.id);
     setWorking(true);
     setCaptureOperation(operation);
     try {
       setRecording(await api.control(operation));
       await refresh();
     } catch (e) {
+      timing?.failed();
       toastError(t("workspace.errors.controlRecording"), e);
     } finally {
       setWorking(false);
