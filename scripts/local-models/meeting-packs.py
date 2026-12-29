@@ -13,12 +13,21 @@ SOURCES = [
     ("maya", "Maya Transcribe · Hinglish", "asr", "maya-research/maya-transcribe", "a7acd1a9e0a2", "Apache-2.0", 8),
     ("trelis", "Trelis Whisper Hinglish", "asr", "Trelis/whisper-hinglish-preview", "eab1188fd2d0", "Apache-2.0", 16),
     ("smolvlm", "SmolVLM · Shared screens", "vision", "mlx-community/SmolVLM-256M-Instruct-4bit", "69cb5195f414", "Apache-2.0", 8),
+    ("qwen3.5-2b", "Qwen3.5 · 2B (4-bit)", "notes", "mlx-community/Qwen3.5-2B-4bit", "674aaa7240b91e8012fcad5d791b7dfe5ba90207", "Apache-2.0", 8),
 ]
 
 
 def selected(key, name):
     if name in {'.gitattributes','README.md','SHA256SUMS','VALIDATION.md','requirements.txt'} or name.endswith('.py'):
         return False
+    if key == 'qwen3.5-2b':
+        # Text-only MLX inference. Keep the exact reviewed file set, with no
+        # remote code, pickled weights or vision processor configuration.
+        return name in {
+            'chat_template.jinja', 'config.json', 'model.safetensors',
+            'model.safetensors.index.json', 'tokenizer.json',
+            'tokenizer_config.json', 'vocab.json',
+        }
     if key == 'indic-flex':
         return not name.startswith('DecoderKV')
     if key == 'nemotron-3':

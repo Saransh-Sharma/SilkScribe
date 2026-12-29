@@ -1231,9 +1231,9 @@ async workspaceRetry(id: string, notesOnly: boolean, notesModel: string | null, 
 /**
  * Answers a question across meetings and notes, with citations.
  */
-async workspaceAsk(question: string) : Promise<Result<AskAnswer, string>> {
+async workspaceAsk(question: string, model: string | null) : Promise<Result<AskAnswer, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_ask", { question }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_ask", { question, model }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1242,9 +1242,9 @@ async workspaceAsk(question: string) : Promise<Result<AskAnswer, string>> {
 /**
  * Answer privately using only the explicitly selected meetings and their typed notes.
  */
-async workspacePrivateQuestion(question: string, documentIds: string[]) : Promise<Result<AskAnswer, string>> {
+async workspacePrivateQuestion(question: string, documentIds: string[], model: string | null) : Promise<Result<AskAnswer, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_private_question", { question, documentIds }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_private_question", { question, documentIds, model }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1387,9 +1387,9 @@ async workspaceRecordHeadsUp(id: string) : Promise<Result<null, string>> {
  * by the person's own instruction with `recipe` "custom". The weekly recap
  * with no meetings given reads the past week's.
  */
-async workspaceRunRecipe(recipe: string, documentIds: string[], instruction: string | null) : Promise<Result<AskAnswer, string>> {
+async workspaceRunRecipe(recipe: string, documentIds: string[], instruction: string | null, model: string | null) : Promise<Result<AskAnswer, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_run_recipe", { recipe, documentIds, instruction }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_run_recipe", { recipe, documentIds, instruction, model }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

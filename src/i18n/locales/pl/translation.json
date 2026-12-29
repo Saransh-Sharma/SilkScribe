@@ -1106,6 +1106,8 @@
     "dictationRetention": "Audio z dyktowania",
     "skipToContent": "Przejdź do treści",
     "memoryGuidance": "Wymaga około {{gb}} GB pamięci",
+    "chatEngine": "Model czatu i przepisów",
+    "smallestInstalled": "Automatycznie · najmniejszy zainstalowany",
     "notesModel9": "Standardowy · 9B",
     "notesModel27": "Dokładny · 27B, wymaga więcej pamięci",
     "draftConflict": "Znaleźliśmy niezapisaną wersję roboczą ze starszej wersji aplikacji.",

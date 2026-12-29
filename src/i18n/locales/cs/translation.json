@@ -1106,6 +1106,8 @@
     "dictationRetention": "Zvuk diktátů",
     "skipToContent": "Přejít na obsah",
     "memoryGuidance": "Vyžaduje asi {{gb}} GB paměti",
+    "chatEngine": "Model pro chat a recepty",
+    "smallestInstalled": "Automaticky · nejmenší nainstalovaný",
     "notesModel9": "Standardní · 9B",
     "notesModel27": "Důkladný · 27B, potřebuje víc paměti",
     "draftConflict": "Našli jsme neuložený koncept ze starší verze.",

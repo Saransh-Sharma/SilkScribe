@@ -1,3 +1,4 @@
+import { chatModel } from "./setupStorage";
 import { drafts } from "./drafts";
 import { platform } from "@tauri-apps/plugin-os";
 import {
@@ -84,9 +85,10 @@ export const api = {
   /** Call apps running now, to capture just one of them. */
   callApps: () => commands.workspaceCallApps(),
   /** Answers a question across the Library, citing its passages. */
-  ask: (question: string) => unwrap(commands.workspaceAsk(question)),
+  ask: (question: string) =>
+    unwrap(commands.workspaceAsk(question, chatModel())),
   privateQuestion: (question: string, ids: string[]) =>
-    unwrap(commands.workspacePrivateQuestion(question, ids)),
+    unwrap(commands.workspacePrivateQuestion(question, ids, chatModel())),
   cancelAsk: () => commands.workspaceCancelAsk(),
   calendarStatus: () => commands.calendarStatus(),
   connectCalendar: () => unwrap(commands.connectCalendar()),
@@ -113,7 +115,12 @@ export const api = {
    * ids reads the past week's meetings. */
   runRecipe: (recipe: string, documentIds: string[], instruction?: string) =>
     unwrap(
-      commands.workspaceRunRecipe(recipe, documentIds, instruction ?? null),
+      commands.workspaceRunRecipe(
+        recipe,
+        documentIds,
+        instruction ?? null,
+        chatModel(),
+      ),
     ),
   /** Files a document in a Library folder by name; null takes it out. */
   setFolder: (id: string, folder: string | null) =>

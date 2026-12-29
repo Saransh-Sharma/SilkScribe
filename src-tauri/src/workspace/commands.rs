@@ -666,11 +666,18 @@ pub async fn workspace_discard_partial_import(app: AppHandle, path: String) -> R
 /// Answers a question across meetings and notes, with citations.
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_ask(app: AppHandle, question: String) -> Result<AskAnswer, String> {
+pub async fn workspace_ask(
+    app: AppHandle,
+    question: String,
+    model: Option<String>,
+) -> Result<AskAnswer, String> {
     let ws = ws(&app);
-    tauri::async_runtime::spawn_blocking(move || ws.ask(&app, &question).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        ws.ask(&app, &question, model.as_deref())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Answer privately using only the explicitly selected meetings and their typed notes.
@@ -680,10 +687,11 @@ pub async fn workspace_private_question(
     app: AppHandle,
     question: String,
     document_ids: Vec<String>,
+    model: Option<String>,
 ) -> Result<AskAnswer, String> {
     let ws = ws(&app);
     tauri::async_runtime::spawn_blocking(move || {
-        ws.private_question(&app, &question, &document_ids)
+        ws.private_question(&app, &question, &document_ids, model.as_deref())
             .map_err(|e| e.to_string())
     })
     .await
@@ -729,11 +737,18 @@ pub async fn workspace_run_recipe(
     recipe: String,
     document_ids: Vec<String>,
     instruction: Option<String>,
+    model: Option<String>,
 ) -> Result<AskAnswer, String> {
     let ws = ws(&app);
     tauri::async_runtime::spawn_blocking(move || {
-        ws.run_recipe(&app, &recipe, &document_ids, instruction.as_deref())
-            .map_err(|e| e.to_string())
+        ws.run_recipe(
+            &app,
+            &recipe,
+            &document_ids,
+            instruction.as_deref(),
+            model.as_deref(),
+        )
+        .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?

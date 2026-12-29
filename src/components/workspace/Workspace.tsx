@@ -68,7 +68,13 @@ import { useSettings } from "@/hooks/useSettings";
 import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { useOsType } from "@/hooks/useOsType";
 import { formatKeyCombination } from "@/lib/utils/keyboard";
-import { readSetup, writeSetup, readWorkflowOptions } from "./setupStorage";
+import {
+  chatModel,
+  compactNotes,
+  readSetup,
+  writeSetup,
+  readWorkflowOptions,
+} from "./setupStorage";
 import { AudioRetention } from "./MeetingPrivacy";
 import { CalendarSettings } from "./CalendarSettings";
 import { AskPanel } from "./AskPanel";
@@ -383,6 +389,7 @@ export default function Workspace({
   const recordingRef = useRef(recording);
   recordingRef.current = recording;
   const [captureOperation, setCaptureOperation] = useState<string | null>(null);
+  const [chatEngine, setChatEngine] = useState(() => chatModel() ?? "");
   const [packs, setPacks] = useState<ModelPack[]>([]);
   const [runtime, setRuntime] = useState<boolean | null>(null);
   const [runtimeError, setRuntimeError] = useState("");
@@ -1145,6 +1152,7 @@ export default function Workspace({
         }
         options={[
           { value: "", label: t("workspace.noAutomaticNotes") },
+          compactNotes,
           { value: "qwen3.5-9b", label: t("workspace.notesModel9") },
           { value: "qwen3.6-27b", label: t("workspace.notesModel27") },
         ]}
@@ -2075,6 +2083,37 @@ export default function Workspace({
                             : "workspace.notesEnginesHelp",
                         )}
                       </p>
+                      {settingsPage === "meetings" && (
+                        <WsSelect
+                          label={t(
+                            "workspace.chatEngine",
+                            "Chat and recipe model",
+                          )}
+                          value={chatEngine}
+                          onChange={(value) => {
+                            writeSetup("chat-model", value);
+                            setChatEngine(value);
+                          }}
+                          options={[
+                            {
+                              value: "",
+                              label: t(
+                                "workspace.smallestInstalled",
+                                "Automatic · smallest installed",
+                              ),
+                            },
+                            compactNotes,
+                            {
+                              value: "qwen3.5-9b",
+                              label: t("workspace.notesModel9"),
+                            },
+                            {
+                              value: "qwen3.6-27b",
+                              label: t("workspace.notesModel27"),
+                            },
+                          ]}
+                        />
+                      )}
                       <div className={`ws-alert ${runtime ? "ready" : ""}`}>
                         {runtimeError ? (
                           <WsErrorDetail

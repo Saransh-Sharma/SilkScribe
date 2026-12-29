@@ -371,7 +371,7 @@ impl Workspace {
                 bail!("Transcribe the audio before generating notes.");
             }
             if let Some(model) = notes_model {
-                if !matches!(model.as_str(), "qwen3.5-9b" | "qwen3.6-27b") {
+                if !NOTES_MODELS.contains(&model.as_str()) {
                     bail!("Unknown notes engine.");
                 }
                 doc.options.notes_model = Some(model);
@@ -582,7 +582,9 @@ impl Workspace {
                     );
                 }
             }
-            if doc.options.model != "qwen3-asr" {
+            // Qwen may explicitly fall back to Whisper after language detection.
+            // Hinglish workers already produced timed English turns and speakers.
+            if needs_native_pass(&doc.options.model) {
                 let manager =
                     app.state::<Arc<crate::managers::transcription::TranscriptionManager>>();
                 let mut reader = hound::WavReader::open(&normalized)?;
@@ -1025,6 +1027,32 @@ fn assemble_passages(
     passages
 }
 
+fn needs_native_pass(model: &str) -> bool {
+    model != "qwen3-asr" && !hinglish::supported(model)
+}
+
+const NOTES_MODELS: [&str; 3] = ["qwen3.5-2b", "qwen3.5-9b", "qwen3.6-27b"];
+
+fn chat_engine(app: &tauri::AppHandle, preferred: Option<&str>, live: bool) -> Option<PathBuf> {
+    // Automatic mode is explicitly the smallest installed model. A manual
+    // choice stays pinned, including when its files are removed or damaged.
+    NOTES_MODELS
+        .into_iter()
+        .filter(|id| preferred.is_none_or(|choice| choice == *id))
+        .filter(|id| !live || *id != "qwen3.6-27b")
+        .find_map(|id| packs::model_path(app, id).ok())
+}
+
+#[test]
+fn completed_mixed_turns_never_fall_through_to_native_asr() {
+    for engine in ["indic-flex", "maya", "trelis", "qwen3-asr"] {
+        assert!(!needs_native_pass(engine), "{engine}");
+    }
+    for engine in ["large", "turbo", "parakeet-tdt-0.6b-v3"] {
+        assert!(needs_native_pass(engine), "{engine}");
+    }
+}
+
 /// Why a question can't be answered, as codes the app turns into its own
 /// words: a meeting is being processed, or there's no notes engine to answer.
 pub const ASK_BUSY: &str = "ask:busy";
@@ -1036,7 +1064,12 @@ impl Workspace {
     /// Answers a question from the meetings and notes in the Library, citing
     /// where each part of the answer comes from. An empty answer means nothing
     /// in the Library mentions it.
-    pub fn ask(&self, app: &tauri::AppHandle, question: &str) -> Result<AskAnswer> {
+    pub fn ask(
+        &self,
+        app: &tauri::AppHandle,
+        question: &str,
+        model: Option<&str>,
+    ) -> Result<AskAnswer> {
         // A cancel from before this question mustn't stop it, and one during
         // the search must.
         let _guard = recipes::acquire().context(ASK_BUSY)?;
@@ -1070,10 +1103,7 @@ impl Workspace {
                 truncated: false,
             });
         }
-        let model_path = ["qwen3.5-9b", "qwen3.6-27b"]
-            .iter()
-            .find_map(|id| packs::model_path(app, id).ok())
-            .context(ASK_NO_ENGINE)?;
+        let model_path = chat_engine(app, model, false).context(ASK_NO_ENGINE)?;
         let request = serde_json::json!({
             "protocol": 1,
             "task": "ask",
@@ -1111,11 +1141,12 @@ impl Workspace {
         recipe: &str,
         document_ids: &[String],
         custom: Option<&str>,
+        model: Option<&str>,
     ) -> Result<AskAnswer> {
         let _guard = recipes::acquire().context(ASK_BUSY)?;
         self.ask_cancelled.store(false, Ordering::SeqCst);
         if recipe == "live_question" {
-            return self.live_question(app, document_ids, custom.unwrap_or_default());
+            return self.live_question(app, document_ids, custom.unwrap_or_default(), model);
         }
         if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
@@ -1135,6 +1166,7 @@ impl Workspace {
             ids,
             false,
             recipe == recipes::SAMPLE && ids.is_empty(),
+            model,
         )
     }
 
@@ -1145,6 +1177,7 @@ impl Workspace {
         app: &tauri::AppHandle,
         ids: &[String],
         question: &str,
+        model: Option<&str>,
     ) -> Result<AskAnswer> {
         let question = question.trim();
         if ids.len() != 1 || question.is_empty() || question.chars().count() > 500 {
@@ -1167,9 +1200,7 @@ impl Workspace {
         if passages.is_empty() {
             bail!("{RECIPE_EMPTY}");
         }
-        // Use the smaller engine only. Never displace the preview model for live Q&A.
-        let model_path =
-            packs::model_path(app, "qwen3.5-9b").map_err(|_| anyhow::anyhow!(ASK_NO_ENGINE))?;
+        let model_path = chat_engine(app, model, true).context(ASK_NO_ENGINE)?;
         let request = serde_json::json!({
             "protocol":1,"task":"ask","live":true,
             "progress_event":{"kind":"chat","offset":0,"scale":1},
@@ -1200,6 +1231,7 @@ impl Workspace {
         app: &tauri::AppHandle,
         question: &str,
         document_ids: &[String],
+        model: Option<&str>,
     ) -> Result<AskAnswer> {
         let _guard = recipes::acquire().context(ASK_BUSY)?;
         self.ask_cancelled.store(false, Ordering::SeqCst);
@@ -1212,7 +1244,7 @@ impl Workspace {
         if document_ids.is_empty() {
             bail!("Choose at least one meeting.");
         }
-        self.write_from_documents(app, question.to_owned(), document_ids, true, false)
+        self.write_from_documents(app, question.to_owned(), document_ids, true, false, model)
     }
 
     fn write_from_documents(
@@ -1222,10 +1254,9 @@ impl Workspace {
         ids: &[String],
         private: bool,
         sample: bool,
+        model: Option<&str>,
     ) -> Result<AskAnswer> {
-        let model_path = ["qwen3.5-9b", "qwen3.6-27b"]
-            .iter()
-            .find_map(|id| packs::model_path(app, id).ok());
+        let model_path = chat_engine(app, model, false);
         let check = || -> Result<()> {
             if self.ask_cancelled.load(Ordering::SeqCst) {
                 bail!("Cancelled");

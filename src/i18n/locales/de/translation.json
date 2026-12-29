@@ -1104,6 +1104,8 @@
     "dictationRetention": "Diktat-Audio",
     "skipToContent": "Zum Inhalt springen",
     "memoryGuidance": "Braucht etwa {{gb}} GB Arbeitsspeicher",
+    "chatEngine": "Modell für Chat und Rezepte",
+    "smallestInstalled": "Automatisch · kleinstes installiertes Modell",
     "notesModel9": "Standard · 9B",
     "notesModel27": "Gründlich · 27B, braucht mehr Speicher",
     "draftConflict": "Wir haben einen nicht gesicherten Entwurf aus einer älteren Version gefunden.",

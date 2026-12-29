@@ -1104,6 +1104,8 @@
     "dictationRetention": "听写音频",
     "skipToContent": "跳转到内容",
     "memoryGuidance": "需要约 {{gb}} GB 内存",
+    "chatEngine": "聊天和配方模型",
+    "smallestInstalled": "自动 · 已安装的最小模型",
     "notesModel9": "标准 · 9B",
     "notesModel27": "深入 · 27B，需要更多内存",
     "draftConflict": "我们找到一份来自旧版本的未存储草稿。",

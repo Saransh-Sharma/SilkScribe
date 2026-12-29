@@ -1108,6 +1108,8 @@
     "dictationRetention": "صوت الإملاء",
     "skipToContent": "الانتقال إلى المحتوى",
     "memoryGuidance": "يحتاج إلى نحو {{gb}} غيغابايت من الذاكرة",
+    "chatEngine": "نموذج المحادثات والوصفات",
+    "smallestInstalled": "تلقائي · أصغر نموذج مثبّت",
     "notesModel9": "قياسي · 9B",
     "notesModel27": "معمّق · 27B، يحتاج ذاكرة أكبر",
     "draftConflict": "وجدنا مسودة غير محفوظة من إصدار أقدم.",

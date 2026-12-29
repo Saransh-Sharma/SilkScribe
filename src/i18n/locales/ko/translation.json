@@ -1104,6 +1104,8 @@
     "dictationRetention": "받아쓰기 오디오",
     "skipToContent": "내용으로 이동",
     "memoryGuidance": "약 {{gb}}GB의 메모리 필요",
+    "chatEngine": "채팅 및 레시피 모델",
+    "smallestInstalled": "자동 · 설치된 모델 중 가장 작은 모델",
     "notesModel9": "표준 · 9B",
     "notesModel27": "정밀 · 27B, 더 많은 메모리 필요",
     "draftConflict": "이전 버전에서 저장되지 않은 초안을 찾았습니다.",

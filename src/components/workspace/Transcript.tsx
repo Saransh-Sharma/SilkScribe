@@ -1,3 +1,4 @@
+import { compactNotes } from "./setupStorage";
 import meetingI18n from "i18next";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
@@ -899,6 +900,7 @@ export function Transcript({
                 selectedValue={jobOptions.notes_model ?? ""}
                 options={[
                   { value: "", label: t("workspace.noAutomaticNotes") },
+                  compactNotes,
                   { value: "qwen3.5-9b", label: t("workspace.notesModel9") },
                   { value: "qwen3.6-27b", label: t("workspace.notesModel27") },
                 ]}
@@ -1670,6 +1672,7 @@ export function Transcript({
                     ariaLabel={t("workspace.notesEngine")}
                     selectedValue={notesModel}
                     options={[
+                      compactNotes,
                       {
                         value: "qwen3.5-9b",
                         label: t("workspace.notesModel9"),

@@ -1104,6 +1104,8 @@
     "dictationRetention": "口述の音声",
     "skipToContent": "コンテンツへ移動",
     "memoryGuidance": "約 {{gb}} GB のメモリが必要",
+    "chatEngine": "チャットとレシピのモデル",
+    "smallestInstalled": "自動 · インストール済みの最小モデル",
     "notesModel9": "標準 · 9B",
     "notesModel27": "詳細 · 27B（より多くのメモリが必要）",
     "draftConflict": "以前のバージョンの未保存の下書きが見つかりました。",

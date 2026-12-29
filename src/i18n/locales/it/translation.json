@@ -1105,6 +1105,8 @@
     "dictationRetention": "Audio delle dettature",
     "skipToContent": "Vai al contenuto",
     "memoryGuidance": "Richiede circa {{gb}} GB di memoria",
+    "chatEngine": "Modello per chat e ricette",
+    "smallestInstalled": "Automatico · il più piccolo installato",
     "notesModel9": "Standard · 9B",
     "notesModel27": "Approfondito · 27B, richiede più memoria",
     "draftConflict": "Abbiamo trovato una bozza non salvata di una versione precedente.",

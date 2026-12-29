@@ -108,7 +108,13 @@ const LOW_MEMORY: u64 = 2 * 1024 * 1024 * 1024;
 /// the 9B notes model with some to spare.
 const ASK_HEADROOM: u64 = 10 * 1024 * 1024 * 1024;
 
-/// Whether to unload the dictation engine before running a worker task.
+/// Budget for weights and generation, leaving room for live dictation.
+fn chat_headroom(model: &std::path::Path) -> u64 {
+    super::memory::cold_estimate(model).map_or(ASK_HEADROOM, |obs| {
+        (obs.peak_bytes.saturating_mul(6) / 5).saturating_add(LOW_MEMORY)
+    })
+}
+
 fn should_evict(task: Option<&str>, uses_notes_model: bool, available: u64) -> bool {
     if available < LOW_MEMORY {
         return true;
@@ -237,7 +243,7 @@ fn run_notes(
             if let Some(w) = other {
                 terminate(w.child)
             }
-            if request["live"] == true && super::memory::available() < ASK_HEADROOM {
+            if request["live"] == true && super::memory::available() < chat_headroom(model) {
                 bail!("ask:headroom");
             }
             super::memory::admit(
@@ -398,8 +404,11 @@ pub fn run(
     let already_loaded = headroom >= 4 * 1024 * 1024 * 1024
         && note_model
             .is_some_and(|model| binary(app, true).is_ok_and(|runtime| resident(&runtime, model)));
-    let evict =
-        !already_loaded && should_evict(request["task"].as_str(), note_model.is_some(), headroom);
+    let evict = !already_loaded
+        && match (request["task"].as_str(), note_model) {
+            (Some("ask" | "recipe"), Some(model)) => headroom < chat_headroom(model),
+            _ => should_evict(request["task"].as_str(), note_model.is_some(), headroom),
+        };
     if request["live"] == true && evict {
         bail!("ask:headroom");
     }

@@ -1105,6 +1105,8 @@
     "dictationRetention": "Audio de dictados",
     "skipToContent": "Saltar al contenido",
     "memoryGuidance": "Necesita unos {{gb}} GB de memoria",
+    "chatEngine": "Modelo de chat y recetas",
+    "smallestInstalled": "Automático · el más pequeño instalado",
     "notesModel9": "Estándar · 9B",
     "notesModel27": "Minucioso · 27B, necesita más memoria",
     "draftConflict": "Hemos encontrado un borrador sin guardar de una versión anterior.",

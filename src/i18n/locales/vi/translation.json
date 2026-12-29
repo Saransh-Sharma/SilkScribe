@@ -1104,6 +1104,8 @@
     "dictationRetention": "Âm thanh đọc chính tả",
     "skipToContent": "Bỏ qua đến nội dung",
     "memoryGuidance": "Cần khoảng {{gb}} GB bộ nhớ",
+    "chatEngine": "Mô hình trò chuyện và công thức",
+    "smallestInstalled": "Tự động · mô hình nhỏ nhất đã cài",
     "notesModel9": "Tiêu chuẩn · 9B",
     "notesModel27": "Kỹ lưỡng · 27B, cần nhiều bộ nhớ hơn",
     "draftConflict": "Chúng tôi tìm thấy một bản nháp chưa lưu từ phiên bản cũ hơn.",

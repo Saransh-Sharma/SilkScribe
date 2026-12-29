@@ -1104,6 +1104,8 @@
     "dictationRetention": "Dikte sesleri",
     "skipToContent": "İçeriğe git",
     "memoryGuidance": "Yaklaşık {{gb}} GB bellek gerekir",
+    "chatEngine": "Sohbet ve tarif modeli",
+    "smallestInstalled": "Otomatik · yüklü en küçük model",
     "notesModel9": "Standart · 9B",
     "notesModel27": "Kapsamlı · 27B, daha fazla bellek gerekir",
     "draftConflict": "Eski bir sürümden kaydedilmemiş bir taslak bulduk.",
