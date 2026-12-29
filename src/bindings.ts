@@ -1922,7 +1922,7 @@ export type DocumentEdit = { pending_review?: string[] | null; id: string; expec
 /**
  * Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
  */
-export type DocumentSummary = { private_revision?: number; meeting_date?: number | null; match_segment_id?: string | null; match_excerpt?: string | null; folders?: string[]; attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
+export type DocumentSummary = { private_revision?: number; meeting_date?: number | null; match_segment_id?: string | null; match_excerpt?: string | null; folders?: string[]; attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; speaker_preview?: string[]; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
 export type EarlierMeeting = { id: string; title: string; start: number; decisions: string[]; actions: string[]; summary: string[]; notes: string | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type ExportContent = { original_text?: boolean; transcript: boolean; notes: boolean; speakers: boolean }

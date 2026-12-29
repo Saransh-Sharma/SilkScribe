@@ -412,9 +412,6 @@
 .personal-reading .ws-user-notes textarea:focus-visible {
   outline: 1px solid var(--hairline);
 }
-.personal-notebook textarea {
-  min-height: 30vh !important;
-}
 .personal-notebook .ws-description {
   font-size: 12px;
 }

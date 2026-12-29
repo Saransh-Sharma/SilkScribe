@@ -21,6 +21,7 @@ export function bounds({ from, through }: Dates) {
 }
 
 type Props = {
+  compact?: boolean;
   range: Dates;
   setRange: (next: Dates) => void;
   folders: string[];
@@ -34,6 +35,7 @@ type Props = {
 };
 
 export function LibraryTools({
+  compact = false,
   range,
   setRange,
   folders,
@@ -87,20 +89,22 @@ export function LibraryTools({
   return (
     <div className="ws-library-tools" aria-busy={moving}>
       <div className="ws-library-actions">
-        <button
-          type="button"
-          className="ws-text-button"
-          aria-expanded={datesOpen || activeDates}
-          disabled={moving}
-          onClick={() => {
-            if (activeDates) setRange(noDates);
-            showDates(!activeDates && !datesOpen);
-          }}
-        >
-          <CalendarDays size={15} />
-          {t("workspace.personal.dateRange")}
-          {(datesOpen || activeDates) && <X size={13} />}
-        </button>
+        {!compact && (
+          <button
+            type="button"
+            className="ws-text-button"
+            aria-expanded={datesOpen || activeDates}
+            disabled={moving}
+            onClick={() => {
+              if (activeDates) setRange(noDates);
+              showDates(!activeDates && !datesOpen);
+            }}
+          >
+            <CalendarDays size={15} />
+            {t("workspace.personal.dateRange")}
+            {(datesOpen || activeDates) && <X size={13} />}
+          </button>
+        )}
         {checked === null ? (
           <button
             type="button"

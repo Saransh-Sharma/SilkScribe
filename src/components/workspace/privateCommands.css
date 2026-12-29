@@ -1,0 +1,73 @@
+.private-commands {
+  position: fixed;
+  z-index: var(--ss-layer-dropdown);
+  width: min(345px, calc(100vw - 16px));
+  max-height: 360px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  box-sizing: border-box;
+  padding: 5px;
+  background: var(--ss-bg-elevated);
+  color: var(--ss-text-primary);
+  border: 1px solid var(--ss-border-default);
+  border-radius: 14px;
+  box-shadow: var(--ss-shadow-lift);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.private-command-group {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  color: var(--ss-text-secondary);
+  padding: 6px 10px 4px;
+}
+.private-commands > div + div .private-command-group {
+  margin-top: 4px;
+  border-top: 1px solid var(--ss-border-subtle);
+}
+.private-commands [role="option"] {
+  display: grid;
+  width: 100%;
+  box-sizing: border-box;
+  grid-template-columns: 16px auto minmax(0, 1fr) 13px;
+  align-items: center;
+  padding: 7px 10px;
+  gap: 9px;
+  border-radius: 9px;
+  text-align: start;
+  color: inherit;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 18px;
+}
+.private-commands [role="option"] svg {
+  color: var(--ss-text-secondary);
+  stroke-width: 1.7;
+}
+.private-commands [role="option"] small {
+  color: var(--ss-text-secondary);
+  font-size: 11px;
+  font-weight: 450;
+  line-height: 1.45;
+}
+.private-commands [role="option"] small,
+.private-commands [role="option"] span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.private-commands [role="option"][aria-selected="true"] {
+  background: color-mix(in srgb, var(--ss-brand-primary) 12%, transparent);
+}
+.private-commands [aria-selected="true"] svg {
+  color: var(--ss-brand-primary);
+}
+@media (forced-colors: active) {
+  .private-commands [aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

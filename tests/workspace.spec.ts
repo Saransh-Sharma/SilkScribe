@@ -254,6 +254,7 @@ test("sidebar navigation also waits for pending transcript saves", async ({
   await page
     .getByRole("textbox", { name: "Transcript at 0:02" })
     .fill("Saved before leaving through the sidebar.");
+  await page.getByRole("button", { name: "Toggle sidebar" }).click();
   await page.getByRole("button", { name: "Library", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Library", exact: true }),
@@ -1166,6 +1167,7 @@ test("documents can be filed in folders and the Library filtered by them", async
   await expect(
     page.getByRole("button", { name: "Folder", exact: true }),
   ).toContainText("Acme");
+  await page.getByRole("button", { name: "Toggle sidebar" }).click();
   await page.getByRole("button", { name: "Library", exact: true }).click();
   await page.getByRole("button", { name: "Folder", exact: true }).click();
   await page.getByRole("option", { name: "Acme" }).click();

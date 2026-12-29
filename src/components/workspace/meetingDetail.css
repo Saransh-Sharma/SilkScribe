@@ -1,4 +1,7 @@
 /* Shared reading surface for a meeting, an imported file and a dictation. */
+.ws-main > .ss-review-view {
+  padding-block-start: 18px;
+}
 .ws-transcript {
   --detail-accent: var(--ss-brand-primary);
   --detail-wash: color-mix(in srgb, var(--detail-accent) 9%, transparent);
@@ -7,10 +10,23 @@
   overflow-wrap: anywhere;
 }
 .ws-transcript .ws-toolbar {
-  gap: 5px 9px;
-  border-bottom: 1px solid var(--ss-border-subtle);
-  padding-bottom: 10px;
-  margin-bottom: 21px;
+  gap: 4px;
+  margin-bottom: 18px;
+}
+.ws-toolbar .ws-icon-button {
+  border-radius: 50%;
+}
+.ws-toolbar .ws-detail-back {
+  background: var(--ss-bg-surface);
+  color: var(--ss-text-primary);
+}
+:dir(rtl) .ws-detail-back svg {
+  transform: scaleX(-1);
+}
+@media (max-width: 960px) {
+  .ws-transcript .ws-toolbar {
+    padding-inline-start: 45px;
+  }
 }
 .ws-transcript .ws-save-state,
 .ws-transcript .ws-meeting-meta,
@@ -31,7 +47,7 @@
   color: var(--detail-accent);
 }
 .ws-transcript .ws-save-state[data-save="saveFailed"],
-.ws-transcript .ws-toolbar > button:last-child:enabled:hover {
+.ws-transcript .ws-delete-document:enabled:hover {
   color: var(--ss-state-danger);
 }
 .ws-transcript .ws-secondary,
@@ -50,15 +66,26 @@
 .ws-transcript .ws-export > :last-child {
   min-width: 0;
 }
+.ws-transcript .ws-export {
+  gap: 4px;
+  color: var(--ss-text-secondary);
+  margin-inline: 5px;
+}
 .ws-transcript .ws-export .ss-control {
-  border-color: var(--ss-border-default);
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 3px;
+}
+.ws-transcript .ws-export .ss-control:is(:hover, [aria-expanded="true"]) {
+  background: var(--ss-bg-surface);
+}
+.ws-transcript .ws-save-state {
+  margin-inline-end: 8px;
 }
 .ws-shell .ws-transcript .ws-title-input {
-  font:
-    500 32px/1.25 ui-serif,
-    Georgia,
-    serif;
-  font-size: clamp(26px, 3.3vw, 36px) !important;
+  font: 500 32px/1.25 var(--ss-heading, Georgia, serif);
+  font-size: clamp(27px, 3.4vw, 38px) !important;
+  text-align: start;
   letter-spacing: -0.03em;
   color: var(--ss-text-primary);
   margin-bottom: 5px;
@@ -70,6 +97,9 @@
 .ws-transcript > .ws-meta {
   font-size: 12px;
   margin-bottom: 6px !important;
+  display: flex;
+  justify-content: flex-start;
+  text-align: start;
   flex-wrap: wrap;
   gap: 5px 12px;
   font-variant-numeric: tabular-nums;
@@ -79,7 +109,8 @@
   font-weight: 600;
 }
 .ws-transcript .personal-filing {
-  gap: 4px 16px;
+  justify-content: flex-start;
+  gap: 5px 14px;
   font-size: 12px;
   color: var(--ss-text-secondary);
   margin-block: 10px 12px;
@@ -93,6 +124,77 @@
 }
 .ws-transcript .personal-filing details[open] {
   flex-basis: 100%;
+}
+.ws-transcript .ws-detail-date,
+.ws-transcript .ws-folder-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding-inline: 9px;
+  color: var(--ss-text-secondary);
+  border-radius: 99px;
+  margin: 0;
+  background: var(--ss-bg-surface-alt);
+}
+.ws-transcript .ws-date-trigger {
+  text-decoration: none;
+}
+.ws-transcript .ws-detail-date:has(button:hover),
+.ws-transcript .ws-folder-picker:focus-within,
+.ws-transcript .ws-folder-picker:hover {
+  background: var(--ss-bg-elevated);
+}
+.ws-transcript .ws-folder-picker :is(form, input, .relative) {
+  min-width: 0;
+}
+.ws-transcript .ws-folder-picker .ss-control {
+  min-width: 108px;
+  max-width: min(230px, 40vw);
+  min-height: 30px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+}
+.ws-transcript .ws-folder-picker .ss-control svg {
+  flex-shrink: 0;
+}
+.ws-transcript .ws-note-record {
+  margin-inline-start: auto;
+  background: var(--ss-record);
+  color: var(--ss-record-ink);
+  border-radius: 99px;
+  padding-inline: 14px;
+}
+.ws-note-more > summary {
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  width: fit-content;
+  margin-inline: auto;
+  list-style: none;
+  border-radius: 50%;
+}
+.ws-note-more > summary::-webkit-details-marker {
+  display: none;
+}
+.ws-note-more > summary:hover,
+.ws-note-more[open] > summary {
+  background: var(--ss-bg-surface);
+}
+.ws-note-more > div {
+  padding-block: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  border-bottom: 1px solid var(--ss-border-default);
+}
+.ws-note-more .meeting-series:not([open]) {
+  width: auto;
+}
+.ws-note-more .ws-delete-document {
+  margin-inline-start: auto;
 }
 .ws-transcript .ws-player {
   padding: 9px 12px;
@@ -115,10 +217,8 @@
 .ws-view-switcher {
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px 12px;
-  margin: 16px 0;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--ss-border-default);
+  gap: 7px 10px;
+  margin: 18px 0 12px;
 }
 .ws-view-switcher .ws-review-controls,
 .ws-view-switcher .ws-tabs {
@@ -127,17 +227,31 @@
   border: 0;
   flex-wrap: wrap;
 }
+.ws-view-switcher .ws-tabs {
+  background: var(--ss-bg-surface-alt);
+  border-radius: 18px;
+  gap: 2px;
+  padding: 3px;
+}
 .ws-view-switcher .ws-tabs button,
-.ws-view-switcher .ws-text-button {
-  padding: 7px 10px;
+.ws-view-switcher .ws-text-button,
+.ws-transcript .ws-view-switcher .ws-secondary {
+  padding: 6px 11px;
+  min-height: 30px;
+  font-size: 12px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 15px;
   color: var(--ss-text-secondary);
 }
+.ws-view-switcher .ws-tabs svg {
+  width: 14px;
+  height: 14px;
+}
 .ws-view-switcher .ws-tabs button[aria-selected="true"],
-.ws-view-switcher button[aria-pressed="true"] {
+.ws-transcript .ws-view-switcher button[aria-pressed="true"] {
   color: var(--detail-accent);
-  background: var(--detail-wash);
+  background: var(--ss-bg-elevated);
+  box-shadow: 0 1px 3px var(--ss-border-subtle);
   font-weight: 600;
 }
 .ws-view-switcher .ws-tabs button:hover,
@@ -148,10 +262,30 @@
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
-.ws-transcript .ws-search {
-  border-radius: 9px;
-  padding: 2px 10px;
-  min-height: 38px;
+.ws-transcript-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ws-transcript-tools .ws-search {
+  flex: 1 1 176px;
+  min-width: 0;
+  border-radius: 18px;
+  padding: 0 12px;
+  min-height: 34px;
+  background: transparent;
+}
+.ws-transcript .ws-copy-transcript {
+  border-radius: 18px;
+  padding-inline: 12px;
+}
+.ws-transcript .ws-bulk-speakers {
+  background: var(--ss-bg-canvas);
+  font-size: 12px;
+}
+.ws-bulk-speakers > button:enabled {
+  color: var(--detail-accent);
 }
 .ws-transcript .ws-find-controls {
   margin: 3px 0;
@@ -256,6 +390,29 @@
   background: var(--ss-bg-surface);
   border-color: var(--ss-border-subtle);
   min-height: 140px;
+}
+/* A notebook without recorded audio starts on a clean writing surface. */
+.ws-transcript[data-notebook] .personal-filing {
+  margin: 10px 0 14px;
+}
+.ws-transcript[data-notebook] .ws-user-notes {
+  border: 0;
+  width: 100%;
+  margin-inline: 0;
+}
+.ws-transcript[data-notebook] .ws-user-notes textarea {
+  min-height: clamp(160px, 100dvh - 465px, 590px);
+  padding: 14px 4px;
+  font-size: 16px;
+  line-height: 1.7;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  border-block-start: 1px solid var(--ss-border-default);
+}
+.ws-transcript[data-notebook] .ws-user-notes textarea:focus-visible {
+  border-block-start-color: var(--detail-accent);
+  outline: 1px solid transparent;
 }
 .ws-transcript .ws-live-transcript {
   margin-top: 14px;

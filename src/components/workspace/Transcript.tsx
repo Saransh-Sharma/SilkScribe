@@ -16,6 +16,12 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
+  CalendarDays,
+  Copy,
+  Ellipsis,
+  FileX2,
+  Mic,
+  Undo2,
   Download,
   Check,
   NotebookPen,
@@ -137,6 +143,7 @@ export function Transcript({
   openAt = null,
   openSegment = null,
   focusNotes = false,
+  openFiling = false,
   openToken = 0,
 }: {
   document: Document;
@@ -150,6 +157,8 @@ export function Transcript({
   openToken?: number;
   /** Start in "Your notes", e.g. right after the meeting starts. */
   focusNotes?: boolean;
+  /** Open the primary folder picker once for a calendar filing request. */
+  openFiling?: boolean;
   /** Seconds to start at, e.g. when a citation opened it. */
   openAt?: number | null;
   openSegment?: string | null;
@@ -160,11 +169,35 @@ export function Transcript({
 }) {
   const { t } = useTranslation();
   const root = useRef<HTMLElement>(null);
+  const notebook =
+    initial.source === "meeting" &&
+    initial.stage === "complete" &&
+    !initial.audio_path &&
+    !initial.segments.length;
+  const focusEditor = !inTrash && !openFiling && (notebook || focusNotes);
   useEffect(() => {
-    if (focusNotes || !openToken || focusedOpen === openToken) return;
-    focusedOpen = openToken;
-    root.current?.focus({ preventScroll: true });
-  }, [focusNotes, openToken]);
+    if (openToken && focusedOpen === openToken) return;
+    if (openToken) focusedOpen = openToken;
+    if (openFiling && !inTrash) {
+      // Use the same dropdown as a direct click. It owns option selection,
+      // keyboard navigation and returning focus to its trigger on Escape.
+      const picker = root.current?.querySelector<HTMLButtonElement>(
+        '.ws-folder-picker button[aria-haspopup="listbox"]',
+      );
+      if (picker) {
+        picker.focus();
+        if (picker.getAttribute("aria-expanded") !== "true") picker.click();
+        return;
+      }
+    }
+    if (focusEditor) {
+      // UserNotes handles the first asynchronous load. A cached note may
+      // already have a ready editor when it opens again.
+      root.current
+        ?.querySelector<HTMLTextAreaElement>(".ws-user-notes textarea:enabled")
+        ?.focus({ preventScroll: true });
+    } else if (openToken) root.current?.focus({ preventScroll: true });
+  }, [focusEditor, inTrash, openFiling, openToken]);
   const evidencePanel = useRef<HTMLElement>(null);
   const cloudProvider = cloudCleanupProvider(
     useSettingsStore((state) => state.settings),
@@ -190,6 +223,7 @@ export function Transcript({
         }
       : initial,
   );
+  const [loadNoteTools, setLoadNoteTools] = useState(false);
   const [resolving, setResolving] = useState(false);
   const locked = busy(doc.stage) || resolving;
   const [jobOptions, setJobOptions] = useState(initial.options);
@@ -236,6 +270,7 @@ export function Transcript({
   const [playing, setPlaying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [selectedTurns, setSelectedTurns] = useState<Set<string>>(new Set());
+  const [copying, setCopying] = useState(false);
   const [follow, setFollow] = useState(false);
   const [segmentPage, setSegmentPage] = useState(() =>
     Math.max(
@@ -526,6 +561,7 @@ export function Transcript({
       setJobOptions(updated.options);
       setEvidence(null);
       setEditing(false);
+      setSelectedTurns(new Set());
       onVersionChanged(updated);
       onUpdated();
     } catch (error) {
@@ -668,6 +704,28 @@ export function Transcript({
       ],
     };
   }, [doc.speakers, t]);
+  const copySelection = editing && selectedTurns.size > 0;
+  const copyTranscript = async () => {
+    if (copying) return;
+    // Only use the visible revision of spoken text. Never include the raw
+    // recognition result, personal writing, screen evidence or generated notes.
+    const lines: string[] = [];
+    for (const segment of doc.segments) {
+      if (copySelection && !selectedTurns.has(segment.id)) continue;
+      const name = segment.speaker && speakers.names.get(segment.speaker);
+      lines.push(name ? `${name}: ${segment.text}` : segment.text);
+    }
+    if (!lines.length) return;
+    setCopying(true);
+    try {
+      await writeText(lines.join("\n"));
+      toast.success(t("workspace.copied"));
+    } catch (error) {
+      toastError(t("workspace.errors.copyText"), error);
+    } finally {
+      setCopying(false);
+    }
+  };
   const visibleSegments = doc.segments.slice(
     segmentPage * 100,
     (segmentPage + 1) * 100,
@@ -727,8 +785,54 @@ export function Transcript({
       }
     }
   };
+  const meetingDate = (
+    <span className="ws-detail-date">
+      <CalendarDays size={14} aria-hidden />
+      <MeetingDate
+        created={doc.created_at}
+        date={doc.meeting_date}
+        editable={
+          !locked &&
+          !inTrash &&
+          doc.stage === "complete" &&
+          doc.source !== "dictation"
+        }
+        onSave={async (next) => {
+          if (!(await flush())) return false;
+          await reviewApi.meetingDate(
+            doc.id,
+            latest.current.revision,
+            doc.meeting_date ?? null,
+            next,
+          );
+          if (mounted.current) {
+            latest.current = { ...latest.current, meeting_date: next };
+            setDoc((current) => ({ ...current, meeting_date: next }));
+            onVersionChanged(latest.current);
+            onUpdated();
+          }
+          return true;
+        }}
+      />
+    </span>
+  );
+  const deleteButton = (
+    <button
+      className="ws-icon-button ws-delete-document"
+      aria-label={t("workspace.delete")}
+      title={t("workspace.delete")}
+      onClick={() => setRemove("all")}
+      disabled={locked}
+    >
+      <FileX2 size={16} aria-hidden />
+    </button>
+  );
+  const trashLabel = inTrash
+    ? t("workspace.personal.restore")
+    : t("workspace.editor.moveToTrash", "Move to Trash");
   return (
     <article
+      data-notebook={notebook || undefined}
       className={`ws-transcript ${doc.source !== "dictation" ? "personal-reading" : ""}`}
       ref={root}
       tabIndex={-1}
@@ -787,13 +891,14 @@ export function Transcript({
       )}
       <div className="ws-toolbar">
         <button
-          className="ws-text-button"
+          className="ws-icon-button ws-detail-back"
+          title={t("workspace.back")}
+          aria-label={t("workspace.back")}
           onClick={async () => {
             if (await flush()) onBack();
           }}
         >
-          <ArrowLeft size={16} />
-          {t("workspace.back")}
+          <ArrowLeft size={18} aria-hidden />
         </button>
         <span className="ws-save-state" role="status" data-save={saveState}>
           {saveState === "saved" && <Check aria-hidden size={13} />}
@@ -814,7 +919,9 @@ export function Transcript({
         </button>
         {!locked && doc.source !== "dictation" && (
           <button
-            className="ws-text-button"
+            className="ws-icon-button"
+            aria-label={trashLabel}
+            title={trashLabel}
             onClick={async () => {
               if (!(await flush())) return;
               try {
@@ -825,30 +932,20 @@ export function Transcript({
               }
             }}
           >
-            {inTrash ? "Restore" : "Move to Trash"}
+            {inTrash ? (
+              <Undo2 size={16} aria-hidden />
+            ) : (
+              <Trash2 size={16} aria-hidden />
+            )}
           </button>
         )}
-        {!inTrash &&
-          doc.source === "meeting" &&
-          doc.stage === "complete" &&
-          !doc.audio_path &&
-          !doc.segments.length && (
-            <button
-              className="ws-primary"
-              onClick={async () => {
-                if (await flush()) onRecord(doc);
-              }}
-            >
-              {meetingI18n.t("workspace.personal.recordThisMeeting")}
-            </button>
-          )}
         <div className="ws-export">
           <Download size={16} aria-hidden="true" />
           <Dropdown
             selectedValue={null}
             placeholder={t("workspace.export")}
             ariaLabel={t("workspace.export")}
-            options={(doc.history_id
+            options={(doc.history_id || notebook
               ? ["txt", "md", "json"]
               : ["txt", "md", "srt", "vtt", "json"]
             ).map((f) => ({
@@ -866,102 +963,122 @@ export function Transcript({
             }}
           />
         </div>
-        <button
-          className="ws-icon-button"
-          aria-label={t("workspace.delete")}
-          title={t("workspace.delete")}
-          onClick={() => setRemove("all")}
-          disabled={locked}
-        >
-          <Trash2 size={17} />
-        </button>
+        {!notebook && deleteButton}
       </div>
       <input
         className="ws-title-input"
         dir="auto"
         aria-label={t("workspace.title")}
+        placeholder={notebook ? t("workspace.meetingTitle") : undefined}
+        title={doc.title}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            !event.nativeEvent.isComposing &&
+            notebook
+          ) {
+            root.current
+              ?.querySelector<HTMLTextAreaElement>(
+                ".ws-user-notes textarea:enabled",
+              )
+              ?.focus();
+          }
+        }}
         value={doc.title}
         disabled={locked}
         onChange={(e) => change({ ...doc, title: e.target.value })}
       />
-      <p className="ws-meta ws-meeting-meta">
-        <span>{t(`workspace.source.${doc.source}`)}</span>
-        <span>
-          <MeetingDate
-            created={doc.created_at}
-            date={doc.meeting_date}
-            editable={
-              !locked &&
-              !inTrash &&
-              doc.stage === "complete" &&
-              doc.source !== "dictation"
-            }
-            onSave={async (next) => {
-              if (!(await flush())) return false;
-              await reviewApi.meetingDate(
-                doc.id,
-                latest.current.revision,
-                doc.meeting_date ?? null,
-                next,
-              );
-              if (mounted.current) {
-                latest.current = { ...latest.current, meeting_date: next };
-                setDoc((current) => ({ ...current, meeting_date: next }));
-                onVersionChanged(latest.current);
-                onUpdated();
-              }
-              return true;
-            }}
-          />
-        </span>
-        {doc.duration > 0 && <span>{duration(doc.duration)}</span>}
-        {/* A dictation may have been cleaned up by a cloud provider. */}
-        {(doc.source !== "dictation" || !cloudProvider) && (
-          <span>
-            <LockKeyhole size={12} aria-hidden />
-            {t("workspace.localOnly")}
-          </span>
-        )}
-      </p>
+      {!notebook && (
+        <p className="ws-meta ws-meeting-meta">
+          <span>{t(`workspace.source.${doc.source}`)}</span>
+          {meetingDate}
+          {doc.duration > 0 && <span>{duration(doc.duration)}</span>}
+          {/* A dictation may have been cleaned up by a cloud provider. */}
+          {(doc.source !== "dictation" || !cloudProvider) && (
+            <span>
+              <LockKeyhole size={12} aria-hidden />
+              {t("workspace.localOnly")}
+            </span>
+          )}
+        </p>
+      )}
       {doc.consent && (
         <p className="ws-meta ws-consent-record">
           {consentSummary(doc.consent, t)}
         </p>
       )}
       <div className="personal-filing">
-        {" "}
+        {notebook && meetingDate}
         {!inTrash && <FolderPicker filing={filing} />}
-        {doc.source === "meeting" &&
-          !(
-            doc.stage === "complete" &&
-            !doc.segments.length &&
-            !doc.audio_path
-          ) && (
-            <ScreenContext
-              onSources={setScreenSnapshot}
-              revision={doc.revision}
-              documentId={doc.id}
-              live={doc.stage === "recording" || doc.stage === "paused"}
-              onSeek={seek}
-              onRename={
-                locked
-                  ? undefined
-                  : (id, name) => {
-                      if (!locked)
-                        change({
-                          ...doc,
-                          speakers: doc.speakers.map((s) =>
-                            s.id === id ? { ...s, name } : s,
-                          ),
-                        });
-                    }
-              }
-            />
-          )}
-        {!inTrash && doc.source !== "dictation" && (
+        {notebook && !inTrash && (
+          <button
+            className="ws-primary ws-note-record"
+            aria-label={t("workspace.personal.recordThisMeeting")}
+            disabled={locked}
+            onClick={async () => {
+              if (await flush()) onRecord(latest.current);
+            }}
+          >
+            <Mic size={14} aria-hidden />
+            {t("workspace.startRecording")}
+          </button>
+        )}
+        {notebook && (
+          <details
+            className="ws-note-more"
+            onToggle={(event) => {
+              if (event.currentTarget.open) setLoadNoteTools(true);
+            }}
+          >
+            <summary
+              title={t("workspace.editor.more", "More options")}
+              aria-label={t("workspace.editor.more", "More options")}
+            >
+              <Ellipsis size={17} aria-hidden />
+            </summary>
+            {loadNoteTools && (
+              <div>
+                {!inTrash && (
+                  <>
+                    <Organizer
+                      id={doc.id}
+                      filing={filing}
+                      onUpdated={onUpdated}
+                    />
+                    <MeetingSeries id={doc.id} onUpdated={filing.refresh} />
+                  </>
+                )}
+                {deleteButton}
+              </div>
+            )}
+          </details>
+        )}
+        {doc.source === "meeting" && !notebook && (
+          <ScreenContext
+            onSources={setScreenSnapshot}
+            revision={doc.revision}
+            documentId={doc.id}
+            live={doc.stage === "recording" || doc.stage === "paused"}
+            onSeek={seek}
+            onRename={
+              locked
+                ? undefined
+                : (id, name) => {
+                    if (!locked)
+                      change({
+                        ...doc,
+                        speakers: doc.speakers.map((s) =>
+                          s.id === id ? { ...s, name } : s,
+                        ),
+                      });
+                  }
+            }
+          />
+        )}
+        {!notebook && !inTrash && doc.source !== "dictation" && (
           <Organizer id={doc.id} filing={filing} onUpdated={onUpdated} />
         )}
-        {doc.source !== "dictation" && (
+        {!notebook && doc.source !== "dictation" && (
           <MeetingPrivacy
             doc={doc}
             locked={locked || inTrash}
@@ -972,7 +1089,7 @@ export function Transcript({
             }}
           />
         )}
-        {!inTrash && doc.source === "meeting" && (
+        {!notebook && !inTrash && doc.source === "meeting" && (
           <MeetingSeries id={doc.id} onUpdated={filing.refresh} />
         )}
       </div>
@@ -1430,6 +1547,8 @@ export function Transcript({
                 aria-pressed={editing && tab === "transcript"}
                 onClick={() => {
                   setTab("transcript");
+                  if (editing && tab === "transcript")
+                    setSelectedTurns(new Set());
                   setEditing(tab !== "transcript" || !editing);
                 }}
               >
@@ -1465,38 +1584,51 @@ export function Transcript({
           aria-label={!doc.segments.length ? "Meeting notebook" : undefined}
         >
           {!!doc.segments.length && (
-            <div className="ws-search">
-              <Search size={16} aria-hidden />
-              <input
-                ref={findInput}
-                value={search}
-                onKeyDown={(event) => {
-                  if (event.nativeEvent.isComposing) return;
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    findMatch(event.shiftKey ? -1 : 1);
-                  } else if (event.key === "Escape" && search) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    clearFind();
-                  }
-                }}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setMatchIndex(-1);
-                }}
-                placeholder={t("workspace.searchTranscript")}
-                aria-label={t("workspace.searchTranscript")}
-              />
-              {search && (
-                <button
-                  className="ws-icon-button"
-                  aria-label={t("workspace.clearSearch")}
-                  onClick={clearFind}
-                >
-                  <X aria-hidden size={15} />
-                </button>
-              )}
+            <div className="ws-transcript-tools">
+              <div className="ws-search">
+                <Search size={16} aria-hidden />
+                <input
+                  ref={findInput}
+                  value={search}
+                  onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      findMatch(event.shiftKey ? -1 : 1);
+                    } else if (event.key === "Escape" && search) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      clearFind();
+                    }
+                  }}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setMatchIndex(-1);
+                  }}
+                  placeholder={t("workspace.searchTranscript")}
+                  aria-label={t("workspace.searchTranscript")}
+                />
+                {search && (
+                  <button
+                    className="ws-icon-button"
+                    aria-label={t("workspace.clearSearch")}
+                    onClick={clearFind}
+                  >
+                    <X aria-hidden size={15} />
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="ws-secondary ws-copy-transcript"
+                disabled={copying}
+                onClick={() => void copyTranscript()}
+              >
+                <Copy size={14} aria-hidden />
+                {copySelection
+                  ? t("workspace.editor.copyPassages", "Copy selected passages")
+                  : t("workspace.editor.copyTranscript", "Copy transcript")}
+              </button>
             </div>
           )}
           {query && (
@@ -1524,15 +1656,9 @@ export function Transcript({
               }
             >
               {doc.source === "meeting" && (
-                <UserNotes documentId={doc.id} autoFocus={focusNotes} />
+                <UserNotes documentId={doc.id} autoFocus={focusEditor} />
               )}
-              {doc.stage === "complete" && !doc.audio_path ? (
-                <p className="ws-description">
-                  {meetingI18n.t(
-                    "workspace.personal.theseNotesArePrivateStartRecordingWhen",
-                  )}
-                </p>
-              ) : (
+              {!(doc.stage === "complete" && !doc.audio_path) && (
                 <LiveTranscript
                   onPreview={setPreview}
                   documentId={doc.id}
@@ -1565,7 +1691,7 @@ export function Transcript({
             </div>
           )}
           <div className="ws-segments">
-            {editing && doc.speakers.length > 0 && (
+            {editing && (
               <div className="ws-bulk-speakers">
                 <button
                   disabled={locked}
@@ -1584,22 +1710,24 @@ export function Transcript({
                 <span role="status">
                   {t("workspace.selectedTurns")}: {selectedTurns.size}
                 </span>
-                <Dropdown
-                  ariaLabel={t("workspace.assignSelectedSpeaker")}
-                  disabled={locked || !selectedTurns.size}
-                  selectedValue={null}
-                  placeholder={t("workspace.assignSelectedSpeaker")}
-                  options={speakers.choices}
-                  onSelect={(speaker) => {
-                    change({
-                      ...doc,
-                      segments: doc.segments.map((s) =>
-                        selectedTurns.has(s.id) ? { ...s, speaker } : s,
-                      ),
-                    });
-                    setSelectedTurns(new Set());
-                  }}
-                />
+                {doc.speakers.length > 0 && (
+                  <Dropdown
+                    ariaLabel={t("workspace.assignSelectedSpeaker")}
+                    disabled={locked || !selectedTurns.size}
+                    selectedValue={null}
+                    placeholder={t("workspace.assignSelectedSpeaker")}
+                    options={speakers.choices}
+                    onSelect={(speaker) => {
+                      change({
+                        ...doc,
+                        segments: doc.segments.map((s) =>
+                          selectedTurns.has(s.id) ? { ...s, speaker } : s,
+                        ),
+                      });
+                      setSelectedTurns(new Set());
+                    }}
+                  />
+                )}
               </div>
             )}
             {visibleSegments.map((segment) => (
@@ -2249,21 +2377,20 @@ export function Transcript({
               </>
             )}
           </fieldset>
-          {/* Writing from the meeting is separate from editing its notes,
-              so it stays open while notes are locked for review. */}
-          {doc.source !== "dictation" &&
-            doc.segments.length > 0 &&
-            !busy(doc.stage) && (
-              <RecipePanel
-                documentId={doc.id}
-                onSeek={(seconds) => seek(seconds)}
-                onSetupEngine={() => {
-                  void flush().then((ok) => ok && onSetupModels());
-                }}
-              />
-            )}
         </section>
       )}
+      {/* Keep one meeting thread mounted when changing tabs or reviewing notes. */}
+      {doc.source !== "dictation" &&
+        doc.segments.length > 0 &&
+        !busy(doc.stage) && (
+          <RecipePanel
+            documentId={doc.id}
+            onSeek={(seconds) => seek(seconds)}
+            onSetupEngine={() => {
+              void flush().then((ok) => ok && onSetupModels());
+            }}
+          />
+        )}
       {evidence && (
         <aside
           className="ws-evidence"

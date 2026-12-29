@@ -1,10 +1,14 @@
 import {
   useEffect,
   useLayoutEffect,
+  useId,
+  useMemo,
   useRef,
   useState,
   type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   LockKeyhole,
@@ -18,10 +22,23 @@ import {
   Eye,
   Pencil,
   MessageSquareText,
+  CornerDownLeft,
+  NotebookPen,
+  Users,
+  ListChecks,
+  Headphones,
+  MessagesSquare,
+  GraduationCap,
 } from "lucide-react";
 import { isTauri } from "@tauri-apps/api/core";
 import { commands, type PrivateReference } from "@/bindings";
-import { api, duration, unwrap } from "./api";
+import {
+  api,
+  duration,
+  unwrap,
+  NOTE_TEMPLATES,
+  type NoteTemplate,
+} from "./api";
 import { toast } from "sonner";
 import { useChats } from "./recipeLibrary";
 import { SaveQueue } from "./saveQueue";
@@ -39,6 +56,7 @@ import {
 import { usePrivateImages } from "./PrivateImages";
 import { PrivateRewrite, selectedBullet, type Bullet } from "./PrivateRewrite";
 import "./privateEditor.css";
+import "./privateCommands.css";
 
 const SAVE_DELAY_MS = 500;
 const LIST_ITEM = /^(\s*)([-*•]|\d+[.)])\s+(?:\[[ xX]\] )?/;
@@ -65,6 +83,238 @@ export function continueList(
     text: text.slice(0, caret) + insert + text.slice(selectionEnd),
     caret: caret + insert.length,
   };
+}
+
+// A slash remains ordinary draft text until a command is chosen. This lets
+// Escape, blur, tab changes and failed saves preserve exactly what was typed.
+type Slash = { start: number; end: number; query: string; index: number };
+function readSlash(
+  el: HTMLTextAreaElement,
+  previous?: Slash,
+): Slash | undefined {
+  const { value, selectionStart: end, selectionEnd } = el;
+  if (end !== selectionEnd || (!previous && value[end - 1] !== "/")) return;
+  const line = value.lastIndexOf("\n", end - 1) + 1;
+  const match = value.slice(line, end).match(/^([ \t]*)\/([^/\n]{0,48})$/);
+  if (!match || !/^[ \t]*(?:\n|$)/.test(value.slice(end))) return;
+  const start = line + match[1].length;
+  if (previous && start !== previous.start) return;
+  return { start, end, query: match[2], index: 0 };
+}
+
+const outlines = {
+  general: [NotebookPen, ["summary", "decisions"], "meeting notes"],
+  one_on_one: [Users, ["updates", "feedback", "blockers"], "one on one 1on1"],
+  standup: [ListChecks, ["done", "next", "blockers"], "stand up daily"],
+  customer_call: [Headphones, ["context", "pain_points", "requests"], "client"],
+  interview: [
+    MessagesSquare,
+    ["background", "strengths", "concerns"],
+    "hiring",
+  ],
+  lecture: [GraduationCap, ["concepts", "definitions", "questions"], "class"],
+} as const satisfies Record<
+  NoteTemplate,
+  readonly [typeof NotebookPen, readonly string[], string]
+>;
+
+function noteCommands(t: TFunction, query: string) {
+  const formats = t("workspace.editor.slash.format", "Formatting");
+  const templates = t("workspace.editor.slash.outlines", "Meeting outlines");
+  const entries = [
+    {
+      icon: Heading2,
+      label: t("workspace.editor.slash.heading", "Heading"),
+      hint: "##",
+      aliases: "title section",
+      text: "## ",
+      group: formats,
+    },
+    {
+      icon: List,
+      label: t("workspace.editor.slash.bullet", "Bullet list"),
+      hint: "-",
+      aliases: "unordered",
+      text: "- ",
+      group: formats,
+    },
+    {
+      icon: ListTodo,
+      label: t("workspace.editor.slash.checkbox", "Checkbox"),
+      hint: "- [ ]",
+      aliases: "checklist task todo",
+      text: "- [ ] ",
+      group: formats,
+    },
+    ...NOTE_TEMPLATES.map((id) => {
+      const [icon, sections, aliases] = outlines[id];
+      const keys = sections.map((key) =>
+        key === "summary" || key === "decisions"
+          ? "workspace." + key
+          : "workspace.templates.sections." + key,
+      );
+      keys.push("workspace.actions");
+      return {
+        icon,
+        label: t(`workspace.templates.names.${id}`),
+        aliases,
+        group: templates,
+        hint: keys.map((key) => t(key)).join(" · "),
+        // Outlines are blank English prompts, never a request to generate notes.
+        text: keys
+          .map(
+            (key) =>
+              `## ${t(key, { lng: "en" })}\n${key === "workspace.actions" ? "- [ ] " : "- "}`,
+          )
+          .join("\n\n"),
+      };
+    }),
+  ];
+  const search = query.trim().toLocaleLowerCase();
+  return entries.filter(({ label, aliases }) =>
+    (label + " " + aliases).toLocaleLowerCase().includes(search),
+  );
+}
+
+// Textareas expose a selection offset but no caret rect. Measure the slash's
+// line only while the palette is open and remove the mirror immediately.
+function commandAnchor(el: HTMLTextAreaElement, start: number) {
+  const styles = getComputedStyle(el);
+  const mirror = document.createElement("div");
+  Object.assign(mirror.style, {
+    position: "fixed",
+    left: "0",
+    top: "0",
+    visibility: "hidden",
+    pointerEvents: "none",
+    width: el.clientWidth + "px",
+    boxSizing: "border-box",
+    padding: styles.padding,
+    fontFamily: styles.fontFamily,
+    fontWeight: styles.fontWeight,
+    fontSize: styles.fontSize,
+    wordSpacing: styles.wordSpacing,
+    lineHeight: styles.lineHeight,
+    letterSpacing: styles.letterSpacing,
+    tabSize: styles.tabSize,
+    whiteSpace: "pre-wrap",
+    overflowWrap: "break-word",
+    direction: styles.direction,
+  });
+  mirror.textContent = el.value.slice(0, start);
+  const mark = document.createElement("span");
+  mark.textContent = "/";
+  mirror.append(mark);
+  document.body.append(mirror);
+  const anchor = mark.getBoundingClientRect();
+  mirror.remove();
+  return anchor;
+}
+
+function SlashPalette({
+  id,
+  editor,
+  slash,
+  options,
+  onPick,
+  onHighlight,
+}: {
+  id: string;
+  editor: HTMLTextAreaElement;
+  slash: Slash;
+  options: ReturnType<typeof noteCommands>;
+  onPick: (index: number) => void;
+  onHighlight: (index: number) => void;
+}) {
+  const { t } = useTranslation();
+  const menu = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = menu.current!;
+    let anchor = commandAnchor(editor, slash.start);
+    function place(event?: Event) {
+      if (event?.target === panel) return;
+      const rect = editor.getBoundingClientRect();
+      const top = rect.top + editor.clientTop + anchor.top - editor.scrollTop;
+      const bottom = top + anchor.height;
+      const x = rect.left + editor.clientLeft + anchor.left - editor.scrollLeft;
+      const below = window.innerHeight - bottom - 16;
+      const above = top - 16;
+      const flip = below < Math.min(360, panel.scrollHeight) && above > below;
+      panel.style.maxHeight =
+        Math.max(0, Math.min(360, flip ? above : below)) + "px";
+      const left =
+        getComputedStyle(editor).direction === "rtl"
+          ? x - panel.offsetWidth
+          : x;
+      panel.style.left =
+        Math.max(8, Math.min(left, window.innerWidth - panel.offsetWidth - 8)) +
+        "px";
+      panel.style.top =
+        (flip ? top - panel.offsetHeight - 7 : bottom + 7) + "px";
+      panel.style.visibility =
+        bottom < Math.max(0, rect.top) ||
+        top > Math.min(window.innerHeight, rect.bottom)
+          ? "hidden"
+          : "visible";
+    }
+    place();
+    const resize = new ResizeObserver(() => {
+      anchor = commandAnchor(editor, slash.start);
+      place();
+    });
+    resize.observe(editor);
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      resize.disconnect();
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [editor, slash.start, options.length]);
+  useLayoutEffect(() => {
+    menu.current
+      ?.querySelector('[aria-selected="true"]')
+      ?.scrollIntoView({ block: "nearest" });
+  }, [slash.index, slash.query]);
+
+  return createPortal(
+    <div
+      className="private-commands"
+      ref={menu}
+      id={id}
+      role="listbox"
+      aria-label={t("workspace.editor.slash.label", "Insert in your notes")}
+      onMouseDown={(event) => event.preventDefault()}
+    >
+      {options.map(({ icon: Icon, label, group, hint }, i) => (
+        <div role="presentation" key={label}>
+          {group !== options[i - 1]?.group && (
+            <div aria-hidden className="private-command-group">
+              {group}
+            </div>
+          )}
+          <button
+            type="button"
+            role="option"
+            tabIndex={-1}
+            aria-selected={slash.index === i}
+            aria-label={label}
+            id={id + "-" + i}
+            onPointerMove={() => {
+              if (slash.index !== i) onHighlight(i);
+            }}
+            onClick={() => onPick(i)}
+          >
+            <Icon size={16} aria-hidden />
+            <span>{label}</span>
+            <small aria-hidden>{hint}</small>
+            {slash.index === i && <CornerDownLeft size={13} aria-hidden />}
+          </button>
+        </div>
+      ))}
+    </div>,
+    document.body,
+  );
 }
 
 // One drain per document, including the time between a live editor unmounting
@@ -147,9 +397,51 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
   const [failed, setFailed] = useState(session.failed);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const restore = useRef(true);
+  const revealInsertion = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const { body, blocks } = entry;
   const images = usePrivateImages(documentId);
+  const [slash, setSlash] = useState<Slash>();
+  const menuId = useId();
+  const query = slash?.query;
+  const options = useMemo(
+    () => (query === undefined ? [] : noteCommands(t, query)),
+    [t, query],
+  );
+  const menuOpen = !!slash && !!options[slash.index] && !preview;
+
+  function insertCommand(index: number) {
+    const el = textarea.current;
+    const item = options[index];
+    const current = history.current;
+    if (
+      !slash ||
+      !el ||
+      !item ||
+      el.value !== current.body ||
+      el.selectionStart !== slash.end ||
+      el.selectionEnd !== slash.end ||
+      current.body.slice(slash.start, slash.end) !== "/" + slash.query
+    ) {
+      setSlash(undefined);
+      return;
+    }
+    const before = current.body.slice(0, slash.start);
+    const indent = before.slice(before.lastIndexOf("\n") + 1);
+    const text = item.text.split("\n").join("\n" + indent);
+    const first = text.indexOf("\n" + indent + "- ");
+    const caret =
+      slash.start + (first < 0 ? text.length : first + indent.length + 3);
+    revealInsertion.current = first >= 0;
+    el.focus();
+    update(
+      replaceText(current, before + text + current.body.slice(slash.end), {
+        start: caret,
+        end: caret,
+        scroll: el.scrollTop,
+      }),
+    );
+  }
 
   async function flush() {
     clearTimeout(timer.current);
@@ -204,11 +496,17 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
     const { start, end, scroll } = history.current;
     el.setSelectionRange(start, end);
     el.scrollTop = scroll;
+    if (revealInsertion.current) {
+      revealInsertion.current = false;
+      const caret = commandAnchor(el, start);
+      el.scrollTop = Math.max(scroll, caret.bottom + 8 - el.clientHeight);
+    }
   });
   const hasContent = body.trim() !== "";
   useEffect(() => onContentChange?.(hasContent), [hasContent, onContentChange]);
 
   function changed(reposition = true) {
+    if (reposition) setSlash(undefined);
     setRewrite(undefined);
     document.dispatchEvent(
       new CustomEvent("silkscribe:private-edited", { detail: documentId }),
@@ -299,10 +597,33 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
   });
 
   function keydown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229)
+      return;
     const el = event.currentTarget;
     const current = history.current;
     const key = event.key.toLowerCase();
+    if (
+      slash &&
+      menuOpen &&
+      !event.metaKey &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      ["arrowdown", "arrowup", "enter", "escape"].includes(key)
+    ) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (key === "escape") setSlash(undefined);
+      else if (key === "enter") insertCommand(slash.index);
+      else
+        setSlash({
+          ...slash,
+          index:
+            (slash.index + options.length + (key === "arrowdown" ? 1 : -1)) %
+            options.length,
+        });
+      return;
+    }
     if ((event.metaKey || event.ctrlKey) && ["z", "y"].includes(key)) {
       event.preventDefault();
       travel(event.shiftKey || key === "y");
@@ -570,13 +891,29 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
           ref={textarea}
           dir="auto"
           aria-labelledby={`notes-${documentId}`}
-          placeholder={t("workspace.yourNotesPlaceholder")}
+          aria-controls={menuOpen ? menuId : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={
+            menuOpen ? menuId + "-" + slash.index : undefined
+          }
+          placeholder={t(
+            "workspace.editor.slash.placeholder",
+            "Type your notes or start a line with / for formatting and meeting outlines.",
+          )}
+          onBlur={() => setSlash(undefined)}
+          onCompositionStart={() => setSlash(undefined)}
           value={body}
           disabled={!loaded}
           rows={8}
           onPaste={images.paste}
           onChange={(e) => {
             const input = (e.nativeEvent as InputEvent).inputType;
+            setSlash(
+              input === "insertText" ||
+                (input === "deleteContentBackward" && slash)
+                ? readSlash(e.currentTarget, slash)
+                : undefined,
+            );
             update(
               replaceText(history.current, e.target.value, selection(e.target)),
               [
@@ -588,9 +925,27 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
                 : "",
             );
           }}
-          onSelect={(e) => history.select(selection(e.currentTarget))}
+          onSelect={(e) => {
+            const next = selection(e.currentTarget);
+            history.select(next);
+            setSlash((open) =>
+              open && next.start === open.end && next.end === open.end
+                ? open
+                : undefined,
+            );
+          }}
           onScroll={(e) => history.select(selection(e.currentTarget))}
           onKeyDown={keydown}
+        />
+      )}
+      {menuOpen && textarea.current && (
+        <SlashPalette
+          editor={textarea.current}
+          slash={slash}
+          id={menuId}
+          options={options}
+          onPick={insertCommand}
+          onHighlight={(index) => setSlash({ ...slash, index })}
         />
       )}
       {images.view}

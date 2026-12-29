@@ -1,0 +1,271 @@
+/* Keep the note as the only reading column. Sidebar preferences on Home
+   and the temporary reveal in the reader are independent. */
+.ws-shell {
+  position: relative;
+}
+.ws-shell .ws-sidebar[hidden] {
+  display: none;
+}
+.ss-sidebar-toggle {
+  position: absolute;
+  inset-block-start: 14px;
+  inset-inline-start: clamp(148px, calc(18vw - 42px), 170px);
+  z-index: 5;
+  color: var(--ss-text-tertiary);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+}
+.ss-sidebar-toggle:hover {
+  color: var(--ss-text-primary);
+  background: var(--ss-bg-elevated);
+}
+.ws-shell[data-collapsed="true"] .ss-sidebar-toggle {
+  inset-inline-start: 16px;
+  inset-block-start: 20px;
+}
+.ws-shell[data-collapsed="true"] .ws-main > .personal-top {
+  padding-inline-start: 58px;
+}
+.ws-shell[data-collapsed="true"]
+  .ws-content:not(.personal-home, .ss-review-view) {
+  padding-top: 56px;
+}
+@media (max-width: 980px) {
+  .ss-sidebar-toggle {
+    inset-inline-start: 132px;
+    inset-block-start: 15px;
+  }
+}
+@media (max-width: 740px) {
+  .ss-sidebar-toggle {
+    inset-inline-start: 111px;
+  }
+  .ws-sidebar .ws-brand {
+    padding-inline-start: 2px;
+  }
+}
+.ws-main > .ss-review-view {
+  padding-block-end: 16px;
+}
+.ss-review-view .ws-transcript {
+  max-width: 740px;
+}
+.ws-shell[data-reader="true"] .ws-main:has(.ws-recording-bar) {
+  padding-inline-start: 36px;
+}
+.ws-shell .ws-main .ws-ask-form {
+  border-radius: 29px;
+  min-height: 54px;
+  padding-inline: 18px 9px;
+  background: var(--ss-bg-surface);
+  box-shadow: 0 6px 20px #16110908;
+}
+.ws-shell .ws-main .ws-ask-form .ss-submit {
+  border-radius: 24px;
+  color: var(--ss-brand-on-primary);
+}
+.ws-shell .ws-main .ws-ask-form .ss-submit:disabled {
+  color: var(--ss-text-secondary);
+}
+.personal-composer .ws-ask-form + .rc-row,
+.ss-review-view .ws-ask-form + .rc-row {
+  margin-inline: 9px;
+}
+.personal-composer .ws-ask-recap {
+  margin-top: 0;
+}
+.ws-shell .personal-composer .ws-ask {
+  gap: 6px;
+}
+.ws-shell .personal-composer {
+  padding-bottom: 12px;
+}
+.personal-notebook {
+  min-height: calc(100dvh - 206px);
+  display: flex;
+  flex-direction: column;
+}
+.personal-notebook > .ws-ask {
+  margin-top: auto;
+}
+.ss-review-view .ws-recipes {
+  padding-top: 14px;
+}
+.ss-review-view .ws-recipes .ws-ask-form {
+  position: sticky;
+  bottom: 16px;
+  z-index: 2;
+}
+.ss-review-view .ws-ask-form:has(+ .rc-picker) {
+  position: static;
+}
+/* Date-grouped history. Keep the time and the row actions in the same slot. */
+.personal-home .ws-document-row[data-history] {
+  position: relative;
+}
+.personal-home .ws-document-row[data-history] .ws-document-main {
+  min-height: 57px;
+  gap: 14px;
+  border-radius: 10px;
+  padding-block: 8px;
+}
+.personal-home .ws-document-title {
+  gap: 0;
+}
+.personal-home .ws-document-title strong {
+  font-size: 14px;
+}
+.personal-home .ws-document-title .ss-row-context {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.45;
+  font-size: 12px;
+}
+.personal-home .ws-document-row:is(:focus-within, :has(:checked)) {
+  background: var(--ss-bg-surface);
+}
+.ss-history-check {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset-inline-start: 8px;
+  width: 32px;
+  height: 32px;
+  cursor: pointer;
+  opacity: 0;
+}
+.ss-history-check input {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--ss-brand-primary);
+}
+.ss-history-tools {
+  opacity: 0;
+  position: absolute;
+  inset-inline-end: 7px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 12px;
+  pointer-events: none;
+}
+.ss-history-tools > button,
+.ss-private {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20px;
+  color: var(--ss-text-secondary);
+  gap: 5px;
+}
+.ss-history-tools > button {
+  width: 30px;
+  height: 30px;
+}
+.ss-private {
+  font-size: 12px;
+}
+.ss-history-tools button:hover {
+  background: var(--ss-bg-elevated);
+  color: var(--ss-text-primary);
+}
+.ss-history-menu {
+  position: absolute;
+  inset-inline-end: 0;
+  z-index: 10;
+  padding: 5px;
+  width: max-content;
+  min-width: 175px;
+  max-width: 240px;
+  box-shadow: var(--ss-shadow-card);
+  border-radius: 13px;
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-default);
+}
+.ss-history-menu[data-edge="below"] {
+  top: calc(100% + 5px);
+}
+.ss-history-menu[data-edge="above"] {
+  bottom: calc(100% + 5px);
+}
+.ss-history-menu button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: start;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.ss-history-menu button:last-child {
+  color: var(--ss-state-danger);
+}
+.ws-document-row:is(:hover, :focus-within) .ss-history-tools,
+.ws-document-row:is(:hover, :focus-within) .ss-history-check,
+.personal-home:has(.ss-home-selection) .ss-history-check {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ws-document-row:is(:hover, :focus-within):has(.ss-history-tools)
+  .ws-document-main {
+  padding-inline-end: 122px;
+}
+.ws-document-row:is(:hover, :focus-within):has(.ss-history-tools) time {
+  display: none;
+}
+.ws-document-row:is(:hover, :focus-within):has(.ss-history-check)
+  .ws-source-icon,
+.personal-home:has(.ss-home-selection)
+  .ws-document-row[data-history]
+  .ws-source-icon {
+  visibility: hidden;
+}
+.ws-shell .personal-home:has(.ss-home-selection) .personal-composer {
+  position: static;
+}
+.ss-home-selection {
+  position: sticky;
+  top: 8px;
+  z-index: 4;
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-default);
+  border-radius: 14px;
+  padding: 8px 14px;
+  box-shadow: var(--ss-shadow-card);
+}
+.ss-home-selection .ws-library-actions {
+  float: inline-end;
+  margin-block: 6px;
+}
+.ss-home-selection .ws-bulk-file {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  gap: 8px;
+}
+.ss-home-selection .ws-bulk-file small:not([role="alert"]) {
+  display: none;
+}
+@media (pointer: coarse) {
+  .ss-history-tools,
+  .ss-history-check {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .ws-document-row:has(.ss-history-check) .ws-source-icon {
+    visibility: hidden;
+  }
+  .ws-document-row:has(.ss-history-tools) time {
+    display: none;
+  }
+  .ws-document-row:has(.ss-history-tools) .ws-document-main {
+    padding-inline-end: 122px;
+  }
+}

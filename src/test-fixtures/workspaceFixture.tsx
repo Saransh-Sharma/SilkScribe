@@ -346,6 +346,11 @@ api.prepare = async (title, event, text) => {
   const doc: (typeof docs)[number] = {
     ...docs[0],
     id,
+    created_at: Math.floor(Date.now() / 1000),
+    meeting_date: event
+      ? (calendarEvents().find((e) => e.id === event)?.start ?? null)
+      : null,
+    saved: false,
     title: title || "Untitled meeting",
     source: text ? "file" : "meeting",
     stage: "complete",
@@ -481,6 +486,10 @@ const fixtureList = async (
           stage_errors: d.stage_errors ?? [],
           segment_count: d.segments.length,
           speaker_count: d.speakers.length,
+          speaker_preview:
+            filter === "personal"
+              ? d.speakers.slice(0, 2).map((s) => s.name)
+              : [],
           notes_available: !!d.notes,
         };
       }),
@@ -1042,6 +1051,17 @@ api.retry = async (
 };
 // Exercise the real startup decision, including a downloaded preview engine
 // on a Mac with insertion and microphone access denied.
+if (params.has("clipboard")) {
+  mockWindows("main");
+  mockIPC(
+    (cmd, args) => {
+      if (cmd === "plugin:clipboard-manager|write_text")
+        document.body.dataset.copied = (args as { text: string }).text;
+      return null;
+    },
+    { shouldMockEvents: true },
+  );
+}
 const startup = params.get("startup");
 if (startup) {
   mockWindows("main");

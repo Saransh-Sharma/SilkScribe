@@ -19,6 +19,10 @@ For a real recording, get everyone’s permission first. **Record meeting** capt
 
 ## One place for your work
 
+Use the arrows in **Coming up** to skip to the next day with meetings. Open an invitation to start a private page ahead of the call. Type `/` on an empty line to add a heading, checklist item or meeting outline. **Back** takes you to the same place on Home.
+
+Hover over a recent meeting or focus it with the keyboard to file it. Select several meetings to organize them together. In **Transcript**, copy the conversation with speaker names or choose **Edit transcript** to copy just the passages you need. Your private writing stays out of both copies.
+
 Graphite follows your Mac from a warm light page to charcoal after dark. Pin a meeting with the bookmark button or jump to a folder from the sidebar. Hold your voice shortcut in another app and a small Signal indicator shows how long you’ve been speaking and whether the microphone is picking up audio.
 
 | Before                                                                                                                 | During                                                                                                               | After                                                                                                                               |

@@ -32,6 +32,7 @@ for (const theme of ["dark", "light"]) {
       path: "artifacts/graphite-transcript-" + theme + ".png",
       animations: "disabled",
     });
+    await page.getByRole("button", { name: "Toggle sidebar" }).click();
     await page
       .getByRole("button", { name: "Voice typing", exact: true })
       .click();

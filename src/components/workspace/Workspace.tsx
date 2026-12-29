@@ -20,6 +20,7 @@ import { WorkProgress } from "./WorkProgress";
 import {
   Fragment,
   useCallback,
+  useLayoutEffect,
   useEffect,
   useRef,
   useState,
@@ -58,6 +59,7 @@ import {
   Plus,
   AudioLines,
   NotebookPen,
+  PanelLeft,
   Cloud,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -105,6 +107,8 @@ import "./library.css";
 import "./collectionViews.css";
 import "./meetingDetail.css";
 import "./desktop.css";
+import { HistoryActions } from "./HistoryActions";
+import "./notebook.css";
 import { bounds, LibraryTools, noDates } from "./LibraryTools";
 import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
 import { RecipesPage } from "./RecipesPage";
@@ -218,6 +222,24 @@ export default function Workspace({
   const saveBarrier = useRef<(() => Promise<boolean>) | null>(null);
   const [selected, setSelected] = useState<Document | null>(null);
   const [query, setQuery] = useState("");
+  const [openFiling, setOpenFiling] = useState(false);
+  const [hideNavigation, setHideNavigation] = useState(false);
+  const [readerNavigation, setReaderNavigation] = useState(false);
+  const sidebarHidden = selected ? !readerNavigation : hideNavigation;
+  const toggleSidebar = () =>
+    selected ? setReaderNavigation((v) => !v) : setHideNavigation((v) => !v);
+  const [trashCandidate, setTrashCandidate] = useState<Pick<
+    DocumentSummary,
+    "id" | "title"
+  > | null>(null);
+  const agendaCursor = useRef<string | null>(null);
+  const lastList = useRef<{
+    page: string;
+    top: number;
+    id: string;
+    agenda: string | null;
+  } | null>(null);
+  const returning = useRef(false);
   const [filter, setFilter] = useState("all");
   const [dates, setDates] = useState(noDates);
   const [checked, setChecked] = useState<string[] | null>(null);
@@ -799,6 +821,8 @@ export default function Workspace({
       setDocuments([]);
       setLoading(true);
     }
+    agendaCursor.current = null;
+    lastList.current = null;
     setPage(next);
     setSelected(null);
     setCreate(null);
@@ -824,8 +848,26 @@ export default function Workspace({
       void off.then((stop) => stop()).catch(() => {});
     };
   }, [page, selected, create]);
-  useEffect(() => {
-    document.getElementById("main-content")?.scrollTo(0, 0);
+  useLayoutEffect(() => {
+    const main = document.getElementById("main-content");
+    if (!main) return;
+    const location = lastList.current;
+    if (returning.current && !selected && location?.page === page && !create) {
+      returning.current = false;
+      lastList.current = null;
+      main.scrollTop = location.top;
+      const target = location.agenda
+        ? main.querySelector<HTMLElement>(
+            `[data-agenda-id="${CSS.escape(location.agenda)}"]`,
+          )
+        : main.querySelector<HTMLElement>(
+            `[data-history-id="${CSS.escape(location.id)}"]`,
+          );
+      (target ?? main).focus({ preventScroll: true });
+      return;
+    }
+    returning.current = false;
+    main.scrollTop = 0;
   }, [page, create, selected?.id, settingsPage]);
   const chooseFiles = async () => {
     if (saveBarrier.current && !(await saveBarrier.current())) return;
@@ -901,8 +943,13 @@ export default function Workspace({
         // Open the meeting on your notes, the way you'd start typing in one.
         if (started.document_id) {
           setCreate(null);
-          setFocusNotesFor(started.document_id);
-          await openDocument(started.document_id);
+          await openDocument(
+            started.document_id,
+            null,
+            undefined,
+            undefined,
+            "note",
+          );
           void refresh();
           return;
         }
@@ -982,7 +1029,8 @@ export default function Workspace({
     at: number | null = null,
     match?: Pick<DocumentSummary, "match_segment_id" | "revision">,
     joinPending?: () => boolean,
-    origin?: "pinned",
+    origin?: "pinned" | "filing" | "note",
+    agendaId?: string,
   ): Promise<boolean> => {
     const ticket = ++openTicket.current;
     const barrier = saveBarrier.current;
@@ -1001,6 +1049,17 @@ export default function Workspace({
       const commit = () => {
         if (joinPending || (origin === "pinned" && page === "trash"))
           setPage("library");
+        if (!selectedRef.current) {
+          lastList.current = {
+            page,
+            top: document.getElementById("main-content")?.scrollTop ?? 0,
+            id,
+            agenda: agendaId ?? null,
+          };
+        }
+        setReaderNavigation(false);
+        setOpenFiling(origin === "filing");
+        setFocusNotesFor(origin === "note" ? id : null);
         setOpenAt(at);
         // A replacement transcript may reuse IDs at different timestamps.
         setOpenSegment(
@@ -1066,6 +1125,7 @@ export default function Workspace({
     id = "new",
     eventTitle = "",
     text: string | null = null,
+    file = false,
   ) => {
     if (saveBarrier.current && !(await saveBarrier.current())) return;
     try {
@@ -1076,10 +1136,20 @@ export default function Workspace({
         id === "new" ? null : id,
         text,
       );
-      setFocusNotesFor(note.id);
+
       setShowPaste(false);
       if (text !== null) setPaste("");
-      await openDocument(note.id);
+      if (
+        !(await openDocument(
+          note.id,
+          null,
+          undefined,
+          undefined,
+          file ? "filing" : "note",
+          id === "new" ? undefined : id,
+        ))
+      )
+        return;
       if (sound) play("open");
       void refresh();
     } catch (e) {
@@ -1160,7 +1230,29 @@ export default function Workspace({
     />
   );
 
-  const renderRows = (items: ActiveDocument[], libraryResults = false) => (
+  const recent = home
+    ? documents
+        .filter(
+          (d) =>
+            !busy(d.stage) &&
+            !attention.slice(0, 5).some((a) => a.id === d.id) &&
+            d.source !== "dictation",
+        )
+        .slice(0, 8)
+    : [];
+  const fileFromHome = (id: string) => {
+    setChecked([id]);
+    requestAnimationFrame(() =>
+      document
+        .querySelector<HTMLInputElement>(".ss-home-selection input[type=text]")
+        ?.focus(),
+    );
+  };
+  const renderRows = (
+    items: ActiveDocument[],
+    libraryResults = false,
+    isHistory = false,
+  ) => (
     <div className="ws-document-list">
       {items.map((doc, index) => (
         <div key={doc.id}>
@@ -1169,7 +1261,26 @@ export default function Workspace({
               day(doc.created_at) !== day(items[index - 1].created_at)) && (
               <h3 className="day-label">{day(doc.created_at)}</h3>
             )}
-          <div className="ws-document-row">
+          <div
+            className="ws-document-row"
+            data-history={isHistory || undefined}
+          >
+            {isHistory && (
+              <label className="ss-history-check">
+                <input
+                  type="checkbox"
+                  aria-label={t("desktop.selectNote", { title: doc.title })}
+                  checked={checked?.includes(doc.id) ?? false}
+                  disabled={movingNotes}
+                  onChange={(e) => {
+                    const next = e.target.checked
+                      ? [...(checked ?? []), doc.id]
+                      : (checked ?? []).filter((id) => id !== doc.id);
+                    setChecked(next.length ? next : null);
+                  }}
+                />
+              </label>
+            )}
             {libraryResults &&
               checked !== null &&
               doc.source !== "dictation" && (
@@ -1194,6 +1305,7 @@ export default function Workspace({
               )}
             <button
               className="ws-document-main"
+              data-history-id={doc.id}
               onClick={() =>
                 void openDocument(
                   doc.id,
@@ -1216,17 +1328,36 @@ export default function Workspace({
               </span>
               <span className="ws-document-title">
                 <strong>{doc.title}</strong>
-                <span>
-                  {t(`workspace.source.${doc.source}`)} ·{" "}
-                  {new Date(doc.created_at * 1000).toLocaleDateString()}{" "}
-                  {doc.duration > 0 && `· ${duration(doc.duration)}`}
-                  {doc.speaker_count > 0 &&
-                    ` · ${t("workspace.speakerCount", { count: doc.speaker_count })}`}
-                  {!!doc.folders?.length
-                    ? ` · ${doc.folders.join(" · ")}`
-                    : doc.folder && ` · ${doc.folder}`}
-                  {doc.notes_available && ` · ${t("workspace.notes")}`}
-                </span>
+                {isHistory ? (
+                  <span className="ss-row-context">
+                    {doc.speaker_preview?.length
+                      ? doc.speaker_preview.join(", ")
+                      : doc.speaker_count
+                        ? t("workspace.speakerCount", {
+                            count: doc.speaker_count,
+                          })
+                        : t(`workspace.source.${doc.source}`)}
+                    {!!doc.speaker_preview?.length &&
+                      doc.speaker_count > doc.speaker_preview.length &&
+                      t("desktop.moreSpeakers", {
+                        count: doc.speaker_count - doc.speaker_preview.length,
+                      })}
+                    {doc.folder && ` · ${doc.folder}`}
+                    {doc.duration > 0 && ` · ${duration(doc.duration)}`}
+                  </span>
+                ) : (
+                  <span>
+                    {t(`workspace.source.${doc.source}`)} ·{" "}
+                    {new Date(doc.created_at * 1000).toLocaleDateString()}{" "}
+                    {doc.duration > 0 && `· ${duration(doc.duration)}`}
+                    {doc.speaker_count > 0 &&
+                      ` · ${t("workspace.speakerCount", { count: doc.speaker_count })}`}
+                    {!!doc.folders?.length
+                      ? ` · ${doc.folders.join(" · ")}`
+                      : doc.folder && ` · ${doc.folder}`}
+                    {doc.notes_available && ` · ${t("workspace.notes")}`}
+                  </span>
+                )}
                 {libraryResults && doc.match_excerpt && (
                   <span className="ws-match-excerpt">{doc.match_excerpt}</span>
                 )}
@@ -1254,6 +1385,16 @@ export default function Workspace({
               )}
               <ArrowUpRight size={16} className="ws-row-arrow" />
             </button>
+            {isHistory && !checked && (
+              <HistoryActions
+                doc={doc}
+                onFile={() => fileFromHome(doc.id)}
+                onOpen={() => void openDocument(doc.id)}
+                onTrash={() =>
+                  setTrashCandidate({ id: doc.id, title: doc.title })
+                }
+              />
+            )}
             {page === "trash" && (
               <button
                 className="ws-text-button"
@@ -1382,11 +1523,26 @@ export default function Workspace({
     </div>
   );
   return (
-    <div className="ws-shell">
+    <div
+      className="ws-shell"
+      data-reader={!!selected}
+      data-collapsed={sidebarHidden}
+    >
       <a className="ws-skip" href="#main-content">
         {t("workspace.skipToContent")}
       </a>
-      <aside className="ws-sidebar">
+      <button
+        className="ss-sidebar-toggle"
+        type="button"
+        aria-label={t("desktop.sidebar")}
+        title={t("desktop.sidebar")}
+        aria-expanded={!sidebarHidden}
+        aria-controls="ss-navigation"
+        onClick={toggleSidebar}
+      >
+        <PanelLeft size={17} />
+      </button>
+      <aside className="ws-sidebar" id="ss-navigation" hidden={sidebarHidden}>
         <div className="ws-brand">
           <SilkScribeWordmark height={25} width={130} />
         </div>
@@ -1534,6 +1690,28 @@ export default function Workspace({
           </nav>
         </div>
       </aside>
+      <ConfirmDialog
+        open={!!trashCandidate}
+        title={t("workspace.editor.moveToTrash")}
+        description={t("desktop.trashHint", {
+          title: trashCandidate?.title ?? "",
+        })}
+        confirmLabel={t("workspace.editor.moveToTrash")}
+        cancelLabel={t("workspace.cancel")}
+        destructive
+        onCancel={() => setTrashCandidate(null)}
+        onConfirm={async () => {
+          if (!trashCandidate) return;
+          try {
+            await api.trash(trashCandidate.id, true);
+            setTrashCandidate(null);
+            updateSidebar((v) => v + 1);
+            await refreshRef.current();
+          } catch (error) {
+            toast.error(String(error));
+          }
+        }}
+      />
       <ConfirmDialog
         open={!!removePack}
         title={t("workspace.removeModelTitle", {
@@ -1806,7 +1984,9 @@ export default function Workspace({
               openSegment={openSegment}
               focusNotes={focusNotesFor === selected.id}
               openToken={openToken}
+              openFiling={openFiling}
               onBack={() => {
+                returning.current = true;
                 setSelected(null);
                 void refresh();
               }}
@@ -2741,6 +2921,8 @@ export default function Workspace({
                         loadedAt={calendarLoaded}
                         calendarFailed={calendarFailed}
                         onConnect={onSetupEngine}
+                        cursor={agendaCursor}
+                        onFile={(e) => void openNote(e.id, e.title, null, true)}
                         onOpen={(e) => void openNote(e.id, e.title)}
                       />
                       {active.length > 0 && (
@@ -2809,6 +2991,26 @@ export default function Workspace({
                       </button>
                     )}
                   </div>
+                  {home && checked && (
+                    <div className="ss-home-selection">
+                      <LibraryTools
+                        compact
+                        range={noDates}
+                        setRange={setDates}
+                        checked={checked}
+                        setChecked={setChecked}
+                        moving={movingNotes}
+                        setMoving={setMovingNotes}
+                        eligible={recent.map((d) => d.id)}
+                        folders={folders}
+                        sourceFolder={null}
+                        refresh={() => {
+                          updateSidebar((v) => v + 1);
+                          void refreshRef.current();
+                        }}
+                      />
+                    </div>
+                  )}
                   {page === "library" && (
                     <>
                       <label className="ws-search">
@@ -2900,21 +3102,7 @@ export default function Workspace({
                       {t("workspace.loading")}
                     </div>
                   ) : documents.length ? (
-                    renderRows(
-                      page === "home"
-                        ? documents
-                            .filter(
-                              (d) =>
-                                !busy(d.stage) &&
-                                !attention
-                                  .slice(0, 5)
-                                  .some((a) => a.id === d.id) &&
-                                d.source !== "dictation",
-                            )
-                            .slice(0, 8)
-                        : documents,
-                      inLibrary,
-                    )
+                    renderRows(home ? recent : documents, inLibrary, home)
                   ) : (
                     <div className="ws-empty">
                       <Library size={30} />

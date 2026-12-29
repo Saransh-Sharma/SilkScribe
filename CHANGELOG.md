@@ -8,6 +8,9 @@ These changes describe the development branch. Feature availability depends on d
 
 ### Added
 
+- **Meeting navigation.** Step between days with meetings, prepare a page for the invitation date and return to the same row on Home. File several recent meetings together.
+- **Focused writing.** Type `/` on an empty line for formatting or six meeting outlines. Copy the whole transcript or selected passages with speaker labels while keeping personal notes private.
+
 - **Graphite and Signal.** Follow macOS appearance or choose light or dark. Jump to saved meetings and folders from the sidebar. During dictation, a compact timer and waveform replace the previous GPU canvas.
 - **Meetings first.** Open Home straight from the welcome screen. Voice typing setup stays in the sidebar and requests permission only when you choose that workflow. Find a passage with ⌘F in a transcript and use ⇧⌘F to search the library.
 - **Lighter startup.** The voice engine catalog loads when you open Voice typing or Dictation settings. A downloaded model alone no longer starts warmup. On Mac, memory pressure can defer warmup even after a recent dictation.

@@ -357,6 +357,9 @@ pub struct DocumentSummary {
     pub saved: bool,
     pub segment_count: u32,
     pub speaker_count: u32,
+    // Home only. Bound the participant preview without fetching full documents.
+    #[serde(default)]
+    pub speaker_preview: Vec<String>,
     pub notes_available: bool,
     pub stage_errors: Vec<StageError>,
     #[serde(skip_serializing_if = "Option::is_none")]

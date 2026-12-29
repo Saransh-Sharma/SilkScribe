@@ -305,6 +305,10 @@ The active navigation row uses a quiet tinted background and stronger type. Pair
 
 ## Controls and states
 
+**Home and meeting pages.** Reveal the same actions on hover and keyboard focus. Keep the title still as the avatar changes to a selection control. Separate preparing a note, joining a call and recording. Use the invitation date for a new page. Preserve any later date edits. Collapse navigation when opening the page and restore the previous day, scroll position and focus on return.
+
+**Writing.** Put the cursor in the private editor on an empty page. Offer commands at the start of an empty line. Keep typing, filtering and undo in the editor. Escape closes the list and keeps the typed text. Leave enough room below the last line for the question bar.
+
 **Capture.** Give recording, paused and stopped states distinct labels. A permission prompt should say which input it enables. Name the selected screen target and allow the person to change or stop analysis. Never put captured participant images into the speaker list.
 
 **People.** Use the [Botijo avatar component](src/components/workspace/Personal.tsx) alongside an editable speaker label. A 30 px avatar gives a turn a visual anchor. Its identity should survive a rename. Keep the name readable without animation and show only supported speaker cues.

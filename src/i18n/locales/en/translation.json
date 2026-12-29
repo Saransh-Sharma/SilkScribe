@@ -984,7 +984,20 @@
       "rewritePick": "Place the cursor in one bullet or select it first.",
       "rewriteLimit": "Choose a bullet under 2,000 characters.",
       "rewriteChanged": "Your note changed. Select the bullet again.",
-      "rewriteBullet": "Ask chat to rewrite this bullet"
+      "rewriteBullet": "Ask chat to rewrite this bullet",
+      "copyTranscript": "Copy transcript",
+      "copyPassages": "Copy selected passages",
+      "moveToTrash": "Move to Trash",
+      "more": "More options",
+      "slash": {
+        "label": "Insert in your notes",
+        "heading": "Heading",
+        "bullet": "Bullet list",
+        "checkbox": "Checkbox",
+        "format": "Formatting",
+        "outlines": "Meeting outlines",
+        "placeholder": "Type your notes or start a line with / for formatting and meeting outlines."
+      }
     },
     "date": {
       "title": "Edit meeting date",
@@ -1706,7 +1719,14 @@
     "folders": "Folders",
     "people": "People",
     "companies": "Companies",
-    "trash": "Trash"
+    "trash": "Trash",
+    "sidebar": "Toggle sidebar",
+    "noteOptions": "Note options · {{title}}",
+    "private": "Private",
+    "openNote": "Open note",
+    "trashHint": "“{{title}}” will move to Trash. You can restore it from there.",
+    "selectNote": "Select note · {{title}}",
+    "moreSpeakers": " +{{count}}"
   },
   "calendarFlow": {
     "home": "Open Home",
@@ -1726,7 +1746,10 @@
     "bellOn": "Calendar reminders on · Manage reminders",
     "bellOff": "Calendar reminders off · Manage reminders",
     "refreshFailed": "Calendar refresh failed. Check your calendar connection.",
-    "emptyDay": "No upcoming meetings for this day."
+    "emptyDay": "No upcoming meetings for this day.",
+    "previousDay": "Previous day",
+    "nextDay": "Next day",
+    "fileEvent": "Add to folder · {{title}}"
   },
   "rare": {
     "name": "Rare UI",

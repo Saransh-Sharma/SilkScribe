@@ -47,11 +47,29 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
+.ss-agenda-pagination {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.ss-calendar-tools .ss-agenda-pagination .ws-text-button {
+  min-width: 29px;
+  min-height: 29px;
+  padding: 5px;
+  justify-content: center;
+  border-radius: 9px;
+}
+.ss-agenda-pagination:dir(rtl) svg {
+  transform: scaleX(-1);
+}
 .ss-agenda-event {
   --event-accent: #83b5e9;
   display: flex;
   align-items: start;
-  gap: 10px;
+  gap: 8px;
+  padding: 5px 9px;
+  margin: -5px -9px;
+  border-radius: 11px;
 }
 .ss-agenda-event:nth-child(3n + 2) {
   --event-accent: #b2abdf;
@@ -75,8 +93,27 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.ss-open-event:is(:hover, :focus-visible) {
+.ss-agenda-event:is(:hover, :focus-within) {
+  background: color-mix(in srgb, var(--ss-text-primary) 6%, transparent);
+}
+.ss-agenda-event .ss-file-event {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 29px;
+  height: 29px;
+  color: var(--ss-text-secondary);
+  border-radius: 9px;
+}
+.ss-file-event:is(:hover, :focus-visible) {
+  color: var(--ss-text-primary);
   background: var(--ss-bg-elevated);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ss-agenda-event:not(:hover, :focus-within) .ss-file-event {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 .ss-open-event small {
   color: var(--ss-brand-primary);
@@ -144,7 +181,7 @@
   .ss-agenda-event .ss-open-event {
     flex-basis: 100%;
   }
-  .ss-agenda-event .ss-join-event {
+  .ss-agenda-event .ss-open-event + button {
     margin-inline-start: 15px;
   }
 }

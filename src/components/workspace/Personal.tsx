@@ -8,6 +8,9 @@ import {
   Search,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  FolderPlus,
   Plus,
   X,
   ArrowUpRight,
@@ -97,6 +100,8 @@ function agendaFormats(locale: string) {
 export function Agenda({
   events,
   onOpen,
+  onFile,
+  cursor,
   onConnect,
   connected,
   reminders,
@@ -105,6 +110,8 @@ export function Agenda({
 }: {
   events: CalendarEvent[];
   onOpen: (e: CalendarEvent) => void;
+  onFile?: (event: CalendarEvent) => void;
+  cursor?: { current: string | null };
   onConnect: () => void;
   connected: boolean;
   reminders: boolean;
@@ -127,6 +134,11 @@ export function Agenda({
     }
   };
   const [choice, setChoice] = useState<Date | null>(null);
+  // Store a date rather than an index. Calendar refreshes can insert earlier
+  // events or remove the first visible day while the person is browsing.
+  const [anchor, setAnchor] = useState<string | null>(
+    () => cursor?.current ?? null,
+  );
   const now = useMemo(() => new Date(loadedAt), [loadedAt]);
   // The native query covers now through 30 x 24 hours. Calendar dates
   // within that absolute range can be 23 or 25 hours long.
@@ -139,11 +151,27 @@ export function Agenda({
       ? choice
       : now;
   const showing = connected && !!choice;
+  const dates = Array.from(groups.keys());
+  const match = anchor ? dates.findIndex((key) => key >= anchor) : 0;
+  const start = match === -1 ? Math.max(0, dates.length - 1) : match;
+  function moveTo(index: number) {
+    const key = index > 0 ? dates[index] : null;
+    setAnchor(key);
+    if (cursor) cursor.current = key;
+    setExpanded(false);
+  }
+  function rememberEvent(key: string) {
+    // Week view and expanded dates can expose meetings beyond the two-day
+    // window. Keep the opened event reachable when Home mounts again.
+    if (cursor && (showing || !dates.slice(start, start + 2).includes(key))) {
+      cursor.current = dates[0] === key ? null : key;
+    }
+  }
   const days = showing
     ? groups.has(dateKey(selected))
       ? [dateKey(selected)]
       : []
-    : Array.from(groups.keys());
+    : dates.slice(start);
   return (
     <section
       className="personal-agenda"
@@ -152,12 +180,54 @@ export function Agenda({
       <header>
         <h2>{meetingI18n.t("workspace.personal.comingUp")}</h2>
         <div className="ss-calendar-tools">
+          {connected && !showing && dates.length > 0 && (
+            <div className="ss-agenda-pagination">
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={start === 0}
+                aria-label={meetingI18n.t(
+                  "calendarFlow.previousDay",
+                  "Previous day",
+                )}
+                onClick={() => moveTo(start - 1)}
+              >
+                <ChevronLeft size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="ws-text-button"
+                onClick={() => moveTo(0)}
+                disabled={!anchor && !expanded}
+              >
+                {meetingI18n.t("calendarFlow.today", "Today")}
+              </button>
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={start + 1 >= dates.length}
+                aria-label={meetingI18n.t("calendarFlow.nextDay", "Next day")}
+                onClick={() => moveTo(start + 1)}
+              >
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {connected && (
             <button
               className="ws-text-button"
               disabled={calendarFailed}
               aria-pressed={showing}
-              onClick={() => setChoice(showing ? null : now)}
+              onClick={() => {
+                const first = groups.get(dates[start])?.[0];
+                setChoice(
+                  showing
+                    ? null
+                    : start && first
+                      ? new Date(first.start * 1000)
+                      : now,
+                );
+              }}
             >
               <CalendarDays size={15} />
               {meetingI18n.t("calendarFlow.week", "Week")}
@@ -204,7 +274,10 @@ export function Agenda({
           now={now}
           selected={selected}
           through={through}
-          onSelect={setChoice}
+          onSelect={(date) => {
+            setChoice(date);
+            if (dateKey(date) === dateKey(now)) moveTo(0);
+          }}
         />
       )}
       {calendarFailed ? null : !days.length ? (
@@ -247,10 +320,14 @@ export function Agenda({
                     <div className="ss-agenda-event" key={event.id}>
                       <button
                         className="ss-open-event"
+                        data-agenda-id={event.id}
                         style={{
                           borderInlineStartColor: event.color || undefined,
                         }}
-                        onClick={() => onOpen(event)}
+                        onClick={() => {
+                          rememberEvent(key);
+                          onOpen(event);
+                        }}
                         title={meetingI18n.t(
                           "workspace.personal.openMeetingNote",
                         )}
@@ -267,6 +344,28 @@ export function Agenda({
                             : formats.range(event.start, event.end)}
                         </time>
                       </button>
+                      {onFile && (
+                        <button
+                          type="button"
+                          className="ss-file-event"
+                          aria-label={meetingI18n.t(
+                            "workspace.libraryTools.add",
+                          )}
+                          aria-description={event.title}
+                          title={meetingI18n.t(
+                            "calendarFlow.fileEvent",
+                            "Add to folder · {{title}}",
+                            { title: event.title },
+                          )}
+                          disabled={joining !== null}
+                          onClick={() => {
+                            rememberEvent(key);
+                            onFile(event);
+                          }}
+                        >
+                          <FolderPlus size={16} aria-hidden="true" />
+                        </button>
+                      )}
                       {event.join_url?.startsWith("https://") && (
                         <button
                           className="ss-join-event"

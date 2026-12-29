@@ -819,7 +819,9 @@ export function AskPanel({
                 ? recipe.input || "Optional instructions…"
                 : previous
                   ? "Ask a follow-up…"
-                  : "Ask your meetings, or type / for recipes…"
+                  : documentId
+                    ? "Ask this meeting, or type / for recipes…"
+                    : "Ask your meetings, or type / for recipes…"
           }
           onChange={(event) => {
             const value = event.target.value;

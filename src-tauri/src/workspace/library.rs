@@ -64,6 +64,11 @@ const SUMMARY: &str = "
         'saved',json(CASE WHEN json_extract(body,'$.saved')=1 THEN 'true' ELSE 'false' END),
         'segment_count',json_array_length(body,'$.segments'),
         'speaker_count',json_array_length(body,'$.speakers'),
+        'speaker_preview',json(CASE WHEN ?2='personal' THEN (
+            SELECT json_group_array(substr(trim(json_extract(value,'$.name')),1,64))
+            FROM json_each(json_extract(workspace_documents.body,'$.speakers'))
+            WHERE key < 2 AND length(trim(json_extract(value,'$.name'))) > 0
+        ) ELSE '[]' END),
         'notes_available',json(CASE WHEN json_type(body,'$.notes')='object' THEN 'true' ELSE 'false' END),
         'stage_errors',json(coalesce(json_extract(body,'$.stage_errors'),'[]')),
         'folder',json_extract(body,'$.folder'),
@@ -299,6 +304,32 @@ impl Store {
 mod tests {
     use super::*;
     use crate::workspace::{store::tests_support::document, types::Source};
+
+    #[test]
+    fn only_home_gets_two_bounded_speaker_labels() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = Store::new(dir.path())?;
+        let mut doc = document();
+        doc.speakers = ["Asha".to_string(), "流".repeat(80), "Third".to_string()]
+            .into_iter()
+            .enumerate()
+            .map(|(i, name)| crate::workspace::types::Speaker {
+                id: i.to_string(),
+                name,
+            })
+            .collect();
+        store.put(&doc)?;
+        let row = store.summaries(None, Some("personal"), 1, 0)?.remove(0);
+        assert_eq!(row.speaker_count, 3);
+        assert_eq!(
+            row.speaker_preview,
+            vec!["Asha".to_string(), "流".repeat(64)]
+        );
+        let other = store.summaries(None, None, 1, 0)?.remove(0);
+        assert!(other.speaker_preview.is_empty());
+        assert!(!serde_json::to_string(&other)?.contains("Asha"));
+        Ok(())
+    }
 
     #[test]
     fn private_revisions_survive_reopen_without_exposing_private_text() -> Result<()> {
