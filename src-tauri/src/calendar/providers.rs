@@ -30,11 +30,21 @@ const KEYCHAIN: &str = "app.silkscribe.calendar.v1";
 const LOCKED: &str = "Can’t access the Mac Keychain. Unlock it and try again.";
 
 pub fn credential(id: &str) -> Result<String, String> {
+    stored_credential(id)?.ok_or_else(|| REVOKED.to_owned())
+}
+
+/// A missing Keychain entry differs from a locked or unreadable one. Never
+/// replace an entry if we cannot recover its value after a cache write fails.
+pub(super) fn stored_credential(id: &str) -> Result<Option<String>, String> {
     #[cfg(target_os = "macos")]
     {
-        let bytes = security_framework::passwords::get_generic_password(KEYCHAIN, id)
-            .map_err(|e| if e.code() == -25300 { REVOKED } else { LOCKED })?;
-        String::from_utf8(bytes).map_err(|_| REVOKED.into())
+        match security_framework::passwords::get_generic_password(KEYCHAIN, id) {
+            Ok(bytes) => String::from_utf8(bytes)
+                .map(Some)
+                .map_err(|_| LOCKED.to_owned()),
+            Err(error) if error.code() == -25300 => Ok(None),
+            Err(_) => Err(LOCKED.to_owned()),
+        }
     }
     #[cfg(not(target_os = "macos"))]
     {

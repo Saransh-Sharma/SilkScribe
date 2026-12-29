@@ -5,6 +5,9 @@ on:
     tags:
       - "v*.*.*"
 
+env:
+  CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+
 permissions:
   contents: write
 
@@ -177,7 +180,9 @@ jobs:
 
           codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
           runtime="$APP_BUNDLE/Contents/Resources/resources/local-runtime"
-          codesign --verify --strict "$runtime/MeetingCore/MeetingCore"
+          uv run --no-project --python 3.13 scripts/local-models/verify-runtime.py \
+            "$runtime/MeetingCore" --signed-app "$APP_BUNDLE" --meeting-core \
+            --output "$RUNNER_TEMP/MeetingCore-verification.json"
           for kind in speech notes translation hinglish vision; do
             uv run --no-project --python 3.13 scripts/local-models/verify-runtime.py \
               "$runtime/$kind-worker" --signed-app "$APP_BUNDLE" --offline-health \

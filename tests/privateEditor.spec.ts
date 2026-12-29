@@ -68,3 +68,27 @@ test("an explicitly pasted image stays separate from private text and can be rem
     0,
   );
 });
+
+test("personal archives require a fresh opt-in and show pending notes before saving", async ({
+  page,
+}) => {
+  await page.goto("/playwright/workspace-fixture.html");
+  await page.getByText("Product design review", { exact: true }).click();
+  const notes = page.getByRole("textbox", { name: "Your notes" });
+  await notes.fill("Private sentinel");
+  const dialog = page.getByRole("dialog", { name: "Export personal archive" });
+  for (const format of ["TXT", "MD", "JSON"]) {
+    await page.getByRole("button", { name: "Export", exact: true }).click();
+    await page.getByRole("option", { name: format, exact: true }).click();
+    const include = dialog.getByRole("checkbox", {
+      name: "Notes",
+      exact: true,
+    });
+    await expect(include).not.toBeChecked();
+    await expect(dialog.locator("pre")).toContainText("revised screens");
+    await expect(dialog.locator("pre")).not.toContainText("Private sentinel");
+    await include.check();
+    await expect(dialog.locator("pre")).toContainText("Private sentinel");
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  }
+});

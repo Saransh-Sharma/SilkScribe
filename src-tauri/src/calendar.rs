@@ -500,7 +500,102 @@ fn discover(app: &AppHandle, req: &CalendarAction) -> Result<(), String> {
     Ok(())
 }
 
+// Keep the calendar mutex across this operation. Rotation during a background
+// refresh cannot interleave with confirmation, disconnect or compensation.
+fn persist_connection(
+    previous: Option<&str>,
+    next: Option<&str>,
+    mut write: impl FnMut(Option<&str>) -> Result<(), String>,
+    persist: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    if previous == next {
+        return persist();
+    }
+    write(next)?;
+    if let Err(error) = persist() {
+        write(previous).map_err(|_| {
+            "Calendar storage failed and the Keychain change could not be reversed. Check your Keychain and reconnect this calendar.".to_owned()
+        })?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod connection_tests {
+    use super::persist_connection;
+
+    #[test]
+    fn failed_cache_write_rolls_back_connect_reconnect_and_disconnect() {
+        for (prior, replacement) in [
+            (None, Some("first")),
+            (Some("first"), Some("rotated")),
+            (Some("first"), None),
+        ] {
+            let mut saved = prior.map(str::to_owned);
+            let mut writes = Vec::new();
+            let result = persist_connection(
+                prior,
+                replacement,
+                |value| {
+                    saved = value.map(str::to_owned);
+                    writes.push(saved.clone());
+                    Ok(())
+                },
+                || Err("disk full".into()),
+            );
+            assert_eq!(result.unwrap_err(), "disk full");
+            assert_eq!(saved.as_deref(), prior);
+            assert_eq!(
+                writes,
+                vec![replacement.map(str::to_owned), prior.map(str::to_owned)]
+            );
+        }
+    }
+
+    #[test]
+    fn credentials_and_cache_commit_together_or_report_a_rollback_failure() {
+        let failed = persist_connection(
+            None,
+            Some("test"),
+            |_| Err("locked".into()),
+            || panic!("cache should stay intact"),
+        );
+        assert_eq!(failed.unwrap_err(), "locked");
+        let mut calls = 0;
+        persist_connection(
+            Some("test"),
+            None,
+            |_| {
+                calls += 1;
+                Ok(())
+            },
+            || Ok(()),
+        )
+        .unwrap();
+        assert_eq!(calls, 1);
+        let error = persist_connection(
+            None,
+            Some("new secret"),
+            |next| {
+                if next.is_some() {
+                    Ok(())
+                } else {
+                    Err("locked".into())
+                }
+            },
+            || Err("disk full".into()),
+        )
+        .unwrap_err();
+        assert!(error.contains("could not be reversed"));
+        assert!(!error.contains("new secret"));
+    }
+}
+
 fn update(app: &AppHandle, req: CalendarAction) -> Result<CalendarPanel, String> {
+    if req.action != "cancel" && lock(app).unavailable {
+        return Err("Calendar storage unavailable. Check free space and restart.".into());
+    }
     match req.action.as_str() {
         "list" => return panel(app, &req.attempt),
         "cancel" => {
@@ -525,20 +620,20 @@ fn update(app: &AppHandle, req: CalendarAction) -> Result<CalendarPanel, String>
     let mut state = lock(app);
     let mut db = state.db.clone();
     let mut sync_id = None;
-    let mut remove_secret = false;
+    let mut credential_change: Option<(String, Option<String>)> = None;
     match req.action.as_str() {
         "confirm" => {
             let pending = state
                 .pending
-                .as_mut()
+                .as_ref()
                 .filter(|p| p.attempt == req.attempt)
                 .ok_or("This preview expired. Reconnect to try again.")?;
-            let source = &mut pending.source;
-            choose(source, &req)?;
+            let mut source = pending.source.clone();
+            choose(&mut source, &req)?;
             let id = source.account.id.clone();
             source.revision = db.sources.get(&id).map_or(1, |s| s.revision + 1);
             if let Some(secret) = &pending.secret {
-                providers::save_credential(&id, Some(secret))?
+                credential_change = Some((id.clone(), Some(secret.clone())));
             }
             if matches!(source.account.provider.as_str(), "file" | "feed") {
                 source.account.last_sync = now();
@@ -546,18 +641,18 @@ fn update(app: &AppHandle, req: CalendarAction) -> Result<CalendarPanel, String>
             } else {
                 sync_id = Some(id.clone());
             }
-            db.sources.insert(id, source.clone());
+            db.sources.insert(id, source);
             db.migrated = true;
         }
         "disconnect" => {
             if let Some(source) = db.sources.remove(&req.id) {
-                remove_secret = matches!(
+                if matches!(
                     source.account.provider.as_str(),
                     "feed" | "google" | "microsoft"
-                );
+                ) {
+                    credential_change = Some((req.id.clone(), None));
+                }
             }
-            state.pending = None;
-            state.attempt.clear();
         }
         "pause" | "select" => {
             let source = db
@@ -589,11 +684,18 @@ fn update(app: &AppHandle, req: CalendarAction) -> Result<CalendarPanel, String>
     let left = db.agenda(true, false);
     db.prompted.retain(|k, _| left.iter().any(|e| e.id == *k));
     db.snoozed.retain(|k, _| left.iter().any(|e| e.id == *k));
-    if remove_secret {
-        providers::save_credential(&req.id, None)?
+    if let Some((id, replacement)) = credential_change {
+        let previous = providers::stored_credential(&id)?;
+        persist_connection(
+            previous.as_deref(),
+            replacement.as_deref(),
+            |value| providers::save_credential(&id, value),
+            || state.save(app, db),
+        )?;
+    } else {
+        state.save(app, db)?;
     }
-    state.save(app, db)?;
-    if req.action == "confirm" {
+    if matches!(req.action.as_str(), "confirm" | "disconnect") {
         state.pending = None;
         state.attempt.clear()
     }

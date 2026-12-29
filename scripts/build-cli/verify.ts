@@ -50,11 +50,18 @@ export function verificationCommands(
         ),
       });
       if (plan.mode === "distribution") {
-        for (const kind of ["speech", "notes"]) {
+        for (const kind of [
+          "speech",
+          "notes",
+          "translation",
+          "hinglish",
+          "vision",
+          "MeetingCore",
+        ]) {
           const runtime = path.join(
             app,
             "Contents/Resources/resources/local-runtime",
-            `${kind}-worker`,
+            kind === "MeetingCore" ? kind : `${kind}-worker`,
           );
           // Existing Intel-only distributions do not contain premium workers.
           // If any worker directory is shipped, its manifest and dependencies
@@ -69,7 +76,9 @@ export function verificationCommands(
                   runtime,
                   "--signed-app",
                   app,
-                  "--offline-health",
+                  kind === "MeetingCore"
+                    ? "--meeting-core"
+                    : "--offline-health",
                   "--output",
                   path.join(
                     plan.artifactDirectory,

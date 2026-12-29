@@ -704,7 +704,12 @@ impl Workspace {
             doc.stage_errors.retain(|e| e.stage != Stage::Diarizing);
             self.stage(app, &mut doc, Stage::Diarizing, 0.0)?;
             let attempt = (|| -> Result<()> {
-                let audio = self.store.media.join(format!("{}.pcm.wav", doc.id));
+                let audio = decode::speaker_audio(
+                    &self.store.media,
+                    &doc.id,
+                    doc.audio_path.as_deref().map(Path::new),
+                    &self.cancelled,
+                )?;
                 let result = worker::run(
                     app,
                     serde_json::json!({"protocol":1,"task":"nemotron","audio_path":audio,"model_path":packs::model_path(app,"nemotron-3")?,
@@ -898,15 +903,20 @@ fn assign_speakers(doc: &mut Document, turns: &[SpeakerTurn]) {
     let mut ids: Vec<String> = turns.iter().map(|t| t.speaker.clone()).collect();
     ids.sort();
     ids.dedup();
-    doc.speakers = ids
-        .iter()
-        .enumerate()
-        .map(|(i, id)| Speaker {
-            id: id.clone(),
-            name: format!("Speaker {}", i + 1),
-        })
-        .collect();
+    // A person may have added names and assigned lines while the optional
+    // speaker step was unavailable. Retry fills gaps without undoing edits.
+    for id in ids {
+        if !doc.speakers.iter().any(|speaker| speaker.id == id) {
+            doc.speakers.push(Speaker {
+                id,
+                name: format!("Speaker {}", doc.speakers.len() + 1),
+            });
+        }
+    }
     for s in &mut doc.segments {
+        if s.speaker.is_some() || s.original_text == "[Redacted]" {
+            continue;
+        }
         s.speaker = turns
             .iter()
             .filter_map(|t| {
@@ -1410,6 +1420,39 @@ mod ask_tests {
 #[cfg(test)]
 mod section_retry_tests {
     use super::*;
+
+    #[test]
+    fn speaker_retry_keeps_manual_labels_and_skips_masked_lines() {
+        let mut doc =
+            Workspace::new_document("Meeting".into(), Source::Meeting, JobOptions::default());
+        doc.speakers.push(Speaker {
+            id: "manual-1".into(),
+            name: "Asha".into(),
+        });
+        for (i, text) in ["First", "Second", "[Redacted]"].into_iter().enumerate() {
+            doc.segments.push(Segment {
+                id: format!("line-{i}"),
+                start: i as f64,
+                end: i as f64 + 1.,
+                text: text.into(),
+                original_text: text.into(),
+                speaker: (i == 0).then(|| "manual-1".into()),
+            });
+        }
+        assign_speakers(
+            &mut doc,
+            &[SpeakerTurn {
+                start: 0.,
+                end: 3.,
+                speaker: "s1".into(),
+            }],
+        );
+        assert_eq!(doc.speakers[0].name, "Asha");
+        assert_eq!(doc.speakers[1].id, "s1");
+        assert_eq!(doc.segments[0].speaker.as_deref(), Some("manual-1"));
+        assert_eq!(doc.segments[1].speaker.as_deref(), Some("s1"));
+        assert!(doc.segments[2].speaker.is_none());
+    }
 
     #[test]
     fn notes_retry_keeps_scope_but_explicit_full_generation_resets_it() {

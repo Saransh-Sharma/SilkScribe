@@ -69,7 +69,7 @@ Migrate additively. Back up the pre-upgrade database using a consistent SQLite s
 
 ## Ordered implementation backlog
 
-Each item ends with an independently reviewable result. The checkboxes track future implementation. Research and mockups alone do not close an item.
+Each item ends with an independently reviewable result. The checkboxes track implementation. The [verification log](./implementation-todos.md) separates completed code and local checks from hardware, account and distribution qualification.
 
 ### Milestone 1 · Prove feasibility
 
@@ -81,71 +81,71 @@ Each item ends with an independently reviewable result. The checkboxes track fut
 
   **Exit test.** Disconnect the network after installation and repeat in a signed development bundle without a developer cache. Report unsupported devices, missing operators, output errors, latency, disk space and peak memory. A silent model swap, a hosted inference request or a fabricated visual claim blocks that path. Use the [inference gates](./meeting-inference.md) to decide what needs another pass.
 
-- [ ] **03. Introduce the storage and privacy contracts.** Extend document decoding, migrations, typed commands and generated bindings. Build a single source selector for personal notes, private chat, citations and drafts for others. Put the audience check before retrieval, excerpt expansion, prompts, cache lookup and export serialization. Retain the existing self-export separately.
+- [x] **03. Introduce the storage and privacy contracts.** Extend document decoding, migrations, typed commands and generated bindings. Build a single source selector for personal notes, private chat, citations and drafts for others. Put the audience check before retrieval, excerpt expansion, prompts, cache lookup and export serialization. Retain the existing self-export separately.
 
   **Exit test.** Put a unique private thought in typed notes, a paraphrase in the personal recap and a conflicting fact in another meeting. Verify none can be retrieved by a draft for others. Confirm a spoken fact independently supported by the target meeting remains available. Test the worker request as well as the result.
 
 ### Milestone 2 · Make one usable meeting
 
-- [ ] **04. Build the personal shell and durable editor.** Follow the [Home reference](./silkscribe-home.html). Use a quiet sidebar, narrow reading column, day groups, small avatars, a bottom chat composer and accessible keyboard navigation. Add Home, Chat, My notes, Voice typing, folders, Recipes, People, Companies, Trash and Settings. Keep unfinished destinations behind capability checks. Preserve global dictation shortcuts, history, dictionary and styling.
+- [x] **04. Build the personal shell and durable editor.** Follow the [Home reference](./silkscribe-home.html). Use a quiet sidebar, narrow reading column, day groups, small avatars, a bottom chat composer and accessible keyboard navigation. Add Home, Chat, My notes, Voice typing, folders, Recipes, People, Companies, Trash and Settings. Keep unfinished destinations behind capability checks. Preserve global dictation shortcuts, history, dictionary and styling.
 
   **Exit test.** On a clean profile, New note works without calendar access or installed models. On upgrade, existing notes and dictations remain available. Rapid dictation never crowds Home. Switching between calendar draft, capture and review preserves selection, undo, scroll and unsaved edits.
 
-- [ ] **05. Deliver model setup and progress.** Extend [packs](../../src-tauri/src/workspace/packs.rs), [readiness](../../src-tauri/src/workspace/readiness.rs) and [progress](../../src/components/workspace/progress.ts). Make a dependency list for each action. Show missing bytes, source, license, platform, available disk space, optional components and current model. Support resume, verify, repair, remove and retry. Keep new meeting and import preferences independent.
+- [x] **05. Deliver model setup and progress.** Extend [packs](../../src-tauri/src/workspace/packs.rs), [readiness](../../src-tauri/src/workspace/readiness.rs) and [progress](../../src/components/workspace/progress.ts). Make a dependency list for each action. Show missing bytes, source, license, platform, available disk space, optional components and current model. Support resume, verify, repair, remove and retry. Keep new meeting and import preferences independent.
 
   **Exit test.** A fresh user installs the recommended path directly from Hugging Face. Interrupt a download, corrupt a file, remove a dependency and retry. Never download Maya, Trelis or the larger notes model just because the user visited Settings.
 
-- [ ] **06. Replace repeated process startup with controlled reuse.** Implement the [resource policy](./meeting-inference.md) in Rust. Add a versioned worker session, one shared load per model, a finite work queue, cancellation, memory pressure handling and explicit release. Preserve the established path for engines that do not implement the session protocol.
+- [x] **06. Replace repeated process startup with controlled reuse.** Implement the [resource policy](./meeting-inference.md) in Rust. Add a versioned worker session, one shared load per model, a finite work queue, cancellation, memory pressure handling and explicit release. Preserve the established path for engines that do not implement the session protocol.
 
   **Exit test.** A 100-turn meeting loads each consecutive stage once while memory permits. Dictation works during imports and meeting finalization. Critical pressure interrupts optional work, releases memory and preserves the last valid checkpoint. A second meeting cannot read the first meeting's context.
 
-- [ ] **07. Wire capture and imports to final English turns.** Reuse [live preview](../../src-tauri/src/workspace/live.rs), [capture recovery](../../src-tauri/src/workspace/capture.rs), [native decoding](../../src-tauri/src/workspace/decode.rs) and the existing batch import receipts. Add diarization-first processing for the three new engines. Allow audio-only meetings, microphone plus system audio and imported files. Keep supplied names and timestamps in pasted or imported transcripts. Avoid running speech models on text.
+- [x] **07. Wire capture and imports to final English turns.** Reuse [live preview](../../src-tauri/src/workspace/live.rs), [capture recovery](../../src-tauri/src/workspace/capture.rs), [native decoding](../../src-tauri/src/workspace/decode.rs) and the existing batch import receipts. Add diarization-first processing for the three new engines. Allow audio-only meetings, microphone plus system audio and imported files. Keep supplied names and timestamps in pasted or imported transcripts. Avoid running speech models on text.
 
   **Exit test.** Compare uninterrupted and resumed jobs for the same recording. Validate pauses, overlap, long monologues, failed translation and missing models. No final turn leaks a private intermediate script, changes recording time or duplicates a neighboring phrase. Existing import choices remain intact.
 
-- [ ] **08. Ship an internal audio-only review path.** Reuse [Transcript](../../src/components/workspace/Transcript.tsx) for time navigation, playback, find, bulk speaker edits, merge, split, naming, undo and corrections. Add Botijo IDs scoped to this meeting. Let users retry finalization with a different installed engine as a candidate version. Keep corrections and show any unmatched edits before applying.
+- [x] **08. Ship an internal audio-only review path.** Reuse [Transcript](../../src/components/workspace/Transcript.tsx) for time navigation, playback, find, bulk speaker edits, merge, split, naming, undo and corrections. Add Botijo IDs scoped to this meeting. Let users retry finalization with a different installed engine as a candidate version. Keep corrections and show any unmatched edits before applying.
 
   **Exit test.** On the first demo, correct Speaker 2, undo a merge and retry partway through a long import. The right name, avatar, text and citations must survive relaunch. A meeting without a camera or screen permission is fully usable.
 
 ### Milestone 3 · Add context
 
-- [ ] **09. Implement calendar onboarding.** Follow the [calendar specification](./calendar-onboarding.md). Start with fake providers and EventKit, then add Google and Microsoft desktop sign-in, calendar selection, one-time .ics import and private subscriptions. Reuse the same flow after onboarding. Keep provider tokens in Keychain. Use read-only accounts. No sign-in is required for local notes.
+- [x] **09. Implement calendar onboarding.** Follow the [calendar specification](./calendar-onboarding.md). Start with fake providers and EventKit, then add Google and Microsoft desktop sign-in, calendar selection, one-time .ics import and private subscriptions. Reuse the same flow after onboarding. Keep provider tokens in Keychain. Use read-only accounts. No sign-in is required for local notes.
 
   **Exit test.** Confirm Skip, offline start, wrong account, browser cancellation, blocked consent, denied EventKit, multiple accounts, bad feed, expired refresh, reconnect and removal. No other provider loses access when one fails.
 
-- [ ] **10. Unify reminders, preparation and recording.** Merge calendar and call detection into one occurrence-aware coordinator. Implement Today, next day, Join, Open note, Start recording, Snooze, mute series and quick attachment of an unscheduled call. Generate a requested pre-meeting brief from related local history. Keep titles private in alerts by default. Do not record automatically from an invitation.
+- [x] **10. Unify reminders, preparation and recording.** Merge calendar and call detection into one occurrence-aware coordinator. Implement Today, next day, Join, Open note, Start recording, Snooze, mute series and quick attachment of an unscheduled call. Generate a requested pre-meeting brief from related local history. Keep titles private in alerts by default. Do not record automatically from an invitation.
 
   **Exit test.** A moved recurring event appears through three sources and triggers one reminder. A real simultaneous meeting triggers a chooser. Joining a call opens the prepared document. Starting the next call while the previous one finalizes leaves both documents intact.
 
-- [ ] **11. Add window context and speaker attribution.** Implement the [capture rules](./meeting-inference.md). Build a source picker with clear permissions, a visible indicator, pause, stop and switch controls. Analyze only the selected surface, timestamp observations against the audio clock and discard frames. Keep per-platform detection rules testable independently. Provide an evidence popover and one-step correction.
+- [x] **11. Add window context and speaker attribution.** Implement the [capture rules](./meeting-inference.md). Build a source picker with clear permissions, a visible indicator, pause, stop and switch controls. Analyze only the selected surface, timestamp observations against the audio clock and discard frames. Keep per-platform detection rules testable independently. Provide an evidence popover and one-step correction.
 
   **Exit test.** Verify all three platforms in gallery, speaker, presentation and browser-tab changes. Weak evidence leaves a number. No full-desktop fallback, hidden capture after pause, leaked screenshot, speaker carryover or inferred name from an invitation alone.
 
-- [ ] **12. Turn evidence into an editable English note.** Keep My notes, Enhanced and Transcript on the same document. Support Markdown shortcuts, nested bullets, tasks, pasted attachments, templates, custom sections, inline editing, date and folder controls. Preserve the distinction between personal text and generated text. Cite spoken claims and relevant screen changes separately. Show the source on keyboard focus or hover. Replace a section only after comparison, with Undo and Reapply.
+- [x] **12. Turn evidence into an editable English note.** Keep My notes, Enhanced and Transcript on the same document. Support Markdown shortcuts, nested bullets, tasks, pasted attachments, templates, custom sections, inline editing, date and folder controls. Preserve the distinction between personal text and generated text. Cite spoken claims and relevant screen changes separately. Show the source on keyboard focus or hover. Replace a section only after comparison, with Undo and Reapply.
 
   **Exit test.** The deadline example shows the final decision and the earlier slide with separate timestamps. Changing an underlying turn marks the result stale. Regenerating one section preserves unrelated edits. Failure of notes or vision leaves the transcript accessible. A user without a notes model can still type, correct and search.
 
 ### Milestone 4 · Use the personal library
 
-- [ ] **13. Build personal organization and retrieval.** Extend SQLite search, notes in multiple folders, recurring rules, people and company filters, date range, bulk move, recoverable trash and recent items. Keep command search separate from chat. Include imports. Exclude dictations from the meeting corpus by default. Apply the selected scope before ranking candidates and expanding neighbors.
+- [x] **13. Build personal organization and retrieval.** Extend SQLite search, notes in multiple folders, recurring rules, people and company filters, date range, bulk move, recoverable trash and recent items. Keep command search separate from chat. Include imports. Exclude dictations from the meeting corpus by default. Apply the selected scope before ranking candidates and expanding neighbors.
 
   **Exit test.** Search a unique phrase from a folder, person, date and imported file. Repeat after removing membership and moving a note to Trash. Same-name people remain separable. A result returns to the exact passage. Large libraries page without loading all document bodies.
 
-- [ ] **14. Build cited chat and meeting preparation.** Replace isolated panels with a persistent composer and private threads. Show source selections as removable labels. Support current meeting, selected notes, folder, person, company and whole meeting library. Scope a live question to the preview available at request time. Save the answer's source revisions. For broad questions, summarize bounded groups and combine evidence without silently dropping older notes.
+- [x] **14. Build cited chat and meeting preparation.** Replace isolated panels with a persistent composer and private threads. Show source selections as removable labels. Support current meeting, selected notes, folder, person, company and whole meeting library. Scope a live question to the preview available at request time. Save the answer's source revisions. For broad questions, summarize bounded groups and combine evidence without silently dropping older notes.
 
   **Exit test.** Compare a single call with the full week. The answer lists the meetings considered and links claims to their sources. A request with no evidence explains the gap. Canceling a long answer leaves the note editable. A request to revise one bullet touches only that bullet.
 
-- [ ] **15. Deliver the complete personal recipe experience.** Build [Discover, My recipes and the 53-item catalog](./personal-recipes.md). Start with one example from each stage and one private-safe draft. Then complete all categories, six featured entries, favorites, recent items, search aliases, grid/list, detail, Try, Add, Remix, Create, Test and Regenerate. Keep existing built-ins available. Record prompt provenance and compare expected behavior against expanded reference prompts during implementation.
+- [x] **15. Deliver the complete personal recipe experience.** Build [Discover, My recipes and the 53-item catalog](./personal-recipes.md). Start with one example from each stage and one private-safe draft. Then complete all categories, six featured entries, favorites, recent items, search aliases, grid/list, detail, Try, Add, Remix, Create, Test and Regenerate. Keep existing built-ins available. Record prompt provenance and compare expected behavior against expanded reference prompts during implementation.
 
   **Exit test.** Confirm 53 distinct entries and 67 placements. Run at least one supported and one missing-evidence scenario per entry. Test crossed scopes, multi-meeting input beyond the current cap, personal copies surviving catalog updates, and draft-only behavior from both built-in and remixed instructions.
 
-- [ ] **16. Finish the review and export path.** Email, calendar invitations, tickets and similar recipes produce editable local drafts. Never send, open a composer or create an item externally. Separate “Copy draft” from “Export personal archive”. Review exact text, keep supporting citations local unless intentionally included and keep export formats compatible. Invalidate previews when the selected evidence changes.
+- [x] **16. Finish the review and export path.** Email, calendar invitations, tickets and similar recipes produce editable local drafts. Never send, open a composer or create an item externally. Separate “Copy draft” from “Export personal archive”. Review exact text, keep supporting citations local unless intentionally included and keep export formats compatible. Invalidate previews when the selected evidence changes.
 
   **Exit test.** Repeat the private-thought case for direct draft creation, follow-ups, retries, template changes, copied text, saved drafts and multi-meeting summaries. Assert no remote writes, outbound composer actions or private-only facts. Verify that a private archive is explicitly labeled and remains local.
 
 ### Milestone 5 · Qualify and release
 
-- [ ] **17. Complete interaction details, deletion and accessibility.** Add Ruido cues through one native playback path. Suppress them during calls and ensure the mic never captures them. Respect mute, custom settings, selected output, appearance and Reduce Motion. Complete keyboard and VoiceOver navigation. Preserve existing localization while keeping generated meeting output in English. Implement the reviewed retention and redaction defaults below.
+- [x] **17. Complete interaction details, deletion and accessibility.** Add Ruido cues through one native playback path. Suppress them during calls and ensure the mic never captures them. Respect mute, custom settings, selected output, appearance and Reduce Motion. Complete keyboard and VoiceOver navigation. Preserve existing localization while keeping generated meeting output in English. Implement the reviewed retention and redaction defaults below.
 
   **Exit test.** Test 200% zoom, narrow windows, long names, dark mode, keyboard-only onboarding, silent calls, headphones, input loss, low disk, hidden windows, sleep, crash and recovery. Verify no generated avatar or sound needs a network connection.
 

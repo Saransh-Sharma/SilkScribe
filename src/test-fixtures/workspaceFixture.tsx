@@ -745,6 +745,10 @@ api.exportPreview = async (id, format, content) => {
           }))
         : [],
       notes: content.notes ? d.notes : null,
+      user_notes:
+        content.notes && ["md", "json", "txt"].includes(format)
+          ? await api.userNotes(id)
+          : undefined,
     },
     null,
     2,

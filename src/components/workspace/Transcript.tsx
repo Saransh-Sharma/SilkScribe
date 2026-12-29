@@ -38,7 +38,7 @@ import { SaveQueue } from "./saveQueue";
 import { drafts } from "./drafts";
 import { AudioPlayer } from "../ui/AudioPlayer";
 import { LiveTranscript } from "./LiveTranscript";
-import { UserNotes } from "./UserNotes";
+import { UserNotes, flushPrivateNotes } from "./UserNotes";
 import { RecipePanel } from "./RecipePanel";
 import { speechEngines, mixed, selectEngine } from "./meetingModels";
 import { MeetingPrivacy } from "./MeetingPrivacy";
@@ -257,7 +257,7 @@ export function Transcript({
   const [exportContent, setExportContent] = useState({
     original_text: false,
     transcript: true,
-    notes: true,
+    notes: false,
     speakers: true,
   });
   const [exportPreview, setExportPreview] = useState("");
@@ -295,6 +295,7 @@ export function Transcript({
   const flush = async (): Promise<boolean> => {
     try {
       await queue.current!.flush();
+      await flushPrivateNotes([initial.id]);
       if (mounted.current) setSaveState("saved");
       return true;
     } catch (error) {
@@ -309,6 +310,7 @@ export function Transcript({
     if (!exportFormat) return;
     let current = true;
     setPreviewLoading(true);
+    setExportPreview("");
     setPreviewError("");
     void (async () => {
       if (!(await flushRef.current()))
@@ -397,11 +399,24 @@ export function Transcript({
         filters: [{ name: format.toUpperCase(), extensions: [format] }],
       });
       if (path) {
-        await api.export(doc.id, format, path, {
+        const options = {
           ...exportContent,
           transcript:
             ["txt", "srt", "vtt"].includes(format) || exportContent.transcript,
-        });
+        };
+        if (!(await flush())) return;
+        if (
+          (await api.exportPreview(doc.id, format, options)) !== exportPreview
+        ) {
+          toast.error(
+            t(
+              "workspace.editor.exportChanged",
+              "The note changed. Review a new preview before exporting.",
+            ),
+          );
+          return;
+        }
+        await api.export(doc.id, format, path, options);
         toast.success(t("workspace.exported"));
       }
     } catch (error) {
@@ -665,7 +680,15 @@ export function Transcript({
               value: f,
               label: f.toUpperCase(),
             }))}
-            onSelect={setExportFormat}
+            onSelect={(value) => {
+              setExportContent({
+                original_text: false,
+                transcript: true,
+                notes: false,
+                speakers: true,
+              });
+              setExportFormat(value);
+            }}
           />
         </div>
         <button
@@ -1935,7 +1958,7 @@ export function Transcript({
           !!previewError ||
           (["md", "json"].includes(exportFormat ?? "") &&
             !exportContent.transcript &&
-            (!exportContent.notes || !doc.notes))
+            !exportContent.notes)
         }
         description={`${exportFormat?.toUpperCase() ?? ""} · ${doc.title}`}
         confirmLabel={t("workspace.confirmExport")}
@@ -1964,13 +1987,13 @@ export function Transcript({
             .filter(
               (key) =>
                 ["md", "json"].includes(exportFormat ?? "") ||
-                key === "speakers",
+                key === "speakers" ||
+                (key === "notes" && exportFormat === "txt"),
             )
             .map((key) => (
               <label key={key}>
                 <input
                   type="checkbox"
-                  disabled={key === "notes" && !doc.notes}
                   checked={exportContent[key]}
                   onChange={(event) =>
                     setExportContent({
@@ -1982,6 +2005,14 @@ export function Transcript({
                 {t(`workspace.${key}`)}
               </label>
             ))}
+          {["md", "json", "txt"].includes(exportFormat ?? "") && (
+            <p className="ws-meta">
+              {t(
+                "workspace.editor.exportPrivacy",
+                "Selecting Notes includes your private writing in the saved file.",
+              )}
+            </p>
+          )}
           {doc.notes && doc.notes.transcript_revision !== doc.revision && (
             <p>{t("workspace.notesStale")}</p>
           )}

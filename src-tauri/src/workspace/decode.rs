@@ -2,7 +2,7 @@
 use anyhow::{bail, Result};
 use std::{
     fs::File,
-    path::Path,
+    path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
 use symphonia::core::{
@@ -196,9 +196,130 @@ pub fn decode(input: &Path, output: &Path, cancelled: &AtomicBool) -> Result<f64
     Ok(count as f64 / 16000.0)
 }
 
+/// A later speaker pass can run after meeting cleanup has removed the
+/// normalized copy. Only the document's current audio is authoritative.
+/// Redaction unsets that path until the silenced mix is committed.
+pub(super) fn speaker_audio(
+    media: &Path,
+    id: &str,
+    current: Option<&Path>,
+    cancelled: &AtomicBool,
+) -> Result<PathBuf> {
+    let Some(source) = current else {
+        bail!("Speaker identification needs a recording.");
+    };
+    if cancelled.load(Ordering::Relaxed) {
+        bail!("Cancelled");
+    }
+    let name = source
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default();
+    if source.parent() != Some(media)
+        || !name.starts_with(&format!("{id}."))
+        || source.is_symlink()
+        || !source.is_file()
+    {
+        bail!("The managed recording is unavailable.");
+    }
+    // The native mix and masked replacements are already ready for MeetingCore.
+    // Never consult old normalized or recovery tracks for a masked recording.
+    let ready = |path: &Path| {
+        hound::WavReader::open(path).is_ok_and(|r| {
+            r.duration() > 0 && r.spec().channels == 1 && r.spec().sample_rate == 16000
+        })
+    };
+    if ready(source) {
+        return Ok(source.to_owned());
+    }
+    if name.starts_with(&format!("{id}.masked-")) {
+        bail!("The redacted recording could not be verified.");
+    }
+
+    // Imports may still need decoding or resampling. Publish only complete
+    // audio, using the same cache as the initial transcription.
+    let normalized = media.join(format!("{id}.pcm.wav"));
+    if !normalized.is_symlink() && ready(&normalized) {
+        return Ok(normalized);
+    }
+    let temp = normalized.with_extension("partial.wav");
+    if temp.is_symlink() {
+        bail!("Invalid audio cache path.");
+    }
+    decode(source, &temp, cancelled)?;
+    std::fs::rename(temp, &normalized)?;
+    Ok(normalized)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn speaker_retry_uses_current_mix_after_cleanup_and_never_revives_redacted_audio() -> Result<()>
+    {
+        let dir = tempfile::tempdir()?;
+        let media = dir.path();
+        let cancelled = AtomicBool::new(false);
+        let mix = media.join("m.wav");
+        let masked = media.join("m.masked-4.wav");
+        let pcm = media.join("m.pcm.wav");
+        let write = |path: &Path, sample: f32| -> Result<()> {
+            let mut out = hound::WavWriter::create(
+                path,
+                hound::WavSpec {
+                    channels: 1,
+                    sample_rate: 16000,
+                    bits_per_sample: 32,
+                    sample_format: hound::SampleFormat::Float,
+                },
+            )?;
+            out.write_sample(sample)?;
+            out.finalize()?;
+            Ok(())
+        };
+        write(&mix, 0.75)?;
+        assert_eq!(speaker_audio(media, "m", Some(&mix), &cancelled)?, mix);
+        assert!(!pcm.exists());
+        write(&pcm, 0.75)?;
+        assert!(speaker_audio(media, "m", None, &cancelled).is_err());
+        assert!(speaker_audio(media, "m", Some(&masked), &cancelled).is_err());
+        write(&masked, 0.)?;
+        let selected = speaker_audio(media, "m", Some(&masked), &cancelled)?;
+        assert_eq!(selected, masked);
+        assert_eq!(
+            hound::WavReader::open(selected)?
+                .samples::<f32>()
+                .next()
+                .unwrap()?,
+            0.
+        );
+        std::fs::write(&masked, b"corrupt")?;
+        assert!(speaker_audio(media, "m", Some(&masked), &cancelled).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn speaker_retry_normalizes_an_import_when_its_cache_is_missing() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let media = dir.path();
+        let managed = media.join("import.mp3");
+        let fixture =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/audio/tone.mp3");
+        std::fs::copy(fixture, &managed)?;
+        let cancelled = AtomicBool::new(true);
+        assert!(speaker_audio(media, "import", Some(&managed), &cancelled).is_err());
+        assert!(!media.join("import.pcm.wav").exists());
+        cancelled.store(false, Ordering::Relaxed);
+        let decoded = speaker_audio(media, "import", Some(&managed), &cancelled)?;
+        assert_eq!(decoded, media.join("import.pcm.wav"));
+        let reader = hound::WavReader::open(decoded)?;
+        assert_eq!(
+            (reader.spec().channels, reader.spec().sample_rate),
+            (1, 16000)
+        );
+        Ok(())
+    }
+
     #[test]
     fn all_advertised_containers_decode_with_bundled_codecs() {
         let dir = tempfile::tempdir().unwrap();

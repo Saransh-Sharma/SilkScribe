@@ -425,7 +425,9 @@ pub async fn workspace_playback(app: AppHandle, id: String) -> Result<Option<Str
         return Ok(None);
     }
     let normalized = workspace.store.media.join(format!("{}.pcm.wav", id));
-    if normalized.is_file() {
+    // Meeting normalization is a temporary processing cache. Play the durable mix,
+    // including any redactions, even when the player opens during transcription.
+    if !matches!(doc.source, Source::Meeting) && normalized.is_file() {
         return Ok(Some(normalized.to_string_lossy().into()));
     }
     Ok(doc.audio_path.filter(|p| std::path::Path::new(p).is_file()))
