@@ -1,29 +1,71 @@
 # Paired Hindi–English worker qualification
 
-This checks the signed local workers against a scripted meeting with known decisions and negations. It exercises the path from mixed audio to English notes. It does not measure human conversations, overlap, room acoustics, live capture or speaker naming.
+This local benchmark runs diarization, ASR, translation and full English notes against [a scripted customer pilot](qualification-fixture.tsv). It is a synthetic regression check. Human conversations, room acoustics, capture, speaker names and end-to-end app latency need separate validation.
 
 ## Reproduce on Apple silicon
 
-Use packaged workers in `src-tauri/resources/local-runtime`, Python 3.9+, macOS voices Lekha and Rishi, ffmpeg, and about 12 GB for model files. Review the pack licences first. The optional download step fetches immutable Hugging Face revisions from the app manifest and verifies byte lengths and SHA-256 values. Omit it on subsequent runs. The worker processes run one at a time in a network-denied macOS sandbox, with Hugging Face offline mode enabled.
+Prepare signed workers in `src-tauri/resources/local-runtime`, Python 3.10+, macOS voices Lekha and Rishi, ffmpeg and sufficient storage for selected packs. Review pack licences before downloading. The optional download step verifies sizes and SHA-256 values against pinned Hugging Face revisions. After installation, workers run serially in a network-denied macOS sandbox.
 
 ```sh
-python3 -B scripts/local-models/qualification.py --download --synthesize
 uv venv --python 3.13 .build/qualification/scorer
 uv pip install --python .build/qualification/scorer/bin/python -r scripts/local-models/requirements-evaluation.txt
-.build/qualification/scorer/bin/python -B scripts/local-models/score_qualification.py
-.build/qualification/scorer/bin/python -B -m unittest discover -s scripts/local-models -p test_qualification.py
+scorer=.build/qualification/scorer/bin/python
+runner=scripts/local-models/qualification.py
+report=scripts/local-models/score_qualification.py
+"$scorer" -B -m unittest discover -s scripts/local-models -p test_qualification.py
+python3 -B "$runner" --download --synthesize
+"$scorer" -B "$report"
 ```
 
-Run `python3 -B scripts/local-models/qualification.py --resume` after an interruption. Matching completed stages are reused. To isolate budget negation, pass `--diagnostic` to both the runner and scorer. This processes the full diarization and four selected 15-second slots, reported separately. Audio, model files, predictions, logs, provenance and `report.json` stay under the ignored `.build/qualification/` directory.
+The default uses all three ASR engines. Each produces a separate translation, summary, decisions and action items. Workers share the exact same diarization and clip plan. Run files stay in the ignored `.build/qualification` folder. Use `--run-id NAME` on runner and scorer for independent outputs under `runs/NAME`. Named and diagnostic runs copy the base recording and reference on first use unless `--synthesize` is requested. Use a new ID for each fresh trial. Never run concurrent trials in one output directory.
 
-## Fixture and scoring
+| Option | Behavior |
+| --- | --- |
+| `--models flex` | Limit ASR engines. Accepts any unique subset of flex, maya and trelis |
+| `--diagnostic` | Full diarization then four budget slots only. Pass to both runner and scorer |
+| `--synthesize --swap-voices` | Reverse which voice speaks each script. Use a new run ID |
+| `--gap-ms 450 --silence-db -45` | Fixed planner defaults. Use zero gap for an unbridged control |
+| `--cached-flex` | Require the pinned indic-flex-kv decoder. Fail on fallback or wrong decoder |
+| `--preset offline` | Use nemotron-3-offline instead of the default fast128 pack |
+| `--compute-units cpuAndNeuralEngine` | Nemotron Core ML configuration. Other choices are all and cpuAndGPU. This selects allowed units, not actual placement |
+| `--resume` | Verify stage manifests and reuse unchanged dependencies. Omit for fresh timing |
 
-[Twenty paired lines](qualification-fixture.tsv) describe a fictional customer pilot. Alternate Lekha and Rishi for five minutes of Hindi with English terms, then repeat the same scenario entirely in English with the same voices. The Hindi written in two scripts is synthesis input. Only English is wanted in the notes. Each turn is centered in a 15-second slot with a target speech duration of 13.6 seconds. Voice and ffmpeg versions can affect the rendered speech.
+### Rust clip plan
 
-Nemotron 3 fast128 supplies the shared clips. The same speech is scored for all three ASR workers. Flex uses the app's forced Hindi mixed prompt throughout the English half too. Clip midpoints determine the half. JiWER 4.0.0 compares the entire half after NFC, case folding, apostrophe normalization and replacing other punctuation with spaces. Script, numbers and negations are preserved. Different spellings and scripts raise raw mixed WER. After sentence translation the same calculation against the paired English script measures lexical difference, which penalizes valid paraphrases. Inspect errors directly before drawing conclusions about meaning.
+With the opt-in Rust test available, run the following from the repository root with model packs already installed. Keep the same ID, preset, compute units and fixture. The first command saves diarization only, leaving the full run marked incomplete. The Rust test must read that exact WAV and Nemotron response.
 
-## Run on Apple M4, 24 GiB, macOS 26.5.1
+```sh
+python3 -B "$runner" --run-id rust --models flex --diarize-only
+fixture="$PWD/.build/qualification/runs/rust"
+SILKSCRIBE_FIXTURE_DIR="$fixture" cargo test --manifest-path src-tauri/Cargo.toml export_qualification_plan -- --ignored
+python3 -B "$runner" --run-id rust --models flex --resume --plan-json "$fixture/production-clips.json"
+"$scorer" -B "$report" --run-id rust
+```
+
+The importer checks WAV and full `nemotron.json` hashes, integer sample boundaries, chronology and the 15-second limit. The exported plan replaces the fixed planner. Both planners split at the five-minute scoring boundary or diagnostic edges before transcription. The resumed Rust trial is useful for accuracy. Its timing summary remains unavailable when any stage was reused.
+
+## Scoring and scenarios
+
+The fixture uses 20 fifteen-second slots of Hindi and English code-switching followed by the same scenario in English. Each line targets 13.6 seconds. The mixed-script synthesis text is a raw ASR reference. The app's final notes must be English. Run both voice orders because in a single recording script and speaker are confounded. Each four-slot diagnostic tests one voice only.
+
+The fixed planner removes duplicated audio from overlapping turns and leaves ambiguous speakers unlabeled. It joins only consecutive turns with the same nonempty speaker and sufficient window space when every 320-sample block of the gap, including the final partial block, meets the RMS ceiling. It caps all clips at 15 seconds. The Rust planner additionally chooses production boundaries.
+
+JiWER compares each half after NFC normalization, case folding, apostrophe normalization and punctuation handling that preserves signed numbers, decimals, dates and times. Script differences and paraphrases affect these lexical scores. Report raw ASR and translated English separately. Speaker-attributed WER uses one recording-wide DER mapping. Check blank, truncated and unclear flags. Review placeholders count as missing speech and stay out of the notes prompt.
+
+For each engine, compare `MODEL-notes.json` with `MODEL.evidence.json` and the original audio. Copy `MODEL.review-template.json` to a separate `MODEL.review.json` under a review directory. Follow the [human review rubric](EVALUATION.md) and pass `--reviews DIRECTORY` to the scorer. Check the unapproved budget, Friday internal demo, conditional Monday pilot, estimate, screens, ticket and mobile deadlines. Repeated English paraphrases count once. Without judgments the report leaves factual support unmeasured.
+
+## Timing discipline
+
+Version 2 writes stage markers atomically after success. Resume checks requests, inputs, planner settings, pack revisions, binary and runtime-manifest hashes, upstream stage identities, responses and metrics. Changes invalidate dependent stages. The scorer checks the completed inventory and original WAV, reference and plan. Legacy runs need fresh inference. Checksums detect accidental changes and do not authenticate a maliciously rewritten run. Verify the complete packaged runtime separately before qualification.
+
+Each trial starts fresh worker processes. This does not purge the OS file cache. The report sums one diarization, ASR, translation and notes call per engine only for complete, unreused runs with normal pressure at every sample. It excludes downloads, verification, planning and app overhead. Darwin peak RSS, memory footprint and worker device measurements are separate counters. Never sum their peaks. Three-second system pressure sampling can miss brief events.
+
+For performance claims alternate at least three fresh baseline and candidate runs on the same machine, audio and settings. Record every trial including pressure exclusions. Compare median durations and peak memory by stage plus whole-path totals. A 10× target requires a measured ratio of at least ten on that path, alongside preserved mixed and English accuracy, speaker attribution, complete critical facts and no new contradictions. Validate the app separately on consented meetings before changing defaults.
+
+## Historical unmerged baseline on Apple M4, 24 GiB, macOS 26.5.1
 
 The 600-second 16 kHz mono PCM16 fixture used ffmpeg 9.1. Its SHA-256 was `6a070d46908142e305b54a7284230f5ab484d31d0ed113c8c7376cfa43faf049`. The 148 shared clips totaled 506.28 seconds and ranged from 0.32 to 6.96 seconds. None required a 15-second split or a search for a nearby pause.
 
 Nemotron found two voices. The recording-wide optimal mapping gave **6.90% DER** with pyannote.metrics 4.1, zero collar and overlap included. Against 543.08 seconds of synthesized turn spans, 37.14 seconds were missed, 0.34 seconds were false alarms and no time was attributed to the wrong voice. Reference spans include pauses inside each turn, so some measured misses may be silence.
+
+Replaying the saved turns against this PCM with the fixed planner and a −45 dBFS ceiling gave 148 calls at 0 ms, 115 at 300 ms and 75 at both 450 ms and 550 ms. The 450 ms plan processes 529.56 seconds with a longest clip of 13.58 seconds. Fewer invocations are a planning result. They establish neither wall-clock speedup nor transcription accuracy.
