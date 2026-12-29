@@ -250,12 +250,26 @@ pub fn assess_steps(
         });
     }
     let available_memory_bytes = super::memory::available();
-    let notes_observation = options.notes_model.as_ref().and_then(|id| {
-        let model = packs::model_path(app, id).ok()?;
-        let runtime = worker::binary(app, true).ok()?;
-        super::memory::observation(&crate::portable::app_data_dir(app).ok()?, &model, &runtime)
+    let notes_paths = options.notes_model.as_ref().and_then(|id| {
+        Some((
+            packs::model_path(app, id).ok()?,
+            worker::binary(app, true).ok()?,
+        ))
     });
-    if notes && super::memory::admit(notes_observation.as_ref(), available_memory_bytes).is_err() {
+    let notes_observation = notes_paths.as_ref().and_then(|(model, runtime)| {
+        super::memory::observation(&crate::portable::app_data_dir(app).ok()?, model, runtime)
+    });
+    let estimate = notes_observation.clone().or_else(|| {
+        notes_paths
+            .as_ref()
+            .and_then(|(model, _)| super::memory::cold_estimate(model))
+    });
+    if notes
+        && super::memory::admit(estimate.as_ref(), available_memory_bytes).is_err()
+        && !notes_paths
+            .as_ref()
+            .is_some_and(|(model, runtime)| worker::resident(runtime, model))
+    {
         issues.push(ReadinessIssue {
             capability: "notes".into(),
             model: options.notes_model.clone().unwrap_or_default(),

@@ -12,6 +12,7 @@ import {
   validSnapshot,
   snapshot,
   filterSources,
+  liveExcerpts,
 } from "../../src/components/workspace/recipeLibrary";
 import type { DocumentSummary } from "../../src/bindings";
 
@@ -137,4 +138,33 @@ test("a whole week includes more than 12 eligible meetings, excludes dictation a
   ).toBe(false);
   docs[3].revision++;
   expect(validSnapshot(before, docs)).toBe(false);
+});
+
+test("large selections retain the entire eligible scope across 2,500 meetings", () => {
+  const docs = Array.from({ length: 2500 }, (_, i) => meeting(String(i)));
+  const scope = {
+    ...emptySelection,
+    kind: "selected",
+    ids: docs.map((d) => d.id),
+  };
+  const selected = filterSources([...docs, meeting("extra")], scope);
+  expect(selected).toHaveLength(2500);
+  expect(needs(undefined, selected, scope, "What happened?", "")).toBe("");
+  expect(validSnapshot(selected.map(snapshot), docs)).toBe(true);
+  docs[1234].attempt_id = "reprocessed";
+  expect(
+    validSnapshot(
+      selected.map(snapshot),
+      docs.map((d, i) => (i === 1234 ? { ...d, attempt_id: "old" } : d)),
+    ),
+  ).toBe(false);
+});
+test("live fallback matches complete terms and stays bounded", () => {
+  const preview =
+    "Sam brings screens. Sample file.\nDone today. Next. Later. Closed.";
+  expect(liveExcerpts(preview, "What did Sam say?")).toEqual([
+    "Sam brings screens.",
+  ]);
+  expect(liveExcerpts(preview, "Catch up")).toHaveLength(5);
+  expect(liveExcerpts("", "Catch up")).toEqual([]);
 });

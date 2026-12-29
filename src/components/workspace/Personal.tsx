@@ -162,10 +162,34 @@ export function Organizer({
   const [kind, setKind] = useState("folder");
   const [items, setItems] = useState<string[]>([]);
   const [value, setValue] = useState("");
+  const [contacts, setContacts] = useState<string[]>([]);
+  const [chosen, setChosen] = useState("");
+  const [detail, setDetail] = useState("");
+  const person = kind === "person";
+  const identity =
+    person && chosen
+      ? chosen
+      : [value.trim(), person ? detail.trim() : ""].filter(Boolean).join(" · ");
+  const conflict = person && !chosen && contacts.includes(identity);
+  const valid =
+    !!(value.trim() || (person && chosen)) &&
+    identity.length <= 80 &&
+    !conflict &&
+    !items.includes(identity);
   useEffect(() => {
     let disposed = false;
     setValue("");
     setItems([]);
+    setContacts([]);
+    setChosen("");
+    setDetail("");
+    if (kind === "person")
+      void api
+        .labels(null, "person")
+        .then((rows) => {
+          if (!disposed) setContacts(rows);
+        })
+        .catch((e) => toast.error(String(e)));
     api
       .labels(id, kind)
       .then((rows) => {
@@ -180,6 +204,9 @@ export function Organizer({
     try {
       setItems(await api.labels(id, kind, label, remove));
       setValue("");
+      setDetail("");
+      setChosen("");
+      if (kind === "person") setContacts(await api.labels(null, "person"));
       onUpdated();
     } catch (e) {
       toast.error(String(e));
@@ -191,7 +218,7 @@ export function Organizer({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void change(value);
+          if (valid) void change(identity);
         }}
       >
         <select
@@ -205,18 +232,73 @@ export function Organizer({
             </option>
           ))}
         </select>
-        <input
-          aria-label={meetingI18n.t("workspace.personal.addName")}
-          placeholder={meetingI18n.t("workspace.personal.enterName")}
-          maxLength={80}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        <button className="ws-text-button" disabled={!value.trim()}>
+        {person && contacts.length > 0 && (
+          <select
+            aria-label={meetingI18n.t(
+              "workspace.editor.contact",
+              "Link a contact",
+            )}
+            value={chosen}
+            onChange={(event) => setChosen(event.target.value)}
+          >
+            <option value="">
+              {meetingI18n.t("workspace.editor.newPerson", "New contact")}
+            </option>
+            {contacts.map((contact) => (
+              <option
+                key={contact}
+                value={contact}
+                disabled={items.includes(contact)}
+              >
+                {contact}
+              </option>
+            ))}
+          </select>
+        )}
+        {(!person || !chosen) && (
+          <>
+            <input
+              aria-label={meetingI18n.t("workspace.personal.addName")}
+              placeholder={meetingI18n.t("workspace.personal.enterName")}
+              maxLength={80}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+            {person && (
+              <input
+                aria-label={meetingI18n.t(
+                  "workspace.editor.distinguish",
+                  "Distinguishing detail",
+                )}
+                placeholder={meetingI18n.t(
+                  "workspace.editor.detail",
+                  "Company or email (optional)",
+                )}
+                maxLength={Math.max(0, 77 - value.trim().length)}
+                value={detail}
+                onChange={(event) => setDetail(event.target.value)}
+              />
+            )}
+          </>
+        )}
+        <button className="ws-text-button" disabled={!valid}>
           <Plus size={14} />
           {meetingI18n.t("workspace.personal.add")}
         </button>
       </form>
+      {person && (
+        <p className="ws-meta">
+          {conflict
+            ? meetingI18n.t(
+                "workspace.editor.match",
+                "Choose this contact above to link meetings, or add a detail for someone else with the same name.",
+              )
+            : meetingI18n.t(
+                "workspace.editor.privacy",
+                "Contacts group your notes. They never identify speakers automatically.",
+              )}
+        </p>
+      )}
       {items.map((item) => (
         <button
           key={item}

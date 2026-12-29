@@ -70,3 +70,39 @@ class RecipeContracts(unittest.TestCase):
         recipe(request)
         self.assertNotIn("Private risk", self.prompts[-1])
         self.assertIn("Pilot Friday", self.prompts[-1])
+
+    def test_native_summary_pass_reuses_only_retained_citations(self):
+        from unittest.mock import patch
+        first = recipe(dict(model_path=self.path, instruction="Recap", partial=True,
+                            passages=[{"id": "p1476", "text": "Pilot Friday"}]))
+        self.assertIn("Do not draft", self.prompts[-1])
+        with patch("mlx_lm.generate", return_value="Friday [p1476].\nMonday [p1]."):
+            result = recipe(dict(model_path=self.path, instruction="Recap",
+                                 passages=[{"id": "summary", "text": first["answer"],
+                                            "source_ids": first["citations"]}]))
+        self.assertEqual(result["answer"], "Friday [p1476].")
+        self.assertEqual(result["citations"], ["p1476"])
+
+    def test_live_answers_require_inline_support_and_short_generation(self):
+        from worker import ask
+        req = dict(model_path=self.path, live=True, question="When?",
+                   passages=[{"id":"p31", "text":"Friday"}])
+        for output in ('{"answer":"Monday.","citations":["p31"]}', 'No idea [p80].'):
+            with patch("mlx_lm.generate", return_value=output) as generate:
+                result = ask(req)
+                self.assertEqual(result, {"answer":"", "citations":[]})
+                self.assertEqual(generate.call_args.kwargs["max_tokens"], 256)
+                self.assertIn("provisional live captions", generate.call_args.kwargs["prompt"])
+        with patch("mlx_lm.generate", return_value="Friday [p31]."):
+            self.assertEqual(ask(req)["citations"], ["p31"])
+
+    def test_partial_omission_visible_and_uncited_final_never_returned(self):
+        req = dict(model_path=self.path,instruction="Write an update",
+                   passages=[{"id":"p1","text":"a"*8000}, {"id":"p2","text":"b"*8000}])
+        with patch("mlx_lm.generate", side_effect=["Nothing usable", "Pilot [p2]", "Pilot [p2]"]):
+            result = recipe(req)
+            self.assertTrue(result["truncated"])
+            self.assertEqual(result["citations"], ["p2"])
+        req["passages"].pop()
+        with patch("mlx_lm.generate", return_value="Unsupported invention."):
+            self.assertEqual(recipe(req)["answer"], "")

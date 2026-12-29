@@ -401,6 +401,7 @@ impl AudioRecordingManager {
         let mut state = self.state.lock().unwrap();
 
         if let RecordingState::Idle = *state {
+            crate::audio_feedback::stop_workspace_cue();
             // Ensure microphone is open in on-demand mode
             if matches!(*self.mode.lock().unwrap(), MicrophoneMode::OnDemand) {
                 self.close_generation.fetch_add(1, Ordering::SeqCst);

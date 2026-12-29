@@ -354,7 +354,14 @@ api.prepare = async (title, event, text) => {
   docs.unshift(doc);
   return structuredClone(doc);
 };
-api.list = async (query = "", filter = "all") =>
+if (params.has("largeLibrary")) {
+  docs = Array.from({ length: 151 }, (_, i) => ({
+    ...docs[0],
+    id: "meeting-" + i,
+    title: "Design " + i,
+  }));
+}
+api.list = async (query = "", filter = "all", offset = 0) =>
   structuredClone(
     docs
       .filter(
@@ -374,6 +381,7 @@ api.list = async (query = "", filter = "all") =>
             .toLowerCase()
             .includes(query.toLowerCase()),
       )
+      .slice(offset, offset + 100)
       .map((d) => ({
         id: d.id,
         attempt_id: d.attempt_id ?? "",
@@ -501,6 +509,23 @@ api.recordHeadsUp = async (id) => {
   ];
   return null;
 };
+commands.workspaceLiveTranscript = async () =>
+  recordingId && params.has("captions")
+    ? {
+        document_id: recordingId,
+        segments: [
+          {
+            id: "s1",
+            source: "system",
+            start: 9,
+            end: 14,
+            text: "I’ll bring revised screens to the next review.",
+          },
+        ],
+        unavailable: false,
+        behind: false,
+      }
+    : null;
 // Starting a meeting adds a recording document with no transcript yet.
 api.start = async (options) => {
   recordingId = options.prepared_id || "live-meeting";
@@ -599,14 +624,25 @@ commands.changeCalendarRemindersSetting = async () => ({
 // Asking: questions about the screens are answered from the first meeting.
 api.privateQuestion = async (question, ids) => {
   localStorage.setItem("fixture-private", JSON.stringify([question, ids]));
-  const doc = docs.find(d => ids.includes(d.id));
+  const doc = docs.find((d) => ids.includes(d.id));
   if (!doc) throw Error("No source");
   const text = await api.userNotes(doc.id);
   if (!text) return api.ask(question);
-  return {answer: "Your note says " + text + " [p1].", sources: [{
-    id:"p1", title:doc.title, document_id:doc.id, start:null,
-    text,created_at:doc.created_at,
-  }]};
+  if (params.has("slowPrivate"))
+    await new Promise((done) => setTimeout(done, 700));
+  return {
+    answer: "Your note says " + text + " [p1].",
+    sources: [
+      {
+        id: "p1",
+        title: doc.title,
+        document_id: doc.id,
+        start: null,
+        text,
+        created_at: doc.created_at,
+      },
+    ],
+  };
 };
 api.ask = async (question) => {
   localStorage.setItem("fixture-ask", question);
@@ -630,6 +666,14 @@ api.ask = async (question) => {
 api.cancelAsk = async () => {};
 api.runRecipe = async (recipe, documentIds) => {
   localStorage.setItem("fixture-recipe", JSON.stringify([recipe, documentIds]));
+  if (recipe === "live_question") {
+    if (params.has("lowMemory")) throw "ask:headroom";
+    if (params.has("askNoEngine")) throw "ask:no-engine";
+    if (params.has("unsupported"))
+      return { answer: "Unsupported", sources: [] };
+    if (params.has("slowAnswer"))
+      await new Promise((done) => setTimeout(done, 700));
+  }
   const doc = docs.find((item) => item.id === (documentIds[0] ?? "one"))!;
   return {
     answer:

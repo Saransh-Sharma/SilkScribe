@@ -78,7 +78,7 @@ import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
 import { RecipesPage } from "./RecipesPage";
 import { ScreenSetup, ScreenContext } from "./ScreenContext";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { play, setVolume, setEnabled, stopAll } from "@anaarsonist/ruido";
+import { play, stopAll } from "./meetingCues";
 import { toastError } from "@/lib/utils/toastError";
 import { speechEngines, mixed, selectEngine } from "./meetingModels";
 /** Settings sections, in the order they're listed. */
@@ -916,12 +916,8 @@ export default function Workspace({
     setOptions(selectEngine(options, model));
   const sound = !!settings?.audio_feedback && !recording?.document_id;
   useEffect(() => {
-    setEnabled(sound);
     if (!sound) stopAll();
-    setVolume(
-      Math.min(1, Math.max(0, settings?.audio_feedback_volume ?? 0.35)),
-    );
-  }, [sound, settings?.audio_feedback_volume]);
+  }, [sound]);
   const openNote = async (
     id = "new",
     eventTitle = "",

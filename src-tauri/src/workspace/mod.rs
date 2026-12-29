@@ -1,3 +1,4 @@
+pub mod blocks;
 pub mod capture;
 mod checkpoint;
 pub mod commands;
@@ -9,9 +10,11 @@ mod memory;
 pub mod packs;
 pub mod personal;
 pub mod privacy;
+pub mod private_images;
 pub mod readiness;
 pub mod recipes;
 pub mod screen;
+pub(crate) mod snapshot;
 pub(crate) mod store;
 pub mod templates;
 pub mod types;
@@ -1111,36 +1114,84 @@ impl Workspace {
     ) -> Result<AskAnswer> {
         let _guard = recipes::acquire().context(ASK_BUSY)?;
         self.ask_cancelled.store(false, Ordering::SeqCst);
+        if recipe == "live_question" {
+            return self.live_question(app, document_ids, custom.unwrap_or_default());
+        }
         if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
         }
-        let ids: Vec<String> = if document_ids.is_empty() && recipe == recipes::WEEKLY {
+        let weekly;
+        let ids = if document_ids.is_empty() && recipe == recipes::WEEKLY {
             let since = chrono::Utc::now().timestamp() - recipes::WEEK;
-            self.store
-                .meetings_since(since, recipes::WEEKLY_LIMIT + 1)?
+            weekly = self.store.meetings_since(since, i64::MAX as usize)?;
+            &weekly
         } else {
-            document_ids.to_vec()
+            document_ids
         };
-        if ids.len() > recipes::WEEKLY_LIMIT {
-            bail!("Choose up to 100 meetings.");
-        }
         let instruction = recipes::instruction(recipe, custom, ids.len())?;
-        let mut passages = Vec::new();
-        if recipe == recipes::SAMPLE && ids.is_empty() {
-            passages = recipes::sample();
-        } else {
-            for id in &ids {
-                if self.ask_cancelled.load(Ordering::SeqCst) {
-                    bail!("Cancelled");
-                }
-                self.store.available(id)?;
-                recipes::append_speech(&self.store.get(id)?, &mut passages)?;
-            }
+        self.write_from_documents(
+            app,
+            instruction,
+            ids,
+            false,
+            recipe == recipes::SAMPLE && ids.is_empty(),
+        )
+    }
+
+    /// Never query the library for a live answer. Only the currently recording
+    /// meeting can supply the provisional, timestamped passages.
+    fn live_question(
+        &self,
+        app: &tauri::AppHandle,
+        ids: &[String],
+        question: &str,
+    ) -> Result<AskAnswer> {
+        let question = question.trim();
+        if ids.len() != 1 || question.is_empty() || question.chars().count() > 500 {
+            bail!("Choose the current meeting and ask a short question.");
         }
+        if !self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
+            bail!("{ASK_BUSY}");
+        }
+        let live = self
+            .live
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|s| s.snapshot())
+            .context(ASK_BUSY)?;
+        if live.document_id != ids[0] || live.behind || live.unavailable {
+            bail!("{ASK_BUSY}");
+        }
+        let passages = recipes::live_passages(&live, question);
         if passages.is_empty() {
             bail!("{RECIPE_EMPTY}");
         }
-        self.write_from_passages(app, instruction, passages, false)
+        // Use the smaller engine only. Never displace the preview model for live Q&A.
+        let model_path =
+            packs::model_path(app, "qwen3.5-9b").map_err(|_| anyhow::anyhow!(ASK_NO_ENGINE))?;
+        let request = serde_json::json!({
+            "protocol":1,"task":"ask","live":true,
+            "progress_event":{"kind":"chat","offset":0,"scale":1},
+            "question":question,"model_path":model_path,
+            "passages":passages.iter().map(recipes::passage).collect::<Vec<_>>(),
+        });
+        let result = worker::run(app, request, &self.ask_child, &self.ask_cancelled)?;
+        if !self.meeting_active.load(Ordering::SeqCst)
+            || self
+                .live
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_none_or(|s| s.snapshot().document_id != live.document_id)
+        {
+            bail!("{ASK_BUSY}");
+        }
+        let partial = live.segments.len() > passages.len()
+            || live.segments.iter().any(|s| s.text.chars().count() > 450);
+        let mut answer = recipes::resolve(result, passages);
+        answer.truncated |= partial;
+        Ok(answer)
     }
 
     /// Explicit opt-in private Q&A. Recipes cannot request private material.
@@ -1158,65 +1209,78 @@ impl Workspace {
         if question.trim().is_empty() || question.chars().count() > recipes::CUSTOM_LIMIT {
             bail!("Enter a question up to 1,000 characters.");
         }
-        if document_ids.is_empty() || document_ids.len() > recipes::WEEKLY_LIMIT {
-            bail!("Choose between one and 100 meetings.");
+        if document_ids.is_empty() {
+            bail!("Choose at least one meeting.");
         }
-        let mut passages = Vec::new();
-        for id in document_ids {
-            if self.ask_cancelled.load(Ordering::SeqCst) {
-                bail!("Cancelled");
-            }
-            self.store.available(id)?;
-            let doc = self.store.get(id)?;
-            let notes = self.store.user_notes(id)?;
-            recipes::append_private(&doc, &notes, &mut passages)?;
-        }
-        if passages.is_empty() {
-            bail!("Write a note or choose a meeting with a transcript.");
-        }
-        self.write_from_passages(app, question.to_owned(), passages, true)
+        self.write_from_documents(app, question.to_owned(), document_ids, true, false)
     }
 
-    fn write_from_passages(
+    fn write_from_documents(
         &self,
         app: &tauri::AppHandle,
         instruction: String,
-        passages: Vec<AskSource>,
+        ids: &[String],
         private: bool,
+        sample: bool,
     ) -> Result<AskAnswer> {
         let model_path = ["qwen3.5-9b", "qwen3.6-27b"]
             .iter()
-            .find_map(|id| packs::model_path(app, id).ok())
-            .context(ASK_NO_ENGINE)?;
-        let request = serde_json::json!({
-            "protocol": 1,
-            "task": "recipe",
-            "private": private,
-            "progress_event": {"kind":"chat","offset":0,"scale":1},
-            "instruction": instruction,
-            "model_path": model_path,
-            "passages": passages.iter().map(|p| serde_json::json!({
-                "id": p.id,
-                "title": if p.start.is_some() { "Meeting" } else { "Private personal note" },
-                "date": passage_date(p.created_at),
-                "text": p.text,
-            })).collect::<Vec<_>>(),
+            .find_map(|id| packs::model_path(app, id).ok());
+        let check = || -> Result<()> {
+            if self.ask_cancelled.load(Ordering::SeqCst) {
+                bail!("Cancelled");
+            }
+            if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
+                bail!("{ASK_BUSY}");
+            }
+            Ok(())
+        };
+        let mut stream = recipes::Reduction::new(|passages, start_partial, offset, end| {
+            check()?;
+            let request = serde_json::json!({
+                "protocol":1,"task":"recipe","private":private,"partial":start_partial,
+                "progress_event":{"kind":"chat","offset":offset,"scale":end-offset},
+                "instruction":instruction,
+                "model_path":model_path.as_ref().context(ASK_NO_ENGINE)?,
+                "passages":passages,
+            });
+            worker::run(app, request, &self.ask_child, &self.ask_cancelled)
         });
-        let result = worker::run(app, request, &self.ask_child, &self.ask_cancelled)?;
-        let answer = result["answer"].as_str().unwrap_or_default().to_string();
-        let sources = result["citations"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|id| id.as_str())
-            .filter_map(|id| passages.iter().find(|p| p.id == id).cloned())
-            .collect();
-        let truncated = result["truncated"].as_bool().unwrap_or(false);
-        Ok(AskAnswer {
-            answer,
-            sources,
-            truncated,
-        })
+        if sample {
+            for p in recipes::sample() {
+                stream.add(p, 1.)?;
+            }
+        }
+        let mut last_update = std::time::Instant::now();
+        for (i, id) in ids.iter().enumerate() {
+            check()?;
+            if ids.len() > 1 && (i == 0 || last_update.elapsed() >= Duration::from_millis(250)) {
+                last_update = std::time::Instant::now();
+                let _ = app.emit(
+                    "workspace-progress",
+                    serde_json::json!({
+                        "kind":"chat-sources", "read":i, "total":ids.len()
+                    }),
+                );
+            }
+            self.store.available(id)?;
+            let doc = self.store.get(id)?;
+            let notes = private.then(|| self.store.user_notes(id)).transpose()?;
+            recipes::visit(&doc, notes.as_deref(), |p, fraction| {
+                stream.add(p, (i as f64 + fraction) / ids.len() as f64)
+            })?;
+        }
+        if ids.len() > 1 {
+            let _ = app.emit(
+                "workspace-progress",
+                serde_json::json!({
+                    "kind":"chat-sources", "read":ids.len(), "total":ids.len()
+                }),
+            );
+        }
+        let result = stream.finish()?;
+        check()?;
+        Ok(result)
     }
 
     /// Stops a question being answered, or a recipe being written.

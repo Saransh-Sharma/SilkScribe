@@ -1,5 +1,5 @@
 import meetingI18n from "i18next";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { Monitor, ScanEye } from "lucide-react";
 import { duration } from "./api";
@@ -119,6 +119,8 @@ export function ScreenContext({
   }>();
   const [failure, setFailure] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const sequence = useRef(0);
+  const pending = useRef(false);
   useEffect(() => {
     let mounted = true;
     setState(undefined);
@@ -126,9 +128,14 @@ export function ScreenContext({
     setSelection(undefined);
     setExpanded(false);
     const poll = async () => {
+      if (pending.current) return;
+      const ticket = ++sequence.current;
       try {
         const data = await screen("status", { id });
-        if (mounted) setState(data);
+        if (mounted && ticket === sequence.current) {
+          setState(data);
+          if (!data.enabled || data.paused) setSelection(undefined);
+        }
       } catch {
         /* Older builds and non-meeting documents have no screen evidence. */
       }
@@ -139,13 +146,19 @@ export function ScreenContext({
       : undefined;
     return () => {
       mounted = false;
+      sequence.current++;
+      pending.current = false;
       window.clearInterval(timer);
     };
   }, [id, live, revision]);
   const act = async (action: string, share = false, token?: string) => {
     setFailure("");
+    setSelection(undefined);
+    const ticket = ++sequence.current;
+    pending.current = true;
     try {
       const response = await screen(action, { id, share, token });
+      if (ticket !== sequence.current) return;
       if (action === "windows") {
         if (response.issue) {
           setFailure(response.issue);
@@ -157,14 +170,16 @@ export function ScreenContext({
         setSelection(undefined);
       }
     } catch (e) {
-      setFailure(String(e));
+      if (ticket === sequence.current) setFailure(String(e));
+    } finally {
+      if (ticket === sequence.current) pending.current = false;
     }
   };
   if (!state || (!live && !state.evidence?.length) || (live && !state.consent))
     return null;
   const rows = state.evidence ?? [];
   const status = !state.enabled
-    ? "Screen context off"
+    ? state.issue || "Screen context off"
     : state.paused
       ? "Screen context paused"
       : (state.issue ?? "");
@@ -181,6 +196,7 @@ export function ScreenContext({
           className="ws-text-button"
           title={state.target}
           aria-expanded={expanded}
+          aria-live={live ? "polite" : undefined}
           onClick={() => setExpanded(!expanded)}
         >
           {live
@@ -197,6 +213,7 @@ export function ScreenContext({
             <button
               type="button"
               className="ws-text-button"
+              disabled={state.paused}
               onClick={() => void act("windows")}
             >
               {meetingI18n.t("workspace.personal.callWindow")}
@@ -204,6 +221,7 @@ export function ScreenContext({
             <button
               type="button"
               className="ws-text-button"
+              disabled={state.paused && !state.share}
               onClick={() => void act(state.share ? "switch" : "windows", true)}
             >
               {state.share ? "Stop shared window" : "My shared window"}
@@ -234,7 +252,7 @@ export function ScreenContext({
         </div>
       )}
       {failure && <span role="alert">{failure}</span>}
-      {selection && (
+      {selection && state.enabled && !state.paused && (
         <div className="ws-screen-panel">
           <p>
             {selection.share

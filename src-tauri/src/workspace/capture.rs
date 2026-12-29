@@ -194,6 +194,7 @@ pub fn start(
         heads_up_copied_at: Vec::new(),
     });
     ws.store.put(&doc)?;
+    crate::audio_feedback::stop_workspace_cue();
     // Reserve the meeting slot before crossing the native bridge.
     *recording = Some(Recording {
         document_id: doc.id.clone(),

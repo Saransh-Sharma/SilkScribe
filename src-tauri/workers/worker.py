@@ -267,6 +267,23 @@ def validate_answer(result, ids):
     citations = list(dict.fromkeys([c for c in cited if isinstance(c, str) and c in ids] + inline))
     return {'answer': answer, 'citations': citations}
 
+def grounded(result, ids):
+    # Drop lines supported only by fabricated references. Merely removing
+    # the marker would leave an unsupported assertion in a copyable draft.
+    import re
+    checked = validate_answer(result, ids)
+    lines = result['answer'].splitlines()
+    supported = []
+    for line in lines:
+        markers = re.findall(r'\[(p\d+)\]', line)
+        if not markers or any(pid in ids for pid in markers):
+            supported.append(line)
+    if len(supported) != len(lines):
+        checked = validate_answer({'answer': '\n'.join(supported)}, ids)
+    if not checked['citations']:
+        return {'answer':'', 'citations':[]}
+    return checked
+
 def chat_progress(request,done,total):
     # Reusable workers reserve stdout for the protocol. Never send model text
     # or diagnostics in a progress event.
@@ -295,9 +312,12 @@ def ask(request):
         'Return only JSON {"answer":"...","citations":["p1"]}. After each claim, put the id of the passage it comes from in square brackets, like [p1], '
         'and list every cited id in "citations". If the passages do not answer the question, say so in one sentence and cite nothing. '
         'Write briefly in English. Never claim to have sent, scheduled or published anything.')
+    if request.get('live'):
+        instruction += (' These are provisional live captions. Do not infer identities or final decisions. '
+                        'Keep the answer to three short sentences and cite each inline.')
     content = '<question>\n' + question.strip() + '\n</question>\n<passages>\n' + '\n'.join(lines) + '\n</passages>'
     prompt = tokenizer.apply_chat_template([{'role':'system','content':instruction},{'role':'user','content':content}],tokenize=False,add_generation_prompt=True,enable_thinking=False)
-    text = generate(model, tokenizer, prompt=prompt, max_tokens=1024, verbose=False)
+    text = generate(model, tokenizer, prompt=prompt, max_tokens=256 if request.get('live') else 1024, verbose=False)
     if '</think>' in text: text = text.split('</think>', 1)[1]
     if text.strip().startswith('```'): text = text.strip().split('\n', 1)[1].rsplit('```', 1)[0]
     try:
@@ -305,7 +325,9 @@ def ask(request):
     except json.JSONDecodeError:
         # A plain-text answer is still an answer; its markers are checked below.
         result = {'answer': text.strip(), 'citations': []}
-    checked = validate_answer(result, ids)
+    if request.get('live') and isinstance(result, dict):
+        result.pop('citations', None)  # require inline evidence in live chat
+    checked = grounded(result, ids)
     if len(lines) < len(passages):
         checked['truncated'] = True
     return checked
@@ -349,7 +371,7 @@ def recipe(request):
         text = generate(model, tokenizer, prompt=prompt, max_tokens=1536 if final else 768, verbose=False)
         if '</think>' in text: text = text.split('</think>',1)[1]
         if text.strip().startswith('```'): text = text.strip().removeprefix('```').removesuffix('```').strip()
-        return validate_answer({'answer':text},allowed)
+        return grounded({'answer':text},allowed)
 
     def groups(entries):
         lines, ids, tokens = [], set(), 0
@@ -366,10 +388,19 @@ def recipe(request):
         if lines:
             yield lines, ids
 
-    batches = list(groups((json.dumps(p,ensure_ascii=False), [p['id']]) for p in passages))
-    # Reject pathological input instead of silently dropping older evidence.
-    if len(batches) > 64:
-        raise ValueError('Too much material for one request. Narrow the selection and retry.')
+    # Native code streams bounded jobs. An intermediate summary is not a
+    # new source and may cite only the original passages retained by the host.
+    def entries():
+        for p in passages:
+            sources = p.get('source_ids')
+            if sources is None:
+                yield json.dumps(p,ensure_ascii=False), [p['id']]
+            else:
+                if not isinstance(sources, list) or not sources or not all(isinstance(i,str) for i in sources):
+                    raise ValueError('Invalid summary references')
+                yield json.dumps({'answer':p['text'],'citations':sources},ensure_ascii=False), sources
+
+    batches = list(groups(entries()))
     omitted = False
     done = 0
     total = len(batches) + (len(batches) + 9) // 10 + 1
@@ -389,7 +420,7 @@ def recipe(request):
         if len(next_batches) >= len(batches):
             raise ValueError('Could not consolidate this much evidence. Choose fewer meetings.')
         batches = next_batches
-    result = generate_checked(*batches[0],True)
+    result = generate_checked(*batches[0],not request.get('partial'))
     result['truncated'] = omitted
     chat_progress(request,total,total)
     return result

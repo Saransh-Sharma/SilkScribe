@@ -1041,6 +1041,9 @@ async unloadModelManually() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async workspaceCue(pcm: string | null) : Promise<void> {
+    await TAURI_INVOKE("workspace_cue", { pcm });
+},
 async workspaceScreen(request: string) : Promise<Result<string, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("workspace_screen", { request }) };
@@ -1387,6 +1390,22 @@ async workspaceRecordHeadsUp(id: string) : Promise<Result<null, string>> {
 async workspaceRunRecipe(recipe: string, documentIds: string[], instruction: string | null) : Promise<Result<AskAnswer, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("workspace_run_recipe", { recipe, documentIds, instruction }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceNoteBlocks(id: string, change: PrivateNotebook | null) : Promise<Result<PrivateNotebook, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_note_blocks", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceNoteImages(id: string, change: PrivateImageChange | null) : Promise<Result<PrivateImages, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_note_images", { id, change }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -2005,6 +2024,13 @@ export type PermissionAccess = "allowed" | "denied" | "unknown"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean }
 export type PrivacyRequest = { action: string; id: string | null; days: number | null; revision: number | null; first: number | null; last: number | null }
 export type PrivacyStatus = { days: number; expires: number | null; redacted: boolean; pending: boolean }
+export type PrivateBlock = { id: string; revision: number; depth: number; origin: PrivateOrigin; sources: PrivateReference[] }
+export type PrivateImage = { id: string; png: string }
+export type PrivateImageChange = { epoch: number; id: string; png: string | null }
+export type PrivateImages = { epoch: number; images: PrivateImage[] }
+export type PrivateNotebook = { body: string; revision: number; blocks: PrivateBlock[] }
+export type PrivateOrigin = "written" | "assistant" | "edited_assistant"
+export type PrivateReference = { document_id: string; revision: number; attempt_id: string; start: number | null }
 export type PromptChoice = { id: string; start: number; title: string | null; join: boolean }
 export type ReadinessIssue = { capability: string; model: string; code: string }
 /**

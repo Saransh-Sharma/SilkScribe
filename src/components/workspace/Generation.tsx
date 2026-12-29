@@ -19,6 +19,8 @@ export function useGeneration(onSetupEngine: () => void) {
   const ref = useRef<symbol>();
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(-1);
+  const [isLive, setLive] = useState(false);
+  const [read, setRead] = useState<{ read: number; total: number }>();
   const [error, setError] = useState("");
   const cancel = () => {
     if (ref.current) void api.cancelAsk().catch(() => {});
@@ -37,20 +39,26 @@ export function useGeneration(onSetupEngine: () => void) {
   const run = async (
     job: Job,
     done: (result: AskAnswer, current: () => boolean) => void | Promise<void>,
+    fallback?: (reason: string) => void,
   ) => {
     if (ref.current) return;
     const key = Symbol();
     ref.current = key;
+    setLive(job.recipe === "live_question");
     setBusy(true);
     setError("");
     setProgress(-1);
-    const off = listen<{ kind: string; progress: number }>(
-      "workspace-progress",
-      (e) => {
-        if (e.payload.kind === "chat" && ref.current === key)
-          setProgress(e.payload.progress);
-      },
-    ).catch(() => null);
+    setRead(undefined);
+    const off = listen<
+      | { kind: "chat"; progress: number }
+      | { kind: "chat-sources"; read: number; total: number }
+    >("workspace-progress", (e) => {
+      if (ref.current !== key) return;
+      const payload = e.payload;
+      if (payload.kind === "chat")
+        setProgress((old) => Math.max(old, payload.progress));
+      else if (payload.kind === "chat-sources") setRead(payload);
+    }).catch(() => null);
     try {
       if (job.privateNotes) await flushPrivateNotes(job.ids);
       if (ref.current !== key) return;
@@ -61,7 +69,11 @@ export function useGeneration(onSetupEngine: () => void) {
           : await api.ask(job.input);
       if (ref.current === key) await done(result, () => ref.current === key);
     } catch (e) {
-      if (ref.current === key) setError(String(e).replace(/^Error:\s*/, ""));
+      if (ref.current === key) {
+        const reason = String(e).replace(/^Error:\s*/, "");
+        if (fallback) fallback(reason);
+        else setError(reason);
+      }
     } finally {
       void off.then((fn) => fn?.());
       if (ref.current === key) {
@@ -73,12 +85,25 @@ export function useGeneration(onSetupEngine: () => void) {
   const status = busy ? (
     <div role="status" className="rc-card rc-stack">
       <span>
-        {progress >= 0
-          ? progress > 0
-            ? "Combining cited evidence…"
-            : "Reading the selected passages…"
-          : "Loading the local notes model and reading your meetings…"}
+        {isLive
+          ? progress < 0
+            ? "Loading the local model for live captions…"
+            : "Checking your question against live captions…"
+          : progress >= 0
+            ? progress > 0
+              ? "Combining cited evidence… " + Math.floor(progress * 100) + "%"
+              : "Reading the selected passages…"
+            : "Loading the local notes model and reading your meetings…"}
       </span>
+      {read && (
+        <span className="ws-meta">
+          {t("workspace.ask.readCount", {
+            defaultValue: "Read {{read}} of {{total}} meetings",
+            read: read.read,
+            total: read.total,
+          })}
+        </span>
+      )}
       <progress
         aria-label={meetingI18n.t("workspace.personal.localGeneration")}
         max={1}

@@ -85,7 +85,12 @@ export function LiveTranscript({
           out everything else. The list is there to read. */}
       <ol>
         {segments.map((segment, index) => (
-          <li key={segment.id} data-source={segment.source}>
+          <li
+            key={segment.id}
+            data-source={segment.source}
+            data-live-start={segment.start}
+            tabIndex={-1}
+          >
             {(index === 0 || segments[index - 1].source !== segment.source) && (
               <span className="ws-live-speaker">
                 {segment.source === "mic"

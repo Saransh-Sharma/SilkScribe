@@ -1,19 +1,11 @@
 import { createRoot } from "react-dom/client";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
-import i18next from "i18next";
-import { initReactI18next } from "react-i18next";
-import translation from "@/i18n/locales/en/translation.json";
+// Exercise the shipping missing-key and interpolation policy in this fixture.
+import "@/i18n";
 import { CalendarFlow } from "@/components/workspace/CalendarFlow";
 import { useSettingsStore } from "@/stores/settingsStore";
 import "@/theme.css";
 
-void i18next
-  .use(initReactI18next)
-  .init({
-    lng: "en",
-    resources: { en: { translation } },
-    interpolation: { escapeValue: false },
-  });
 useSettingsStore.setState({ isLoading: false });
 const ready = {
   id: "mac",

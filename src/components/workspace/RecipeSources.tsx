@@ -1,4 +1,5 @@
 import meetingI18n from "i18next";
+import { useTranslation } from "react-i18next";
 import { useState, useEffect, useMemo } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { X, Library } from "lucide-react";
@@ -19,7 +20,11 @@ export async function loadMeetings(filter = "all") {
   return rows.filter((d) => d.source !== "dictation");
 }
 
-export function useSources(documentId?: string, includePrivate = false) {
+export function useSources(
+  documentId?: string,
+  includePrivate = false,
+  live = false,
+) {
   const [selection, setSelection] = useState<Selection>(() =>
     documentId
       ? { ...emptySelection, kind: "selected", ids: [documentId] }
@@ -38,6 +43,7 @@ export function useSources(documentId?: string, includePrivate = false) {
       ? selection.kind + ":" + selection.label
       : "";
   useEffect(() => {
+    if (live) return;
     let disposed = false;
     let timer: ReturnType<typeof setTimeout>;
     const off = listen("workspace-updated", () => {
@@ -51,8 +57,9 @@ export function useSources(documentId?: string, includePrivate = false) {
       clearTimeout(timer);
       void off.then((fn) => fn?.());
     };
-  }, []);
+  }, [live]);
   useEffect(() => {
+    if (live) return;
     let current = true;
     setLoading(true);
     setError("");
@@ -75,7 +82,7 @@ export function useSources(documentId?: string, includePrivate = false) {
     return () => {
       current = false;
     };
-  }, [filter, version]);
+  }, [filter, version, live]);
   const chosen = useMemo(
     () =>
       filterSources(
@@ -108,6 +115,7 @@ export function RecipeSources({
   disabled?: boolean;
   open?: boolean;
 }) {
+  const { t } = useTranslation();
   const { selection, setSelection, docs, chosen, error } = sources;
   const [expanded, setExpanded] = useState(open);
   const [labels, setLabels] = useState<string[]>([]);
@@ -135,6 +143,21 @@ export function RecipeSources({
   function select(next: string[]) {
     setSelection({ ...emptySelection, kind: "selected", ids: next });
   }
+  const [page, setPage] = useState(0);
+  const rows =
+    kind === "selected"
+      ? eligible.filter((d) =>
+          d.title.toLowerCase().includes(query.toLowerCase()),
+        )
+      : chosen;
+  const pageSize = 50;
+  const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const selected = new Set(ids);
+  useEffect(
+    () => setPage(0),
+    [kind, query, selection.label, selection.from, selection.until],
+  );
   const selector =
     kind === "selected"
       ? "Selected meetings"
@@ -256,40 +279,66 @@ export function RecipeSources({
             )}
           </div>
           <div className="rc-source-list">
-            {(kind === "selected"
-              ? eligible.filter((d) =>
-                  d.title.toLowerCase().includes(query.toLowerCase()),
-                )
-              : chosen
-            ).map((d) => (
-              <label key={d.id}>
-                <input
-                  type={single ? "radio" : "checkbox"}
-                  checked={kind !== "selected" || ids.includes(d.id)}
-                  onChange={(e) =>
-                    select(
-                      e.target.checked
-                        ? single
-                          ? [d.id]
-                          : [...ids, d.id]
-                        : chosen.filter((x) => x.id !== d.id).map((x) => x.id),
-                    )
-                  }
-                />
-                <span>{d.title}</span>
-                <small>
-                  {new Date(d.created_at * 1000).toLocaleDateString()}
-                </small>
-              </label>
-            ))}
+            {rows
+              .slice(currentPage * pageSize, (currentPage + 1) * pageSize)
+              .map((d) => (
+                <label key={d.id}>
+                  <input
+                    type={single ? "radio" : "checkbox"}
+                    checked={kind !== "selected" || selected.has(d.id)}
+                    onChange={(e) =>
+                      select(
+                        e.target.checked
+                          ? single
+                            ? [d.id]
+                            : [...ids, d.id]
+                          : chosen
+                              .filter((x) => x.id !== d.id)
+                              .map((x) => x.id),
+                      )
+                    }
+                  />
+                  <span>{d.title}</span>
+                  <small>
+                    {new Date(d.created_at * 1000).toLocaleDateString()}
+                  </small>
+                </label>
+              ))}
           </div>
+          {lastPage > 0 && (
+            <div className="rc-row">
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={currentPage === 0}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                {t("workspace.recipes.previousSources", {
+                  defaultValue: "Previous meetings",
+                })}
+              </button>
+              <span>
+                {currentPage + 1} / {lastPage + 1}
+              </span>
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={currentPage === lastPage}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                {t("workspace.recipes.nextSources", {
+                  defaultValue: "Next meetings",
+                })}
+              </button>
+            </div>
+          )}
           <p className="ws-meta">
             {chosen.length} {meetingI18n.t("workspace.personal.included")}{" "}
             {docs.length - chosen.length}{" "}
             {meetingI18n.t("workspace.personal.excluded")}{" "}
             {sources.includePrivate
               ? "Includes your private notes. Dictations stay out."
-              : "Speech only, up to 100 meetings. Dictations and private notes stay out."}
+              : "Speech only. Dictations and private notes stay out."}
           </p>
         </div>
       )}

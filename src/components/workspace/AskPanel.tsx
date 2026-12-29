@@ -1,5 +1,13 @@
 import meetingI18n from "i18next";
-import { useEffect, useId, useRef, useState, lazy, Suspense } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  lazy,
+  Suspense,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   CalendarRange,
@@ -28,6 +36,7 @@ import {
   validSnapshot,
   snapshot,
   filterSources,
+  liveExcerpts,
   type Answer,
   type Job,
   type Recipe,
@@ -57,6 +66,54 @@ function makeThread(context: string): Thread {
   return { context, id: crypto.randomUUID(), answers: [] };
 }
 
+function ScopeDetails({ documents }: Pick<Answer, "documents">) {
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState(false);
+  const pages = Math.ceil(documents.length / 50);
+  const { t } = useTranslation();
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>
+        {documents.length} {documents.length === 1 ? "meeting" : "meetings"}{" "}
+        {t("workspace.personal.inScope")}
+      </summary>
+      {open &&
+        documents.slice(page * 50, (page + 1) * 50).map((d) => (
+          <p key={d.id}>
+            {d.title} {t("workspace.personal.revision")} {d.revision}
+          </p>
+        ))}
+      {open && pages > 1 && (
+        <div className="rc-row">
+          <button
+            className="ws-text-button"
+            type="button"
+            disabled={!page}
+            onClick={() => setPage(page - 1)}
+          >
+            {t("workspace.recipes.previousSources", {
+              defaultValue: "Previous meetings",
+            })}
+          </button>
+          <span>
+            {page + 1} / {pages}
+          </span>
+          <button
+            className="ws-text-button"
+            type="button"
+            disabled={page + 1 >= pages}
+            onClick={() => setPage(page + 1)}
+          >
+            {t("workspace.recipes.nextSources", {
+              defaultValue: "Next meetings",
+            })}
+          </button>
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function AskPanel({
   onOpen,
   onSetupEngine,
@@ -70,14 +127,17 @@ export function AskPanel({
   initialRecipe,
 }: Props) {
   const { t } = useTranslation();
+  const isLive = livePreview !== undefined;
   const context = documentId ?? "library";
   const { threads, update, purge } = useChats();
-  const available = threads.filter((item) => item.context === context);
+  const available = isLive
+    ? []
+    : threads.filter((item) => item.context === context);
   const [thread, setThread] = useState<Thread>(
     () => (!initialRecipe && available[0]) || makeThread(context),
   );
   const [question, setQuestion] = useState(() =>
-    initialRecipe ? "" : (composerDrafts.get(context) ?? ""),
+    initialRecipe || isLive ? "" : (composerDrafts.get(context) ?? ""),
   );
   const [recipe, setRecipe] = useState<Recipe | undefined>(initialRecipe);
   const [calendar, setCalendar] = useState("");
@@ -89,17 +149,27 @@ export function AskPanel({
     at: string;
     lines: string[];
     text: string;
+    answer?: Answer["result"];
+    reason?: string;
   }>();
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const pickerId = useId();
-  const isLive = livePreview !== undefined;
   const [includeNotes, setIncludeNotes] = useState(false);
   const privateNotes = includeNotes && !recipe && !isLive;
-  const sources = useSources(documentId, privateNotes);
+  const sources = useSources(documentId, privateNotes, isLive);
   const { docs, chosen, selection, setSelection } = sources;
   const { run, status, busy, cancel } = useGeneration(onSetupEngine);
+  const privateJob = useRef<Set<string>>();
+  const staleAnswers = useMemo(() => {
+    const byId = new Map(docs.map((d) => [d.id, d]));
+    return new Set(
+      thread.answers
+        .filter((a) => !validSnapshot(a.documents, byId))
+        .map((a) => a.id),
+    );
+  }, [thread.answers, docs]);
   const used = useLibrary((s) => s.used);
   const slash = question.match(/(?:^|\s)\/([^/]*)$/);
   const entries = usePicker(slash?.[1] ?? "");
@@ -126,8 +196,8 @@ export function AskPanel({
   }, [documentId, initialRecipe, setSelection]);
 
   useEffect(() => {
-    if (!initialRecipe) composerDrafts.set(context, question);
-  }, [context, question, initialRecipe]);
+    if (!initialRecipe && !isLive) composerDrafts.set(context, question);
+  }, [context, question, initialRecipe, isLive]);
   useEffect(() => {
     if (focusRequest) {
       input.current?.focus();
@@ -165,9 +235,23 @@ export function AskPanel({
       setRecipe(undefined);
       setThread(makeThread(context));
     };
+    const invalidatePrivate = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      if (!busy || !privateJob.current?.has(id)) return;
+      cancel();
+      setError(
+        "Your private writing changed. Ask again to use the latest notes.",
+      );
+    };
     document.addEventListener("silkscribe:clear-evidence", discard);
-    return () =>
+    document.addEventListener("silkscribe:private-edited", invalidatePrivate);
+    return () => {
       document.removeEventListener("silkscribe:clear-evidence", discard);
+      document.removeEventListener(
+        "silkscribe:private-edited",
+        invalidatePrivate,
+      );
+    };
   });
   useEffect(() => {
     if (!thread.answers.length) return;
@@ -231,17 +315,25 @@ export function AskPanel({
   }
   function generate(job: Job) {
     if (busy) return;
+    const requested = new Set(job.ids);
+    privateJob.current = job.privateNotes ? requested : undefined;
     const inputs =
       job.recipe === "weekly_recap" && !job.ids.length
         ? filterSources(docs, { ...emptySelection, kind: "week" })
         : job.ids.length
-          ? docs.filter((d) => job.ids.includes(d.id))
+          ? docs.filter((d) => requested.has(d.id))
           : docs.filter((d) => d.segment_count);
+    if (requested.size && inputs.length !== requested.size) {
+      setError(
+        "A selected meeting is unavailable. Refresh the sources and try again.",
+      );
+      return;
+    }
     const before = inputs.map(snapshot);
     setError("");
     setRetry(job);
     void run(job, async (result, active) => {
-      if (!result.answer) {
+      if (!result.answer || !result.sources.length) {
         setError(t("workspace.ask.nothingFound"));
         return;
       }
@@ -255,12 +347,24 @@ export function AskPanel({
       }
       if (
         job.ids.length &&
-        result.sources.some((s) => !job.ids.includes(s.document_id))
+        result.sources.some((s) => !requested.has(s.document_id))
       ) {
         setError("The answer cited a meeting outside your selection.");
         return;
       }
       const byId = new Map(current.map((d) => [d.id, d]));
+      if (
+        result.sources.some(
+          (source) =>
+            !byId.has(source.document_id) ||
+            (!job.privateNotes && source.start === null),
+        )
+      ) {
+        setError(
+          "A cited passage is unavailable. Refresh the sources and try again.",
+        );
+        return;
+      }
       const sources = result.sources.map((s) => ({
         ...s,
         title: byId.get(s.document_id)?.title ?? s.title,
@@ -288,22 +392,48 @@ export function AskPanel({
 
   function submit() {
     if (isLive) {
-      const words = question
-        .toLowerCase()
-        .split(/\W+/)
-        .filter((w) => w.length > 3);
-      const lines = livePreview
-        .trim()
-        .split(/\n|(?<=[.?!])\s+/)
-        .filter(Boolean);
-      const matching = lines.filter((line) =>
-        words.some((w) => line.toLowerCase().includes(w)),
-      );
-      setLive({
+      const text = question.trim();
+      if (!text || !documentId || busy) return;
+      // Live questions and answers never enter saved threads or composer drafts.
+      const snapshot = {
         at: new Date().toLocaleTimeString(),
-        lines: (matching.length ? matching : lines).slice(-5),
-        text: question,
-      });
+        lines: liveExcerpts(livePreview, text),
+        text,
+      };
+      setLive(snapshot);
+      setError("");
+      if (!snapshot.lines.length) return;
+      const fallback = (reason: string) => {
+        setLive({
+          ...snapshot,
+          reason:
+            reason === "ask:no-engine"
+              ? "Install the smaller local notes model for live answers."
+              : reason === "ask:headroom"
+                ? "Keeping memory available for recording."
+                : reason === "uncited"
+                  ? "No supported answer yet."
+                  : "Live answers are unavailable right now.",
+        });
+      };
+      void run(
+        { recipe: "live_question", ids: [documentId], input: text, name: text },
+        (result) => {
+          if (
+            !result.answer.trim() ||
+            !result.sources.length ||
+            result.sources.some(
+              (s) => s.document_id !== documentId || s.start === null,
+            )
+          ) {
+            fallback("uncited");
+            return;
+          }
+          setLive({ ...snapshot, answer: result });
+          setQuestion("");
+        },
+        fallback,
+      );
       return;
     }
     if (missing || limit) {
@@ -319,10 +449,11 @@ export function AskPanel({
     if (!text) return;
     // Never include a previous chat, answer or personal note in an outgoing
     // request. A follow-up can reuse the previous question on the same scope.
+    const selected = new Set(ids);
     const same =
       previous &&
       previous.documents.length === ids.length &&
-      previous.documents.every((d) => ids.includes(d.id));
+      previous.documents.every((d) => selected.has(d.id));
     const prior =
       same &&
       !previous.job.privateNotes &&
@@ -425,7 +556,7 @@ export function AskPanel({
         </div>
       )}
       {thread.answers.map((answer) => {
-        const stale = !validSnapshot(answer.documents, docs);
+        const stale = staleAnswers.has(answer.id);
         if (stale)
           return (
             <div key={answer.id} role="status" className="ws-meta">
@@ -437,19 +568,7 @@ export function AskPanel({
         return (
           <article key={answer.id} className="ws-ask-result rc-card rc-stack">
             <h3>{answer.job.name}</h3>
-            <details>
-              <summary>
-                {answer.documents.length}{" "}
-                {answer.documents.length === 1 ? "meeting" : "meetings"}{" "}
-                {meetingI18n.t("workspace.personal.inScope")}
-              </summary>
-              {answer.documents.map((d) => (
-                <p key={d.id}>
-                  {d.title} {meetingI18n.t("workspace.personal.revision")}{" "}
-                  {d.revision}
-                </p>
-              ))}
-            </details>
+            <ScopeDetails documents={answer.documents} />
             {answer.job.privateNotes && (
               <p className="ws-meta">
                 {meetingI18n.t(
@@ -458,6 +577,7 @@ export function AskPanel({
               </p>
             )}
             <CitedAnswer
+              documents={answer.documents}
               result={answer.result}
               onOpen={onOpen}
               copyable={!answer.job.privateNotes}
@@ -511,16 +631,37 @@ export function AskPanel({
             {live.at}
           </h3>
           <p>{live.text}</p>
-          {live.lines.map((line, i) => (
-            <p key={i}>{line}</p>
-          ))}
+          {live.answer ? (
+            <CitedAnswer
+              result={live.answer}
+              onOpen={(id, start) => {
+                const line = document.querySelector<HTMLElement>(
+                  '[data-live-start="' + start + '"]',
+                );
+                if (line) {
+                  line.scrollIntoView({ block: "center" });
+                  line.focus({ preventScroll: true });
+                } else onOpen(id, start);
+              }}
+            />
+          ) : (
+            <>
+              {live.lines.map((line, i) => (
+                <p key={i}>{line}</p>
+              ))}
+              <p className="ws-meta">
+                {live.reason}{" "}
+                {live.lines.length
+                  ? "Matching or most recent lines."
+                  : "Waiting for live captions."}
+              </p>
+            </>
+          )}
           <p className="ws-meta">
-            {live.lines.length
-              ? "Matching or most recent lines."
-              : "Waiting for live captions."}{" "}
-            {meetingI18n.t(
-              "workspace.personal.toProtectRecordingQualityRunTheFull",
-            )}
+            {t("workspace.ask.livePrivate", {
+              defaultValue:
+                "Based on provisional captions. Live questions and answers aren’t saved.",
+            })}
           </p>
         </div>
       )}
@@ -618,18 +759,22 @@ export function AskPanel({
             index !== null ? pickerId + "-" + index : undefined
           }
           placeholder={
-            recipe
-              ? recipe.input || "Optional instructions…"
-              : previous
-                ? "Ask a follow-up…"
-                : "Ask your meetings, or type / for recipes…"
+            isLive
+              ? "Ask about the live captions…"
+              : recipe
+                ? recipe.input || "Optional instructions…"
+                : previous
+                  ? "Ask a follow-up…"
+                  : "Ask your meetings, or type / for recipes…"
           }
           onChange={(event) => {
             const value = event.target.value;
             setQuestion(value);
             setError("");
             setPicker(
-              !initialRecipe && /(?:^|\s)\/[^/]*$/.test(value) ? 0 : null,
+              !isLive && !initialRecipe && /(?:^|\s)\/[^/]*$/.test(value)
+                ? 0
+                : null,
             );
           }}
           onKeyDown={(event) => {
@@ -663,7 +808,7 @@ export function AskPanel({
           }
         >
           {isLive
-            ? "Find lines"
+            ? "Ask live"
             : recipe
               ? "Run recipe"
               : t("workspace.ask.submit")}
@@ -677,7 +822,7 @@ export function AskPanel({
           pick={pick}
         />
       )}
-      {!initialRecipe && (
+      {!initialRecipe && !isLive && (
         <div className="rc-row">
           {!documentId && !fullPage && !recipe && (
             <button

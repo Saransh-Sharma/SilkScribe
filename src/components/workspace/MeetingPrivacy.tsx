@@ -210,7 +210,7 @@ export function MeetingPrivacy({ doc, locked, flush, onChanged }: Props) {
         doc.audio_path
           ? "All voices in this interval will be silenced without moving later timestamps."
           : "There’s no managed audio to change.",
-        "This clears generated notes, saved answers involving this meeting, screen evidence, drafts and live preview. Search results will update. Review any text you wrote separately.",
+        "This clears generated notes, saved answers involving this meeting, screen evidence, drafts, live preview and all images pasted into this meeting’s private notes. Search results will update. Review any text you wrote separately.",
         "External originals, previous exports and system backups remain. This action cannot be undone.",
       ]
         .filter(Boolean)

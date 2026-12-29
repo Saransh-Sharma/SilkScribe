@@ -6,139 +6,198 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { api } from "./api";
+import {
+  Heading2,
+  List,
+  ListTodo,
+  IndentIncrease,
+  IndentDecrease,
+  Undo2,
+  Redo2,
+  Eye,
+  Pencil,
+} from "lucide-react";
+import { isTauri } from "@tauri-apps/api/core";
+import { commands, type PrivateReference } from "@/bindings";
+import { api, duration, unwrap } from "./api";
 import { toast } from "sonner";
 import { useChats } from "./recipeLibrary";
 import { SaveQueue } from "./saveQueue";
 import { toastError } from "@/lib/utils/toastError";
-
-/** The latest text per document. <Transcript> remounts on every stage change
- * (e.g. when a meeting stops), so a remount starts from what was typed rather
- * than from the last save that landed. */
-const latest = new Map<string, string>();
-// Documents whose notes have already taken focus once, so a remount (e.g. on
-// pause) doesn't pull focus back from wherever the person went.
-const focusedOnce = new Set<string>();
-const activeQueues = new Map<string, SaveQueue<string>>();
-export async function flushPrivateNotes(ids: string[]) {
-  await Promise.all(ids.map((id) => activeQueues.get(id)?.flush()));
-}
+import {
+  initialEntry,
+  replaceText,
+  PrivateHistory,
+  formatLines,
+  moveLine,
+  toggleTask,
+  type Entry,
+  type Format,
+} from "./privateEditor";
+import { usePrivateImages } from "./PrivateImages";
+import "./privateEditor.css";
 
 const SAVE_DELAY_MS = 500;
-const LIST_ITEM = /^(\s*)([-*•]|\d+[.)])\s+/;
+const LIST_ITEM = /^(\s*)([-*•]|\d+[.)])\s+(?:\[[ xX]\] )?/;
 
-/** Continues a bulleted or numbered list on Enter; an empty item ends the list.
- * Returns the new text and caret position, or null to let Enter type normally. */
 export function continueList(
   text: string,
   caret: number,
   selectionEnd = caret,
 ): { text: string; caret: number } | null {
-  const lineStart = text.lastIndexOf("\n", caret - 1) + 1;
+  const lineStart = text.slice(0, caret).lastIndexOf("\n") + 1;
   const line = text.slice(lineStart, caret);
   const match = line.match(LIST_ITEM);
   if (!match) return null;
-  if (line.trim() === match[0].trim()) {
+  if (line.trim() === match[0].trim())
     return {
       text: text.slice(0, lineStart) + text.slice(selectionEnd),
       caret: lineStart,
     };
-  }
   const marker = /^\d/.test(match[2])
     ? `${parseInt(match[2], 10) + 1}${match[2].slice(-1)}`
     : match[2];
-  const insert = `\n${match[1]}${marker} `;
+  const insert = `\n${match[1]}${marker} ${match[0].includes("[") ? "[ ] " : ""}`;
   return {
     text: text.slice(0, caret) + insert + text.slice(selectionEnd),
     caret: caret + insert.length,
   };
 }
 
-/** The notes a person types for a meeting. Saved apart from the document, so
- * typing works while the meeting records and while it's processed. */
-export function UserNotes({
-  documentId,
-  onContentChange,
-  autoFocus = false,
-}: {
-  documentId: string;
-  /** Put the caret here once the notes load, e.g. when the meeting starts. */
-  autoFocus?: boolean;
-  /** Told whether there's anything written, e.g. to offer "Enhance notes". */
-  onContentChange?: (hasContent: boolean) => void;
-}) {
-  const { t } = useTranslation();
-  const [text, setText] = useState(() => latest.get(documentId) ?? "");
-  const [loaded, setLoaded] = useState(() => latest.has(documentId));
-  const textarea = useRef<HTMLTextAreaElement>(null);
-  // Where the caret goes after a list continuation. Set right after React
-  // commits the new text, before the next keystroke can land.
-  const pendingCaret = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (pendingCaret.current === null || !textarea.current) return;
-    textarea.current.setSelectionRange(
-      pendingCaret.current,
-      pendingCaret.current,
+// One drain per document, including the time between a live editor unmounting
+// and a review editor mounting. Never replace an in-flight save on remount.
+function createSession(id: string) {
+  const history = new PrivateHistory(initialEntry({ body: "", blocks: [] }));
+  let revision = 0;
+  const native = isTauri();
+  const queue = new SaveQueue<Entry>(async ({ body, blocks }) => {
+    if (!native) {
+      await api.saveUserNotes(id, body);
+      return;
+    }
+    const saved = await unwrap(
+      commands.workspaceNoteBlocks(id, { body, blocks, revision }),
     );
-    pendingCaret.current = null;
+    revision = saved.revision;
   });
+  return {
+    history,
+    queue,
+    focused: false,
+    loaded: false,
+    active: 0,
+    preview: false,
+    failed: false,
+    async load() {
+      if (this.loaded) return;
+      const note = native
+        ? await unwrap(commands.workspaceNoteBlocks(id, null))
+        : { body: await api.userNotes(id), revision: 0, blocks: [] };
+      if (this.loaded) return;
+      history.current = initialEntry(note);
+      revision = note.revision;
+      this.loaded = true;
+    },
+  };
+}
+const sessions = new Map<string, ReturnType<typeof createSession>>();
+function sessionFor(id: string) {
+  const session = sessions.get(id) ?? createSession(id);
+  sessions.delete(id);
+  sessions.set(id, session);
+  for (const [key, inactive] of sessions) {
+    if (sessions.size <= 6) break;
+    if (!inactive.active && !inactive.queue.dirty && key !== id)
+      sessions.delete(key);
+  }
+  return session;
+}
+export async function flushPrivateNotes(ids: string[]) {
+  await Promise.all(ids.map((id) => sessions.get(id)?.queue.flush()));
+}
+function selection(el: HTMLTextAreaElement) {
+  return {
+    start: el.selectionStart,
+    end: el.selectionEnd,
+    scroll: el.scrollTop,
+  };
+}
+
+type Props = {
+  documentId: string;
+  autoFocus?: boolean;
+  onContentChange?: (hasContent: boolean) => void;
+};
+export function UserNotes(props: Props) {
+  return <Editor key={props.documentId} {...props} />;
+}
+
+function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
+  const { t } = useTranslation();
+  const [session] = useState(() => sessionFor(documentId));
+  const { history, queue } = session;
+  const [entry, setEntry] = useState(history.current);
+  const [preview, setPreview] = useState(session.preview);
+  const [loaded, setLoaded] = useState(session.loaded);
+  const [failed, setFailed] = useState(session.failed);
+  const textarea = useRef<HTMLTextAreaElement>(null);
+  const restore = useRef(true);
   const timer = useRef<ReturnType<typeof setTimeout>>();
-  const queue = useRef<SaveQueue<string>>();
-  if (!queue.current)
-    queue.current = new SaveQueue(async (body) => {
-      await api.saveUserNotes(documentId, body);
-    });
+  const { body, blocks } = entry;
+  const images = usePrivateImages(documentId);
+
+  async function save() {
+    clearTimeout(timer.current);
+    try {
+      await queue.flush();
+      session.failed = false;
+      setFailed(false);
+    } catch (error) {
+      session.failed = true;
+      setFailed(true);
+      toastError(t("workspace.errors.saveNotes"), error);
+    }
+  }
 
   useEffect(() => {
-    if (latest.has(documentId)) return;
     let current = true;
-    api
-      .userNotes(documentId)
-      .then((body) => {
+    session.active++;
+    void session
+      .load()
+      .then(() => {
         if (!current) return;
-        latest.set(documentId, body);
-        setText(body);
+        setEntry(history.current);
         setLoaded(true);
       })
-      // Left disabled on failure: typing into an empty box would save over
-      // the notes that couldn't be read.
-      .catch((error) => toastError(t("workspace.errors.loadNotes"), error));
+      .catch((error) => {
+        if (current) toastError(t("workspace.errors.loadNotes"), error);
+      });
     return () => {
       current = false;
+      session.active--;
+      if (queue.dirty) void save();
     };
-  }, [documentId, t]);
+  }, [session]);
 
-  useEffect(() => {
-    if (!autoFocus || !loaded || focusedOnce.has(documentId)) return;
-    focusedOnce.add(documentId);
+  useLayoutEffect(() => {
     const el = textarea.current;
-    if (!el) return;
-    el.focus();
-    el.setSelectionRange(el.value.length, el.value.length);
-  }, [autoFocus, loaded, documentId]);
+    if (!el || !loaded || !restore.current) return;
+    restore.current = false;
+    if (autoFocus && !session.focused) {
+      session.focused = true;
+      el.focus();
+    }
+    const { start, end, scroll } = history.current;
+    el.setSelectionRange(start, end);
+    el.scrollTop = scroll;
+  });
+  const hasContent = body.trim() !== "";
+  useEffect(() => onContentChange?.(hasContent), [hasContent, onContentChange]);
 
-  const hasContent = text.trim() !== "";
-  useEffect(() => {
-    onContentChange?.(hasContent);
-  }, [hasContent, onContentChange]);
-
-  useEffect(() => {
-    activeQueues.set(documentId, queue.current!);
-    return () => {
-      activeQueues.delete(documentId);
-    };
-  }, [documentId]);
-  // Save what's pending when the editor goes away.
-  useEffect(
-    () => () => {
-      clearTimeout(timer.current);
-      void queue.current?.flush().catch(() => {});
-    },
-    [],
-  );
-
-  const update = (body: string) => {
-    if (!loaded) return;
+  function changed(reposition = true) {
+    document.dispatchEvent(
+      new CustomEvent("silkscribe:private-edited", { detail: documentId }),
+    );
     const chat = useChats.getState();
     if (
       chat.threads.some((thread) =>
@@ -149,42 +208,73 @@ export function UserNotes({
       )
     )
       chat.redact(documentId, true);
-    latest.set(documentId, body);
-    setText(body);
-    queue.current!.enqueue(body);
+    restore.current = reposition;
+    setEntry(history.current);
+    queue.enqueue(history.current);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      queue
-        .current!.flush()
-        .catch((error) => toastError(t("workspace.errors.saveNotes"), error));
-    }, SAVE_DELAY_MS);
-  };
-
-  // Append through the editor's own save queue, including any unsaved typing.
-  // Undo only this insertion and never discard later writing.
+    timer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
+  }
+  function update(next: Entry, input?: string) {
+    if (!loaded || next === history.current) return;
+    history.replace(next, input);
+    changed(input === undefined);
+  }
+  function format(kind: Format) {
+    textarea.current?.focus();
+    update(formatLines(history.current, kind));
+  }
+  function travel(redo = false) {
+    textarea.current?.focus();
+    if (history.travel(redo)) changed();
+  }
   useEffect(() => {
     if (!loaded) return;
     function append(event: Event) {
-      const detail = (
-        event as CustomEvent<{ documentId: string; text: string }>
-      ).detail;
-      if (detail.documentId !== documentId || !detail.text.trim()) return;
+      const { detail } = event as CustomEvent<{
+        documentId: string;
+        text: string;
+        origin: "assistant" | "edited_assistant";
+        sources: PrivateReference[];
+      }>;
+      if (
+        detail.documentId !== documentId ||
+        !detail.text.trim() ||
+        event.defaultPrevented
+      )
+        return;
       event.preventDefault();
-      const before = latest.get(documentId) ?? "";
-      const after = before + (before ? "\n\n" : "") + detail.text;
-      update(after);
-      toast.success("Added to your notes", {
+      const before = history.current;
+      const after = before.body + (before.body ? "\n\n" : "") + detail.text;
+      update(
+        replaceText(
+          before,
+          after,
+          { start: after.length, end: after.length, scroll: before.scroll },
+          { origin: detail.origin, sources: detail.sources },
+        ),
+      );
+      toast.success(t("workspace.editor.added", "Added to your notes"), {
         action: {
-          label: "Undo",
+          label: t("workspace.editor.undo", "Undo"),
           onClick: () => {
-            const current = latest.get(documentId) ?? "";
-            if (!current.startsWith(after) || !textarea.current) {
+            const current = history.current;
+            if (!current.body.startsWith(after) || !session.active) {
               toast.error(
-                "The note changed. Review the insertion in your notes.",
+                t(
+                  "workspace.editor.recheck",
+                  "The note changed. Review the insertion in your notes.",
+                ),
               );
               return;
             }
-            update(before + current.slice(after.length));
+            const next = before.body + current.body.slice(after.length);
+            update(
+              replaceText(current, next, {
+                start: before.start,
+                end: before.end,
+                scroll: before.scroll,
+              }),
+            );
           },
         },
       });
@@ -193,35 +283,221 @@ export function UserNotes({
     return () => document.removeEventListener("silkscribe:append-note", append);
   });
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (
-      event.key !== "Enter" ||
-      event.shiftKey ||
-      event.nativeEvent.isComposing
-    )
-      return;
+  function keydown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.nativeEvent.isComposing) return;
     const el = event.currentTarget;
-    const next = continueList(text, el.selectionStart, el.selectionEnd);
-    if (!next) return;
-    event.preventDefault();
-    pendingCaret.current = next.caret;
-    update(next.text);
-  };
+    const current = history.current;
+    const key = event.key.toLowerCase();
+    if ((event.metaKey || event.ctrlKey) && ["z", "y"].includes(key)) {
+      event.preventDefault();
+      travel(event.shiftKey || key === "y");
+    } else if (event.altKey && (key === "arrowup" || key === "arrowdown")) {
+      event.preventDefault();
+      update(moveLine(current, key === "arrowup" ? -1 : 1));
+    } else if (
+      key === "tab" &&
+      body.slice(0, el.selectionEnd).split("\n").pop()?.match(LIST_ITEM)
+    ) {
+      event.preventDefault();
+      format(event.shiftKey ? "outdent" : "indent");
+    } else if (key === "enter" && !event.shiftKey) {
+      const next = continueList(body, el.selectionStart, el.selectionEnd);
+      if (next) {
+        event.preventDefault();
+        update(
+          replaceText(current, next.text, {
+            start: next.caret,
+            end: next.caret,
+            scroll: el.scrollTop,
+          }),
+        );
+      }
+    }
+  }
 
+  const actions = [
+    [
+      Heading2,
+      t("workspace.editor.heading", "Section heading"),
+      () => format("heading"),
+      false,
+    ],
+    [
+      List,
+      t("workspace.editor.list", "Bullet list"),
+      () => format("bullet"),
+      false,
+    ],
+    [
+      ListTodo,
+      t("workspace.editor.task", "Checklist"),
+      () => format("task"),
+      false,
+    ],
+    [
+      IndentDecrease,
+      t("workspace.editor.outdent", "Outdent"),
+      () => format("outdent"),
+      false,
+    ],
+    [
+      IndentIncrease,
+      t("workspace.editor.indent", "Indent"),
+      () => format("indent"),
+      false,
+    ],
+    [
+      Undo2,
+      t("workspace.editor.undoTyping", "Undo typing"),
+      () => travel(),
+      !history.canUndo,
+    ],
+    [
+      Redo2,
+      t("workspace.editor.redo", "Redo"),
+      () => travel(true),
+      !history.canRedo,
+    ],
+  ] as const;
+  const mode = preview
+    ? t("workspace.editor.edit", "Edit your notes")
+    : t("workspace.editor.preview", "Preview your notes");
+  const ModeIcon = preview ? Pencil : Eye;
   return (
     <section className="ws-user-notes" aria-labelledby={`notes-${documentId}`}>
-      <h2 id={`notes-${documentId}`}>{t("workspace.yourNotes")}</h2>
-      <textarea
-        ref={textarea}
-        dir="auto"
-        aria-labelledby={`notes-${documentId}`}
-        placeholder={t("workspace.yourNotesPlaceholder")}
-        value={text}
-        disabled={!loaded}
-        rows={8}
-        onChange={(event) => update(event.target.value)}
-        onKeyDown={onKeyDown}
-      />
+      <div className="private-heading">
+        <h2 id={`notes-${documentId}`}>{t("workspace.yourNotes")}</h2>
+        <div
+          role="group"
+          aria-label={t("workspace.editor.format", "Format private notes")}
+        >
+          {!preview &&
+            actions.map(([Icon, label, run, disabled]) => (
+              <button
+                key={label}
+                type="button"
+                title={label}
+                aria-label={label}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={run}
+                disabled={!loaded || disabled}
+              >
+                <Icon size={15} />
+              </button>
+            ))}
+          <button
+            type="button"
+            title={mode}
+            aria-label={mode}
+            onClick={() => {
+              restore.current = true;
+              session.preview = !preview;
+              setPreview(!preview);
+            }}
+            disabled={!loaded}
+          >
+            <ModeIcon size={15} />
+          </button>
+        </div>
+      </div>
+      {failed && (
+        <div role="alert">
+          {t(
+            "workspace.editor.unsaved",
+            "Changes are still on this device and have not been saved.",
+          )}{" "}
+          <button
+            type="button"
+            className="ws-text-button"
+            onClick={() => void save()}
+          >
+            {t("workspace.editor.retry", "Retry save")}
+          </button>
+        </div>
+      )}
+      {preview ? (
+        <div className="private-preview">
+          {body.split("\n").map((line, i) => {
+            const block = blocks[i];
+            const task = line.match(/^\s*[-*•] \[([ xX])\] (.*)$/);
+            const title = line.match(/^\s*#{1,6} (.*)$/);
+            return (
+              <div
+                key={block.id}
+                style={{ paddingInlineStart: Math.min(block.depth, 10) * 18 }}
+              >
+                {task ? (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={task[1] !== " "}
+                      onChange={() => update(toggleTask(history.current, i))}
+                    />
+                    {task[2]}
+                  </label>
+                ) : title ? (
+                  <strong>{title[1]}</strong>
+                ) : (
+                  line.trimStart() || "\u00a0"
+                )}
+                {block.origin !== "written" && (
+                  <details>
+                    <summary>
+                      {block.origin === "assistant"
+                        ? t("workspace.editor.assistant", "From chat")
+                        : t(
+                            "workspace.editor.editedAssistant",
+                            "Edited from chat",
+                          )}
+                    </summary>
+                    {block.sources.map((source, index) => (
+                      <span key={index}>
+                        {source.start === null
+                          ? t("workspace.editor.privateSource", "Private notes")
+                          : duration(source.start)}{" "}
+                        ·{" "}
+                        {t(
+                          "workspace.editor.sourceRevision",
+                          "Source revision {{revision}}",
+                          { revision: source.revision },
+                        )}
+                      </span>
+                    ))}
+                  </details>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <textarea
+          ref={textarea}
+          dir="auto"
+          aria-labelledby={`notes-${documentId}`}
+          placeholder={t("workspace.yourNotesPlaceholder")}
+          value={body}
+          disabled={!loaded}
+          rows={8}
+          onPaste={images.paste}
+          onChange={(e) => {
+            const input = (e.nativeEvent as InputEvent).inputType;
+            update(
+              replaceText(history.current, e.target.value, selection(e.target)),
+              [
+                "insertText",
+                "deleteContentBackward",
+                "deleteContentForward",
+              ].includes(input)
+                ? input
+                : "",
+            );
+          }}
+          onSelect={(e) => history.select(selection(e.currentTarget))}
+          onScroll={(e) => history.select(selection(e.currentTarget))}
+          onKeyDown={keydown}
+        />
+      )}
+      {images.view}
     </section>
   );
 }

@@ -194,6 +194,25 @@ fn retain(child: Child, key: String, task: &str) {
     });
 }
 
+fn warm_key(runtime: &std::path::Path, model: &std::path::Path) -> Result<String> {
+    Ok(format!(
+        "{}:{}:{}",
+        fingerprint(runtime)?,
+        model.display(),
+        std::fs::read_to_string(model.join("installed.json"))?
+    ))
+}
+
+pub fn resident(runtime: &std::path::Path, model: &std::path::Path) -> bool {
+    let Ok(key) = warm_key(runtime, model) else {
+        return false;
+    };
+    IDLE.lock()
+        .unwrap()
+        .as_mut()
+        .is_some_and(|w| w.key == key && matches!(w.child.try_wait(), Ok(None)))
+}
+
 fn run_notes(
     app: &tauri::AppHandle,
     runtime: &std::path::Path,
@@ -205,12 +224,7 @@ fn run_notes(
 ) -> Result<Value> {
     use std::io::{BufRead, BufReader};
     use std::sync::atomic::Ordering;
-    let key = format!(
-        "{}:{}:{}",
-        fingerprint(runtime)?,
-        model.display(),
-        std::fs::read_to_string(model.join("installed.json"))?
-    );
+    let key = warm_key(runtime, model)?;
     let mut idle = IDLE.lock().unwrap().take();
     let reusable = idle.as_mut().is_some_and(|w| {
         w.key == key
@@ -223,8 +237,13 @@ fn run_notes(
             if let Some(w) = other {
                 terminate(w.child)
             }
+            if request["live"] == true && super::memory::available() < ASK_HEADROOM {
+                bail!("ask:headroom");
+            }
             super::memory::admit(
-                super::memory::observation(root, model, runtime).as_ref(),
+                super::memory::observation(root, model, runtime)
+                    .or_else(|| super::memory::cold_estimate(model))
+                    .as_ref(),
                 super::memory::available(),
             )?;
             Command::new(runtime)
@@ -241,6 +260,8 @@ fn run_notes(
     let message = request.to_string();
     let handle = app.clone();
     let report = request["progress_event"]["kind"] == "chat";
+    let offset = request["progress_event"]["offset"].as_f64().unwrap_or(0.);
+    let scale = request["progress_event"]["scale"].as_f64().unwrap_or(1.);
     let exchange = thread::spawn(move || -> Result<_> {
         writeln!(stdin, "{message}")?;
         let mut reader = BufReader::new(stdout);
@@ -262,7 +283,7 @@ fn run_notes(
                         let _ = handle.emit(
                             "workspace-progress",
                             serde_json::json!({
-                                "kind":"chat","progress":done as f64/total as f64
+                                "kind":"chat","progress":offset + scale * (done as f64/total as f64)
                             }),
                         );
                     }
@@ -273,14 +294,43 @@ fn run_notes(
         }
     });
     let started = std::time::Instant::now();
-    let limit = time_limit(request["task"].as_str()).unwrap_or(Duration::from_secs(3600));
+    let live = request["live"] == true;
+    let limit = if live {
+        Duration::from_secs(45)
+    } else {
+        time_limit(request["task"].as_str()).unwrap_or(Duration::from_secs(3600))
+    };
+    let mut low_samples = 0;
+    let mut memory_check = started;
     while !exchange.is_finished() {
-        if cancelled.load(Ordering::Relaxed) || started.elapsed() > limit {
+        let pressure = memory_check.elapsed() >= Duration::from_secs(1) && {
+            memory_check = std::time::Instant::now();
+            let headroom = super::memory::available();
+            let limit = if live { LOW_MEMORY } else { 512 * 1024 * 1024 };
+            if headroom > 0 && headroom < limit {
+                low_samples += 1;
+            } else {
+                low_samples = 0;
+            }
+            low_samples >= if live { 1 } else { 3 }
+        };
+        let stopped = live
+            && !app
+                .state::<Arc<super::Workspace>>()
+                .meeting_active
+                .load(Ordering::SeqCst);
+        if cancelled.load(Ordering::Relaxed) || stopped || pressure || started.elapsed() > limit {
             if let Some(child) = slot.lock().unwrap().take() {
                 terminate(child)
             }
             if cancelled.load(Ordering::Relaxed) {
                 bail!("Cancelled")
+            }
+            if pressure && !live {
+                bail!("Memory pressure interrupted generation. Close other apps and retry.");
+            }
+            if pressure || stopped {
+                bail!("ask:busy");
             }
             bail!("ask:timeout")
         }
@@ -344,11 +394,15 @@ pub fn run(
     // dictation engine's memory for a large notes model or when memory is tight.
     // A question is answered while someone may be about to dictate, so it keeps
     // the dictation engine loaded unless the Mac is short of room for both.
-    let evict = should_evict(
-        request["task"].as_str(),
-        note_model.is_some(),
-        super::memory::available(),
-    );
+    let headroom = super::memory::available();
+    let already_loaded = headroom >= 4 * 1024 * 1024 * 1024
+        && note_model
+            .is_some_and(|model| binary(app, true).is_ok_and(|runtime| resident(&runtime, model)));
+    let evict =
+        !already_loaded && should_evict(request["task"].as_str(), note_model.is_some(), headroom);
+    if request["live"] == true && evict {
+        bail!("ask:headroom");
+    }
     let manager = app.state::<Arc<crate::managers::transcription::TranscriptionManager>>();
     let _job = manager.external_job(cancelled, evict)?;
     if cancelled.load(std::sync::atomic::Ordering::Relaxed) {

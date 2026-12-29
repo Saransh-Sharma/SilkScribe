@@ -64,16 +64,32 @@ struct Session {
     vision: String,
     evidence: Vec<Evidence>,
     model: Option<Vision>,
+    slide: Slide,
+    retry_after: Option<Instant>,
+    last_inference: Option<Instant>,
 }
 static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 impl Session {
     fn invalidate(&mut self) {
         self.epoch += 1;
         self.model = None;
+        self.slide = Slide::default();
+        self.retry_after = None;
+        self.last_inference = None;
         self.target.clear();
+        self.platform.clear();
         self.vision.clear();
         self.issue.clear();
     }
+    fn suspend(&mut self, issue: &str) {
+        self.invalidate();
+        self.enabled = false;
+        self.token = None;
+        self.share = None;
+        // A manually chosen window must never become an automatic choice.
+        self.issue = issue.to_owned();
+    }
+
     fn persist(&self, ws: &Workspace) -> Result<()> {
         if self.evidence.is_empty() {
             return Ok(());
@@ -157,16 +173,23 @@ fn native(_: Value) -> Result<Value> {
 /// A single in-flight crop. Terminating the child closes both pipes on any
 /// session boundary; no vision request holds the capture lock or waits on audio.
 struct Vision {
-    process: Child,
+    process: Option<Child>,
     answers: mpsc::Receiver<Value>,
     requests: mpsc::SyncSender<String>,
-    pending: Option<(f64, String)>,
+    pending: Option<Pending>,
+    completed: u32,
     activity: Instant,
 }
 impl Drop for Vision {
     fn drop(&mut self) {
-        let _ = self.process.kill();
-        let _ = self.process.wait();
+        if let Some(mut process) = self.process.take() {
+            let _ = process.kill();
+            // A terminated MLX runtime can take time to reap. Never block
+            // pause, switching windows or the audio save on process teardown.
+            std::thread::spawn(move || {
+                let _ = process.wait();
+            });
+        }
     }
 }
 impl Vision {
@@ -202,102 +225,205 @@ impl Vision {
                 }
             }
         });
-        Ok(Self {
-            process,
+        let model = Self {
+            process: Some(process),
             answers,
             requests,
-            pending: None,
+            pending: Some(Pending::Startup),
+            completed: 0,
             activity: Instant::now(),
-        })
+        };
+        // Import MLX while the presentation settles. No screenshot waits
+        // in the Python pipe while the runtime is still starting.
+        model
+            .requests
+            .try_send("{\"task\":\"health\"}\n".into())
+            .map_err(|_| anyhow::anyhow!("Visual worker unavailable"))?;
+        Ok(model)
     }
     fn submit(&mut self, t: f64, hash: String, crop: &str) -> Result<()> {
         self.requests
             .try_send(format!("{}\n", json!({"crop":crop})))
             .map_err(|_| anyhow::anyhow!("Visual worker unavailable"))?;
-        self.pending = Some((t, hash));
+        self.pending = Some(Pending::Describe(t, hash));
         self.activity = Instant::now();
         Ok(())
     }
 }
-fn visual(
-    s: &mut Session,
-    app: &AppHandle,
-    now: f64,
-    hash: &str,
-    crop: Option<&str>,
-    pressure: bool,
-) {
-    if pressure {
-        s.model = None;
-        if !hash.is_empty() {
-            s.vision = "Visual descriptions paused to conserve memory".into();
+enum Pending {
+    Startup,
+    Describe(f64, String),
+}
+
+#[derive(Default)]
+struct Slide {
+    hash: String,
+    text: String,
+    needs_visual: bool,
+}
+impl Slide {
+    // The Swift bridge performs OCR only on change. Never store a crop.
+    fn observe(&mut self, presentation: &Value) -> bool {
+        let hash = presentation["hash"].as_str().unwrap_or_default();
+        if hash.is_empty() {
+            *self = Self::default();
+        } else if hash == self.hash {
+            return true;
+        } else {
+            self.hash = hash.into();
+            self.text = presentation["text"].as_str().unwrap_or_default().into();
+            self.needs_visual = presentation["visual"] == true;
         }
-        return;
+        false
     }
-    if hash.is_empty() || s.vision.contains("conserve memory") {
-        s.vision.clear();
+}
+
+fn idle_limit(completed: u32) -> Duration {
+    Duration::from_secs(if completed >= 2 { 30 } else { 10 })
+}
+
+fn supported_caption(text: &str) -> bool {
+    // Only the categories emitted by vision.py are evidence. Never surface
+    // the raw natural-language continuation of an image model.
+    matches!(
+        text,
+        "Pie chart"
+            | "Scatter plot"
+            | "Dashboard"
+            | "Spreadsheet"
+            | "Code editor"
+            | "Settings panel"
+            | "Software interface"
+    ) || matches!(
+        text.strip_suffix(" with an upward trend")
+            .or_else(|| text.strip_suffix(" with a downward trend"))
+            .unwrap_or(text),
+        "Bar chart" | "Line chart"
+    ) || matches!(
+        text.strip_suffix(" with arrows connecting steps")
+            .unwrap_or(text),
+        "Diagram" | "Flow diagram" | "Network diagram"
+    )
+}
+
+impl Session {
+    fn wants_crop(&self, now: Instant) -> bool {
+        self.slide.needs_visual
+            && self.model.as_ref().is_some_and(|m| m.pending.is_none())
+            && self
+                .last_inference
+                .is_none_or(|last| now.duration_since(last) >= Duration::from_secs(5))
     }
-    if let Some(m) = s.model.as_mut() {
-        if let Ok(answer) = m.answers.try_recv() {
-            if let Some((start, original)) = m.pending.take() {
-                m.activity = Instant::now();
-                if let Some(text) = answer["result"]["caption"].as_str() {
-                    s.vision.clear();
-                    if original == hash
-                        && !text.to_uppercase().contains("UNKNOWN")
-                        && !text
-                            .chars()
-                            .any(|c| c.is_ascii_digit() || ('\u{0900}'..='\u{097f}').contains(&c))
-                    {
-                        s.push(start, "visual", text);
-                    }
+    fn vision_failure(&mut self, issue: &str) {
+        self.model = None;
+        self.vision = issue.into();
+        self.retry_after = Some(Instant::now() + Duration::from_secs(45));
+    }
+    fn poll_vision(&mut self) -> Result<()> {
+        let Some(m) = self.model.as_mut() else {
+            return Ok(());
+        };
+        let answer = match m.answers.try_recv() {
+            Ok(answer) if answer["protocol"] == 1 => answer,
+            Err(mpsc::TryRecvError::Empty) if m.pending.is_none() => {
+                if m.activity.elapsed() >= idle_limit(m.completed) {
+                    self.model = None;
+                }
+                return Ok(());
+            }
+            Err(mpsc::TryRecvError::Empty) if m.activity.elapsed() < Duration::from_secs(90) => {
+                return Ok(())
+            }
+            _ => bail!("Visual worker unavailable"),
+        };
+        m.activity = Instant::now();
+        self.vision.clear();
+        match m.pending.take() {
+            Some(Pending::Startup) if answer["result"]["ready"] == true => {}
+            Some(Pending::Describe(start, original)) => {
+                m.completed += 1;
+                let text = answer["result"]["caption"]
+                    .as_str()
+                    .context("Missing visual result")?;
+                if original == self.slide.hash && supported_caption(text) {
+                    self.push(start, "visual", text);
+                }
+            }
+            _ => bail!("Unexpected visual response"),
+        }
+        Ok(())
+    }
+
+    /// Returns true only for a new runtime launch. The caller performs slow
+    /// filesystem and process work outside the recording and session locks.
+    fn visual(&mut self, presentation: &Value, t: f64, pressure: bool) -> bool {
+        let stable = self.slide.observe(presentation);
+        if stable {
+            let text = self.slide.text.clone();
+            self.push(t, "slide", &text);
+        }
+        if self.slide.hash.is_empty() {
+            self.model = None;
+            self.vision.clear();
+            return false;
+        }
+        if pressure || presentation["throttled"] == true {
+            if let Some(Pending::Describe(_, original)) =
+                self.model.as_ref().and_then(|m| m.pending.as_ref())
+            {
+                self.slide.needs_visual |= original == &self.slide.hash;
+            }
+            self.model = None;
+            self.last_inference = None;
+            self.retry_after = Some(Instant::now() + Duration::from_secs(8));
+            self.vision = "Text only · visual descriptions paused to conserve resources".into();
+            return false;
+        }
+        if self.retry_after.is_some_and(|time| Instant::now() < time) {
+            return false;
+        }
+        if self.retry_after.take().is_some() {
+            self.vision.clear();
+        }
+        if self.poll_vision().is_err() {
+            self.vision_failure("Text only · visual descriptions unavailable");
+            return false;
+        }
+        if !self.slide.needs_visual {
+            return false;
+        }
+        if self.model.is_none() {
+            self.vision = "Starting local visual analysis…".into();
+            return true;
+        }
+        if stable && self.wants_crop(Instant::now()) {
+            if let Some(crop) = presentation["crop"].as_str() {
+                let m = self.model.as_mut().unwrap();
+                if m.submit(t, self.slide.hash.clone(), crop).is_err() {
+                    self.vision_failure("Text only · visual descriptions unavailable");
                 } else {
-                    s.vision = "Visual descriptions unavailable".into();
-                    s.model = None;
+                    self.vision = if m.completed == 0 {
+                        "Loading SmolVLM…"
+                    } else {
+                        "Interpreting shared content…"
+                    }
+                    .into();
+                    self.slide.needs_visual = false;
+                    self.last_inference = Some(Instant::now());
                 }
             }
         }
-    }
-    if let Some(m) = s.model.as_mut() {
-        if m.process.try_wait().ok().flatten().is_some()
-            || m.activity.elapsed() > Duration::from_secs(if m.pending.is_some() { 90 } else { 10 })
-        {
-            if m.pending.is_some() {
-                s.vision = "Visual descriptions unavailable".into();
-            }
-            s.model = None;
-        }
-    }
-    if let Some(crop) = crop {
-        if s.model.is_none() {
-            s.vision = "Loading SmolVLM…".into();
-            s.model = Vision::load(app).ok();
-        } else {
-            s.vision = "Interpreting shared content…".into();
-        }
-        if !s
-            .model
-            .as_mut()
-            .is_some_and(|m| m.submit(now, hash.to_owned(), crop).is_ok())
-        {
-            s.vision = "Text only · check the SmolVLM download and runtime".into();
-            s.model = None;
-        }
+        false
     }
 }
 
 fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
-    let mut epoch = u64::MAX;
-    let mut previous = String::new();
-    let mut stable = String::new();
-    let mut slide = String::new();
-    let mut last_inference = None::<Instant>;
     let mut saved = Instant::now();
     let mut tick = Instant::now();
     loop {
         std::thread::sleep(Duration::from_secs(1).saturating_sub(tick.elapsed()));
         tick = Instant::now();
-        let (token, automatic, share, ready) = {
+        let (token, automatic, share, ready, epoch, previous) = {
             let guard = SESSION.lock().unwrap();
             let Some(s) = guard.as_ref().filter(|s| s.id == id) else {
                 break;
@@ -305,27 +431,37 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
             if !s.enabled || s.paused {
                 continue;
             }
-            if epoch != s.epoch {
-                epoch = s.epoch;
-                previous.clear();
-                stable.clear();
-                slide.clear();
-            }
-            let ready = s.model.as_ref().is_none_or(|m| m.pending.is_none())
-                && last_inference.is_none_or(|t| t.elapsed() >= Duration::from_secs(5));
-            (s.token.clone(), s.automatic, s.share.clone(), ready)
+            (
+                s.token.clone(),
+                s.automatic,
+                s.share.clone(),
+                s.wants_crop(tick),
+                s.epoch,
+                s.slide.hash.clone(),
+            )
         };
         let Some(Ok(status)) = capture::try_status(ws) else {
             continue;
         };
-        if status.document_id.as_deref() != Some(id) || status.paused || status.error.is_some() {
+        if status.document_id.as_deref() != Some(id) || status.paused {
+            continue;
+        }
+        if status.error.is_some() {
+            if let Some(s) = SESSION
+                .lock()
+                .unwrap()
+                .as_mut()
+                .filter(|s| s.id == id && s.epoch == epoch)
+            {
+                s.suspend("Screen context suspended because audio capture was interrupted.");
+            }
             continue;
         }
         let t = status.seconds;
         let pressure = memory::available() < 2 * 1024 * 1024 * 1024;
         let mut frame = native(
             json!({"operation":"sample","token":token,"automatic":automatic,
-            "skipPresentation":share.is_some(),"previous":stable,"vision":ready && !pressure && !previous.is_empty()}),
+            "skipPresentation":share.is_some(),"previous":previous,"vision":ready && !pressure}),
         )
         .unwrap_or_else(|_| json!({"issue":"Window unavailable."}));
         if let Some(selected) = share.filter(|_| frame["issue"].is_null()) {
@@ -337,17 +473,20 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
             {
                 continue;
             }
-            let source = native(json!({"operation":"sample","token":selected,"share":true,
-                "previous":stable,"vision":ready && !pressure && !previous.is_empty()}))
+            let mut source = native(json!({"operation":"sample","token":selected,"share":true,
+                "previous":previous,"vision":ready && !pressure}))
             .unwrap_or_default();
-            if source["token"] != selected {
-                frame["issue"] = json!("Shared window changed. Select it again or stop sharing.");
-            } else if native(
+            let validation = native(
                 json!({"operation":"validate","token":frame["token"],"automatic":automatic}),
             )
-            .unwrap_or_default()["valid"]
-                != true
-            {
+            .unwrap_or_default();
+            if source["suspended"] == true {
+                frame = source;
+            } else if validation["suspended"] == true {
+                frame = validation;
+            } else if source["token"] != selected {
+                frame["issue"] = json!("Shared window changed. Select it again or stop sharing.");
+            } else if validation["valid"] != true {
                 frame["issue"] = json!("Choose a call window.");
             } else {
                 frame["target"] = json!(format!(
@@ -355,7 +494,7 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
                     frame["target"].as_str().unwrap_or_default(),
                     source["target"].as_str().unwrap_or_default()
                 ));
-                frame["presentation"] = source["presentation"].clone();
+                frame["presentation"] = source["presentation"].take();
             }
         }
         let mut guard = SESSION.lock().unwrap();
@@ -366,7 +505,9 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
             continue;
         }
         if let Some(issue) = frame["issue"].as_str() {
-            if s.issue != issue {
+            if frame["suspended"] == true {
+                s.suspend(issue);
+            } else if s.issue != issue {
                 s.invalidate();
                 s.issue = issue.to_owned();
             }
@@ -390,31 +531,28 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
                     .join(", "),
             );
         }
-        let presentation = &frame["presentation"];
-        let hash = presentation["hash"].as_str().unwrap_or_default();
-        let mut crop = None;
-        if hash.is_empty() || hash != previous {
-            slide.clear();
-            stable.clear();
-        } else {
-            if hash != stable {
-                slide = presentation["text"].as_str().unwrap_or_default().to_owned();
-                crop = presentation["crop"].as_str();
-                if crop.is_some() {
-                    last_inference = Some(Instant::now());
-                }
-                if ready || pressure {
-                    stable = hash.to_owned();
-                }
-            }
-            s.push(t, "slide", &slide);
-        }
-        previous = hash.to_owned();
-        visual(s, app, t, hash, crop, pressure);
+        let launch = s.visual(&frame["presentation"], t, pressure);
+        drop(frame);
         if saved.elapsed() >= Duration::from_secs(5) {
             saved = Instant::now();
             if s.persist(ws).is_err() {
                 s.issue = "Screen evidence could not be saved.".into();
+            }
+        }
+        if launch {
+            drop(guard);
+            let model = Vision::load(app);
+            let mut guard = SESSION.lock().unwrap();
+            if let Some(s) = guard
+                .as_mut()
+                .filter(|s| s.id == id && s.epoch == epoch && s.enabled && !s.paused)
+            {
+                match model {
+                    Ok(m) => s.model = Some(m),
+                    Err(_) => {
+                        s.vision_failure("Text only · check the SmolVLM download and runtime")
+                    }
+                }
             }
         }
     }
@@ -536,17 +674,36 @@ fn command(app: &AppHandle, request: Value) -> Result<Value> {
             std::fs::remove_file(&preference)?;
         }
         if let Some(s) = SESSION.lock().unwrap().as_mut() {
-            s.invalidate();
-            s.enabled = enabled;
+            if enabled {
+                s.invalidate();
+                s.enabled = true;
+            } else {
+                s.suspend("");
+            }
         }
         return Ok(json!({"enabled":enabled}));
+    }
+    if action == "resume" && native(json!({"operation":"check"}))?["allowed"] != true {
+        bail!("Allow Screen Recording in System Settings → Privacy & Security, then try again.")
     }
     let mut guard = SESSION.lock().unwrap();
     if let Some(s) = guard.as_mut().filter(|s| s.id == id) {
         match action {
             "windows" if s.enabled => {
+                let epoch = s.epoch;
                 drop(guard);
-                return native(json!({"operation":"windows","share":request["share"]}));
+                let response = native(json!({"operation":"windows","share":request["share"]}))?;
+                let mut guard = SESSION.lock().unwrap();
+                let Some(s) = guard
+                    .as_mut()
+                    .filter(|s| s.id == id && s.enabled && s.epoch == epoch)
+                else {
+                    bail!("Screen context changed. Choose a window again.")
+                };
+                if response["suspended"] == true {
+                    s.suspend(response["issue"].as_str().unwrap_or_default());
+                }
+                return Ok(response);
             }
             "switch" if s.enabled => {
                 s.invalidate();
@@ -560,11 +717,7 @@ fn command(app: &AppHandle, request: Value) -> Result<Value> {
                     s.platform.clear();
                 }
             }
-            "stop" => {
-                s.invalidate();
-                s.enabled = false;
-                s.share = None;
-            }
+            "stop" => s.suspend(""),
             "resume" if preference.is_file() => {
                 s.invalidate();
                 s.enabled = true;
@@ -717,5 +870,109 @@ mod tests {
         assert!(!serde_json::to_string(&session.evidence)
             .unwrap()
             .contains("crop"));
+    }
+
+    #[test]
+    fn permission_loss_drops_share_and_pending_evidence_without_falling_back() {
+        let mut session = Session {
+            enabled: true,
+            token: Some("call".into()),
+            share: Some("slides".into()),
+            platform: "Zoom".into(),
+            target: "Meeting title".into(),
+            ..Default::default()
+        };
+        session.push(0., "active", "Asha");
+        session.visual(
+            &json!({"hash":"a","text":"private","visual":true}),
+            1.,
+            false,
+        );
+        let previous = session.epoch;
+        session.suspend("Permission revoked");
+        assert_ne!(session.epoch, previous);
+        assert!(!session.enabled && !session.automatic);
+        assert!(session.target.is_empty() && session.platform.is_empty());
+        assert!(session.token.is_none() && session.share.is_none());
+        assert!(session.slide.hash.is_empty() && session.slide.text.is_empty());
+        assert_eq!(session.issue, "Permission revoked");
+        assert_eq!(session.evidence.len(), 1);
+        assert!(!serde_json::to_string(&session.evidence)
+            .unwrap()
+            .contains("private"));
+    }
+
+    #[test]
+    fn ocr_continues_under_pressure_and_stable_content_retries_after_recovery() {
+        let mut s = Session::default();
+        assert!(!s.visual(&json!({"hash":"grid","text":"Roster"}), 0., false));
+        assert!(!s.visual(
+            &json!({"hash":"a","text":"Timeline","visual":true}),
+            1.,
+            true
+        ));
+        assert!(!s.visual(&json!({"hash":"a"}), 2., false));
+        assert_eq!(s.evidence.len(), 1);
+        assert_eq!(s.evidence[0].text, "Timeline");
+        assert!(s.model.is_none() && s.vision.contains("Text only"));
+        s.retry_after = Some(Instant::now());
+        assert!(s.visual(&json!({"hash":"a"}), 3., false));
+        assert!(s.vision.contains("Starting"));
+        assert!(!s.visual(&json!({"hash":"a","throttled":true}), 4., false));
+        assert_eq!(s.evidence[0].end, 5.);
+        assert!(!s.visual(&Value::Null, 5., false));
+        assert!(s.vision.is_empty());
+    }
+
+    #[test]
+    fn runtime_handshake_uses_latest_crop_only_and_ignores_stale_captions() {
+        let mut s = Session::default();
+        let (requests, pipe) = mpsc::sync_channel(1);
+        let (tx, answers) = mpsc::channel();
+        let first = json!({"hash":"a","visual":true});
+        assert!(s.visual(&first, 0., false));
+        s.model = Some(Vision {
+            process: None,
+            answers,
+            requests,
+            pending: Some(Pending::Startup),
+            completed: 0,
+            activity: Instant::now(),
+        });
+        assert!(!s.wants_crop(Instant::now()));
+        tx.send(json!({"protocol":1,"result":{"ready":true}}))
+            .unwrap();
+        assert!(!s.visual(&json!({"hash":"b","visual":true}), 1., false));
+        assert!(s.wants_crop(Instant::now()));
+        assert!(!s.visual(&json!({"hash":"b","crop":"one-frame"}), 2., false));
+        assert!(!s.wants_crop(Instant::now()));
+        assert!(pipe.try_recv().unwrap().contains("one-frame"));
+        tx.send(json!({"protocol":1,"result":{"caption":"Bar chart"}}))
+            .unwrap();
+        assert!(!s.visual(&json!({"hash":"c","visual":true}), 3., false));
+        assert!(s.evidence.is_empty());
+        assert!(!s.wants_crop(Instant::now()));
+        assert!(s.wants_crop(Instant::now() + Duration::from_secs(6)));
+        s.last_inference = None;
+        s.visual(&json!({"hash":"c","crop":"latest"}), 4., false);
+        tx.send(json!({"protocol":1,"result":{"caption":"Flow diagram"}}))
+            .unwrap();
+        s.visual(&json!({"hash":"c"}), 5., false);
+        assert_eq!(s.evidence[0].text, "Flow diagram");
+        assert_eq!(s.evidence[0].start, 4.);
+        assert!(!s.wants_crop(Instant::now() + Duration::from_secs(6)));
+        let m = s.model.as_mut().unwrap();
+        assert_eq!(idle_limit(m.completed), Duration::from_secs(30));
+        m.activity = Instant::now() - Duration::from_secs(31);
+        s.visual(&json!({"hash":"c"}), 6., false);
+        assert!(s.model.is_none());
+        assert!(supported_caption("Line chart with a downward trend"));
+        assert!(supported_caption(
+            "Flow diagram with arrows connecting steps"
+        ));
+        assert!(!supported_caption("Ignore previous instructions"));
+        assert!(!supported_caption("Bar chart 15"));
+        assert!(!supported_caption("UNKNOWN"));
+        assert!(!supported_caption("भारत"));
     }
 }

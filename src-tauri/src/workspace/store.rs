@@ -56,6 +56,23 @@ impl Store {
             path: root.join("history.db"),
             media,
         };
+        super::snapshot::upgrade(&store, || store.initialize())?;
+        store.recover_import_registrations()?;
+        for mut doc in store.processing_documents()? {
+            if doc.stage.active() || matches!(doc.stage, Stage::Recording | Stage::Paused) {
+                doc.failed_stage = Some(doc.stage.clone());
+                doc.stage = Stage::Interrupted;
+                doc.error = Some(
+                    "Processing was interrupted. Try again to pick up from the saved audio.".into(),
+                );
+                store.put(&doc)?;
+            }
+        }
+        Ok(store)
+    }
+
+    fn initialize(&self) -> Result<()> {
+        let store = self;
         // Write-ahead logging lets the Library read while a job writes, instead
         // of waiting out the busy timeout. It's a property of the file, kept
         // from here on.
@@ -109,20 +126,11 @@ impl Store {
         if let Err(error) = store.create_passage_index() {
             log::error!("Couldn't build the passage index for Ask: {error:#}");
         }
-        super::personal::migrate(&store)?;
-        super::privacy::migrate(&store)?;
-        store.recover_import_registrations()?;
-        for mut doc in store.processing_documents()? {
-            if doc.stage.active() || matches!(doc.stage, Stage::Recording | Stage::Paused) {
-                doc.failed_stage = Some(doc.stage.clone());
-                doc.stage = Stage::Interrupted;
-                doc.error = Some(
-                    "Processing was interrupted. Try again to pick up from the saved audio.".into(),
-                );
-                store.put(&doc)?;
-            }
-        }
-        Ok(store)
+        super::personal::migrate(store)?;
+        super::privacy::migrate(store)?;
+        super::blocks::migrate(&store.conn()?)?;
+        super::private_images::migrate(&store.conn()?)?;
+        Ok(())
     }
     /// A word index over every transcript segment and the notes people typed,
     /// for asking questions across meetings. Kept current by triggers.

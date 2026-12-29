@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowUpRight, Copy } from "lucide-react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { toast } from "sonner";
+import type { Snapshot } from "./recipeLibrary";
 import type { AskAnswer, AskSource } from "@/bindings";
 import { toastError } from "@/lib/utils/toastError";
 import { duration } from "./api";
@@ -26,6 +27,7 @@ export function CitedAnswer({
   onDraft,
   saveTo,
   sample = false,
+  documents = [],
 }: {
   result: AskAnswer;
   onOpen: (documentId: string, start: number | null) => void;
@@ -35,6 +37,7 @@ export function CitedAnswer({
   onDraft?: (next: string | undefined) => void;
   saveTo?: string;
   sample?: boolean;
+  documents?: Snapshot[];
 }) {
   const { t } = useTranslation();
   const original = withoutCitations(result.answer);
@@ -175,7 +178,29 @@ export function CitedAnswer({
               onClick={() => {
                 const event = new CustomEvent("silkscribe:append-note", {
                   cancelable: true,
-                  detail: { documentId: saveTo, text: finalText },
+                  detail: {
+                    documentId: saveTo,
+                    text: finalText,
+                    origin:
+                      draft === undefined ? "assistant" : "edited_assistant",
+                    sources: result.sources.flatMap(
+                      ({ document_id, start }) => {
+                        const source = documents.find(
+                          (d) => d.id === document_id,
+                        );
+                        return source
+                          ? [
+                              {
+                                document_id,
+                                start,
+                                revision: source.revision,
+                                attempt_id: source.attempt_id,
+                              },
+                            ]
+                          : [];
+                      },
+                    ),
+                  },
                 });
                 if (document.dispatchEvent(event))
                   toast.error("Open your notes and try again.");

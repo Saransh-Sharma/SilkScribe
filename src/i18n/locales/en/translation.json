@@ -1355,6 +1355,8 @@
       "openSettings": "Open System Settings"
     },
     "ask": {
+      "livePrivate": "Based on provisional captions. Live questions and answers aren’t saved.",
+      "readCount": "Read {{read}} of {{total}} meetings",
       "title": "Ask your meetings",
       "label": "Ask about your meetings",
       "placeholder": "Ask about your meetings and notes…",
@@ -1414,6 +1416,8 @@
       "headsUp": "Heads-up copied at {{time}}"
     },
     "recipes": {
+      "previousSources": "Previous meetings",
+      "nextSources": "Next meetings",
       "title": "Write from this meeting",
       "label": "Recipe",
       "write": "Write",

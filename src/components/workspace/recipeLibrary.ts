@@ -115,8 +115,11 @@ export const snapshot = ({
   revision,
   attempt_id,
 }: DocumentSummary): Snapshot => ({ id, title, revision, attempt_id });
-export function validSnapshot(before: Snapshot[], now: DocumentSummary[]) {
-  const byId = new Map(now.map((d) => [d.id, d]));
+export function validSnapshot(
+  before: Snapshot[],
+  now: DocumentSummary[] | Map<string, DocumentSummary>,
+) {
+  const byId = now instanceof Map ? now : new Map(now.map((d) => [d.id, d]));
   return before.every((s) => {
     const current = byId.get(s.id);
     return (
@@ -217,10 +220,11 @@ export function filterSources(
   includePrivate = false,
 ) {
   const { kind, ids, from, until, label } = selection;
+  const selected = new Set(ids);
   return docs.filter((d) => {
     if (d.source === "dictation" || (!d.segment_count && !includePrivate))
       return false;
-    if (kind === "selected") return ids.includes(d.id);
+    if (kind === "selected") return selected.has(d.id);
     if (kind === "week")
       return (
         d.created_at >= now / 1000 - 7 * 86400 && d.created_at <= now / 1000
@@ -253,8 +257,6 @@ export function needs(
   if (!chosen.length) return "Choose at least one meeting with a transcript.";
   if (recipe?.scope === "single" && chosen.length !== 1)
     return "Choose one meeting.";
-  if (chosen.length > 100)
-    return "Narrow the selection to at most 100 meetings.";
   if (recipe?.input && !input.trim()) return recipe.input;
   return "";
 }
@@ -267,4 +269,23 @@ export function recipeRequest(r: Recipe, input: string, calendar: string) {
       .filter(Boolean)
       .join("\n"),
   };
+}
+
+/** Keep the fallback local and ephemeral. Match complete words (including
+ * short names), with a small recent window for questions about "that". */
+export function liveExcerpts(preview: string, question: string) {
+  const words = (s: string) => s.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+  const terms = new Set(
+    words(question).filter(
+      (w) =>
+        w.length > 1 &&
+        !/^(the|what|how|did|and|was|for|that|are|who|when)$/.test(w),
+    ),
+  );
+  const lines = preview
+    .trim()
+    .split(/\n|(?<=[.?!])\s+/)
+    .filter(Boolean);
+  const matches = lines.filter((line) => words(line).some((w) => terms.has(w)));
+  return (matches.length ? matches : lines).slice(-5);
 }

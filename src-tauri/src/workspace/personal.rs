@@ -246,6 +246,48 @@ pub async fn workspace_trash(app: AppHandle, id: String, remove: bool) -> Result
     ws.emit(&app);
     Ok(())
 }
+fn labels(
+    store: &Store,
+    id: Option<String>,
+    kind: String,
+    change: Option<String>,
+    remove: bool,
+) -> Result<Vec<String>> {
+    ensure!(
+        matches!(kind.as_str(), "folder" | "person" | "company"),
+        "Unknown category"
+    );
+    let mut conn = store.conn()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    if let (Some(id), Some(label)) = (&id, change) {
+        store.available(id)?;
+        let label = label.trim();
+        ensure!(
+            !label.is_empty() && label.chars().count() <= 80,
+            "Use a name of 1–80 characters."
+        );
+        ensure!(
+            tx.query_row(
+                "SELECT EXISTS(SELECT 1 FROM workspace_documents WHERE id=?1)",
+                [id],
+                |r| r.get::<_, bool>(0)
+            )?,
+            "Note removed"
+        );
+        tx.execute(
+            if remove {
+                "DELETE FROM personal_labels WHERE document_id=?1 AND kind=?2 AND label=?3"
+            } else {
+                "INSERT OR IGNORE INTO personal_labels VALUES(?1,?2,?3)"
+            },
+            params![id, kind, label],
+        )?;
+    }
+    let values=tx.prepare("SELECT DISTINCT label FROM personal_labels WHERE (?1 IS NULL OR document_id=?1) AND kind=?2 AND document_id NOT IN (SELECT document_id FROM personal_trash) ORDER BY label COLLATE NOCASE")?.query_map(params![id,kind],|r|r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+    tx.commit()?;
+    Ok(values)
+}
+
 /// A person can be tagged independently from the names inferred for the call.
 #[tauri::command]
 #[specta::specta]
@@ -256,47 +298,6 @@ pub async fn workspace_labels(
     change: Option<String>,
     remove: bool,
 ) -> Result<Vec<String>, String> {
-    fn labels(
-        store: &Store,
-        id: Option<String>,
-        kind: String,
-        change: Option<String>,
-        remove: bool,
-    ) -> Result<Vec<String>> {
-        ensure!(
-            matches!(kind.as_str(), "folder" | "person" | "company"),
-            "Unknown category"
-        );
-        let mut conn = store.conn()?;
-        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        if let (Some(id), Some(label)) = (&id, change) {
-            store.available(id)?;
-            let label = label.trim();
-            ensure!(
-                !label.is_empty() && label.chars().count() <= 80,
-                "Use a name of 1–80 characters."
-            );
-            ensure!(
-                tx.query_row(
-                    "SELECT EXISTS(SELECT 1 FROM workspace_documents WHERE id=?1)",
-                    [id],
-                    |r| r.get::<_, bool>(0)
-                )?,
-                "Note removed"
-            );
-            tx.execute(
-                if remove {
-                    "DELETE FROM personal_labels WHERE document_id=?1 AND kind=?2 AND label=?3"
-                } else {
-                    "INSERT OR IGNORE INTO personal_labels VALUES(?1,?2,?3)"
-                },
-                params![id, kind, label],
-            )?;
-        }
-        let values=tx.prepare("SELECT DISTINCT label FROM personal_labels WHERE (?1 IS NULL OR document_id=?1) AND kind=?2 AND document_id NOT IN (SELECT document_id FROM personal_trash) ORDER BY label COLLATE NOCASE")?.query_map(params![id,kind],|r|r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
-        tx.commit()?;
-        Ok(values)
-    }
     labels(&state(&app).store, id, kind, change, remove).map_err(|e| e.to_string())
 }
 #[cfg(test)]
@@ -317,6 +318,50 @@ mod tests {
         assert_eq!(doc.speakers[0].name, "Sam");
         assert_eq!(doc.duration, 6.12);
         assert_eq!(doc.segments[0].text, "Ship on Monday.");
+        Ok(())
+    }
+
+    #[test]
+    fn confirmed_contacts_stay_separate_from_same_name_speakers_and_other_contacts() -> Result<()> {
+        let root = tempfile::tempdir()?;
+        let db = Store::new(root.path())?;
+        let prepare = || {
+            db.prepare_note(
+                "Review".into(),
+                None,
+                Some("<v Sam>Ship on Monday.</v>".into()),
+                None,
+            )
+        };
+        let a = prepare()?;
+        let b = prepare()?;
+        let c = prepare()?;
+        let all = || labels(&db, None, "person".into(), None, false);
+        assert!(all()?.is_empty());
+        let link = |id: &str, name: &str| {
+            labels(
+                &db,
+                Some(id.into()),
+                "person".into(),
+                Some(name.into()),
+                false,
+            )
+        };
+        link(&a.id, "Sam · North")?;
+        link(&b.id, "Sam · South")?;
+        link(&c.id, "Sam · North")?;
+        assert_eq!(all()?, vec!["Sam · North", "Sam · South"]);
+        assert_eq!(
+            db.summaries(None, Some("person:Sam · North"), 10, 0)?.len(),
+            2
+        );
+        db.trash(&b.id, true)?;
+        assert_eq!(all()?, vec!["Sam · North"]);
+        db.delete(&a.id)?;
+        assert_eq!(
+            db.summaries(None, Some("person:Sam · North"), 10, 0)?[0].id,
+            c.id
+        );
         Ok(())
     }
 

@@ -4,7 +4,7 @@ SilkScribe uses the system browser and an ephemeral IPv4 loopback callback. No S
 
 ## Direct sign-in
 
-Set the following variables in the Rust build environment. Rebuild after changing them. Without a client ID, that provider is shown as unavailable and local calendar setup stays usable. Never use a web application's confidential client secret in a desktop binary.
+Set the following variables in the Rust build environment. For the tagged macOS release workflow, supply the two client IDs as GitHub repository variables and the optional desktop exchange value as a repository secret with the names below. Rebuild after changing them. Without a client ID, that provider is shown as unavailable and local calendar setup stays usable. Never use a web application's confidential client secret in a desktop binary.
 
 | Build variable | Registration |
 | --- | --- |

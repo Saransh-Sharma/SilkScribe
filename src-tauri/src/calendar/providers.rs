@@ -288,7 +288,9 @@ impl Session {
             .map_err(|_| OFFLINE)?;
         params.push(("client_id", client_id.into()));
         if google {
-            if let Some(secret) = option_env!("SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_SECRET") {
+            if let Some(secret) = option_env!("SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_SECRET")
+                .filter(|s| !s.trim().is_empty())
+            {
                 params.push(("client_secret", secret.to_string()));
             }
         } else {
@@ -300,6 +302,10 @@ impl Session {
             "https://login.microsoftonline.com/common/oauth2/v2.0/token"
         };
         let result = request(client.post(endpoint).form(&params))?;
+        Self::from_token(client, google, result)
+    }
+
+    fn from_token(client: Client, google: bool, result: Value) -> Result<Self, String> {
         if let Some(granted) = result["scope"].as_str() {
             if google
                 && ![GOOGLE_LIST, GOOGLE_EVENTS]
@@ -308,12 +314,31 @@ impl Session {
             {
                 return Err("Allow both the calendar list and reading events. Or use Calendars on this Mac.".into());
             }
+            if !google
+                && !granted.split_whitespace().any(|s| {
+                    let scope = s.strip_prefix("https://graph.microsoft.com/").unwrap_or(s);
+                    [
+                        "Calendars.ReadBasic",
+                        "Calendars.Read",
+                        "Calendars.ReadWrite",
+                    ]
+                    .iter()
+                    .any(|allowed| scope.eq_ignore_ascii_case(allowed))
+                })
+            {
+                return Err(DENIED.into());
+            }
         }
+        let token = |name: &str| {
+            result[name]
+                .as_str()
+                .filter(|s| !s.trim().is_empty() && !s.chars().any(char::is_control))
+        };
         Ok(Self {
             client,
             google,
-            access: result["access_token"].as_str().ok_or(INVALID)?.into(),
-            refresh: result["refresh_token"].as_str().map(str::to_owned),
+            access: token("access_token").ok_or(INVALID)?.into(),
+            refresh: token("refresh_token").map(str::to_owned),
         })
     }
 
@@ -367,6 +392,7 @@ impl Session {
         } else {
             format!("{GRAPH}/calendars?$select=id,name,hexColor,isDefaultCalendar,owner")
         };
+        let mut owners = Vec::new();
         self.pages(Url::parse(&url).unwrap(), |c| {
             let id = c["id"].as_str().ok_or(INVALID)?;
             let primary = c[if self.google {
@@ -383,7 +409,12 @@ impl Session {
                     .unwrap_or(if self.google { id } else { "Microsoft Outlook" })
                     .to_owned();
             }
-            let owner = c["owner"]["address"].as_str().unwrap_or_default();
+            owners.push(
+                c["owner"]["address"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_owned(),
+            );
             account.calendars.push(Choice {
                 id: id.into(),
                 name: c[if self.google { "summary" } else { "name" }]
@@ -400,15 +431,19 @@ impl Session {
                 .into(),
                 primary,
                 selected: primary,
-                shared: if self.google {
-                    c["accessRole"] != "owner"
-                } else {
-                    !primary && !owner.is_empty() && owner != account.label
-                },
+                shared: self.google && c["accessRole"] != "owner",
                 muted: false,
             });
             Ok(())
         })?;
+        // Outlook may paginate the default calendar after the other calendars.
+        if !self.google {
+            for (choice, owner) in account.calendars.iter_mut().zip(owners) {
+                choice.shared = !choice.primary
+                    && !owner.is_empty()
+                    && !owner.eq_ignore_ascii_case(&account.label);
+            }
+        }
         if account.id.is_empty() {
             return Err(
                 "No primary calendar found. Check your account, guest status or mailbox.".into(),
@@ -610,6 +645,114 @@ pub fn sync(app: &AppHandle, source: &mut Source) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn scoped_tokens_and_refresh_rotation_are_provider_specific() {
+        let client = Client::new();
+        for (google, scope, ok) in [
+            (true, scopes(true), true),
+            (true, GOOGLE_EVENTS.into(), false),
+            (false, scopes(false), true),
+            (false, "Calendars.ReadBasic".into(), true),
+            (false, "User.Read".into(), false),
+        ] {
+            let result = Session::from_token(
+                client.clone(),
+                google,
+                serde_json::json!({"scope": scope, "access_token":"access","refresh_token":"new-refresh"}),
+            );
+            assert_eq!(result.is_ok(), ok);
+            if let Ok(s) = result {
+                assert_eq!(s.refresh.as_deref(), Some("new-refresh"));
+            }
+        }
+        let renewed = Session::from_token(
+            client.clone(),
+            true,
+            serde_json::json!({"access_token":"access","refresh_token":""}),
+        )
+        .unwrap();
+        assert!(renewed.refresh.is_none());
+        assert!(
+            Session::from_token(client, false, serde_json::json!({"access_token":""})).is_err()
+        );
+    }
+
+    fn fixture(status: u16, body: String) -> Url {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = Url::parse(&format!(
+            "http://{}/calendars",
+            listener.local_addr().unwrap()
+        ))
+        .unwrap();
+        std::thread::spawn(move || {
+            let (mut peer, _) = listener.accept().unwrap();
+            peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+            let mut buf = [0; 4096];
+            let _ = peer.read(&mut buf).unwrap();
+            write!(peer,"HTTP/1.1 {status} fixture\r\nConnection: close\r\nRetry-After: 180\r\nContent-Length: {}\r\n\r\n{body}",body.len()).unwrap();
+        });
+        url
+    }
+
+    #[test]
+    fn token_errors_and_untrusted_pagination_never_expose_a_secret() {
+        let client = Client::builder()
+            .no_proxy()
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap();
+        for (status, expected) in [
+            (400, REVOKED),
+            (401, REVOKED),
+            (403, DENIED),
+            (429, "Rate limited. Retry after 180 seconds."),
+        ] {
+            let url = fixture(
+                status,
+                r#"{"error":"invalid_grant","error_description":"private token"}"#.into(),
+            );
+            assert_eq!(request(client.post(url)).unwrap_err(), expected);
+        }
+        let session = Session {
+            access: "fixture".into(),
+            refresh: None,
+            client,
+            google: false,
+        };
+        let url = fixture(
+            200,
+            r#"{"value":[{"id":"one"}],"@odata.nextLink":"https://example.invalid/never"}"#.into(),
+        );
+        let mut count = 0;
+        assert_eq!(
+            session
+                .pages(url, |_| {
+                    count += 1;
+                    Ok(())
+                })
+                .unwrap_err(),
+            INVALID
+        );
+        assert_eq!(count, 1);
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "Explicit local test using a fresh, random Keychain account"]
+    fn temporary_calendar_credential_can_rotate_and_disconnect() {
+        let account = format!("qa-{}", random().unwrap());
+        assert_eq!(credential(&account).unwrap_err(), REVOKED);
+        save_credential(&account, Some("https://example.invalid/first.ics")).unwrap();
+        let first = credential(&account);
+        let rotation = save_credential(&account, Some("fixture-refresh"));
+        let second = credential(&account);
+        save_credential(&account, None).unwrap();
+        assert_eq!(first.unwrap(), "https://example.invalid/first.ics");
+        rotation.unwrap();
+        assert_eq!(second.unwrap(), "fixture-refresh");
+        assert_eq!(credential(&account).unwrap_err(), REVOKED);
+    }
+
     #[test]
     fn teams_and_google_normalize_the_same_single_invitation() {
         let mut ms = serde_json::json!({"iCalUId":"uid","subject":"Sync","start":{"dateTime":"2026-01-15T12:00:00.0000000"},"end":{"dateTime":"2026-01-15T12:30:00.0000000"},"onlineMeeting":{"joinUrl":"https://teams.microsoft.com/l/meetup-join/demo"}});
