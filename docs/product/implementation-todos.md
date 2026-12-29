@@ -102,14 +102,26 @@ The smaller 2B MLX pack generated English notes with source IDs and an English e
 
 ## Accuracy and performance after PR #9
 
-Baseline `3fdfb65`. Qualification is separate from implementation.
+Baseline `3fdfb65`. Implementation and validation are tracked separately.
 
-- [ ] Correct speaker, numeric and factuality scoring and benchmark manifests.
-- [ ] Measure the production clip planner. Protect pauses, overlap, interruptions and prior edits.
-- [ ] Add separately verified cached Flex and offline Nemotron options.
-- [ ] Reduce repeated prompt planning, enforce chronological reduction and bound worker residency.
-- [ ] Check speaker evidence by call and review uncertain details privately.
-- [ ] Invalidate dependent personal data, test supported and missing recipe evidence.
-- [ ] Validate updater metadata, signatures and installers before upload.
-- [ ] Run native, frontend, worker, benchmark, packaged app and platform checks.
-- [ ] Qualify full Stop-to-render timings and accuracy on representative recordings and machines.
+- [x] Score overlapping speech, matched speakers, critical facts and unsupported claims. Bind cached [benchmark stages](../../scripts/local-models/QUALIFICATION.md) to their inputs and report incomplete runs.
+- [x] Use the production planner on the ten-minute script. Preserve pause boundaries, overlapping speech and isolated channel activity. Avoid resampling 16 kHz PCM or duplicating an app-owned Float32 mix.
+- [x] Pin the optional stateful Flex decoder and offline Nemotron pack. Require the requested implementation in benchmark mode. Keep the offline diarizer experimental.
+- [x] Reuse prompt planning across notes steps and reduce chunks chronologically. Release idle workers under pressure and bound speech reads and capture buffering.
+- [x] Separate call evidence and protect manual speaker names. Keep rejected claims out of notes and offer timestamped transcript review.
+- [x] Invalidate dependent personal data and test supported and missing evidence for all 53 recipes with simulated outputs.
+- [x] Test installer and updater metadata checks with disposable signatures before any release upload.
+- [x] Add a [one-run, content-free timer](../../scripts/local-models/APP-TIMING.md) for Stop and import through saved notes rendering. Count incomplete notes, unresolved review and missing requested speakers as failures.
+- [x] Exercise native, Swift, frontend, worker and benchmark tests. Check review, correction and autosave in a synthetic browser profile.
+- [ ] Verify the latest Mac development bundle and final CI checks.
+- [ ] Run paired cold and warm trials on an idle M4 with 24 GB RAM. Keep Stop and import results separate. Record wall time, peak memory, swap change and failures for at least five runs per condition.
+- [ ] Compare Flex, Maya and Trelis on the same synthetic and consented recordings. Human review must cover long stretches of English, negation, conditions, numbers, owner assignment, dates, interruptions and speaker attribution.
+- [ ] Gate alternate prompts, stage concurrency and changes to defaults on correctness, measured available memory and the serial baseline. A ten-minute meeting in under 60 seconds is a target.
+
+### Local evidence
+
+The same stored Nemotron response for 600 seconds of scripted 16 kHz audio generated 148 intervals in the earlier plan and 75 in the production import plan. An interval intersection check found all original speech covered under the original speaker labels. Audio sent to ASR increased from 506.28 to 529.56 seconds as short silent gaps were retained. Fewer calls do not establish accuracy or elapsed time. A preliminary 65-clip run resampled the input and is excluded.
+
+The Mac reported memory pressure during development. The controlled trials above remain open. Synthetic layouts, temporary Keychain credentials and generated signing fixtures do not verify a real call, provider consent or a distributed update.
+
+The network-denied cached Flex worker returned identical text on a repeated speaker A, B, A test without fallback. Three short excerpts took 124.52 seconds. A subsequent fresh worker with three longer production windows took 16.64 seconds. Input sizes, system load and system caches differed. These runs cannot measure a speedup. The updated translator preserved the budget negation and the future commitment, and flagged a request incorrectly translated into an assignment. The other turn still confused “support team” and “three customers”. The fixture is a regression diagnostic and fails factual acceptance.

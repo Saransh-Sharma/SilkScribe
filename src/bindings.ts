@@ -1900,7 +1900,7 @@ export type Document = {
 /**
  * Private source references only. No rejected model prose.
  */
-review_sources: string[]; automatic_names: Partial<{ [key in string]: string }>; 
+review_sources?: string[]; automatic_names?: Partial<{ [key in string]: string }>; 
 /**
  * Seconds on the mixed audio timeline that recognition must never join across.
  */
