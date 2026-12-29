@@ -1,9 +1,27 @@
 import unittest
 from worker import validate_notes, chunk_bounds, as_document, validate_answer
 class NotesTests(unittest.TestCase):
+    def test_recap_does_not_turn_politeness_into_approval(self):
+        from worker import recap_text
+        self.assertEqual(recap_text('Sam: By Thursday. Priya: Perfect, thank you.'), 'Sam: By Thursday.')
+        self.assertEqual(recap_text('Thanks for approving the deadline.'), 'Thanks for approving the deadline.')
+        self.assertEqual(recap_text('Yes, thank you.'), 'Yes, thank you.')
+        self.assertEqual(recap_text('Not approved. Thanks!'), 'Not approved.')
+
     def test_rejects_hallucinated_and_missing_sources(self):
         for sources in [[],['invented']]:
             with self.assertRaises(ValueError): validate_notes({'summary':[{'text':'Claim','sources':sources}],'decisions':[],'actions':[]},{'s1'})
+    def test_structured_references_only_retain_valid_original_ids(self):
+        evidence = [{'id':'s1','text':'Fabricated'},'s1']
+        data = {'summary':[{'text':'Move launch','sources':evidence}],'decisions':[],'actions':[]}
+        self.assertEqual(validate_notes(data, {'s1'})['summary'][0]['sources'], ['s1'])
+        for source in ({'id':'s2'}, {'id':['s1']}, {}, ['s1']):
+            data['summary'][0]['sources'] = [source]
+            with self.assertRaisesRegex(ValueError, 'supporting transcript'):
+                validate_notes(data, {'s1'})
+        data['summary'][0]['origin'] = 'user'
+        self.assertEqual(validate_notes(data, {'s1'})['summary'][0]['sources'], [])
+
     def test_does_not_invent_owners_or_dates(self):
         result=validate_notes({'summary':[],'decisions':[],'actions':[{'text':'Send draft','sources':['s1','s1']}]},{'s1'})
         self.assertIsNone(result['actions'][0]['owner']);self.assertIsNone(result['actions'][0]['due']);self.assertEqual(result['actions'][0]['sources'],['s1'])

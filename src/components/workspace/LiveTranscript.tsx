@@ -15,10 +15,12 @@ export function LiveTranscript({
   documentId,
   stored = NO_SEGMENTS,
   live,
+  onPreview,
 }: {
   documentId: string;
   stored?: LiveSegment[];
   live: boolean;
+  onPreview?: (text: string) => void;
 }) {
   const { t } = useTranslation();
   const [segments, setSegments] = useState<LiveSegment[]>(stored);
@@ -57,6 +59,9 @@ export function LiveTranscript({
     };
   }, [documentId, live]);
 
+  useEffect(() => {
+    if (live) onPreview?.(segments.map((s) => s.text).join("\n"));
+  }, [segments, onPreview, live]);
   if (!segments.length) {
     return (
       <p className="ws-empty-copy">
@@ -80,7 +85,12 @@ export function LiveTranscript({
           out everything else. The list is there to read. */}
       <ol>
         {segments.map((segment, index) => (
-          <li key={segment.id} data-source={segment.source}>
+          <li
+            key={segment.id}
+            data-source={segment.source}
+            data-live-start={segment.start}
+            tabIndex={-1}
+          >
             {(index === 0 || segments[index - 1].source !== segment.source) && (
               <span className="ws-live-speaker">
                 {segment.source === "mic"

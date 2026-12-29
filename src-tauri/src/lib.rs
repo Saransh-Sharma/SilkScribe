@@ -203,6 +203,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         TranscriptionManager::new(app_handle, model_manager.clone())
             .expect("Failed to initialize transcription manager"),
     );
+    workspace::snapshot::before_history(
+        &portable::app_data_dir(app_handle).expect("Could not find the library"),
+    )
+    .expect("Could not prepare a verified library backup");
     let history_manager =
         Arc::new(HistoryManager::new(app_handle).expect("Failed to initialize history manager"));
 
@@ -421,13 +425,17 @@ pub fn run(cli_args: CliArgs) {
 
     let specta_builder = command_builder();
 
-    #[cfg(debug_assertions)] // <- Only export on non-release builds
-    specta_builder
-        .export(
-            Typescript::default().bigint(BigIntExportBehavior::Number),
-            "../src/bindings.ts",
-        )
-        .expect("Failed to export typescript bindings");
+    // Finder starts bundled apps outside the source tree. Never write
+    // developer files or require a writable working directory in those builds.
+    #[cfg(debug_assertions)]
+    if tauri::is_dev() {
+        specta_builder
+            .export(
+                Typescript::default().bigint(BigIntExportBehavior::Number),
+                concat!(env!("CARGO_MANIFEST_DIR"), "/../src/bindings.ts"),
+            )
+            .expect("Failed to export typescript bindings");
+    }
 
     let invoke_handler = specta_builder.invoke_handler();
 
@@ -647,6 +655,9 @@ fn command_builder() -> Builder<tauri::Wry> {
             dictionary::import_dictionary,
             dictionary::export_dictionary,
             calendar::calendar_status,
+            calendar::calendar_manage,
+            calendar::calendar_agenda,
+            calendar::calendar_prompt,
             calendar::connect_calendar,
             calendar::disconnect_calendar,
             calendar::change_calendar_reminders_setting,
@@ -730,6 +741,9 @@ fn command_builder() -> Builder<tauri::Wry> {
             commands::transcription::set_model_unload_timeout,
             commands::transcription::get_model_load_status,
             commands::transcription::unload_model_manually,
+            audio_feedback::workspace_cue,
+            workspace::screen::workspace_screen,
+            workspace::privacy::workspace_privacy,
             workspace::commands::workspace_list,
             workspace::commands::workspace_assess,
             workspace::commands::workspace_cancel_download,
@@ -752,6 +766,7 @@ fn command_builder() -> Builder<tauri::Wry> {
             workspace::commands::workspace_cancel,
             workspace::commands::workspace_retry,
             workspace::commands::workspace_ask,
+            workspace::commands::workspace_private_question,
             workspace::commands::workspace_cancel_ask,
             workspace::commands::workspace_delete,
             workspace::commands::workspace_export,
@@ -769,6 +784,12 @@ fn command_builder() -> Builder<tauri::Wry> {
             workspace::commands::workspace_save_user_notes,
             workspace::commands::workspace_record_heads_up,
             workspace::commands::workspace_run_recipe,
+            workspace::blocks::workspace_note_blocks,
+            workspace::private_images::workspace_note_images,
+            workspace::personal::workspace_prepare,
+            workspace::personal::meeting_series::workspace_meeting_series,
+            workspace::personal::workspace_trash,
+            workspace::personal::workspace_labels,
             workspace::commands::workspace_set_folder,
             workspace::commands::workspace_folders,
             share::share_text,

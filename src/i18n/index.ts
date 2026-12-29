@@ -102,10 +102,8 @@ i18n.use(initReactI18next).init({
     const language = Array.isArray(lngs) ? lngs.join(",") : String(lngs);
     warnMissingKey(key, namespace, language);
   },
-  parseMissingKeyHandler: (key) => {
-    warnMissingKey(key);
-    return key;
-  },
+  // i18next has already interpolated the inline default here. Replacing
+  // missing values with their keys would expose internal names in onboarding.
   interpolation: {
     escapeValue: false, // React already escapes values
   },

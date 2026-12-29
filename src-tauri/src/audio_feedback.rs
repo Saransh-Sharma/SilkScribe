@@ -1,11 +1,13 @@
 use crate::settings::SoundTheme;
 use crate::settings::{self, AppSettings};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use cpal::traits::{DeviceTrait, HostTrait};
 use log::{debug, error, warn};
-use rodio::OutputStreamBuilder;
+use rodio::{buffer::SamplesBuffer, OutputStream, OutputStreamBuilder, Sink};
 use std::fs::File;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use tauri::{AppHandle, Manager};
 
@@ -172,36 +174,7 @@ fn play_audio_file(
     selected_device: Option<String>,
     volume: f32,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let stream_builder = if let Some(device_name) = selected_device {
-        if device_name == "Default" {
-            debug!("Using default device");
-            OutputStreamBuilder::from_default_device()?
-        } else {
-            let host = crate::audio_toolkit::get_cpal_host();
-            let devices = host.output_devices()?;
-
-            let mut found_device = None;
-            for device in devices {
-                if device.name()? == device_name {
-                    found_device = Some(device);
-                    break;
-                }
-            }
-
-            match found_device {
-                Some(device) => OutputStreamBuilder::from_device(device)?,
-                None => {
-                    warn!("Device '{}' not found, using default device", device_name);
-                    OutputStreamBuilder::from_default_device()?
-                }
-            }
-        }
-    } else {
-        debug!("Using default device");
-        OutputStreamBuilder::from_default_device()?
-    };
-
-    let stream_handle = stream_builder.open_stream()?;
+    let stream_handle = open_output(selected_device.as_deref(), true)?;
     let mixer = stream_handle.mixer();
 
     let file = File::open(path)?;
@@ -212,4 +185,169 @@ fn play_audio_file(
     sink.sleep_until_end();
 
     Ok(())
+}
+
+fn output_name(device: Option<&str>) -> Option<&str> {
+    device.filter(|name| !name.is_empty() && !name.eq_ignore_ascii_case("default"))
+}
+
+fn open_output(
+    device: Option<&str>,
+    allow_fallback: bool,
+) -> Result<OutputStream, Box<dyn std::error::Error>> {
+    if let Some(name) = output_name(device) {
+        let host = crate::audio_toolkit::get_cpal_host();
+        for output in host.output_devices()? {
+            if output.name().is_ok_and(|s| s == name) {
+                return Ok(OutputStreamBuilder::from_device(output)?.open_stream()?);
+            }
+        }
+        if !allow_fallback {
+            return Err("Selected output unavailable".into());
+        }
+        warn!("Selected device unavailable, using default device");
+    }
+    Ok(OutputStreamBuilder::from_default_device()?.open_stream()?)
+}
+
+#[derive(Default)]
+struct CueState {
+    generation: u64,
+    playing: Option<Arc<Sink>>,
+}
+
+impl CueState {
+    fn stop(&mut self) -> u64 {
+        self.generation = self.generation.wrapping_add(1);
+        if let Some(sink) = self.playing.take() {
+            sink.stop();
+        }
+        self.generation
+    }
+}
+
+static WORKSPACE_CUE: Mutex<CueState> = Mutex::new(CueState {
+    generation: 0,
+    playing: None,
+});
+
+/// Invalidate requests still opening a device as well as the active sound.
+/// Never hold this lock while inspecting capture state or opening a stream.
+pub fn stop_workspace_cue() {
+    WORKSPACE_CUE.lock().unwrap().stop();
+}
+
+fn capture_active(app: &AppHandle) -> bool {
+    app.try_state::<Arc<crate::workspace::Workspace>>()
+        .is_some_and(|ws| ws.recording.try_lock().map_or(true, |slot| slot.is_some()))
+        || app
+            .try_state::<Arc<crate::managers::audio::AudioRecordingManager>>()
+            .is_some_and(|audio| audio.is_recording())
+}
+
+fn cue_volume(enabled: bool, volume: f32, capturing: bool) -> Option<f32> {
+    (enabled && !capturing && volume.is_finite() && volume > 0.).then_some(volume.min(1.))
+}
+
+/// Stereo 24 kHz PCM16LE. Bound even malformed IPC payloads to two seconds.
+fn decode_cue(pcm: &str) -> Option<SamplesBuffer> {
+    if pcm.is_empty() || pcm.len() > 256_000 {
+        return None;
+    }
+    let bytes = STANDARD.decode(pcm).ok()?;
+    if !bytes.len().is_multiple_of(4) {
+        return None;
+    }
+    let data: Vec<_> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| i16::from_le_bytes(*b) as f32 / 32768.)
+        .collect();
+    Some(SamplesBuffer::new(2, 24_000, data))
+}
+
+fn play_cue(app: &AppHandle, generation: u64, pcm: &str) {
+    let settings = settings::get_settings(app);
+    let Some(volume) = cue_volume(
+        settings.audio_feedback,
+        settings.audio_feedback_volume,
+        capture_active(app),
+    ) else {
+        return;
+    };
+    let Some(buffer) = decode_cue(pcm) else {
+        return;
+    };
+    let Ok(stream) = open_output(settings.selected_output_device.as_deref(), false) else {
+        return;
+    };
+    let sink = Arc::new(Sink::connect_new(stream.mixer()));
+    {
+        let mut state = WORKSPACE_CUE.lock().unwrap();
+        if state.generation != generation {
+            return;
+        }
+        sink.set_volume(volume);
+        state.playing = Some(sink.clone());
+        sink.append(buffer);
+    }
+    sink.sleep_until_end();
+    let mut state = WORKSPACE_CUE.lock().unwrap();
+    if state.generation == generation {
+        state.playing = None;
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_cue(app: AppHandle, pcm: Option<String>) {
+    let generation = WORKSPACE_CUE.lock().unwrap().stop();
+    if let Some(pcm) = pcm {
+        let _ =
+            tauri::async_runtime::spawn_blocking(move || play_cue(&app, generation, &pcm)).await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rodio::Source;
+
+    #[test]
+    fn cue_route_and_gain_respect_settings_and_capture() {
+        assert_eq!(output_name(None), None);
+        assert_eq!(output_name(Some("Default")), None);
+        assert_eq!(output_name(Some("default")), None);
+        assert_eq!(output_name(Some("Headset")), Some("Headset"));
+        assert_eq!(cue_volume(false, 0.3, false), None);
+        assert_eq!(cue_volume(true, 0.3, true), None);
+        assert_eq!(cue_volume(true, 0., false), None);
+        assert_eq!(cue_volume(true, f32::NAN, false), None);
+        assert_eq!(cue_volume(true, 0.35, false), Some(0.35));
+        assert_eq!(cue_volume(true, 1.5, false), Some(1.));
+    }
+
+    #[test]
+    fn cue_decoder_limits_duration_and_preserves_channel_order() {
+        let pcm = STANDARD.encode([0, 64, 0, 192]);
+        let audio = decode_cue(&pcm).unwrap();
+        assert_eq!(audio.channels(), 2);
+        assert_eq!(audio.sample_rate(), 24_000);
+        assert_eq!(audio.collect::<Vec<_>>(), vec![0.5, -0.5]);
+        for invalid in ["", "?", "AAA=", &"A".repeat(256_004)] {
+            assert!(decode_cue(invalid).is_none());
+        }
+    }
+
+    #[test]
+    fn cancellation_invalidates_pending_open_and_releases_sink() {
+        let (sink, _queue) = Sink::new();
+        let mut state = CueState::default();
+        let ticket = state.stop();
+        state.playing = Some(Arc::new(sink));
+        state.stop();
+        assert_ne!(state.generation, ticket);
+        assert!(state.playing.is_none());
+    }
 }

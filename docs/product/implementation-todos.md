@@ -1,0 +1,77 @@
+# Personal meetings implementation
+
+[Execution plan](./silkscribe-execution-plan.md) · Base ae00353 · Branch feature/personal-meetings
+
+These checkboxes track delivered work and separate outstanding release checks. The design documents describe targets, including work beyond this PR.
+
+## Delivery
+
+- [x] 01 · Record baselines, add synthetic meetings, calendar fixtures, privacy canaries and window simulations.
+- [x] 02 · Run packaged Nemotron, Flex, Maya, Trelis, translation, notes and vision smoke tests on Apple silicon.
+- [x] 03 · Add event identity, explicit private retrieval, transcript-only draft inputs and Trash exclusion.
+- [x] 04 · Implement meetings-first Home, personal navigation, standalone prep notes, private editing and a separate Voice typing page.
+- [x] 05 · Add pinned Hugging Face manifests, dependency setup, repair and download progress. Preserve separate meeting and import choices.
+- [x] 06 · Run ASR once per stage and reuse a single notes process by installed model and runtime. Evict on capture, competing inference, memory pressure, or idle timeout.
+- [x] 07 · Separate speakers before ASR on mixed speech, bound turns, leave overlaps unnamed and translate in memory. Preserve live dictation preview and import plain text or timed subtitles.
+- [x] 08 · Keep playback, source timestamps, retries, speaker corrections and local review usable without screen access.
+- [x] 09 · Add skippable onboarding and settings for Google, Microsoft, Mac calendars, ICS and subscribed feeds. See the [provider checklist](../calendar-release.md).
+- [x] 10 · Link reminders and manual starts to occurrence notes. Prepare from earlier meetings and file recurring events.
+- [x] 11 · Sample a confirmed call window, discard frames, retain timestamped text and speaker evidence, and use a 4-bit SmolVLM 256M for visual categories.
+- [x] 12 · Generate English notes with citations, review changes and retain the original private writing independently.
+- [x] 13 · Add multiple folders, series rules, person and company labels, scoped search, Trash and restore.
+- [x] 14 · Add scoped private threads, explicit private-note questions, cited answers, live preview excerpts and meeting preparation.
+- [x] 15 · Implement all 53 recipe entries, gallery, search, saved recipes, remix, testing, grouped generation and review.
+- [x] 16 · Keep external actions draft-only. Separate review and copy from personal archive export.
+- [x] 17 · Integrate local Botijo avatars, Ruido interactions, retention controls, redaction journaling and recovery tests.
+- [ ] 18 · Qualify production signing, performance and real-world behavior. Open checks below.
+- [x] 19 · Published and reviewed [PR #7](https://github.com/Saransh-Sharma/SilkScribe/pull/7).
+
+## PR review and integration
+
+- [x] Verify private block sources and guarded edits, migration recovery, image redaction and speaker identity disambiguation.
+- [x] Reproduce and address Windows ONNX Runtime directory creation during the compile check.
+- [x] Test scoped token parsing, provider error handling, pagination boundaries and local Keychain rotation with synthetic values.
+- [x] Build and exercise grouped generation and transient live questions, including 151 selected meetings in Chromium and 2,500 in Rust.
+- [x] Exercise real Ruido rendering, native route decisions, stale playback cancellation and native Vision text recognition on rendered fixtures.
+- [x] Add cold memory estimates, guard active generation under sustained pressure, and release idle workers.
+- [x] Wire signed worker packaging, optional provider build variables and post-bundle validation into the macOS release workflow.
+- [x] Exercise the signed development app with a clean, isolated local library, a synthetic calendar and mixed-language audio.
+- [x] Verify the available bundled workers without network access. Track the final platform checks and merge on [PR #7](https://github.com/Saransh-Sharma/SilkScribe/pull/7).
+
+## Verification
+
+Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwright tests. One Rust test was ignored.
+
+- [x] 246 Rust tests passed, two ignored in the standard run. The opt-in Keychain rotation test also passed on this Mac. Cargo fmt and Clippy checked the library.
+- [x] 82 frontend unit tests and 36 Python worker tests passed. All 53 recipes were exercised with mocked generation.
+- [x] TypeScript, ESLint and the Vite production build passed. Strict translation validation passed across 16 non-English locales. Computer Use exposed an issue with the application’s inline fallbacks. The calendar fixture now loads the production translation setup.
+- [x] 161 Chromium tests passed in one run with three workers.
+- [x] 10 synthetic Swift screen checks, 20 targeted calendar and related Rust checks, and simulated redaction recovery.
+- [x] Direct model downloads checked against pinned sizes and hashes. No model weights, private calls, provider secrets or captured frames belong in Git.
+
+## Model checks and limitations
+
+- A synthesized English call moved a launch from Friday to Monday. FluidAudio 0.17.4 initially trapped converting half precision values. The Swift build now adjusts the unsigned exponent in its isolated checkout. Flex in Hindi mixed mode transcribed some English phonetically. The first translation dropped a sentence. Splitting by sentence preserved the reschedule on retest. Maya and Trelis both recovered the change on this same short sample.
+- A packaged 9B MLX worker processed fictional Roman Hindi-English input. It kept Friday, Thursday and the unapproved budget, answered the speaker question correctly and excluded the private test concern from the outward email. It overinterpreted an acknowledgment and omitted a standalone private point from the recap. The original remains in the private editor. A prompt adjustment alone still overinterpreted courtesy, so the final source removes standalone thank-you phrases from recap inputs. A regression test and a repeat run of the final source kept the deadline, negation and owner and omitted the unsupported acknowledgment. The packaged measurement preceded that filter.
+- The packaged notes, follow-up and answer took approximately 56, 14 and 8 seconds in one reused process with about 5.61 GB peak reported device allocation. This is one smoke run under load. Two synthetic chart classifications took 14–40 seconds depending on the worker location and concurrent activity. Unrestricted captions invented numbers, so interpretations are constrained and corroborated against speech. OCR supplies visible details.
+
+## Native development verification
+
+The ad-hoc signed app ran on Apple silicon in an isolated profile. Computer Use opened a recurring ICS event, typed a private note, navigated away and reopened it after restart. Calendar settings showed the configured file and unavailable direct sign-in choices. The Google and Microsoft client variables were absent. No real account, participant or system permission was used.
+
+A 16-second synthetic Hindi-English import exposed a second ASR pass after Flex. After the fix, retry completed and separated two voices, retained the Friday-to-Monday change and Thursday deadline, but mistranslated the budget negation. The editor saved the correction and both new names. The 2B recap kept the dates and linked to the correct passage, but omitted the budget. A follow-up initially returned a date as a citation. The worker now asks for structured source IDs and leaves ambiguous first-person email commitments for review. After rebuilding, Computer Use confirmed that copying remained disabled until the owner was edited, the question returned Thursday with a supporting passage, and private writing appeared only in the opted-in export preview. Reopening the same export reset the opt-in.
+
+The 2B worker ran offline on one synthetic two-passage example across all 53 recipes after a private question in the same process. 52 recipes returned text with valid source IDs. The product feedback recipe returned no supported answer. None repeated the test-only private phrase. Some drafts invented links between facts, assumed an identity or misclassified pipeline risks. The app therefore asks for review before copying first-person claims. The last worker changes cover multiline email signatures and structured source objects. A rerun of the latter input correctly resolved its IDs but still inferred a cause for a reschedule. These checks do not establish model accuracy.
+
+The initial offline health checks covered 15,567 manifest entries and 565 nested ad-hoc signatures across translation, Hinglish, vision and notes. The Swift MeetingCore binary and app passed separate signature checks. The development bundle did not contain the legacy Qwen ASR worker. Developer ID, Gatekeeper and notarization require the release credentials.
+
+The smaller 2B MLX pack generated English notes with source IDs and an English email draft from two fictional English turns under network denial. Its peak reported device allocation was approximately 1.48 GB. Some answers lacked usable citations and were suppressed. A raw code-switching prompt lost a budget detail. The default transcription pipeline translates speech before summarization. The 0.8B alternative failed strict JSON validation and is excluded.
+
+## Release qualification outside the development build
+
+- [ ] Validate real bilingual meetings and extended English stretches, distant microphones, conflicts, owner and deadline accuracy and interruptions on 8, 16 and 24 GB Macs. Verify native capture, dictation coexistence, disk limits and measured cold/warm memory recovery under sustained use.
+- [ ] Validate real Zoom, Meet and Teams layouts and permission loss. Optimize cold vision startup. Chart, diagram and demo understanding is conservative. Do not rely on inferred names without review.
+- [ ] Supply registered OAuth client IDs and exercise provider consent, refresh, revocation, private feeds, calendar reconciliation and signed macOS permission prompts.
+- [ ] Independently review all recipe outputs on human-annotated examples. Automated coverage includes the entire gallery, 151 selected meetings in the UI and 2,500 meetings in native reduction tests.
+- [ ] Verify hardware audio routes, VoiceOver and long-running upgrades across supported machines. Ruido now uses offline rendering with native output selection, capture suppression and cancellation.
+- [ ] Qualify the complete Developer ID build on a clean offline machine, including notarization, nested signatures and rollback. See [personal library recovery](./personal-library-recovery.md).

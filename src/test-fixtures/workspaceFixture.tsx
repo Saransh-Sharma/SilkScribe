@@ -313,12 +313,63 @@ if (dictation) {
     diarized: false,
   });
 }
-api.list = async (query = "", filter = "all") =>
+const trashed = new Set<string>();
+const identities = new Map<string, string>();
+api.trash = async (id, remove = true) => {
+  if (remove) trashed.add(id);
+  else trashed.delete(id);
+  return null;
+};
+api.labels = async () => [];
+api.prepare = async (title, event, text) => {
+  const existing = docs.find((d) => d.id === identities.get(event ?? ""));
+  if (existing) return structuredClone(existing);
+  const id = "note-" + docs.length;
+  if (event) identities.set(event, id);
+  const doc: (typeof docs)[number] = {
+    ...docs[0],
+    id,
+    title: title || "Untitled meeting",
+    source: text ? "file" : "meeting",
+    stage: "complete",
+    duration: 0,
+    notes: null,
+    segments: text
+      ? [
+          {
+            id: "a",
+            text,
+            original_text: text,
+            start: 0,
+            end: 0,
+            speaker: null,
+          },
+        ]
+      : [],
+    speakers: [],
+    turns: [],
+    audio_path: null,
+    live_segments: [],
+  };
+  docs.unshift(doc);
+  return structuredClone(doc);
+};
+if (params.has("largeLibrary")) {
+  docs = Array.from({ length: 151 }, (_, i) => ({
+    ...docs[0],
+    id: "meeting-" + i,
+    title: "Design " + i,
+  }));
+}
+api.list = async (query = "", filter = "all", offset = 0) =>
   structuredClone(
     docs
       .filter(
         (d) =>
-          (filter === "all" ||
+          trashed.has(d.id) === (filter === "trash") &&
+          (filter === "trash" ||
+            (filter === "personal" && d.source !== "dictation") ||
+            filter === "all" ||
             filter === d.source ||
             (filter === "saved" && d.saved) ||
             (filter.startsWith("folder:") &&
@@ -330,6 +381,7 @@ api.list = async (query = "", filter = "all") =>
             .toLowerCase()
             .includes(query.toLowerCase()),
       )
+      .slice(offset, offset + 100)
       .map((d) => ({
         id: d.id,
         attempt_id: d.attempt_id ?? "",
@@ -457,9 +509,26 @@ api.recordHeadsUp = async (id) => {
   ];
   return null;
 };
+commands.workspaceLiveTranscript = async () =>
+  recordingId && params.has("captions")
+    ? {
+        document_id: recordingId,
+        segments: [
+          {
+            id: "s1",
+            source: "system",
+            start: 9,
+            end: 14,
+            text: "I’ll bring revised screens to the next review.",
+          },
+        ],
+        unavailable: false,
+        behind: false,
+      }
+    : null;
 // Starting a meeting adds a recording document with no transcript yet.
 api.start = async (options) => {
-  recordingId = "live-meeting";
+  recordingId = options.prepared_id || "live-meeting";
   docs = [
     {
       ...docs[0],
@@ -553,6 +622,28 @@ commands.changeCalendarRemindersSetting = async () => ({
   data: null,
 });
 // Asking: questions about the screens are answered from the first meeting.
+api.privateQuestion = async (question, ids) => {
+  localStorage.setItem("fixture-private", JSON.stringify([question, ids]));
+  const doc = docs.find((d) => ids.includes(d.id));
+  if (!doc) throw Error("No source");
+  const text = await api.userNotes(doc.id);
+  if (!text) return api.ask(question);
+  if (params.has("slowPrivate"))
+    await new Promise((done) => setTimeout(done, 700));
+  return {
+    answer: "Your note says " + text + " [p1].",
+    sources: [
+      {
+        id: "p1",
+        title: doc.title,
+        document_id: doc.id,
+        start: null,
+        text,
+        created_at: doc.created_at,
+      },
+    ],
+  };
+};
 api.ask = async (question) => {
   localStorage.setItem("fixture-ask", question);
   // ?askNoEngine: no notes engine is downloaded to answer with.
@@ -575,12 +666,22 @@ api.ask = async (question) => {
 api.cancelAsk = async () => {};
 api.runRecipe = async (recipe, documentIds) => {
   localStorage.setItem("fixture-recipe", JSON.stringify([recipe, documentIds]));
+  if (recipe === "live_question") {
+    if (params.has("lowMemory")) throw "ask:headroom";
+    if (params.has("askNoEngine")) throw "ask:no-engine";
+    if (params.has("unsupported"))
+      return { answer: "Unsupported", sources: [] };
+    if (params.has("slowAnswer"))
+      await new Promise((done) => setTimeout(done, 700));
+  }
   const doc = docs.find((item) => item.id === (documentIds[0] ?? "one"))!;
   return {
     answer:
       recipe === "weekly_recap"
         ? "This week the team agreed to simplify the first recording [p1]."
-        : "Thanks for the review.\n- Sam brings the revised screens [p1]",
+        : params.has("firstPerson")
+          ? "I will send the screens [p1]."
+          : "Thanks for the review.\n- Sam brings the revised screens [p1]",
     // A busy week is more than the engine reads at once.
     truncated: recipe === "weekly_recap",
     sources: [
@@ -646,6 +747,10 @@ api.exportPreview = async (id, format, content) => {
           }))
         : [],
       notes: content.notes ? d.notes : null,
+      user_notes:
+        content.notes && ["md", "json", "txt"].includes(format)
+          ? await api.userNotes(id)
+          : undefined,
     },
     null,
     2,

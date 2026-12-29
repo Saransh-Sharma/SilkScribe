@@ -3,6 +3,37 @@ import AVFoundation
 import ScreenCaptureKit
 import CoreAudio
 
+/// Subtract wired memory, including MLX allocations and virtual machines.
+/// At normal pressure macOS can reclaim active file cache. During pressure,
+/// budget only free and inactive pages. Zero means the query failed.
+@_cdecl("ss_model_headroom") public func ssModelHeadroom() -> UInt64 {
+    let host = mach_host_self()
+    defer { mach_port_deallocate(mach_task_self_, host) }
+    var page: vm_size_t = 0
+    var stats = vm_statistics64()
+    let words = MemoryLayout<vm_statistics64>.stride / MemoryLayout<integer_t>.stride
+    var count = mach_msg_type_number_t(words)
+    guard host_page_size(host, &page) == KERN_SUCCESS else { return 0 }
+    let status = withUnsafeMutablePointer(to: &stats) { pointer in
+        pointer.withMemoryRebound(to: integer_t.self, capacity: words) {
+            host_statistics64(host, HOST_VM_INFO64, $0, &count)
+        }
+    }
+    guard status == KERN_SUCCESS else { return 0 }
+    let ram = ProcessInfo.processInfo.physicalMemory
+    let wired = UInt64(stats.wire_count) * UInt64(page)
+    let remaining = ram > wired ? ram - wired : 1
+    var pressure: Int32 = 0
+    var size = MemoryLayout<Int32>.size
+    if sysctlbyname("kern.memorystatus_vm_pressure_level", &pressure, &size, nil, 0) != 0 || pressure > 1 {
+        let reclaimable = UInt64(page) * (UInt64(stats.free_count) + UInt64(stats.inactive_count))
+        return max(1, min(remaining, reclaimable))
+    }
+    // Preserve capacity for the foreground call, WebKit, OS and other apps.
+    let reserve = min(ram / 8, 3 * 1024 * 1024 * 1024)
+    return remaining > reserve ? remaining - reserve : 1
+}
+
 private func response(_ object: [String: Any]) -> UnsafeMutablePointer<CChar>? {
     guard let data = try? JSONSerialization.data(withJSONObject: object), let text = String(data: data, encoding: .utf8) else { return strdup("{}") }
     return strdup(text)

@@ -1,13 +1,20 @@
+pub mod blocks;
 pub mod capture;
 mod checkpoint;
 pub mod commands;
 mod decode;
 mod export;
+mod hinglish;
 pub mod live;
 mod memory;
 pub mod packs;
+pub mod personal;
+pub mod privacy;
+pub mod private_images;
 pub mod readiness;
 pub mod recipes;
+pub mod screen;
+pub(crate) mod snapshot;
 pub(crate) mod store;
 pub mod templates;
 pub mod types;
@@ -88,6 +95,7 @@ impl Workspace {
                 }
             });
         });
+        privacy::start(app, &workspace);
         Ok(workspace)
     }
     pub fn emit(&self, app: &tauri::AppHandle) {
@@ -337,6 +345,13 @@ impl Workspace {
             only_stage
         };
         let notes_only = doc.retry_stage == Some(Stage::Notes);
+        if !notes_only
+            && doc.audio_path.is_none()
+            && !doc.segments.is_empty()
+            && (doc.retry_stage == Some(Stage::Diarizing) || doc.failed_stage != Some(Stage::Notes))
+        {
+            bail!("This recording no longer has audio. Notes can still be generated from the transcript.");
+        }
         if doc.retry_stage == Some(Stage::Diarizing) && doc.segments.is_empty() {
             bail!("Transcribe the audio before identifying speakers.");
         }
@@ -356,7 +371,7 @@ impl Workspace {
                 bail!("Transcribe the audio before generating notes.");
             }
             if let Some(model) = notes_model {
-                if !matches!(model.as_str(), "qwen3.5-9b" | "qwen3.6-27b") {
+                if !NOTES_MODELS.contains(&model.as_str()) {
                     bail!("Unknown notes engine.");
                 }
                 doc.options.notes_model = Some(model);
@@ -386,6 +401,9 @@ impl Workspace {
             || matches!(doc.stage, Stage::Recording | Stage::Paused | Stage::Queued)
         {
             bail!("Stop this job before deleting it.");
+        }
+        if doc.history_id.is_none() && matches!(doc.source, Source::File | Source::Meeting) {
+            return privacy::remove(&self.store, doc, audio_only);
         }
         if let Some(path) = &doc.audio_path {
             let path = Path::new(path);
@@ -508,8 +526,12 @@ impl Workspace {
                 let r = hound::WavReader::open(&normalized)?;
                 doc.duration = r.duration() as f64 / r.spec().sample_rate as f64;
             }
-            self.stage(app, &mut doc, Stage::Transcribing, 0.0)?;
-            if doc.options.model == "qwen3-asr" {
+            if !hinglish::supported(&doc.options.model) {
+                self.stage(app, &mut doc, Stage::Transcribing, 0.)?;
+            }
+            if hinglish::supported(&doc.options.model) {
+                self.finish_hinglish(app, &mut doc, &normalized)?;
+            } else if doc.options.model == "qwen3-asr" {
                 let model_path = packs::model_path(app, "qwen3-asr")?;
                 let aligner_path = packs::model_path(app, "qwen3-aligner")?;
                 let checkpoint_path = self.store.media.join(format!("{}.qwen-checkpoint", doc.id));
@@ -560,7 +582,9 @@ impl Workspace {
                     );
                 }
             }
-            if doc.options.model != "qwen3-asr" {
+            // Qwen may explicitly fall back to Whisper after language detection.
+            // Hinglish workers already produced timed English turns and speakers.
+            if needs_native_pass(&doc.options.model) {
                 let manager =
                     app.state::<Arc<crate::managers::transcription::TranscriptionManager>>();
                 let mut reader = hound::WavReader::open(&normalized)?;
@@ -680,16 +704,24 @@ impl Workspace {
             doc.stage_errors.retain(|e| e.stage != Stage::Diarizing);
             self.stage(app, &mut doc, Stage::Diarizing, 0.0)?;
             let attempt = (|| -> Result<()> {
-                let audio = self.store.media.join(format!("{}.pcm.wav", doc.id));
+                let audio = decode::speaker_audio(
+                    &self.store.media,
+                    &doc.id,
+                    doc.audio_path.as_deref().map(Path::new),
+                    &self.cancelled,
+                )?;
                 let result = worker::run(
                     app,
-                    serde_json::json!({"protocol":1,"task":"diarize","audio_path":audio,"model_path":packs::model_path(app,"community-1")?}),
+                    serde_json::json!({"protocol":1,"task":"nemotron","audio_path":audio,"model_path":packs::model_path(app,"nemotron-3")?,
+                        "progress_event":hinglish::progress(&doc,0.,1.)}),
                     &self.child,
                     &self.cancelled,
                 )?;
                 let turns: Vec<SpeakerTurn> = serde_json::from_value(result["turns"].clone())?;
-                let exclusive: Vec<SpeakerTurn> =
-                    serde_json::from_value(result["exclusive"].clone())?;
+                let exclusive: Vec<_> = hinglish::plan(&turns, doc.duration, 480000)?
+                    .into_iter()
+                    .filter(|turn| !turn.speaker.is_empty())
+                    .collect();
                 for turn in turns.iter().chain(&exclusive) {
                     if !turn.start.is_finite()
                         || !turn.end.is_finite()
@@ -723,6 +755,7 @@ impl Workspace {
             }
             self.store.put_processed(&doc)?;
         }
+        let screen_evidence = screen::apply(self, &mut doc, !notes_only && !speakers_only);
         if let Some(model) = doc.options.notes_model.clone().filter(|_| !speakers_only) {
             if doc.notes.is_none() || notes_only {
                 doc.stage_errors.retain(|e| e.stage != Stage::Notes);
@@ -734,7 +767,7 @@ impl Workspace {
                         .media
                         .join(format!("{}.notes-checkpoint", doc.id));
                     use sha2::{Digest, Sha256};
-                    let note_segments: Vec<serde_json::Value> = doc
+                    let mut note_segments: Vec<serde_json::Value> = doc
                     .segments
                     .iter()
                     .map(|segment| {
@@ -746,6 +779,7 @@ impl Workspace {
                         serde_json::json!({"id":segment.id,"text":segment.text,"speaker":speaker})
                     })
                     .collect();
+                    screen::annotate(&screen_evidence, &doc.segments, &mut note_segments);
                     // The person's own notes: the job keeps their points and
                     // adds cited detail from the transcript ("Enhance").
                     let user_notes = self.store.user_notes(&doc.id)?;
@@ -829,6 +863,29 @@ impl Workspace {
         doc.failed_stage = None;
         doc.retry_stage = None;
         self.stage(app, &mut doc, Stage::Complete, 1.0)?;
+        // A verified meeting mix is playable and can be normalized again.
+        // Keep recovery tracks on any failure, and never touch import sources.
+        if matches!(doc.source, Source::Meeting)
+            && doc.stage_errors.is_empty()
+            && !doc.segments.is_empty()
+        {
+            let mix = self.store.media.join(format!("{}.wav", doc.id));
+            if doc.audio_path.as_deref().map(Path::new) == Some(&mix)
+                && hound::WavReader::open(&mix).is_ok_and(|r| {
+                    let secs = r.duration() as f64 / r.spec().sample_rate as f64;
+                    secs > 0.
+                        && (secs - doc.duration).abs() < 0.05
+                        && r.spec().channels == 1
+                        && r.spec().sample_rate == 16000
+                })
+            {
+                for suffix in ["wav.mic.wav", "wav.system.wav", "pcm.wav"] {
+                    let _ = std::fs::remove_file(
+                        self.store.media.join(format!("{}.{}", doc.id, suffix)),
+                    );
+                }
+            }
+        }
         // Only discard recovery state after the complete document is durable.
         // Explicit note regeneration must start fresh after a successful run.
         for suffix in ["notes-checkpoint", "qwen-checkpoint", "native-checkpoint"] {
@@ -846,15 +903,20 @@ fn assign_speakers(doc: &mut Document, turns: &[SpeakerTurn]) {
     let mut ids: Vec<String> = turns.iter().map(|t| t.speaker.clone()).collect();
     ids.sort();
     ids.dedup();
-    doc.speakers = ids
-        .iter()
-        .enumerate()
-        .map(|(i, id)| Speaker {
-            id: id.clone(),
-            name: format!("Speaker {}", i + 1),
-        })
-        .collect();
+    // A person may have added names and assigned lines while the optional
+    // speaker step was unavailable. Retry fills gaps without undoing edits.
+    for id in ids {
+        if !doc.speakers.iter().any(|speaker| speaker.id == id) {
+            doc.speakers.push(Speaker {
+                id,
+                name: format!("Speaker {}", doc.speakers.len() + 1),
+            });
+        }
+    }
     for s in &mut doc.segments {
+        if s.speaker.is_some() || s.original_text == "[Redacted]" {
+            continue;
+        }
         s.speaker = turns
             .iter()
             .filter_map(|t| {
@@ -975,6 +1037,32 @@ fn assemble_passages(
     passages
 }
 
+fn needs_native_pass(model: &str) -> bool {
+    model != "qwen3-asr" && !hinglish::supported(model)
+}
+
+const NOTES_MODELS: [&str; 3] = ["qwen3.5-2b", "qwen3.5-9b", "qwen3.6-27b"];
+
+fn chat_engine(app: &tauri::AppHandle, preferred: Option<&str>, live: bool) -> Option<PathBuf> {
+    // Automatic mode is explicitly the smallest installed model. A manual
+    // choice stays pinned, including when its files are removed or damaged.
+    NOTES_MODELS
+        .into_iter()
+        .filter(|id| preferred.is_none_or(|choice| choice == *id))
+        .filter(|id| !live || *id != "qwen3.6-27b")
+        .find_map(|id| packs::model_path(app, id).ok())
+}
+
+#[test]
+fn completed_mixed_turns_never_fall_through_to_native_asr() {
+    for engine in ["indic-flex", "maya", "trelis", "qwen3-asr"] {
+        assert!(!needs_native_pass(engine), "{engine}");
+    }
+    for engine in ["large", "turbo", "parakeet-tdt-0.6b-v3"] {
+        assert!(needs_native_pass(engine), "{engine}");
+    }
+}
+
 /// Why a question can't be answered, as codes the app turns into its own
 /// words: a meeting is being processed, or there's no notes engine to answer.
 pub const ASK_BUSY: &str = "ask:busy";
@@ -986,9 +1074,15 @@ impl Workspace {
     /// Answers a question from the meetings and notes in the Library, citing
     /// where each part of the answer comes from. An empty answer means nothing
     /// in the Library mentions it.
-    pub fn ask(&self, app: &tauri::AppHandle, question: &str) -> Result<AskAnswer> {
+    pub fn ask(
+        &self,
+        app: &tauri::AppHandle,
+        question: &str,
+        model: Option<&str>,
+    ) -> Result<AskAnswer> {
         // A cancel from before this question mustn't stop it, and one during
         // the search must.
+        let _guard = recipes::acquire().context(ASK_BUSY)?;
         self.ask_cancelled.store(false, Ordering::SeqCst);
         let question = question.trim();
         if question.is_empty() {
@@ -999,10 +1093,10 @@ impl Workspace {
         }
         // Processing holds the background engines, so a question would wait
         // behind it for minutes. Say so now instead.
-        if self.active.lock().unwrap().is_some() {
+        if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
         }
-        let hits = self.store.search_passages(question, 40)?;
+        let hits = self.store.search_meetings(question, 40, false)?;
         let mut documents = std::collections::HashMap::new();
         for hit in &hits {
             if !documents.contains_key(&hit.document_id) {
@@ -1019,18 +1113,16 @@ impl Workspace {
                 truncated: false,
             });
         }
-        let model_path = ["qwen3.5-9b", "qwen3.6-27b"]
-            .iter()
-            .find_map(|id| packs::model_path(app, id).ok())
-            .context(ASK_NO_ENGINE)?;
+        let model_path = chat_engine(app, model, false).context(ASK_NO_ENGINE)?;
         let request = serde_json::json!({
             "protocol": 1,
             "task": "ask",
+            "progress_event": {"kind":"chat","offset":0,"scale":1},
             "question": question,
             "model_path": model_path,
             "passages": passages.iter().map(|p| serde_json::json!({
                 "id": p.id,
-                "title": p.title,
+                "title": "Meeting",
                 "date": passage_date(p.created_at),
                 "text": p.text,
             })).collect::<Vec<_>>(),
@@ -1047,7 +1139,7 @@ impl Workspace {
         Ok(AskAnswer {
             answer,
             sources,
-            truncated: false,
+            truncated: result["truncated"].as_bool().unwrap_or(false),
         })
     }
 
@@ -1059,62 +1151,177 @@ impl Workspace {
         recipe: &str,
         document_ids: &[String],
         custom: Option<&str>,
+        model: Option<&str>,
     ) -> Result<AskAnswer> {
+        let _guard = recipes::acquire().context(ASK_BUSY)?;
         self.ask_cancelled.store(false, Ordering::SeqCst);
-        let instruction = recipes::instruction(recipe, custom).context("Choose a recipe.")?;
-        if self.active.lock().unwrap().is_some() {
+        if recipe == "live_question" {
+            return self.live_question(app, document_ids, custom.unwrap_or_default(), model);
+        }
+        if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
         }
-        let ids: Vec<String> = if document_ids.is_empty() && recipe == recipes::WEEKLY {
+        let weekly;
+        let ids = if document_ids.is_empty() && recipe == recipes::WEEKLY {
             let since = chrono::Utc::now().timestamp() - recipes::WEEK;
-            self.store.meetings_since(since, recipes::WEEKLY_LIMIT)?
+            weekly = self.store.meetings_since(since, i64::MAX as usize)?;
+            &weekly
         } else {
-            document_ids.to_vec()
+            document_ids
         };
-        let documents: Vec<(Document, String)> = ids
-            .iter()
-            .filter_map(|id| self.store.get(id).ok())
-            .filter(|doc| !doc.segments.is_empty())
-            .map(|doc| {
-                let typed = self.store.user_notes(&doc.id).unwrap_or_default();
-                (doc, typed)
-            })
-            .collect();
-        let passages = recipes::passages(&documents, 400);
+        let instruction = recipes::instruction(recipe, custom, ids.len())?;
+        self.write_from_documents(
+            app,
+            instruction,
+            ids,
+            false,
+            recipe == recipes::SAMPLE && ids.is_empty(),
+            model,
+        )
+    }
+
+    /// Never query the library for a live answer. Only the currently recording
+    /// meeting can supply the provisional, timestamped passages.
+    fn live_question(
+        &self,
+        app: &tauri::AppHandle,
+        ids: &[String],
+        question: &str,
+        model: Option<&str>,
+    ) -> Result<AskAnswer> {
+        let question = question.trim();
+        if ids.len() != 1 || question.is_empty() || question.chars().count() > 500 {
+            bail!("Choose the current meeting and ask a short question.");
+        }
+        if !self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
+            bail!("{ASK_BUSY}");
+        }
+        let live = self
+            .live
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|s| s.snapshot())
+            .context(ASK_BUSY)?;
+        if live.document_id != ids[0] || live.behind || live.unavailable {
+            bail!("{ASK_BUSY}");
+        }
+        let passages = recipes::live_passages(&live, question);
         if passages.is_empty() {
             bail!("{RECIPE_EMPTY}");
         }
-        let model_path = ["qwen3.5-9b", "qwen3.6-27b"]
-            .iter()
-            .find_map(|id| packs::model_path(app, id).ok())
-            .context(ASK_NO_ENGINE)?;
+        let model_path = chat_engine(app, model, true).context(ASK_NO_ENGINE)?;
         let request = serde_json::json!({
-            "protocol": 1,
-            "task": "recipe",
-            "instruction": instruction,
-            "model_path": model_path,
-            "passages": passages.iter().map(|p| serde_json::json!({
-                "id": p.id,
-                "title": p.title,
-                "date": passage_date(p.created_at),
-                "text": p.text,
-            })).collect::<Vec<_>>(),
+            "protocol":1,"task":"ask","live":true,
+            "progress_event":{"kind":"chat","offset":0,"scale":1},
+            "question":question,"model_path":model_path,
+            "passages":passages.iter().map(recipes::passage).collect::<Vec<_>>(),
         });
         let result = worker::run(app, request, &self.ask_child, &self.ask_cancelled)?;
-        let answer = result["answer"].as_str().unwrap_or_default().to_string();
-        let sources = result["citations"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|id| id.as_str())
-            .filter_map(|id| passages.iter().find(|p| p.id == id).cloned())
-            .collect();
-        let truncated = result["truncated"].as_bool().unwrap_or(false);
-        Ok(AskAnswer {
-            answer,
-            sources,
-            truncated,
-        })
+        if !self.meeting_active.load(Ordering::SeqCst)
+            || self
+                .live
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_none_or(|s| s.snapshot().document_id != live.document_id)
+        {
+            bail!("{ASK_BUSY}");
+        }
+        let partial = live.segments.len() > passages.len()
+            || live.segments.iter().any(|s| s.text.chars().count() > 450);
+        let mut answer = recipes::resolve(result, passages);
+        answer.truncated |= partial;
+        Ok(answer)
+    }
+
+    /// Explicit opt-in private Q&A. Recipes cannot request private material.
+    pub fn private_question(
+        &self,
+        app: &tauri::AppHandle,
+        question: &str,
+        document_ids: &[String],
+        model: Option<&str>,
+    ) -> Result<AskAnswer> {
+        let _guard = recipes::acquire().context(ASK_BUSY)?;
+        self.ask_cancelled.store(false, Ordering::SeqCst);
+        if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
+            bail!("{ASK_BUSY}");
+        }
+        if question.trim().is_empty() || question.chars().count() > recipes::CUSTOM_LIMIT {
+            bail!("Enter a question up to 1,000 characters.");
+        }
+        if document_ids.is_empty() {
+            bail!("Choose at least one meeting.");
+        }
+        self.write_from_documents(app, question.to_owned(), document_ids, true, false, model)
+    }
+
+    fn write_from_documents(
+        &self,
+        app: &tauri::AppHandle,
+        instruction: String,
+        ids: &[String],
+        private: bool,
+        sample: bool,
+        model: Option<&str>,
+    ) -> Result<AskAnswer> {
+        let model_path = chat_engine(app, model, false);
+        let check = || -> Result<()> {
+            if self.ask_cancelled.load(Ordering::SeqCst) {
+                bail!("Cancelled");
+            }
+            if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
+                bail!("{ASK_BUSY}");
+            }
+            Ok(())
+        };
+        let mut stream = recipes::Reduction::new(|passages, start_partial, offset, end| {
+            check()?;
+            let request = serde_json::json!({
+                "protocol":1,"task":"recipe","private":private,"partial":start_partial,
+                "progress_event":{"kind":"chat","offset":offset,"scale":end-offset},
+                "instruction":instruction,
+                "model_path":model_path.as_ref().context(ASK_NO_ENGINE)?,
+                "passages":passages,
+            });
+            worker::run(app, request, &self.ask_child, &self.ask_cancelled)
+        });
+        if sample {
+            for p in recipes::sample() {
+                stream.add(p, 1.)?;
+            }
+        }
+        let mut last_update = std::time::Instant::now();
+        for (i, id) in ids.iter().enumerate() {
+            check()?;
+            if ids.len() > 1 && (i == 0 || last_update.elapsed() >= Duration::from_millis(250)) {
+                last_update = std::time::Instant::now();
+                let _ = app.emit(
+                    "workspace-progress",
+                    serde_json::json!({
+                        "kind":"chat-sources", "read":i, "total":ids.len()
+                    }),
+                );
+            }
+            self.store.available(id)?;
+            let doc = self.store.get(id)?;
+            let notes = private.then(|| self.store.user_notes(id)).transpose()?;
+            recipes::visit(&doc, notes.as_deref(), |p, fraction| {
+                stream.add(p, (i as f64 + fraction) / ids.len() as f64)
+            })?;
+        }
+        if ids.len() > 1 {
+            let _ = app.emit(
+                "workspace-progress",
+                serde_json::json!({
+                    "kind":"chat-sources", "read":ids.len(), "total":ids.len()
+                }),
+            );
+        }
+        let result = stream.finish()?;
+        check()?;
+        Ok(result)
     }
 
     /// Stops a question being answered, or a recipe being written.
@@ -1213,6 +1420,39 @@ mod ask_tests {
 #[cfg(test)]
 mod section_retry_tests {
     use super::*;
+
+    #[test]
+    fn speaker_retry_keeps_manual_labels_and_skips_masked_lines() {
+        let mut doc =
+            Workspace::new_document("Meeting".into(), Source::Meeting, JobOptions::default());
+        doc.speakers.push(Speaker {
+            id: "manual-1".into(),
+            name: "Asha".into(),
+        });
+        for (i, text) in ["First", "Second", "[Redacted]"].into_iter().enumerate() {
+            doc.segments.push(Segment {
+                id: format!("line-{i}"),
+                start: i as f64,
+                end: i as f64 + 1.,
+                text: text.into(),
+                original_text: text.into(),
+                speaker: (i == 0).then(|| "manual-1".into()),
+            });
+        }
+        assign_speakers(
+            &mut doc,
+            &[SpeakerTurn {
+                start: 0.,
+                end: 3.,
+                speaker: "s1".into(),
+            }],
+        );
+        assert_eq!(doc.speakers[0].name, "Asha");
+        assert_eq!(doc.speakers[1].id, "s1");
+        assert_eq!(doc.segments[0].speaker.as_deref(), Some("manual-1"));
+        assert_eq!(doc.segments[1].speaker.as_deref(), Some("s1"));
+        assert!(doc.segments[2].speaker.is_none());
+    }
 
     #[test]
     fn notes_retry_keeps_scope_but_explicit_full_generation_resets_it() {

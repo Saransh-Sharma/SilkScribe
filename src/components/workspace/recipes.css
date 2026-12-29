@@ -1,0 +1,318 @@
+.rc-page,
+.rc-full-chat {
+  max-width: 920px;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.rc-page,
+.rc-card,
+.rc-row,
+.rc-editor,
+.rc-stack {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rc-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rc-page.rc-stack {
+  gap: 20px;
+}
+.rc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.rc-row .ws-text-button,
+.rc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.rc-spacer {
+  flex: 1;
+}
+.rc-fill {
+  width: 100%;
+}
+.rc-card,
+.rc-tile,
+.rc-dialog {
+  border: 1px solid var(--ss-border-default);
+  background: var(--ss-bg-surface);
+  color: var(--ss-text-primary);
+  padding: 18px;
+  border-radius: var(--ss-radius-md);
+}
+.ws-shell .rc-card {
+  padding: 16px;
+  width: 100%;
+  align-items: stretch;
+}
+.rc-card :is(summary, progress) {
+  cursor: pointer;
+  accent-color: var(--ss-brand-primary);
+}
+.rc-card summary {
+  color: var(--ss-text-secondary);
+  font-weight: 600;
+}
+.rc-tabs {
+  border-bottom: 1px solid var(--ss-border-subtle);
+  gap: 18px;
+}
+.rc-tabs button {
+  padding: 8px 2px 10px;
+  color: var(--ss-text-secondary);
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+.rc-tabs button[aria-pressed="true"] {
+  color: var(--ss-text-primary);
+  border-color: currentColor;
+}
+.rc-search,
+.rc-editor :is(input:not([type="radio"], [type="checkbox"]), textarea),
+.rc-stack select,
+.rc-sources input:not([type="radio"], [type="checkbox"]),
+.rc-card textarea {
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-default);
+  border-radius: var(--ss-radius-sm);
+  padding: 9px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+.rc-search {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  color: var(--ss-text-tertiary);
+}
+.rc-search:focus-within {
+  outline: 2px solid var(--ss-brand-primary);
+}
+.ws-shell .rc-search input {
+  outline: none;
+  min-width: 0;
+  flex: 1;
+  color: var(--ss-text-primary);
+}
+.rc-chip {
+  max-width: 100%;
+  color: var(--ss-text-secondary);
+  border: 1px solid var(--ss-border-default);
+  background: var(--ss-bg-surface);
+  padding: 5px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 550;
+}
+.rc-chip span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rc-chip[aria-pressed="true"],
+.rc-chip:hover,
+.rc-picker button:hover,
+.rc-picker button[aria-selected="true"] {
+  background: var(--ss-bg-elevated);
+  color: var(--ss-text-primary);
+}
+.rc-chip[aria-pressed="true"] {
+  border-color: currentColor;
+}
+.rc-grid,
+.rc-list {
+  display: grid;
+  gap: 12px;
+}
+.rc-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.rc-tile {
+  display: flex;
+  text-align: start;
+  gap: 14px;
+  position: relative;
+  min-width: 0;
+  align-items: flex-start;
+}
+.rc-grid .rc-tile {
+  flex-direction: column;
+}
+.rc-tile .rc-stack {
+  flex: 1;
+  gap: 6px;
+}
+.rc-tile:hover {
+  background: var(--ss-bg-surface-alt);
+  border-color: var(--ss-text-tertiary);
+}
+.rc-tile strong {
+  font-weight: 650;
+  font-size: 14px;
+}
+.rc-tile small {
+  color: var(--ss-text-tertiary);
+  margin-top: auto;
+  padding-top: 10px;
+  font-size: 11px;
+}
+.rc-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  background: color-mix(in srgb, var(--rc-color) 18%, var(--ss-bg-surface));
+  border-radius: 10px;
+  color: color-mix(in srgb, var(--rc-color) 55%, var(--ss-text-primary));
+}
+.rc-X {
+  --rc-color: #af83eb;
+}
+.rc-D {
+  --rc-color: #4895c8;
+}
+.rc-A {
+  --rc-color: #249269;
+}
+.rc-B {
+  --rc-color: #d98633;
+}
+.rc-arrow {
+  position: absolute;
+  inset-block-start: 15px;
+  inset-inline-end: 15px;
+  color: var(--ss-text-tertiary);
+}
+.rc-list .rc-tile {
+  padding-inline-end: 38px;
+}
+.rc-list .rc-tile small {
+  padding-top: 0;
+}
+.rc-description {
+  font-size: 12px;
+  color: var(--ss-text-secondary);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rc-detail {
+  max-width: 720px;
+  width: 100%;
+  margin: auto;
+  gap: 20px;
+}
+.rc-instructions {
+  white-space: pre-wrap;
+  padding-block: 14px;
+}
+.rc-example {
+  padding-inline-start: 14px;
+  border-inline-start: 2px solid var(--ss-border-default);
+  color: var(--ss-text-secondary);
+}
+.rc-editor {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+.rc-editor label {
+  font-weight: 600;
+}
+.rc-editor .rc-fill,
+.rc-card textarea {
+  display: block;
+  font-weight: 400;
+  margin-top: 6px;
+}
+.rc-editor fieldset,
+.rc-sources {
+  min-width: 0;
+}
+.rc-dialog {
+  margin: auto;
+  width: min(900px, 95vw);
+  max-height: 85vh;
+  padding: 26px;
+  overflow-y: auto;
+}
+.rc-dialog::backdrop {
+  background: #17172355;
+}
+.rc-picker {
+  max-height: 250px;
+  overflow: auto;
+}
+.rc-picker .ws-eyebrow {
+  margin-block: 10px 4px !important;
+}
+.rc-picker button {
+  border-radius: var(--ss-radius-sm);
+  padding: 7px 10px;
+  display: block;
+  text-align: start;
+  width: 100%;
+}
+.rc-sources > .rc-card {
+  margin-top: 10px;
+}
+.rc-source-list {
+  max-height: 210px;
+  overflow-y: auto;
+}
+.rc-source-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px;
+  cursor: pointer;
+}
+.rc-source-list label span {
+  flex: 1;
+}
+.rc-source-list input {
+  accent-color: var(--ss-brand-primary);
+}
+.rc-full-chat .ws-ask-form {
+  position: sticky;
+  bottom: 10px;
+  z-index: 1;
+}
+.rc-full-chat .ws-ask-form:has(+ .rc-picker) {
+  position: static;
+}
+.rc-card .ws-ask-sources {
+  max-height: 250px;
+  overflow: auto;
+}
+.rc-card .ws-ask-sources button {
+  max-width: 100%;
+  text-align: start;
+}
+@container (max-width:730px) {
+  .rc-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rc-editor {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:465px) {
+  .rc-grid {
+    grid-template-columns: 1fr;
+  }
+  .rc-tabs {
+    gap: 10px;
+  }
+}

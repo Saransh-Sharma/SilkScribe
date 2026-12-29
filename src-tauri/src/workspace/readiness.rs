@@ -104,7 +104,18 @@ pub fn verify_runtimes(
     options: &JobOptions,
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> anyhow::Result<()> {
-    if needs_speech_runtime(options) {
+    if super::hinglish::supported(&options.model) {
+        super::hinglish::verify_runtime(app, &options.model)?;
+    } else if needs_speech_runtime(options) {
+        if options.speakers {
+            worker::named_binary(app, "MeetingCore")?;
+        }
+        if transcription_model(options) != "qwen3-asr" {
+            if options.notes_model.is_some() {
+                worker::health_cancellable(app, true, cancelled)?;
+            }
+            return Ok(());
+        }
         worker::health_cancellable(app, false, cancelled)?;
     }
     if options.notes_model.is_some() {
@@ -147,8 +158,13 @@ pub fn assess_steps(
         check("qwen3-asr", "transcription");
         check("qwen3-aligner", "transcription");
     }
-    if speakers {
-        check("community-1", "speakers");
+    let hinglish = super::hinglish::supported(speech_model);
+    if hinglish && transcription {
+        check(speech_model, "transcription");
+        check("indic-mt", "transcription");
+        check("nemotron-3", "speakers");
+    } else if speakers && !hinglish {
+        check("nemotron-3", "speakers");
     }
     if notes {
         if let Some(id) = &options.notes_model {
@@ -170,6 +186,7 @@ pub fn assess_steps(
             .unwrap_or_default(),
     );
     if transcription
+        && !hinglish
         && selected != "qwen3-asr"
         && !native_info.as_ref().is_some_and(|m| m.is_downloaded)
     {
@@ -208,8 +225,16 @@ pub fn assess_steps(
             code: "language".into(),
         });
     }
-    if ((transcription && speech_model == "qwen3-asr") || speakers)
-        && worker::binary(app, false).is_err()
+    if hinglish && transcription && super::hinglish::verify_runtime(app, speech_model).is_err() {
+        issues.push(ReadinessIssue {
+            capability: "speech".into(),
+            model: speech_model.into(),
+            code: "runtime".into(),
+        });
+    }
+    if !hinglish
+        && ((transcription && speech_model == "qwen3-asr" && worker::binary(app, false).is_err())
+            || (speakers && worker::named_binary(app, "MeetingCore").is_err()))
     {
         issues.push(ReadinessIssue {
             capability: "speech".into(),
@@ -225,12 +250,26 @@ pub fn assess_steps(
         });
     }
     let available_memory_bytes = super::memory::available();
-    let notes_observation = options.notes_model.as_ref().and_then(|id| {
-        let model = packs::model_path(app, id).ok()?;
-        let runtime = worker::binary(app, true).ok()?;
-        super::memory::observation(&crate::portable::app_data_dir(app).ok()?, &model, &runtime)
+    let notes_paths = options.notes_model.as_ref().and_then(|id| {
+        Some((
+            packs::model_path(app, id).ok()?,
+            worker::binary(app, true).ok()?,
+        ))
     });
-    if notes && super::memory::admit(notes_observation.as_ref(), available_memory_bytes).is_err() {
+    let notes_observation = notes_paths.as_ref().and_then(|(model, runtime)| {
+        super::memory::observation(&crate::portable::app_data_dir(app).ok()?, model, runtime)
+    });
+    let estimate = notes_observation.clone().or_else(|| {
+        notes_paths
+            .as_ref()
+            .and_then(|(model, _)| super::memory::cold_estimate(model))
+    });
+    if notes
+        && super::memory::admit(estimate.as_ref(), available_memory_bytes).is_err()
+        && !notes_paths
+            .as_ref()
+            .is_some_and(|(model, runtime)| worker::resident(runtime, model))
+    {
         issues.push(ReadinessIssue {
             capability: "notes".into(),
             model: options.notes_model.clone().unwrap_or_default(),

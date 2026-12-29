@@ -19,6 +19,28 @@ def digest(path):
     return value.hexdigest()
 
 
+def verify_signature(path, team):
+    subprocess.run(['codesign', '--verify', '--strict', str(path)], check=True, capture_output=True)
+    signed = subprocess.run(['codesign', '-dv', '--verbose=4', str(path)], check=True, capture_output=True, text=True).stderr
+    if f'TeamIdentifier={team}\n' not in signed or 'Authority=Developer ID Application:' not in signed:
+        raise ValueError(f'Unexpected signing identity: {path}')
+
+
+def verify_meeting_core(bundle, team):
+    # The Swift executable has no PyInstaller manifest or health protocol.
+    # Require the same Developer ID team as the enclosing application.
+    binary = bundle / 'MeetingCore'
+    if bundle.is_symlink() or binary.is_symlink() or not binary.is_file() or not os.access(binary, os.X_OK):
+        raise ValueError('Missing or invalid MeetingCore executable')
+    with binary.open('rb') as stream:
+        if stream.read(4) not in MAGIC:
+            raise ValueError('MeetingCore is not a Mach-O executable')
+    verify_signature(binary, team)
+    return {'schema': 'silkscribe.runtime-verification', 'version': 1,
+            'runtime_sha256': digest(binary), 'team': team, 'verified_records': 1,
+            'verified_signatures': 1, 'offline_health': None, 'notarization_verified': False}
+
+
 def verify(bundle, team, offline_health=False):
     bundle = bundle.resolve(strict=True)
     manifest = json.loads((bundle / 'runtime-manifest.json').read_text())
@@ -58,15 +80,12 @@ def verify(bundle, team, offline_health=False):
         with path.open('rb') as stream:
             magic = stream.read(4)
         if magic in MAGIC:
-            subprocess.run(['codesign', '--verify', '--strict', str(path)], check=True, capture_output=True)
-            signed = subprocess.run(['codesign', '-dv', '--verbose=4', str(path)], check=True, capture_output=True, text=True).stderr
-            if f'TeamIdentifier={team}\n' not in signed or 'Authority=Developer ID Application:' not in signed:
-                raise ValueError(f'Unexpected signing identity: {relative}')
+            verify_signature(path, team)
             signatures += 1
     health = None
     if offline_health:
         kind = manifest['kind']
-        if kind not in ('speech', 'notes'):
+        if kind not in ('speech', 'notes','vision','translation','hinglish'):
             raise ValueError('Unknown worker kind')
         command = ['sandbox-exec', '-p', '(version 1)(allow default)(deny network*)', str(bundle / (kind + '-worker'))]
         response = subprocess.run(command, input=json.dumps({'protocol': 1, 'task': 'health', 'kind': kind})+'\n', capture_output=True, text=True, timeout=240, check=True)
@@ -85,7 +104,9 @@ if __name__ == '__main__':
     identity = parser.add_mutually_exclusive_group(required=True)
     identity.add_argument('--team')
     identity.add_argument('--signed-app', type=pathlib.Path, help='Require the same Developer ID team as this signed app')
-    parser.add_argument('--offline-health', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--offline-health', action='store_true')
+    mode.add_argument('--meeting-core', action='store_true', help='Verify the bundled Swift meeting engine')
     parser.add_argument('--output', type=pathlib.Path, required=True)
     args = parser.parse_args()
     team = args.team
@@ -96,7 +117,7 @@ if __name__ == '__main__':
         if not match or 'Authority=Developer ID Application:' not in signature:
             raise ValueError('App has no Developer ID team')
         team = match.group(1)
-    report = verify(args.bundle, team, args.offline_health)
+    report = verify_meeting_core(args.bundle, team) if args.meeting_core else verify(args.bundle, team, args.offline_health)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2)+'\n')
     print(f'Verified {report["verified_signatures"]} Developer ID signatures and {report["verified_records"]} manifest records.')

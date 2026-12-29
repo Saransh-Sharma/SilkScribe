@@ -15,7 +15,7 @@ test("workspace shows creation paths and a unified searchable library", async ({
 }) => {
   await page.goto(fixture);
   await expect(
-    page.getByRole("heading", { name: "Home", exact: true }),
+    page.getByRole("heading", { name: "Coming up", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Library", exact: true }).click();
   await page
@@ -132,7 +132,7 @@ test("Back waits for an in-flight save and a newer queued edit", async ({
   await segment.fill("The latest edit must survive navigation.");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Home", exact: true }),
+    page.getByRole("heading", { name: "Coming up", exact: true }),
   ).toBeVisible();
   await page.getByText("Product design review", { exact: true }).click();
   await page.getByRole("tab", { name: "Transcript" }).click();
@@ -273,7 +273,7 @@ test("export sheet exposes content selection without opening a destination", asy
   await page.getByText("Product design review", { exact: true }).click();
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByRole("option", { name: "MD", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Export" });
+  const dialog = page.getByRole("dialog", { name: "Export personal archive" });
   await expect(dialog).toBeVisible();
   await dialog
     .getByRole("checkbox", { name: "Transcript", exact: true })
@@ -533,7 +533,7 @@ test("export preview switches between original text and saved edits", async ({
     .fill("Edited for export.");
   await page.getByRole("button", { name: "Export", exact: true }).click();
   await page.getByRole("option", { name: "JSON", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Export" });
+  const dialog = page.getByRole("dialog", { name: "Export personal archive" });
   await expect(dialog.locator("pre")).toContainText(
     '"text": "Edited for export."',
   );
@@ -649,14 +649,15 @@ test("model settings remain usable while runtime health fails", async ({
   ).toBeHidden();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Home", exact: true }),
+    page.getByRole("heading", { name: "Coming up", exact: true }),
   ).toBeVisible();
 });
 
-test("Home shows the dictation shortcut once dictation is ready", async ({
+test("Voice typing shows the dictation shortcut once dictation is ready", async ({
   page,
 }) => {
   await page.goto(`${fixture}?dictation=ready`);
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
   const strip = page.getByRole("button", { name: /^Dictation/ });
   await expect(strip).toContainText("Ready");
   await expect(strip.locator("kbd")).toHaveText("Option + Space");
@@ -669,6 +670,7 @@ test("Home shows the dictation shortcut once dictation is ready", async ({
 
 test("a tap can make dictation hands-free", async ({ page }) => {
   await page.goto(`${fixture}?dictation=ready&tapToLock`);
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
   const strip = page.getByRole("button", { name: /^Dictation/ });
   await expect(strip).toContainText("Hold to talk, or tap for hands-free");
 
@@ -685,33 +687,44 @@ test("a tap can make dictation hands-free", async ({ page }) => {
   await expect(tap).toHaveCount(0);
 });
 
-test("Home lists upcoming meetings from the calendar", async ({ page }) => {
-  await page.goto(`${fixture}?calendar`);
-  const upcoming = page.getByRole("region", { name: "Upcoming" });
-  await expect(upcoming.getByRole("listitem")).toHaveCount(2);
-  await expect(upcoming.getByRole("listitem").first()).toContainText(
-    "NowTeam standup",
-  );
-  await upcoming
-    .getByRole("listitem")
-    .nth(1)
-    .getByRole("button", { name: "Take notes" })
-    .click();
-  await expect(page.getByLabel("Title")).toHaveValue("Design review");
+test("Calendar entries open one durable note across visits", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?calendar");
+  const upcoming = page.getByRole("region", { name: "Coming up" });
+  await expect(upcoming.getByText("Team standup")).toBeVisible();
+  const event = upcoming.getByRole("button", { name: /Design review/ });
+  await event.click();
+  const draft = page.getByRole("textbox", { name: "Your notes" });
+  await draft.fill("Ask about timelines");
+  await expect(
+    page.getByRole("button", { name: "Record this meeting" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await event.click();
+  await expect(draft).toHaveValue("Ask about timelines");
 });
-
-test("Home offers to connect the calendar once there are meetings", async ({
+test("Home opens calendar setup", async ({ page }) => {
+  await page.goto(fixture);
+  await page.getByRole("button", { name: "Add calendar" }).click();
+  await expect(
+    page.getByRole("tab", { name: "Meetings & notes" }),
+  ).toHaveAttribute("aria-selected", "true");
+});
+test("New notes need no calendar or audio, and can be restored", async ({
   page,
 }) => {
   await page.goto(fixture);
-  const card = page.getByRole("region", {
-    name: "See your next meetings here",
-  });
-  await card.getByRole("button", { name: "Connect calendar" }).click();
-  await expect(card).toBeHidden();
-  await expect(
-    page.getByRole("region", { name: "Upcoming" }).getByRole("listitem"),
-  ).toHaveCount(2);
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByRole("textbox", { name: "Your notes" }).fill("Private prep");
+  await page.getByRole("button", { name: "Move to Trash" }).click();
+  await page.getByRole("button", { name: "Trash", exact: true }).click();
+  await page.getByRole("button", { name: "Restore", exact: true }).click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByText("Untitled meeting", { exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Your notes" })).toHaveValue(
+    "Private prep",
+  );
 });
 
 test("a new meeting is named after the calendar meeting going on", async ({
@@ -814,25 +827,28 @@ test("a recipe writes a follow-up from the meeting, with its sources", async ({
   ).toBe('["follow_up_email",["one"]]');
 });
 
-test("notes and recipe text can be shared from the Mac", async ({ page }) => {
+test("Private notes stay out of external sharing and drafts require review", async ({
+  page,
+}) => {
   await page.goto(fixture);
   await page.getByText("Product design review", { exact: true }).click();
-  await page.getByRole("tab", { name: "Notes", exact: true }).click();
-  await page.getByRole("button", { name: "Share notes…" }).click();
-  // The notes as Markdown, without the transcript.
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("fixture-share")))
-    .toContain('"format": "md"');
-  expect(
-    await page.evaluate(() => localStorage.getItem("fixture-share")),
-  ).toContain('"segments": []');
+  await page
+    .getByRole("textbox", { name: "Your notes" })
+    .fill("private canary");
+  await expect(page.getByRole("button", { name: /Share notes/ })).toHaveCount(
+    0,
+  );
   const recipes = page.getByRole("region", { name: "Write from this meeting" });
   await recipes.getByRole("button", { name: "Write", exact: true }).click();
-  await recipes.getByRole("button", { name: "Share…" }).click();
-  // Shared without the citation markers.
-  await expect
-    .poll(() => page.evaluate(() => localStorage.getItem("fixture-share")))
-    .toBe("Thanks for the review.\n- Sam brings the revised screens");
+  await expect(
+    recipes.getByRole("button", { name: /Copy/ }).first(),
+  ).toBeVisible();
+  await expect(recipes.getByRole("button", { name: /Send|Share/ })).toHaveCount(
+    0,
+  );
+  expect(
+    await page.evaluate(() => localStorage.getItem("fixture-share")),
+  ).toBeNull();
 });
 
 test("Ask can recap the past week of meetings", async ({ page }) => {
@@ -849,29 +865,33 @@ test("Ask can recap the past week of meetings", async ({ page }) => {
   ).toBe('["weekly_recap",[]]');
 });
 
-test("asking says when nothing in the Library matches", async ({ page }) => {
+test("asking explains when there is no cited answer", async ({ page }) => {
   await page.goto(fixture);
   const box = page.getByLabel("Ask about your meetings");
   await box.fill("What is the budget?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(
-    page.getByText("Nothing in your Library mentions that."),
+    page.getByText(
+      "No answer with supporting sources. Try a more specific question or check the selected meetings.",
+    ),
   ).toBeVisible();
 });
 
-test("Home asks to finish dictation setup when it isn't ready", async ({
+test("Voice typing asks to finish dictation setup when it isn't ready", async ({
   page,
 }) => {
   await page.goto(`${fixture}?dictation=setup`);
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
   const strip = page.getByRole("button", { name: /^Dictation/ });
   await expect(strip).toContainText("Not set up yet");
   await expect(strip.locator("kbd")).toHaveCount(0);
 });
 
-test("Home shows today's dictation and the latest dictations", async ({
+test("Voice typing shows today's dictation and the latest dictations", async ({
   page,
 }) => {
   await page.goto(`${fixture}?dictation=ready`);
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
   const summary = page.getByRole("region", { name: "Recent dictation" });
   await expect(summary).toContainText("Words today");
   await expect(summary).toContainText("42");
@@ -887,8 +907,9 @@ test("Home shows today's dictation and the latest dictations", async ({
   );
 });
 
-test("Home offers on-device AI cleanup once", async ({ page }) => {
+test("Voice typing offers on-device AI cleanup once", async ({ page }) => {
   await page.goto(`${fixture}?dictation=ready&cleanupSuggestion`);
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
   const card = page.getByRole("region", { name: "Clean up every dictation" });
   await expect(card).toContainText("Apple Intelligence");
   await card.getByRole("button", { name: "Not now" }).click();
@@ -899,6 +920,7 @@ test("a cleaned-up dictation can show the text before cleanup", async ({
   page,
 }) => {
   await page.goto(`${fixture}?dictation=ready`);
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
   await page
     .getByRole("region", { name: "Recent dictation" })
     .getByText("Can you send the revised screens before Friday?")
@@ -914,6 +936,7 @@ test("a cleaned-up dictation can show the text before cleanup", async ({
 
 test("a dictation can teach the dictionary a spelling", async ({ page }) => {
   await page.goto(`${fixture}?dictation=ready`);
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
   await page
     .getByRole("region", { name: "Recent dictation" })
     .getByText("Can you send the revised screens before Friday?")
@@ -1025,9 +1048,9 @@ test("on-device claims give way when AI cleanup uses a cloud provider", async ({
   await expect(page.getByText("Runs on your device")).toBeHidden();
   // Meetings and their notes still run locally.
   await page.getByText("Product design review", { exact: true }).click();
-  await expect(page.locator(".ws-meta")).toContainText(
-    "Everything stays on this device",
-  );
+  await expect(
+    page.locator(".ws-transcript > p.ws-meta").first(),
+  ).toContainText("Everything stays on this device");
 });
 
 test("a new meeting opens on your notes, and the bar can reopen them", async ({
@@ -1135,15 +1158,15 @@ test("documents can be filed in folders and the Library filtered by them", async
 }) => {
   await page.goto(fixture);
   await page.getByText("Product design review", { exact: true }).click();
-  await page.getByRole("button", { name: "Folder" }).click();
+  await page.getByRole("button", { name: "Folder", exact: true }).click();
   await page.getByRole("option", { name: "New folder…" }).click();
   await page.getByLabel("Folder name").fill("Acme");
   await page.getByRole("button", { name: "File", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Folder" })).toContainText(
-    "Acme",
-  );
+  await expect(
+    page.getByRole("button", { name: "Folder", exact: true }),
+  ).toContainText("Acme");
   await page.getByRole("button", { name: "Library", exact: true }).click();
-  await page.getByRole("button", { name: "Folder" }).click();
+  await page.getByRole("button", { name: "Folder", exact: true }).click();
   await page.getByRole("option", { name: "Acme" }).click();
   const rows = page.locator(".ws-document-row");
   await expect(rows).toHaveCount(1);
@@ -1159,34 +1182,17 @@ test("a meeting keeps a record of how people were told", async ({ page }) => {
   );
 });
 
-test("Home puts what needs you first and lists dictations once", async ({
-  page,
-}) => {
-  await page.goto(`${fixture}?dictation=ready`);
-  const attention = page.getByRole("region", {
-    name: "Needs attention",
-    exact: true,
-  });
-  const dictations = page.getByRole("region", { name: "Recent dictation" });
-  await expect(attention).toBeVisible();
-  await expect(dictations).toBeVisible();
-  const above = await page.evaluate(() => {
-    const [first, second] = [
-      document.querySelector('[aria-label="Needs attention"]'),
-      document.querySelector(".ws-dictation-strip"),
-    ];
-    return !!(
-      first &&
-      second &&
-      first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING
-    );
-  });
-  expect(above).toBe(true);
-  // The dictation shows in its own section, not again under Recent.
+test("Home separates dictations from meeting work", async ({ page }) => {
+  await page.goto(fixture + "?dictation=ready");
+  await expect(
+    page.getByRole("region", { name: "Needs attention", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("region", { name: "Recent dictation" }),
+  ).toHaveCount(0);
   await expect(
     page.locator(".ws-document-row", { hasText: "Note to Sam" }),
   ).toHaveCount(0);
-  await expect(dictations.getByText(/revised screens/)).toBeVisible();
 });
 
 test("Home surfaces recovery work and opens the filtered Library", async ({
@@ -1392,3 +1398,39 @@ for (const [section, label] of [
       ).toHaveValue("The team discussed simplifying the first recording.");
   });
 }
+
+test("Hinglish uses a fixed mixed preset, supports both alternatives and leaves imports alone", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  await page
+    .getByRole("button", { name: "Record meeting", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Hinglish · Flex" }).click();
+  const selection = () =>
+    page.evaluate(() =>
+      JSON.parse(localStorage.getItem("workspace-workflow-options")!),
+    );
+  await expect
+    .poll(async () => (await selection()).meeting)
+    .toMatchObject({ language: "hi", speakers: true, model: "indic-flex" });
+  await expect(page.locator(".mixed-setup")).toContainText("Nemotron 3");
+  await showEngineOptions(page);
+  for (const [label, model] of [
+    ["Maya Transcribe", "maya"],
+    ["Trelis Whisper Hinglish", "trelis"],
+  ]) {
+    await page.getByRole("button", { name: "Engine", exact: true }).click();
+    await page.getByRole("option", { name: label }).click();
+    await expect
+      .poll(async () => (await selection()).meeting)
+      .toMatchObject({ language: "hi", speakers: true, model });
+  }
+  expect((await selection()).import.model).toBe("qwen3-asr");
+  await page
+    .getByRole("button", { name: "Fast transcript", exact: true })
+    .click();
+  await expect
+    .poll(async () => (await selection()).meeting.language)
+    .toBe("auto");
+});

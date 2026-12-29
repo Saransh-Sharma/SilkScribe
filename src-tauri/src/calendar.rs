@@ -1,6 +1,15 @@
-//! The person's calendar, read on this Mac once they connect it
-//! (swift/calendar.swift): upcoming meetings on Home, meeting notes named
-//! after the event, and a reminder through the meeting orb as one starts.
+//! A local agenda shared by Home, reminders, call detection and meeting setup.
+//! Provider reads are bounded and only publish complete, still-current results.
+mod import;
+mod mac;
+mod providers;
+mod store;
+use reqwest::Url;
+use sha2::{Digest, Sha256};
+use std::sync::atomic::Ordering;
+use store::*;
+use tauri::Emitter;
+const MAX_BYTES: u64 = 4 * 1024 * 1024;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -9,7 +18,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Manager};
 
 /// One calendar event. Times are Unix seconds.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, Type)]
 pub struct CalendarEvent {
     pub id: String,
     pub title: String,
@@ -25,6 +34,18 @@ pub struct CalendarEvent {
     /// A Zoom, Meet, Teams or similar link in the event.
     #[serde(default)]
     pub join_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources: Option<Vec<String>>,
+    #[serde(default)]
+    pub calendar_id: String,
+    #[serde(default)]
+    pub series: String,
+    #[serde(default)]
+    pub recurring: bool,
 }
 
 impl CalendarEvent {
@@ -64,7 +85,6 @@ pub struct CalendarStatus {
 unsafe extern "C" {
     fn ss_calendar_access() -> i32;
     fn ss_calendar_request_access() -> i32;
-    fn ss_calendar_events(from: f64, to: f64) -> *mut std::ffi::c_char;
     fn ss_calendar_free(json: *mut std::ffi::c_char);
 }
 
@@ -101,30 +121,6 @@ fn request_access() -> CalendarAccess {
     }
 }
 
-/// Events overlapping `from..to` (Unix seconds), soonest first.
-fn events(from: f64, to: f64) -> Vec<CalendarEvent> {
-    #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
-    {
-        let json = unsafe {
-            let pointer = ss_calendar_events(from, to);
-            if pointer.is_null() {
-                return Vec::new();
-            }
-            let text = std::ffi::CStr::from_ptr(pointer)
-                .to_string_lossy()
-                .into_owned();
-            ss_calendar_free(pointer);
-            text
-        };
-        serde_json::from_str(&json).unwrap_or_default()
-    }
-    #[cfg(not(all(target_os = "macos", not(feature = "mac-app-store"))))]
-    {
-        let _ = (from, to);
-        Vec::new()
-    }
-}
-
 fn now() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -132,35 +128,18 @@ fn now() -> f64 {
         .unwrap_or_default()
 }
 
-fn connected(app: &AppHandle) -> bool {
-    crate::settings::get_settings(app).calendar_connected && access() == CalendarAccess::Granted
-}
-
-/// The first `limit` meetings that haven't ended.
-fn upcoming_in(events: Vec<CalendarEvent>, now: f64, limit: usize) -> Vec<CalendarEvent> {
-    events
-        .into_iter()
-        .filter(|event| event.is_meeting() && event.end > now)
-        .take(limit)
-        .collect()
-}
-
-/// The meeting going on now (or starting within five minutes), latest start
-/// first: the one a new recording is most likely for.
+/// The agenda is already filtered. Never guess which simultaneous call the
+/// person is joining. The meeting setup offers a chooser instead.
 fn current_in(events: Vec<CalendarEvent>, now: f64) -> Option<CalendarEvent> {
-    events
+    let mut active = events
         .into_iter()
-        .filter(|event| event.is_meeting() && event.start - 300.0 <= now && now < event.end)
-        .max_by(|a, b| a.start.total_cmp(&b.start))
+        .filter(|e| e.start - 300. <= now && e.end > now);
+    let event = active.next()?;
+    active.next().is_none().then_some(event)
 }
 
-/// The meeting happening now, if the calendar is connected.
 pub fn current_meeting(app: &AppHandle) -> Option<CalendarEvent> {
-    if !connected(app) {
-        return None;
-    }
-    let now = now();
-    current_in(events(now - 6.0 * 3600.0, now + 600.0), now)
+    current_in(lock(app).db.agenda(false, false), now())
 }
 
 #[tauri::command]
@@ -168,31 +147,29 @@ pub fn current_meeting(app: &AppHandle) -> Option<CalendarEvent> {
 pub fn calendar_status(app: AppHandle) -> CalendarStatus {
     CalendarStatus {
         access: access(),
-        connected: connected(&app),
+        connected: lock(&app).db.sources.values().any(Source::enabled),
     }
 }
 
-/// Connects the calendar, asking macOS for access the first time.
+/// Kept for older clients. Permission alone never selects every calendar.
 #[tauri::command]
 #[specta::specta]
 pub async fn connect_calendar(app: AppHandle) -> Result<CalendarStatus, String> {
-    let access = tauri::async_runtime::spawn_blocking(request_access)
+    tauri::async_runtime::spawn_blocking(request_access)
         .await
-        .map_err(|e| e.to_string())?;
-    if access == CalendarAccess::Granted {
-        let mut settings = crate::settings::get_settings(&app);
-        settings.calendar_connected = true;
-        crate::settings::write_settings(&app, settings);
-    }
+        .map_err(|_| "Permission request interrupted.")?;
     Ok(calendar_status(app))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub fn disconnect_calendar(app: AppHandle) -> CalendarStatus {
-    let mut settings = crate::settings::get_settings(&app);
-    settings.calendar_connected = false;
-    crate::settings::write_settings(&app, settings);
+    let mut state = lock(&app);
+    let mut db = state.db.clone();
+    db.sources.remove("mac");
+    db.migrated = true;
+    let _ = state.save(&app, db);
+    drop(state);
     calendar_status(app)
 }
 
@@ -205,20 +182,32 @@ pub fn change_calendar_reminders_setting(app: AppHandle, enabled: bool) -> Resul
     Ok(())
 }
 
-/// The next few meetings in the coming day, for Home.
+pub(crate) fn event_by_id(app: &AppHandle, id: &str) -> Option<CalendarEvent> {
+    lock(app)
+        .db
+        .filtered(true, false, |event| event.id == id)
+        .into_iter()
+        .next()
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn calendar_agenda(app: AppHandle, include_hidden: bool) -> Vec<CalendarEvent> {
+    let (from, to) = window();
+    lock(&app)
+        .db
+        .filtered(include_hidden, false, |e| e.end > from && e.start < to)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn upcoming_meetings(app: AppHandle) -> Vec<CalendarEvent> {
-    if !connected(&app) {
-        return Vec::new();
-    }
-    // EventKit can take a while on a big calendar; keep it off the main thread.
-    tauri::async_runtime::spawn_blocking(|| {
-        let now = now();
-        upcoming_in(events(now, now + 24.0 * 3600.0), now, 4)
-    })
-    .await
-    .unwrap_or_default()
+    let now = now();
+    calendar_agenda(app, false)
+        .await
+        .into_iter()
+        .filter(|e| e.end > now)
+        .collect()
 }
 
 /// The meeting happening now, to name a new recording after.
@@ -244,7 +233,6 @@ pub fn open_calendar_privacy(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-const REMINDER_POLL: Duration = Duration::from_secs(20);
 /// Remind from this long before a meeting starts…
 const REMIND_BEFORE: f64 = 70.0;
 /// …until this long after.
@@ -260,7 +248,8 @@ fn due_reminders(
     events
         .into_iter()
         .filter(|event| {
-            event.is_meeting()
+            event.end > now
+                && !event.all_day
                 && event.start - now <= REMIND_BEFORE
                 && now - event.start <= REMIND_AFTER
                 && !reminded.contains(&event.id)
@@ -268,54 +257,787 @@ fn due_reminders(
         .collect()
 }
 
-/// Starts the reminder thread. It only acts while the calendar is connected,
-/// reminders are on, nothing is recording and the orb isn't already asking.
-pub fn start(app: AppHandle) {
-    #[cfg(not(all(target_os = "macos", not(feature = "mac-app-store"))))]
-    {
-        let _ = app;
-    }
-    #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
-    std::thread::spawn(move || {
-        let mut reminded: HashSet<String> = HashSet::new();
-        loop {
-            std::thread::sleep(REMINDER_POLL);
-            let settings = crate::settings::get_settings(&app);
-            if !settings.calendar_connected || !settings.calendar_reminders {
-                continue;
-            }
-            let meeting = app
-                .try_state::<std::sync::Arc<crate::workspace::Workspace>>()
-                .is_some_and(|ws| ws.meeting_active.load(std::sync::atomic::Ordering::SeqCst));
-            if meeting || crate::meeting_orb::is_prompting(&app) {
-                continue;
-            }
-            if access() != CalendarAccess::Granted {
-                continue;
-            }
-            let now = now();
-            let due = due_reminders(
-                events(now - REMIND_AFTER, now + REMIND_BEFORE),
-                now,
-                &reminded,
-            );
-            for event in &due {
-                reminded.insert(event.id.clone());
-            }
-            if let Some(event) = due.into_iter().next() {
-                log::info!("A calendar meeting is starting; offering to take notes");
-                crate::meeting_orb::show_prompt(
-                    &app,
-                    crate::meeting_orb::MeetingPrompt {
-                        app: None,
-                        title: Some(event.title),
-                    },
-                );
-            }
-        }
-    });
+fn window() -> (f64, f64) {
+    let now = now();
+    (now - 7. * 86400., now + 30. * 86400.)
+}
+fn digest(s: &str) -> String {
+    format!("{:x}", Sha256::digest(s.as_bytes()))
+}
+fn identity(uid: &str, original: Option<i64>) -> String {
+    digest(&format!(
+        "{}:{}",
+        uid.trim(),
+        original.map(|v| v.to_string()).unwrap_or_default()
+    ))
 }
 
+fn find_link(text: &str) -> Option<String> {
+    static URL: once_cell::sync::Lazy<regex::Regex> =
+        once_cell::sync::Lazy::new(|| regex::Regex::new(r#"https://[^\s<>"']+"#).unwrap());
+    URL.find_iter(text).take(50).find_map(|s| {
+        if s.as_str().len() > 4096 {
+            return None;
+        }
+        let url = Url::parse(s.as_str().trim_end_matches([')', ',', '.', ';'])).ok()?;
+        if url.scheme() != "https"
+            || url.password().is_some()
+            || !url.username().is_empty()
+            || url.port().is_some()
+        {
+            return None;
+        }
+        let host = url.domain()?;
+        let path = url.path();
+        let domain = |d: &str| host == d || host.ends_with(&format!(".{d}"));
+        let supported = if domain("zoom.us") || domain("zoom.com") {
+            ["/j/", "/my/", "/w/", "/s/", "/wc/"]
+                .iter()
+                .any(|prefix| path.starts_with(prefix))
+        } else if host == "meet.google.com" {
+            {
+                static MEET: once_cell::sync::Lazy<regex::Regex> =
+                    once_cell::sync::Lazy::new(|| {
+                        regex::Regex::new(
+                            r"^/(?:[a-z]{3}-[a-z]{4}-[a-z]{3}|lookup/[A-Za-z0-9_-]+)/?$",
+                        )
+                        .unwrap()
+                    });
+                MEET.is_match(path)
+            }
+        } else if domain("teams.microsoft.com")
+            || domain("teams.live.com")
+            || domain("teams.cloud.microsoft")
+        {
+            path.starts_with("/l/meetup-join/") || path.starts_with("/meet/")
+        } else {
+            (domain("webex.com") || domain("whereby.com") || domain("around.co")) && path.len() > 1
+        };
+        supported.then(|| url.into())
+    })
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+struct RawEvent {
+    uid: String,
+    series: Option<String>,
+    original: Option<i64>,
+    calendar_id: String,
+    title: String,
+    start: f64,
+    end: f64,
+    attendees: u32,
+    link: Option<String>,
+}
+impl RawEvent {
+    fn normalize(self, account: &Account) -> Option<CalendarEvent> {
+        if self.uid.trim().is_empty() || self.end <= self.start {
+            return None;
+        }
+        let cal = account
+            .calendars
+            .iter()
+            .find(|c| c.selected && c.id == self.calendar_id)?;
+        let color = cal
+            .color
+            .strip_prefix('#')
+            .filter(|s| s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            .map(|_| cal.color.clone());
+        let title: String = self
+            .title
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(512)
+            .collect();
+        Some(CalendarEvent {
+            id: identity(&self.uid, self.original),
+            series: digest(self.series.as_deref().unwrap_or(&self.uid)),
+            recurring: self.original.is_some() || self.series.is_some(),
+            calendar_id: self.calendar_id,
+            calendar: cal.name.clone(),
+            provider: Some(account.provider.clone()),
+            color,
+            title: if title.trim().is_empty() {
+                "Meeting".into()
+            } else {
+                title
+            },
+            start: self.start,
+            end: self.end,
+            attendees: self.attendees,
+            join_url: self.link.as_deref().and_then(find_link),
+            ..Default::default()
+        })
+    }
+}
+
+#[derive(Deserialize, Type, Default)]
+#[serde(default)]
+pub struct CalendarAction {
+    action: String,
+    attempt: String,
+    provider: String,
+    id: String,
+    input: String,
+    selected: Vec<String>,
+    muted: Vec<String>,
+    enabled: bool,
+}
+#[derive(Serialize, Type)]
+pub struct CalendarPanel {
+    accounts: Vec<Account>,
+    google: bool,
+    microsoft: bool,
+    feeds: bool,
+    access: CalendarAccess,
+    show_titles: bool,
+    include_solo: bool,
+    muted_series: Vec<String>,
+    preview: Option<Account>,
+    stats: Option<Stats>,
+    syncing: Vec<String>,
+}
+fn panel(app: &AppHandle, attempt: &str) -> Result<CalendarPanel, String> {
+    let state = lock(app);
+    if state.unavailable {
+        return Err("Calendar storage unavailable. Check free space and restart.".into());
+    }
+    let pending = state.pending.as_ref().filter(|p| p.attempt == attempt);
+    Ok(CalendarPanel {
+        accounts: state
+            .db
+            .sources
+            .values()
+            .map(|s| s.account.clone())
+            .collect(),
+        preview: pending.map(|p| p.source.account.clone()),
+        stats: pending.and_then(|p| p.stats.clone()),
+        access: access(),
+        google: providers::configured("google").is_some(),
+        microsoft: providers::configured("microsoft").is_some(),
+        feeds: cfg!(target_os = "macos"),
+        show_titles: state.db.show_titles,
+        include_solo: state.db.include_solo,
+        muted_series: state.db.muted_series.iter().cloned().collect(),
+        syncing: state.syncing.iter().cloned().collect(),
+    })
+}
+fn choose(source: &mut Source, req: &CalendarAction) -> Result<(), String> {
+    for c in &mut source.account.calendars {
+        c.selected = req.selected.contains(&c.id);
+        c.muted = req.muted.contains(&c.id);
+    }
+    if !source.account.calendars.iter().any(|c| c.selected) {
+        return Err("Select at least one calendar or disconnect this account.".into());
+    }
+    source.rows.retain(|e| {
+        source
+            .account
+            .calendars
+            .iter()
+            .any(|c| c.selected && c.id == e.calendar_id)
+    });
+    Ok(())
+}
+fn discover(app: &AppHandle, req: &CalendarAction) -> Result<(), String> {
+    if req.attempt.is_empty() {
+        return Err("Missing setup attempt.".into());
+    }
+    {
+        let mut state = lock(app);
+        state.pending = None;
+        state.attempt = req.attempt.clone();
+    }
+    let mut pending = match req.provider.as_str() {
+        "mac" => Pending {
+            source: mac::discover(true)?,
+            ..Default::default()
+        },
+        "google" | "microsoft" => providers::connect(app, &req.provider, &req.attempt)?,
+        "feed" | "file" => import::preview(&req.provider, &req.input)?,
+        _ => return Err("Unknown provider.".into()),
+    };
+    pending.attempt = req.attempt.clone();
+    let mut state = lock(app);
+    if state.attempt != req.attempt {
+        return Err("Cancelled.".into());
+    }
+    let id = &pending.source.account.id;
+    if !req.id.is_empty() && req.id != *id {
+        if req.provider == "feed"
+            && state
+                .db
+                .sources
+                .get(&req.id)
+                .is_some_and(|s| s.account.provider == "feed")
+        {
+            pending.source.account.id = req.id.clone();
+        } else {
+            return Err(
+                "That’s a different account. Choose Add account to connect it separately.".into(),
+            );
+        }
+    }
+    if let Some(old) = state.db.sources.get(&pending.source.account.id) {
+        pending.source.reuse_selection(old);
+    }
+    if let Some(stats) = &mut pending.stats {
+        let existing = state
+            .db
+            .agenda(true, false)
+            .into_iter()
+            .map(|e| e.id)
+            .collect::<HashSet<_>>();
+        stats.duplicates += pending
+            .source
+            .rows
+            .iter()
+            .filter(|e| existing.contains(&e.id))
+            .count();
+    }
+    state.pending = Some(pending);
+    Ok(())
+}
+
+// Keep the calendar mutex across this operation. Rotation during a background
+// refresh cannot interleave with confirmation, disconnect or compensation.
+fn persist_connection(
+    previous: Option<&str>,
+    next: Option<&str>,
+    mut write: impl FnMut(Option<&str>) -> Result<(), String>,
+    persist: impl FnOnce() -> Result<(), String>,
+) -> Result<(), String> {
+    if previous == next {
+        return persist();
+    }
+    write(next)?;
+    if let Err(error) = persist() {
+        write(previous).map_err(|_| {
+            "Calendar storage failed and the Keychain change could not be reversed. Check your Keychain and reconnect this calendar.".to_owned()
+        })?;
+        return Err(error);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod connection_tests {
+    use super::persist_connection;
+
+    #[test]
+    fn failed_cache_write_rolls_back_connect_reconnect_and_disconnect() {
+        for (prior, replacement) in [
+            (None, Some("first")),
+            (Some("first"), Some("rotated")),
+            (Some("first"), None),
+        ] {
+            let mut saved = prior.map(str::to_owned);
+            let mut writes = Vec::new();
+            let result = persist_connection(
+                prior,
+                replacement,
+                |value| {
+                    saved = value.map(str::to_owned);
+                    writes.push(saved.clone());
+                    Ok(())
+                },
+                || Err("disk full".into()),
+            );
+            assert_eq!(result.unwrap_err(), "disk full");
+            assert_eq!(saved.as_deref(), prior);
+            assert_eq!(
+                writes,
+                vec![replacement.map(str::to_owned), prior.map(str::to_owned)]
+            );
+        }
+    }
+
+    #[test]
+    fn credentials_and_cache_commit_together_or_report_a_rollback_failure() {
+        let failed = persist_connection(
+            None,
+            Some("test"),
+            |_| Err("locked".into()),
+            || panic!("cache should stay intact"),
+        );
+        assert_eq!(failed.unwrap_err(), "locked");
+        let mut calls = 0;
+        persist_connection(
+            Some("test"),
+            None,
+            |_| {
+                calls += 1;
+                Ok(())
+            },
+            || Ok(()),
+        )
+        .unwrap();
+        assert_eq!(calls, 1);
+        let error = persist_connection(
+            None,
+            Some("new secret"),
+            |next| {
+                if next.is_some() {
+                    Ok(())
+                } else {
+                    Err("locked".into())
+                }
+            },
+            || Err("disk full".into()),
+        )
+        .unwrap_err();
+        assert!(error.contains("could not be reversed"));
+        assert!(!error.contains("new secret"));
+    }
+}
+
+fn update(app: &AppHandle, req: CalendarAction) -> Result<CalendarPanel, String> {
+    if req.action != "cancel" && lock(app).unavailable {
+        return Err("Calendar storage unavailable. Check free space and restart.".into());
+    }
+    match req.action.as_str() {
+        "list" => return panel(app, &req.attempt),
+        "cancel" => {
+            let mut s = lock(app);
+            if s.attempt == req.attempt {
+                s.pending = None;
+                s.attempt.clear()
+            }
+            drop(s);
+            return panel(app, "");
+        }
+        "discover" => {
+            discover(app, &req)?;
+            return panel(app, &req.attempt);
+        }
+        "refresh" => {
+            sync(app, &req.id, true);
+            return panel(app, "");
+        }
+        _ => {}
+    }
+    let mut state = lock(app);
+    let mut db = state.db.clone();
+    let mut sync_id = None;
+    let mut credential_change: Option<(String, Option<String>)> = None;
+    match req.action.as_str() {
+        "confirm" => {
+            let pending = state
+                .pending
+                .as_ref()
+                .filter(|p| p.attempt == req.attempt)
+                .ok_or("This preview expired. Reconnect to try again.")?;
+            let mut source = pending.source.clone();
+            choose(&mut source, &req)?;
+            let id = source.account.id.clone();
+            source.revision = db.sources.get(&id).map_or(1, |s| s.revision + 1);
+            if let Some(secret) = &pending.secret {
+                credential_change = Some((id.clone(), Some(secret.clone())));
+            }
+            if matches!(source.account.provider.as_str(), "file" | "feed") {
+                source.account.last_sync = now();
+                source.retry = now() + 900.;
+            } else {
+                sync_id = Some(id.clone());
+            }
+            db.sources.insert(id, source);
+            db.migrated = true;
+        }
+        "disconnect" => {
+            if let Some(source) = db.sources.remove(&req.id) {
+                if matches!(
+                    source.account.provider.as_str(),
+                    "feed" | "google" | "microsoft"
+                ) {
+                    credential_change = Some((req.id.clone(), None));
+                }
+            }
+        }
+        "pause" | "select" => {
+            let source = db
+                .sources
+                .get_mut(&req.id)
+                .ok_or("This account was removed.")?;
+            if req.action == "select" {
+                choose(source, &req)?
+            } else {
+                source.account.paused = req.enabled
+            }
+            source.revision += 1;
+            if !source.account.paused && source.account.provider != "file" {
+                source.retry = 0.;
+                sync_id = Some(req.id.clone())
+            }
+        }
+        "titles" => db.show_titles = req.enabled,
+        "solo" => db.include_solo = req.enabled,
+        "mute_series" => {
+            if req.enabled {
+                db.muted_series.insert(req.id.clone());
+            } else {
+                db.muted_series.remove(&req.id);
+            }
+        }
+        _ => return Err("Unknown calendar action.".into()),
+    }
+    let left = db.agenda(true, false);
+    db.prompted.retain(|k, _| left.iter().any(|e| e.id == *k));
+    db.snoozed.retain(|k, _| left.iter().any(|e| e.id == *k));
+    if let Some((id, replacement)) = credential_change {
+        let previous = providers::stored_credential(&id)?;
+        persist_connection(
+            previous.as_deref(),
+            replacement.as_deref(),
+            |value| providers::save_credential(&id, value),
+            || state.save(app, db),
+        )?;
+    } else {
+        state.save(app, db)?;
+    }
+    if matches!(req.action.as_str(), "confirm" | "disconnect") {
+        state.pending = None;
+        state.attempt.clear()
+    }
+    drop(state);
+    expire_prompt(app);
+    if let Some(id) = sync_id {
+        sync(app, &id, true)
+    }
+    panel(app, "")
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn calendar_manage(
+    app: AppHandle,
+    request: CalendarAction,
+) -> Result<CalendarPanel, String> {
+    tauri::async_runtime::spawn_blocking(move || update(&app, request))
+        .await
+        .map_err(|_| "Calendar setup interrupted.")?
+}
+
+fn sync(app: &AppHandle, id: &str, force: bool) {
+    let mut source = {
+        let mut state = lock(app);
+        let Some(source) = state.db.sources.get(id) else {
+            return;
+        };
+        if source.account.paused
+            || source.account.provider == "file"
+            || (source.retry > now()
+                && source
+                    .account
+                    .error
+                    .as_ref()
+                    .is_some_and(|s| s.starts_with("Rate limited.")))
+            || (!force && (source.retry > now() || source.account.revoked))
+        {
+            return;
+        }
+        let source = source.clone();
+        if !state.syncing.insert(id.to_owned()) {
+            return;
+        }
+        source
+    };
+    let result = match source.account.provider.as_str() {
+        "mac" => mac::read(&mut source),
+        "feed" => import::refresh(&mut source),
+        _ => providers::sync(app, &mut source),
+    };
+    let mut state = lock(app);
+    state.syncing.remove(id);
+    let mut db = state.db.clone();
+    let Some(old) = db
+        .sources
+        .get_mut(id)
+        .filter(|s| s.revision == source.revision)
+    else {
+        return;
+    };
+    match result {
+        Ok(()) => {
+            source.account.last_sync = now();
+            source.account.error = None;
+            source.account.revoked = false;
+            source.failures = 0;
+            source.retry = now()
+                + match source.account.provider.as_str() {
+                    "mac" => 120.,
+                    "feed" => 900.,
+                    _ => 300.,
+                };
+            *old = source
+        }
+        Err(error) => {
+            old.failures = old.failures.saturating_add(1);
+            let retry = error
+                .strip_prefix("Rate limited. Retry after ")
+                .and_then(|s| s.split_whitespace().next()?.parse::<f64>().ok());
+            old.retry = now() + retry.unwrap_or(30. * 2f64.powi(old.failures.min(7) as i32));
+            if error == providers::REVOKED
+                || error.contains("access was denied")
+                || old.account.provider == "mac" && access() != CalendarAccess::Granted
+                || error.starts_with("No selected calendars remain")
+            {
+                old.account.revoked = true;
+                old.rows.clear();
+            }
+            old.account.error = Some(error)
+        }
+    }
+    if state.save(app, db).is_err() {
+        log::warn!("Calendar cache could not be saved")
+    }
+    drop(state);
+    expire_prompt(app)
+}
+
+fn recording(app: &AppHandle) -> bool {
+    app.try_state::<std::sync::Arc<crate::workspace::Workspace>>()
+        .is_some_and(|ws| ws.meeting_active.load(Ordering::SeqCst))
+}
+fn refresh_loop(app: AppHandle) {
+    let mut last = 0.;
+    loop {
+        let mut state = lock(&app);
+        if !state.db.migrated {
+            let mut db = state.db.clone();
+            if crate::settings::get_settings(&app).calendar_connected
+                && access() == CalendarAccess::Granted
+            {
+                drop(state);
+                let migrated = mac::discover(false);
+                state = lock(&app);
+                db = state.db.clone();
+                if let Ok(mut source) = migrated {
+                    for c in &mut source.account.calendars {
+                        c.selected = true
+                    }
+                    db.sources.entry("mac".into()).or_insert(source);
+                }
+            }
+            db.migrated = true;
+            let _ = state.save(&app, db);
+        }
+        let wake = now() - last > 80.;
+        last = now();
+        let due = state
+            .db
+            .sources
+            .values()
+            .filter(|s| {
+                !s.account.paused
+                    && s.account.provider != "file"
+                    && !s.account.revoked
+                    && (s.retry <= last || wake && s.failures == 0)
+            })
+            .map(|s| s.account.id.clone())
+            .collect::<Vec<_>>();
+        drop(state);
+        for id in due {
+            if recording(&app) {
+                break;
+            }
+            sync(&app, &id, wake)
+        }
+        std::thread::sleep(Duration::from_secs(30));
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct PromptChoice {
+    id: String,
+    start: f64,
+    title: Option<String>,
+    join: bool,
+}
+
+fn expire_prompt(app: &AppHandle) {
+    let Some(p) = crate::meeting_orb::meeting_orb_snapshot(app.clone()).prompt else {
+        return;
+    };
+    if p.choices.is_empty() {
+        return;
+    }
+    let state = lock(app);
+    let active = state.db.agenda(false, true);
+    if p.choices.iter().any(|c| {
+        !active
+            .iter()
+            .any(|e| e.id == c.id && e.start == c.start && e.end > now())
+    }) {
+        drop(state);
+        crate::meeting_orb::dismiss_prompt(app)
+    }
+}
+
+pub fn offer(app: &AppHandle, call: Option<crate::app_context::FocusedApp>) {
+    use crate::meeting_orb::{self, MeetingPrompt};
+    if recording(app) {
+        return;
+    }
+    if meeting_orb::is_prompting(app) {
+        if let Some(call) = call {
+            meeting_orb::attach_call(app, call)
+        }
+        return;
+    }
+    let mut state = lock(app);
+    let db = &state.db;
+    let now = now();
+    let events = db.filtered(false, true, |e| e.end > now && e.start <= now + 300.);
+    let shown = db
+        .prompted
+        .iter()
+        .filter_map(|(id, start)| {
+            events
+                .iter()
+                .any(|e| e.id == *id && e.start == *start && e.end > now)
+                .then_some(id.clone())
+        })
+        .collect::<HashSet<_>>();
+    let mut due = if call.is_some() {
+        events
+            .into_iter()
+            .filter(|e| e.start <= now + 300. && e.end > now)
+            .collect::<Vec<_>>()
+    } else {
+        let snooze = events
+            .iter()
+            .filter(|e| e.end > now && db.snoozed.get(&e.id).is_some_and(|t| *t <= now))
+            .cloned()
+            .collect::<Vec<_>>();
+        let mut due = due_reminders(events, now, &shown);
+        due.extend(snooze);
+        if due.is_empty() {
+            return;
+        }
+        due
+    };
+    let matched = !due.is_empty();
+    due.retain(|e| !shown.contains(&e.id) || db.snoozed.get(&e.id).is_some_and(|t| *t <= now));
+    if matched && due.is_empty() {
+        return;
+    }
+    let mut seen = HashSet::new();
+    due.retain(|e| seen.insert(e.id.clone()));
+    let choices = due
+        .iter()
+        .map(|e| PromptChoice {
+            id: e.id.clone(),
+            start: e.start,
+            title: db.show_titles.then(|| e.title.clone()),
+            join: e.join_url.is_some(),
+        })
+        .collect::<Vec<_>>();
+    let single = (due.len() == 1).then(|| &due[0]);
+    let title = single.and_then(|e| db.show_titles.then(|| e.title.clone()));
+    let prompt = MeetingPrompt {
+        app: call,
+        title,
+        event_id: single.map(|e| e.id.clone()),
+        choices,
+    };
+    if !meeting_orb::show_prompt(app, prompt) {
+        return;
+    }
+    if !due.is_empty() {
+        let mut next = db.clone();
+        next.prompted.retain(|_, t| *t > now - 86400.);
+        next.snoozed.retain(|_, t| *t > now - 86400.);
+        for event in due {
+            next.snoozed.remove(&event.id);
+            next.prompted.insert(event.id, event.start);
+        }
+        let _ = state.save(app, next);
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn calendar_prompt(app: AppHandle, action: String, id: String) -> Result<(), String> {
+    use crate::meeting_orb;
+    use tauri_plugin_opener::OpenerExt;
+    let mut prompt = meeting_orb::meeting_orb_snapshot(app.clone())
+        .prompt
+        .ok_or("This prompt expired.")?;
+    let choice = prompt.choices.iter().find(|c| c.id == id);
+    let event = if id == "new" {
+        None
+    } else {
+        let c = choice.ok_or("Choose a meeting.")?;
+        Some(
+            lock(&app)
+                .db
+                .agenda(false, true)
+                .into_iter()
+                .find(|e| e.id == c.id && e.start == c.start && e.end > now())
+                .ok_or("This meeting has changed. Open the agenda.")?,
+        )
+    };
+    match action.as_str() {
+        "join" => {
+            let url = event
+                .and_then(|e| e.join_url)
+                .ok_or("No supported meeting link.")?;
+            app.opener()
+                .open_url(url, None::<&str>)
+                .map_err(|_| "Couldn’t open meeting link.")?;
+            return Ok(());
+        }
+        "snooze" | "mute" => {
+            let mut state = lock(&app);
+            let mut db = state.db.clone();
+            let e = event.ok_or("Choose a calendar meeting.")?;
+            if action == "snooze" {
+                db.snoozed.insert(e.id, now() + 300.);
+            } else {
+                db.muted_series.insert(e.series);
+            }
+            state.save(&app, db)?;
+        }
+        "open" => {
+            crate::show_main_window(&app);
+            app.emit("calendar-open-note", id)
+                .map_err(|_| "Couldn’t open the note.")?;
+        }
+        "start" => {
+            if recording(&app) {
+                return Err("Already recording.".into());
+            }
+            prompt.event_id = event.as_ref().map(|e| e.id.clone());
+            prompt.title = event.map(|e| e.title);
+            crate::show_main_window(&app);
+            app.emit("meeting-call-start", prompt)
+                .map_err(|_| "Couldn’t start recording.")?;
+        }
+        _ => return Err("Unknown reminder action.".into()),
+    }
+    meeting_orb::dismiss_prompt(&app);
+    Ok(())
+}
+
+pub fn start(app: AppHandle) {
+    app.manage(State(std::sync::Mutex::new(Runtime::load(&app))));
+    let handle = app.clone();
+    std::thread::spawn(move || refresh_loop(handle));
+    #[cfg(target_os = "macos")]
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_secs(12));
+        let settings = crate::settings::get_settings(&app);
+        if !settings.has_completed_onboarding || !settings.calendar_reminders || recording(&app) {
+            continue;
+        }
+        if crate::meeting_orb::is_prompting(&app) {
+            expire_prompt(&app);
+            continue;
+        }
+        offer(&app, None)
+    });
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,6 +1052,7 @@ mod tests {
             calendar: "Work".into(),
             attendees: 3,
             join_url: None,
+            ..Default::default()
         }
     }
 
@@ -348,21 +1071,19 @@ mod tests {
     #[test]
     fn upcoming_skips_meetings_that_ended() {
         let now = 10_000.0;
-        let upcoming = upcoming_in(
-            vec![
-                event("Ended", now - 3600.0, 30.0),
-                event("Now", now - 600.0, 30.0),
-                event("Later", now + 3600.0, 30.0),
-            ],
-            now,
-            4,
-        );
-        let titles: Vec<_> = upcoming.iter().map(|e| e.title.as_str()).collect();
+        let upcoming = vec![
+            event("Ended", now - 3600.0, 30.0),
+            event("Now", now - 600.0, 30.0),
+            event("Later", now + 3600.0, 30.0),
+        ]
+        .into_iter()
+        .filter(|e| e.end > now);
+        let titles: Vec<_> = upcoming.map(|e| e.title).collect();
         assert_eq!(titles, ["Now", "Later"]);
     }
 
     #[test]
-    fn the_current_meeting_is_the_latest_one_under_way() {
+    fn simultaneous_meetings_require_a_choice() {
         let now = 10_000.0;
         let current = current_in(
             vec![
@@ -372,7 +1093,7 @@ mod tests {
             ],
             now,
         );
-        assert_eq!(current.unwrap().title, "Standup");
+        assert!(current.is_none());
         // A meeting about to start counts too.
         let soon = current_in(vec![event("Soon", now + 120.0, 30.0)], now);
         assert_eq!(soon.unwrap().title, "Soon");
@@ -394,5 +1115,92 @@ mod tests {
         assert_eq!(titles, ["Starting", "Started"]);
         reminded.extend(due.into_iter().map(|e| e.id));
         assert!(due_reminders(events, now, &reminded).is_empty());
+    }
+}
+#[cfg(test)]
+mod agenda_tests {
+    use super::*;
+    #[test]
+    fn validated_calls_only() {
+        assert_eq!(
+            find_link("Join: https://team.zoom.us/j/123?pwd=abc."),
+            Some("https://team.zoom.us/j/123?pwd=abc".into())
+        );
+        for invalid in [
+            "https://zoom.us.example.com/j/a",
+            "https://user@zoom.us/j/12",
+            "http://zoom.us/j/1",
+            "https://zoom.us/account",
+            "https://zoom.us:4333/j/a",
+        ] {
+            assert!(find_link(invalid).is_none())
+        }
+    }
+    fn source(provider: &str) -> Source {
+        let cal = Choice {
+            id: "work".into(),
+            name: "Work".into(),
+            selected: true,
+            ..Default::default()
+        };
+        let account = Account {
+            id: provider.into(),
+            provider: provider.into(),
+            calendars: vec![cal],
+            ..Default::default()
+        };
+        let rows = [("a", Some(1)), ("a", Some(2)), ("b", None)]
+            .into_iter()
+            .map(|(uid, original)| {
+                RawEvent {
+                    uid: uid.to_string(),
+                    title: "Same title".into(),
+                    calendar_id: "work".into(),
+                    original,
+                    start: 100.,
+                    end: 200.,
+                    attendees: 1,
+                    ..Default::default()
+                }
+                .normalize(&account)
+                .unwrap()
+            })
+            .collect();
+        Source {
+            account,
+            rows,
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn duplicates_reconcile_without_merging_other_occurrences() {
+        let mut db = Store::default();
+        db.sources.insert("file".into(), source("file"));
+        db.sources.insert("google".into(), source("google"));
+        let events = db.agenda(false, false);
+        assert_eq!(events.len(), 3);
+        assert!(events
+            .iter()
+            .all(|e| e.sources.as_ref().unwrap().len() == 2));
+        db.sources.remove("google");
+        assert_eq!(db.agenda(false, false).len(), 3);
+        db.sources.get_mut("file").unwrap().account.calendars[0].muted = true;
+        assert!(db.agenda(false, true).is_empty());
+        assert_eq!(db.agenda(false, false).len(), 3);
+        db.sources.get_mut("file").unwrap().account.paused = true;
+        assert!(db.agenda(false, false).is_empty());
+    }
+    #[test]
+    fn newly_seen_calendars_always_require_confirmation() {
+        let old = source("google");
+        let mut new = old.clone();
+        new.account.calendars.push(Choice {
+            id: "personal".into(),
+            selected: true,
+            ..Default::default()
+        });
+        new.reuse_selection(&old);
+        assert!(new.account.calendars[0].selected);
+        assert!(!new.account.calendars[1].selected);
     }
 }

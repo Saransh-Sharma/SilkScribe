@@ -147,12 +147,13 @@ describe("artifacts and verification", () => {
       version: "1.2.3",
     });
     const app = path.join(root, "SilkScribe.app");
-    for (const kind of ["speech", "notes"]) {
+    const workers = ["speech", "notes", "translation", "hinglish", "vision"];
+    for (const kind of [...workers, "MeetingCore"]) {
       fs.mkdirSync(
         path.join(
           app,
           "Contents/Resources/resources/local-runtime",
-          `${kind}-worker`,
+          kind === "MeetingCore" ? kind : `${kind}-worker`,
         ),
         { recursive: true },
       );
@@ -160,9 +161,19 @@ describe("artifacts and verification", () => {
     const checks = verificationCommands(plan, [app], root).filter((c) =>
       c.name.startsWith("Embedded"),
     );
-    expect(checks).toHaveLength(2);
-    for (const check of checks) {
-      expect(check.spec.args).toContain("--offline-health");
+    expect(checks).toHaveLength(workers.length + 1);
+    for (const kind of [...workers, "MeetingCore"]) {
+      const check = checks.find((c) => c.name === `Embedded ${kind} runtime`)!;
+      expect(check.spec.args).toContain(
+        kind === "MeetingCore" ? "--meeting-core" : "--offline-health",
+      );
+      expect(check.spec.args[1]).toBe(
+        path.join(
+          app,
+          "Contents/Resources/resources/local-runtime",
+          kind === "MeetingCore" ? kind : `${kind}-worker`,
+        ),
+      );
       expect(check.spec.args).toContain("--signed-app");
       expect(check.spec.args).toContain(app);
     }

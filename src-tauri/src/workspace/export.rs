@@ -110,8 +110,16 @@ pub fn render_document(
     content: Option<ExportContent>,
     user_notes: &str,
 ) -> Result<String> {
+    // Never include private writing or generated personal recap by default.
+    // Only an explicitly selected option on a personal archive opts in.
+    let content = content.or(Some(ExportContent {
+        original_text: false,
+        transcript: true,
+        notes: false,
+        speakers: true,
+    }));
     let user_notes = user_notes.trim();
-    let include_notes = content.as_ref().is_none_or(|c| c.notes);
+    let include_notes = content.as_ref().is_some_and(|c| c.notes);
     if user_notes.is_empty() || !include_notes || !matches!(format, "md" | "txt" | "json") {
         return render_content(doc, format, content);
     }
@@ -411,6 +419,40 @@ mod tests {
             folder: None,
         }
     }
+    #[test]
+    fn private_writing_requires_explicit_opt_in_even_without_generated_notes() {
+        let doc = document();
+        let content = |transcript, notes| {
+            Some(ExportContent {
+                original_text: false,
+                transcript,
+                notes,
+                speakers: true,
+            })
+        };
+        for format in ["md", "json", "txt"] {
+            for options in [None, content(true, false)] {
+                let output = render_document(&doc, format, options, "private sentinel").unwrap();
+                assert!(!output.contains("private sentinel"));
+                assert!(output.contains("Ship Friday"));
+            }
+            let output =
+                render_document(&doc, format, content(true, true), "private sentinel").unwrap();
+            assert!(output.contains("private sentinel"));
+            if format != "txt" {
+                let only = render_document(&doc, format, content(false, true), "private sentinel")
+                    .unwrap();
+                assert!(only.contains("private sentinel"));
+                assert!(!only.contains("Ship Friday"));
+            }
+        }
+        for format in ["srt", "vtt"] {
+            let output =
+                render_document(&doc, format, content(true, true), "private sentinel").unwrap();
+            assert!(!output.contains("private sentinel"));
+        }
+    }
+
     #[test]
     fn subtitles_preserve_literal_text_overlap_and_original_boundaries() {
         let mut doc = document();

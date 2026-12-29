@@ -1,0 +1,970 @@
+[
+  {
+    "id": "weekly_revenue_review",
+    "name": "Weekly revenue review",
+    "aliases": "Weekly revenue review",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Revenue team",
+    "description": "List deal risks, renewal threats and expansion signals with dated evidence and a next move. Never invent amounts.",
+    "prompt": "List deal risks, renewal threats and expansion signals with dated evidence and a next move. Never invent amounts. Divide the review into risks, renewals and expansion. For each deal, pair one signal with a dated action.",
+    "example": "Renewal at risk because the security review is pending. Confirm the owner.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "gather_product_feedback",
+    "name": "Gather product feedback",
+    "aliases": "Gather product feedback",
+    "featured": true,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Product team",
+    "description": "Group customer pain by theme, count distinct accounts and show exceptions alongside supporting examples.",
+    "prompt": "Group customer pain by theme, count distinct accounts and show exceptions alongside supporting examples. Use a short heading per theme. Count accounts only if identities are clear. Include negative examples.",
+    "example": "Two customers struggled with setup. One completed it without help.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "streamline_my_calendar",
+    "name": "Streamline my calendar",
+    "aliases": "Streamline my calendar",
+    "featured": true,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "calendar",
+    "audience": "Me",
+    "description": "Recommend three changes to recurring commitments using time cost and outcomes. Leave the calendar unchanged.",
+    "prompt": "Recommend three changes to recurring commitments using time cost and outcomes. Leave the calendar unchanged. Estimate time only from confirmed durations. Give a reversible alternative for each suggested change.",
+    "example": "Shorten Monday's triage by ten minutes if the backlog is empty.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "list_recent_todos",
+    "name": "List recent todos",
+    "aliases": "List recent todos todo to-do",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Consolidate the user's open commitments. Mark later completions and keep ambiguous ownership separate.",
+    "prompt": "Consolidate the user's open commitments. Mark later completions and keep ambiguous ownership separate. Use an open checklist followed by completed and unassigned sections. Reconcile later updates by date.",
+    "example": "Review the onboarding copy. The mockup is already approved.",
+    "input": "Which speaker are you?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "pipeline_prep",
+    "name": "Pipeline prep",
+    "aliases": "Pipeline prep",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Sales team",
+    "description": "Show movement, blockers, outstanding commitments and questions for each deal.",
+    "prompt": "Show movement, blockers, outstanding commitments and questions for each deal. Use one paragraph per deal followed by the next question to ask.",
+    "example": "Pricing is agreed. Who needs to approve procurement?",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "state_of_me",
+    "name": "State of me",
+    "aliases": "State of me",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "My manager",
+    "description": "Draft an individual update for a manager with outcomes, obstacles and requests for help.",
+    "prompt": "Draft an individual update for a manager with outcomes, obstacles and requests for help. Write a concise first-person update. Be specific about impact and avoid crediting me for other people's work.",
+    "example": "I finished the pilot and need help arranging the review.",
+    "input": "Which speaker are you?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "write_prd",
+    "name": "Write PRD",
+    "aliases": "Write PRD",
+    "featured": true,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Product and engineering",
+    "description": "Ask which feature. Draft the problem, users, scope, requirements, measures and open questions. Label assumptions.",
+    "prompt": "Ask which feature. Draft the problem, users, scope, requirements, measures and open questions. Label assumptions. Use a short section for each requested topic. Keep proposed metrics separate from agreed targets.",
+    "example": "Problem – new customers cannot find the import action.",
+    "input": "Which feature should the PRD cover?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "best_practices",
+    "name": "Best practices",
+    "aliases": "Best practices",
+    "featured": true,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "My team",
+    "description": "Turn examples on a chosen topic into reusable advice, including when an approach failed.",
+    "prompt": "Turn examples on a chosen topic into reusable advice, including when an approach failed. Pair each guideline with one situation to use it and one exception.",
+    "example": "Send the agenda early unless the topic is confidential.",
+    "input": "Which topic should the guidance cover?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "coach_me_matt",
+    "name": "Coach me Matt",
+    "aliases": "Coach me Matt",
+    "featured": true,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Offer leadership feedback tied to specific moments, a better phrasing and one practice exercise. Confirm who “me” is first.",
+    "prompt": "Offer leadership feedback tied to specific moments, a better phrasing and one practice exercise. Confirm who “me” is first. Use a supportive voice. Describe behaviors without judging character or motives.",
+    "example": "You clarified the blocker. Try asking who can help next.",
+    "input": "Which speaker are you?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "weekly_recap",
+    "name": "Write weekly recap",
+    "aliases": "Write weekly recap",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "My team",
+    "description": "Group the week's outcomes, decisions and next steps by project for a reader who missed the calls.",
+    "prompt": "Group the week's outcomes, decisions and next steps by project for a reader who missed the calls. Give each project up to three bullets. Include decisions, owners and confirmed dates.",
+    "example": "Mobile – the pilot moves to Friday. Sam will update the team.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "trace_decision_history",
+    "name": "Trace decision history",
+    "aliases": "Trace decision history",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Decision makers",
+    "description": "Order proposals, changes, decisions and reversals by date. Distinguish a suggestion from an agreement.",
+    "prompt": "Order proposals, changes, decisions and reversals by date. Distinguish a suggestion from an agreement. Build a chronological list with a status for each entry and a one-line current position.",
+    "example": "Tuesday's proposal was superseded by Friday's agreement.",
+    "input": "Which decision should I trace?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "what_leadership_asks_about",
+    "name": "What leadership asks about",
+    "aliases": "What leadership asks about",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Surface repeated questions and unanswered concerns from people the user identifies as leaders.",
+    "prompt": "Surface repeated questions and unanswered concerns from people the user identifies as leaders. Group questions by topic. Note the last time each came up and whether it was resolved.",
+    "example": "Hiring came up twice. The budget question remains open.",
+    "input": "Which people are leaders here?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "smart_1_1_agenda",
+    "name": "Smart 1 1 agenda",
+    "aliases": "Smart 1 1 agenda 1:1 1-1 one on one",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Build a one-on-one agenda from prior promises, unresolved items and topics worth revisiting with this person.",
+    "prompt": "Build a one-on-one agenda from prior promises, unresolved items and topics worth revisiting with this person. Write a short agenda with a proposed question for each topic. Avoid unrelated personal details.",
+    "example": "Follow up on mentoring and agree a first milestone.",
+    "input": "Who is the one-on-one with?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "research_someone_new",
+    "name": "Research someone new",
+    "aliases": "Research someone new",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Prepare a first-meeting brief using invite details and local references. Label unknowns and avoid guessing a biography.",
+    "prompt": "Prepare a first-meeting brief using invite details and local references. Label unknowns and avoid guessing a biography. Keep the brief to five bullets. Include useful context and one question to verify it.",
+    "example": "The pilot was mentioned last week. Ask about their role.",
+    "input": "Who are you meeting?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "prep_my_day",
+    "name": "Prep my day",
+    "aliases": "Prep my day",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "calendar",
+    "audience": "Me",
+    "description": "Follow today's calendar in local time with one purpose, last decision and open question per call.",
+    "prompt": "Follow today's calendar in local time with one purpose, last decision and open question per call. Use only selected upcoming events. Keep each briefing to three bullets.",
+    "example": "10 am design review – confirm the revised screens.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "find_the_signal",
+    "name": "Find the signal",
+    "aliases": "Find the signal",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Identify a recurring pattern with independent examples and evidence against it.",
+    "prompt": "Identify a recurring pattern with independent examples and evidence against it. Compare at least two independent events before calling anything a pattern.",
+    "example": "The delay appeared twice, although the pilot shipped early.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "surprise_me",
+    "name": "Surprise me",
+    "aliases": "Surprise me",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Offer an unexpected connection between meetings and a question to verify it.",
+    "prompt": "Offer an unexpected connection between meetings and a question to verify it. Limit this to one connection and one open question. Describe uncertainty.",
+    "example": "Could the support spike be related to the new setup flow?",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "how_i_like_to_work",
+    "name": "How I like to work",
+    "aliases": "How I like to work",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "My team",
+    "description": "Draft a working guide from repeated preferences. Ask for confirmation before treating an inference as a preference.",
+    "prompt": "Draft a working guide from repeated preferences. Ask for confirmation before treating an inference as a preference. Separate expressed preferences from tentative inferences. Use first-person language.",
+    "example": "I prefer a brief pre-read before planning.",
+    "input": "Which speaker are you?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "how_i_have_changed",
+    "name": "How I have changed",
+    "aliases": "How I have changed",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Compare earlier and later periods with concrete examples. Explain sparse coverage.",
+    "prompt": "Compare earlier and later periods with concrete examples. Explain sparse coverage. Use two dated observations per theme when available. Avoid judging personality.",
+    "example": "Earlier you asked about timelines. More recently you asked about users.",
+    "input": "Which speaker are you?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "show_in_flight_projects",
+    "name": "Show in flight projects",
+    "aliases": "Show in flight projects",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Project team",
+    "description": "Show active work, last update, owner, dependencies and projects that have gone quiet.",
+    "prompt": "Show active work, last update, owner, dependencies and projects that have gone quiet. Give one line per project, ordered by recency. Distinguish silence from cancellation.",
+    "example": "Import is waiting for sample files. Last update was on Tuesday.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "list_outstanding_items",
+    "name": "List outstanding items",
+    "aliases": "List outstanding items",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Project team",
+    "description": "Group unresolved commitments, postponed decisions and unanswered questions by owner.",
+    "prompt": "Group unresolved commitments, postponed decisions and unanswered questions by owner. Separate commitments, decisions and questions. Do not assign an owner by implication.",
+    "example": "Owner unclear – decide who will lead the launch.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "prep_next_meeting",
+    "name": "Prep next meeting",
+    "aliases": "Prep next meeting",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "calendar",
+    "audience": "Me",
+    "description": "Identify the next event, confirm a tie, then show prior conclusions, stakes and talking points.",
+    "prompt": "Identify the next event, confirm a tie, then show prior conclusions, stakes and talking points. Use only the selected upcoming event. Propose a short agenda and an opening question.",
+    "example": "Start by checking whether the Friday target still holds.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "assess_company_health",
+    "name": "Assess company health",
+    "aliases": "Assess company health",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Account team",
+    "description": "Summarize an account's relationship history, current needs, risks and opportunities. Keep uncertain inferences explicit.",
+    "prompt": "Summarize an account's relationship history, current needs, risks and opportunities. Keep uncertain inferences explicit. Use a brief timeline and separate statements, risks and recommendations.",
+    "example": "The customer requested a pilot. Confirm who evaluates it.",
+    "input": "Which company should I assess?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "summarize_this_folder",
+    "name": "Summarize this folder",
+    "aliases": "Summarize this folder",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "folder",
+    "audience": "My team",
+    "description": "Use only the chosen folder to summarize themes, changes and open work. Show coverage.",
+    "prompt": "Use only the chosen folder to summarize themes, changes and open work. Show coverage. Identify the time span and themes covered. Close with pending work and known gaps.",
+    "example": "The pilot moved from design to testing. Pricing remains open.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "list_key_decisions",
+    "name": "List key decisions",
+    "aliases": "List key decisions",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Decision makers",
+    "description": "List confirmed decisions, dates, reasons and consequences. Mark replaced decisions.",
+    "prompt": "List confirmed decisions, dates, reasons and consequences. Mark replaced decisions. Use one bullet per adopted decision. Trace any replacement to the newer agreement.",
+    "example": "The team chose Friday to allow an extra day of testing.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "catch_me_up",
+    "name": "Catch me up",
+    "aliases": "Catch me up",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "date",
+    "audience": "Me",
+    "description": "Give a short briefing on what's changed since the chosen date and what needs attention.",
+    "prompt": "Give a short briefing on what's changed since the chosen date and what needs attention. Use three sections for changes, urgent items and unanswered questions.",
+    "example": "The mockup changed and the review moved to Friday.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "blind_spots",
+    "name": "Blind spots",
+    "aliases": "Blind spots",
+    "featured": false,
+    "stages": [
+      "X",
+      "A"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Surface overlooked risks, evidence, counterarguments and possible mitigations.",
+    "prompt": "Surface overlooked risks, evidence, counterarguments and possible mitigations. Give at most three risks. Pair each with counterevidence and a proportionate next step.",
+    "example": "One reviewer is unavailable. A backup may already be assigned.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "build_unspoken_company_culture_handbook",
+    "name": "Build unspoken company culture handbook",
+    "aliases": "Build unspoken company culture handbook",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "New teammates",
+    "description": "Describe recurring practices with examples and exceptions. Avoid asserting universal rules.",
+    "prompt": "Describe recurring practices with examples and exceptions. Avoid asserting universal rules. Describe observed patterns as examples. Call out exceptions without naming individuals.",
+    "example": "Planning often starts with feedback. Incident reviews start with timelines.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "create_a_recipe",
+    "name": "Create a recipe",
+    "aliases": "Create a recipe",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Turn a repeated request into a draft with a name, scope, reusable inputs and test case. Open it for review.",
+    "prompt": "Turn a repeated request into a draft with a name, scope, reusable inputs and test case. Open it for review. Produce a short plain-text recipe with reusable placeholders. Avoid embedding private details.",
+    "example": "Name – Risk check. Input – project. Test with a fictional delay.",
+    "input": "What recurring task should the recipe help with?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "help_me_decide",
+    "name": "Help me decide",
+    "aliases": "Help me decide",
+    "featured": false,
+    "stages": [
+      "X",
+      "D",
+      "A"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Ask for the decision, compare options and constraints, and state what would change the recommendation.",
+    "prompt": "Ask for the decision, compare options and constraints, and state what would change the recommendation. List options with tradeoffs. Give a conditional recommendation and one reversal condition.",
+    "example": "Choose a smaller pilot if the deadline is fixed.",
+    "input": "Which decision are you considering?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "will_it_go_viral",
+    "name": "Will it go viral",
+    "aliases": "Will it go viral",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Marketing team",
+    "description": "Evaluate who would share an idea, why, the friction involved and a cheap experiment.",
+    "prompt": "Evaluate who would share an idea, why, the friction involved and a cheap experiment. Name an audience and sharing trigger. Give a low-cost test without predicting reach.",
+    "example": "Test a short walkthrough with existing users.",
+    "input": "What is the idea?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "who_owes_me_what",
+    "name": "Who owes me what",
+    "aliases": "Who owes me what",
+    "featured": false,
+    "stages": [
+      "X"
+    ],
+    "scope": "multiple",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Separate other people's commitments due today, overdue and undated. Cite each promise.",
+    "prompt": "Separate other people's commitments due today, overdue and undated. Cite each promise. Use a checklist grouped by due status. Keep undated promises undated.",
+    "example": "Sam owes a revised mockup. No due date was agreed.",
+    "input": "Which speaker are you?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "suggest_topics",
+    "name": "Suggest topics",
+    "aliases": "Suggest topics",
+    "featured": false,
+    "stages": [
+      "B"
+    ],
+    "scope": "multiple",
+    "requires": "earlier",
+    "audience": "Me",
+    "description": "Suggest agenda items from earlier conversations with these invitees. Distinguish new topics from carryovers.",
+    "prompt": "Suggest agenda items from earlier conversations with these invitees. Distinguish new topics from carryovers. Write up to four agenda items. Mark each as a carryover or a new suggestion.",
+    "example": "Carryover – confirm the launch date.",
+    "input": "Who will attend?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "look_again",
+    "name": "Look Again",
+    "aliases": "Look Again",
+    "featured": true,
+    "stages": [
+      "B",
+      "D",
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Find an overlooked assumption and propose deeper questions anchored to exact moments.",
+    "prompt": "Find an overlooked assumption and propose deeper questions anchored to exact moments. Choose one moment and give two probing questions. Avoid attributing motives.",
+    "example": "Does the deadline assume legal approval by Monday?",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "pain_point_to_linkedin_brief",
+    "name": "Pain Point To Linkedin Brief",
+    "aliases": "Pain Point To Linkedin Brief",
+    "featured": false,
+    "stages": [
+      "B",
+      "D",
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Marketing team",
+    "description": "Turn a recurring problem into an anonymized creative brief with hook, audience and visual direction.",
+    "prompt": "Turn a recurring problem into an anonymized creative brief with hook, audience and visual direction. Exclude names and identifiable details. Give a hook, an audience and one visual idea.",
+    "example": "Hook – the hidden cost of a second approval.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "joke",
+    "name": "Joke",
+    "aliases": "Joke",
+    "featured": false,
+    "stages": [
+      "B",
+      "D",
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Offer one light, relevant icebreaker without singling anyone out.",
+    "prompt": "Offer one light, relevant icebreaker without singling anyone out. Write one short, friendly line. Avoid sarcasm and personal traits.",
+    "example": "Looks like even our checklist needs a checklist.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "affirm",
+    "name": "Affirm",
+    "aliases": "Affirm",
+    "featured": false,
+    "stages": [
+      "B",
+      "D",
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Suggest a one-sentence acknowledgment of a concern without making a new commitment.",
+    "prompt": "Suggest a one-sentence acknowledgment of a concern without making a new commitment. Reflect a specific concern in one empathetic sentence. Avoid promising a fix.",
+    "example": "I hear how much the delay affects your team.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "sales_questions",
+    "name": "Sales questions",
+    "aliases": "Sales questions",
+    "featured": false,
+    "stages": [
+      "B",
+      "D",
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Sales team",
+    "description": "Suggest discovery questions based on expressed goals, blockers and gaps.",
+    "prompt": "Suggest discovery questions based on expressed goals, blockers and gaps. Ask up to four open questions in priority order. Avoid leading the customer.",
+    "example": "How would your team measure a successful pilot?",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "suggest_questions",
+    "name": "Suggest questions",
+    "aliases": "Suggest questions",
+    "featured": false,
+    "stages": [
+      "D"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Offer three short follow-ups that have not already been answered.",
+    "prompt": "Offer three short follow-ups that have not already been answered. Output exactly three questions drawn from unresolved points, when supported.",
+    "example": "What remains before the pilot can start?",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "what_did_i_miss",
+    "name": "What did I miss",
+    "aliases": "What did I miss",
+    "featured": false,
+    "stages": [
+      "D"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Summarize the last few turns or the interval since a selected time. Flag gaps.",
+    "prompt": "Summarize the last few turns or the interval since a selected time. Flag gaps. Cover only the requested period, defaulting to the latest turns. Mention missing context.",
+    "example": "The review moved to Friday while you were away.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "make_me_sound_smart",
+    "name": "Make me sound smart",
+    "aliases": "Make me sound smart",
+    "featured": false,
+    "stages": [
+      "D"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Offer two concise contributions grounded in the current discussion.",
+    "prompt": "Offer two concise contributions grounded in the current discussion. Write two natural sentences I can say aloud, one observation and one useful question.",
+    "example": "It sounds like testing is the blocker. Who can help?",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "create_linear_ticket",
+    "name": "Draft a Linear ticket",
+    "aliases": "Create linear ticket",
+    "featured": false,
+    "stages": [
+      "D",
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Engineering",
+    "description": "Draft separate issues with problem, expected behavior, acceptance checks and unanswered questions.",
+    "prompt": "Draft separate issues with problem, expected behavior, acceptance checks and unanswered questions. Use a title and acceptance checklist for each issue. Do not imply it was filed.",
+    "example": "Fix import progress. Confirm that cancellation restores the previous state.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "what_does_that_mean",
+    "name": "What does that mean",
+    "aliases": "What does that mean",
+    "featured": false,
+    "stages": [
+      "D"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Explain the latest term in context. Offer options when an acronym is ambiguous.",
+    "prompt": "Explain the latest term in context. Offer options when an acronym is ambiguous. Use plain language. State alternative meanings if context is insufficient.",
+    "example": "Here, pilot appears to mean a small customer trial.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "backstory",
+    "name": "Backstory",
+    "aliases": "Backstory",
+    "featured": false,
+    "stages": [
+      "D"
+    ],
+    "scope": "multiple",
+    "requires": "earlier",
+    "audience": "Me",
+    "description": "Connect the current topic to earlier discussion. Ask before broadening the selected scope.",
+    "prompt": "Connect the current topic to earlier discussion. Ask before broadening the selected scope. Explain the current topic through dated moments. State what earlier evidence is missing.",
+    "example": "The launch question follows an earlier request for more testing.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "write_tldr",
+    "name": "Write tldr",
+    "aliases": "Write tldr tl;dr",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Meeting participants",
+    "description": "Produce a two-bullet shareable takeaway and next step.",
+    "prompt": "Produce a two-bullet shareable takeaway and next step. Write exactly two short bullets, one takeaway and one next step.",
+    "example": "Pilot confirmed. Sam will share the screens.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "make_notes_longer",
+    "name": "Make notes longer",
+    "aliases": "Make notes longer",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Expand supported details within the existing structure. Preserve user edits in the comparison.",
+    "prompt": "Expand supported details within the existing structure. Preserve user edits in the comparison. Organize a detailed recap by topic, preserving the order of the discussion.",
+    "example": "Design review – the team compared two onboarding flows.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "follow_up_email",
+    "name": "Draft a follow-up email",
+    "aliases": "Write follow up email followup mail",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Meeting participants",
+    "description": "Draft a short subject and conversational message with confirmed next steps. Leave unsaid dates out.",
+    "prompt": "Draft a short subject and conversational message with confirmed next steps. Leave unsaid dates out. Write a subject line, a short greeting and a concise body under 150 words. Include only agreed actions and owners.",
+    "example": "Subject – Friday review. Thanks for today. Sam will bring the screens.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "list_my_todos",
+    "name": "List my todos",
+    "aliases": "List my todos to-do todo",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Extract only commitments the user accepted in this meeting. Ask if the local speaker is unclear.",
+    "prompt": "Extract only commitments the user accepted in this meeting. Ask if the local speaker is unclear. Use a checklist with dates only where confirmed. Separate suggestions from promises.",
+    "example": "Prepare the demo before Friday.",
+    "input": "Which speaker are you?",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "devrelcontent",
+    "name": "Devrelcontent",
+    "aliases": "Devrelcontent dev rel content",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Developer relations",
+    "description": "Turn technical discussion into a content plan with audience, formats, dependencies and production checklist.",
+    "prompt": "Turn technical discussion into a content plan with audience, formats, dependencies and production checklist. Group ideas by audience and give each a format and production checklist.",
+    "example": "For SDK users, record a walkthrough once the sample app is ready.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "schedule_follow_up_meeting",
+    "name": "Draft a meeting invitation",
+    "aliases": "Schedule follow up meeting",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Meeting participants",
+    "description": "Draft a meeting title, agenda, proposed time, zone and reviewed guests. Distinguish proposed from confirmed times.",
+    "prompt": "Draft a meeting title, agenda, proposed time, zone and reviewed guests. Distinguish proposed from confirmed times. Use separate lines for title, agenda, guests and proposed time. Flag missing time zones.",
+    "example": "Pilot review. Proposed Friday, time zone to confirm.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "create_help_doc",
+    "name": "Create help doc",
+    "aliases": "Create help doc",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "End users",
+    "description": "Draft user steps, prerequisites, expected results and troubleshooting. Flag unverified behavior.",
+    "prompt": "Draft user steps, prerequisites, expected results and troubleshooting. Flag unverified behavior. Write numbered steps in plain language. Label unsupported or untested steps.",
+    "example": "Choose Import and select your recording. Verify the file appears.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "replit_it",
+    "name": "Replit it",
+    "aliases": "Replit it",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Engineering",
+    "description": "Prepare a local build brief covering users, flows, constraints, data and acceptance tests.",
+    "prompt": "Prepare a local build brief covering users, flows, constraints, data and acceptance tests. Write a build brief with a short user flow and concrete acceptance checks. Never execute code.",
+    "example": "A user imports audio and sees a progress indicator.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  },
+  {
+    "id": "make_notes_shorter",
+    "name": "Make notes shorter",
+    "aliases": "Make notes shorter",
+    "featured": false,
+    "stages": [
+      "A"
+    ],
+    "scope": "single",
+    "requires": "transcript",
+    "audience": "Me",
+    "description": "Trim repetition while protecting decisions, names, deadlines and source links. Preview the changes.",
+    "prompt": "Trim repetition while protecting decisions, names, deadlines and source links. Preview the changes. Use concise bullets. Retain agreements, owners and deadlines while removing repetition.",
+    "example": "The pilot starts Friday. Sam owns the demo.",
+    "input": "",
+    "version": 1,
+    "creator": "SilkScribe"
+  }
+]

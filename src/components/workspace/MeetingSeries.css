@@ -1,0 +1,42 @@
+.meeting-series {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  width: 100%;
+  min-width: 0;
+}
+.meeting-series[open] {
+  border-bottom: 1px solid var(--ss-border-subtle);
+  padding-bottom: 12px;
+  margin-bottom: 10px;
+}
+.meeting-series section {
+  margin-top: 10px;
+  border: 1px solid var(--ss-border-default);
+  border-radius: 12px;
+  background: var(--ss-bg-surface);
+  padding: 12px 15px;
+  display: grid;
+  gap: 6px;
+}
+.meeting-series section ul {
+  list-style: disc;
+  margin-inline-start: 18px;
+}
+.meeting-series section p {
+  white-space: pre-wrap;
+}
+.meeting-series form :is(select, input) {
+  max-width: 100%;
+  min-width: 0;
+}
+.meeting-series form select {
+  flex: 1;
+  min-width: min(100%, 180px);
+}
+.meeting-series [role="alert"] {
+  color: var(--ss-state-danger);
+}
+.meeting-series .ws-text-button {
+  white-space: normal;
+  text-align: start;
+}

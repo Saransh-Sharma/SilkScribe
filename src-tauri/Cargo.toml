@@ -64,7 +64,7 @@ tokio = { version = "1.43.0", features = ["time"] }
 vad-rs = { git = "https://github.com/cjpais/vad-rs", default-features = false }
 enigo = "0.6.1"
 rodio = { git = "https://github.com/cjpais/rodio.git" }
-reqwest = { version = "0.12", features = ["json", "stream"] }
+reqwest = { version = "0.12", features = ["json", "stream", "blocking"] }
 futures-util = "0.3"
 fs4 = "0.13"
 rustfft = "6.4.0"
@@ -73,11 +73,15 @@ natural = "0.5.0"
 regex = "1"
 chrono = "0.4"
 sysinfo = { version = "0.37", default-features = false, features = ["system"] }
-rusqlite = { version = "0.37", features = ["bundled", "functions"] }
+rusqlite = { version = "0.37", features = ["bundled", "functions", "backup"] }
 unicode-segmentation = "1.12.0"
 tar = "0.4.44"
 flate2 = "1.0"
 sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.3"
+ical = { version = "0.11", default-features = false, features = ["ical"] }
+rrule = "0.14"
 transcribe-rs = { version = "0.3.8", features = ["whisper-cpp", "onnx"] }
 native-keys = { path = "vendor/native-keys" }
 ferrous-opencc = "0.2.3"
@@ -108,6 +112,7 @@ windows = { version = "0.61.3", features = [
 winreg = "0.55"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.5"
 tauri-nspanel = { git = "https://github.com/ahkohd/tauri-nspanel", branch = "v2.1" }
 transcribe-rs = { version = "0.3.8", features = ["whisper-metal"] }
 

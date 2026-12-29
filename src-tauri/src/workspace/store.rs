@@ -56,6 +56,23 @@ impl Store {
             path: root.join("history.db"),
             media,
         };
+        super::snapshot::upgrade(&store, || store.initialize())?;
+        store.recover_import_registrations()?;
+        for mut doc in store.processing_documents()? {
+            if doc.stage.active() || matches!(doc.stage, Stage::Recording | Stage::Paused) {
+                doc.failed_stage = Some(doc.stage.clone());
+                doc.stage = Stage::Interrupted;
+                doc.error = Some(
+                    "Processing was interrupted. Try again to pick up from the saved audio.".into(),
+                );
+                store.put(&doc)?;
+            }
+        }
+        Ok(store)
+    }
+
+    fn initialize(&self) -> Result<()> {
+        let store = self;
         // Write-ahead logging lets the Library read while a job writes, instead
         // of waiting out the busy timeout. It's a property of the file, kept
         // from here on.
@@ -109,18 +126,11 @@ impl Store {
         if let Err(error) = store.create_passage_index() {
             log::error!("Couldn't build the passage index for Ask: {error:#}");
         }
-        store.recover_import_registrations()?;
-        for mut doc in store.processing_documents()? {
-            if doc.stage.active() || matches!(doc.stage, Stage::Recording | Stage::Paused) {
-                doc.failed_stage = Some(doc.stage.clone());
-                doc.stage = Stage::Interrupted;
-                doc.error = Some(
-                    "Processing was interrupted. Try again to pick up from the saved audio.".into(),
-                );
-                store.put(&doc)?;
-            }
-        }
-        Ok(store)
+        super::personal::migrate(store)?;
+        super::privacy::migrate(store)?;
+        super::blocks::migrate(&store.conn()?)?;
+        super::private_images::migrate(&store.conn()?)?;
+        Ok(())
     }
     /// A word index over every transcript segment and the notes people typed,
     /// for asking questions across meetings. Kept current by triggers.
@@ -225,7 +235,17 @@ impl Store {
     }
     /// The passages that best match a question, best first: transcript
     /// segments (with their start) and notes people typed (`user-notes`).
+    #[cfg(test)]
     pub fn search_passages(&self, question: &str, limit: usize) -> Result<Vec<PassageHit>> {
+        self.search_meetings(question, limit, true)
+    }
+
+    pub fn search_meetings(
+        &self,
+        question: &str,
+        limit: usize,
+        include_private: bool,
+    ) -> Result<Vec<PassageHit>> {
         let Some(query) = passage_query(question) else {
             return Ok(Vec::new());
         };
@@ -233,11 +253,14 @@ impl Store {
         let mut stmt = conn.prepare(
             "SELECT p.document_id, p.segment_id, p.start, p.title, p.text, d.created_at FROM (
                SELECT document_id, segment_id, start, title, text, bm25(workspace_passages, 0.0, 0.0, 0.0, 2.0, 1.0) AS score
-               FROM workspace_passages WHERE workspace_passages MATCH ?1 ORDER BY score LIMIT ?2
+               FROM workspace_passages WHERE workspace_passages MATCH ?1 AND (?3 OR segment_id <> 'user-notes')
+                 AND document_id NOT IN (SELECT document_id FROM personal_trash)
+                 AND document_id IN (SELECT id FROM workspace_documents WHERE json_extract(body,'$.source') IN ('meeting','file'))
+               ORDER BY score LIMIT ?2
              ) p JOIN workspace_documents d ON d.id=p.document_id ORDER BY p.score",
         )?;
         let hits = stmt
-            .query_map(params![query, limit as i64], |row| {
+            .query_map(params![query, limit as i64, include_private], |row| {
                 Ok(PassageHit {
                     document_id: row.get(0)?,
                     segment_id: row.get(1)?,
@@ -374,7 +397,8 @@ impl Store {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT DISTINCT json_extract(body,'$.folder') AS folder FROM workspace_documents
-             WHERE folder IS NOT NULL ORDER BY folder COLLATE NOCASE",
+             WHERE folder IS NOT NULL AND id NOT IN (SELECT document_id FROM personal_trash)
+             UNION SELECT label FROM personal_labels WHERE kind='folder' AND document_id NOT IN (SELECT document_id FROM personal_trash) ORDER BY folder COLLATE NOCASE",
         )?;
         let names = stmt
             .query_map([], |r| r.get(0))?
@@ -487,7 +511,7 @@ impl Store {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id FROM (SELECT id, created_at FROM workspace_documents
-               WHERE created_at >= ?1 AND json_extract(body,'$.source') IN ('meeting','file')
+               WHERE id NOT IN (SELECT document_id FROM personal_trash) AND created_at >= ?1 AND json_extract(body,'$.source') IN ('meeting','file')
                  AND json_array_length(json_extract(body,'$.segments')) > 0
                ORDER BY created_at DESC LIMIT ?2) ORDER BY created_at",
         )?;
@@ -562,13 +586,16 @@ impl Store {
                 format!("\"{}\"", query.replace('"', "\"\"")),
             )
         };
-        let sql = format!("SELECT {projection} FROM workspace_documents WHERE {search}
-            AND (?2='' OR ?2='all' OR json_extract(body,'$.source')=?2 OR (?2='saved' AND json_extract(body,'$.saved')=1) OR (?2='attention' AND (json_extract(body,'$.stage') IN ('failed','interrupted') OR (json_extract(body,'$.stage')='complete' AND json_array_length(body,'$.stage_errors')>0))) OR (?2='jobs' AND json_extract(body,'$.stage') IN ('queued','preparing','transcribing','diarizing','notes','recording','paused')) OR (substr(?2,1,7)='folder:' AND json_extract(body,'$.folder')=substr(?2,8)))
+        let sql = format!("SELECT {projection} FROM workspace_documents WHERE ({search} OR id IN (SELECT document_id FROM workspace_user_notes WHERE ?5<>'' AND unicode_contains(body,?5)))
+            AND ((?2='trash')=(id IN (SELECT document_id FROM personal_trash)))
+            AND (?2='trash' OR (?2='personal' AND json_extract(body,'$.source') IN ('meeting','file'))
+            OR id IN (SELECT document_id FROM personal_labels WHERE kind || ':' || label=?2)
+            OR ?2=''  OR ?2='all' OR json_extract(body,'$.source')=?2 OR (?2='saved' AND json_extract(body,'$.saved')=1) OR (?2='attention' AND (json_extract(body,'$.stage') IN ('failed','interrupted') OR (json_extract(body,'$.stage')='complete' AND json_array_length(body,'$.stage_errors')>0))) OR (?2='jobs' AND json_extract(body,'$.stage') IN ('queued','preparing','transcribing','diarizing','notes','recording','paused')) OR (substr(?2,1,7)='folder:' AND json_extract(body,'$.folder')=substr(?2,8)))
             ORDER BY created_at DESC, id DESC LIMIT ?3 OFFSET ?4");
         let conn = self.conn()?;
         let mut stmt = conn.prepare(&sql)?;
         let rows = stmt.query_map(
-            params![value, filter.unwrap_or(""), limit.min(10000), offset],
+            params![value, filter.unwrap_or(""), limit.min(10000), offset, query],
             |r| r.get::<_, String>(0),
         )?;
         Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
@@ -858,6 +885,7 @@ impl Store {
         }
         let mut transcript_changed = false;
         for (old, new) in doc.segments.iter_mut().zip(&edit.segments) {
+            super::privacy::check_edit(old, new)?;
             if old.id != new.id {
                 bail!("Segment order cannot change.");
             }
@@ -1247,6 +1275,7 @@ mod tests {
             .save_user_notes(&second.id, "- budget owner: Sam")
             .unwrap();
         assert_eq!(store.search_passages("budget", 10).unwrap().len(), 3);
+        assert_eq!(store.search_meetings("budget", 10, false).unwrap().len(), 2);
 
         store.delete(&first.id).unwrap();
         let left = store.search_passages("budget", 10).unwrap();

@@ -152,25 +152,49 @@ pub fn start(
     if fs4::available_space(&ws.store.media)? < 64 * 1024 * 1024 {
         bail!("Free up disk space to keep recording.");
     }
-    let mut doc = ws.create(
-        if options.title.trim().is_empty() {
-            "Untitled meeting".into()
-        } else {
-            options.title.trim().into()
-        },
-        Source::Meeting,
-        options.options,
-    )?;
+    super::worker::release_idle();
+    let prepared = if let Some(id) = &options.prepared_id {
+        ws.store.available(id)?;
+        let doc = ws.store.get(id)?;
+        if !matches!(doc.source, Source::Meeting)
+            || doc.audio_path.is_some()
+            || !doc.segments.is_empty()
+            || doc.stage != Stage::Complete
+        {
+            bail!("This meeting already has a recording. Open it or start a new note.");
+        }
+        Some(doc)
+    } else {
+        None
+    };
+    let mut doc = if let Some(mut doc) = prepared.clone() {
+        doc.options = options.options;
+        if !options.title.trim().is_empty() {
+            doc.title = options.title.trim().into();
+        }
+        doc
+    } else {
+        ws.create(
+            if options.title.trim().is_empty() {
+                "Untitled meeting".into()
+            } else {
+                options.title.trim().into()
+            },
+            Source::Meeting,
+            options.options,
+        )?
+    };
     let path = ws.store.media.join(format!("{}.wav", doc.id));
     doc.audio_path = Some(path.to_string_lossy().into());
     doc.stage = Stage::Recording;
     let reminder = crate::settings::get_settings(app).meeting_consent_reminder;
     doc.consent = Some(ConsentRecord {
         capture: capture_scope(options.system_audio, options.target_bundle_id.as_deref()),
-        reminder_shown_at: reminder.then_some(doc.created_at),
+        reminder_shown_at: reminder.then_some(chrono::Utc::now().timestamp()),
         heads_up_copied_at: Vec::new(),
     });
     ws.store.put(&doc)?;
+    crate::audio_feedback::stop_workspace_cue();
     // Reserve the meeting slot before crossing the native bridge.
     *recording = Some(Recording {
         document_id: doc.id.clone(),
@@ -183,9 +207,10 @@ pub fn start(
         *recording = None;
         doc.stage = Stage::Failed;
         doc.error = Some(e.to_string());
-        ws.store.put(&doc)?;
+        ws.store.put(prepared.as_ref().unwrap_or(&doc))?;
         return Err(e);
     }
+    super::screen::begin(app, ws, &doc.id);
     drop(recording);
     begin_meeting(app, ws, &doc);
     ws.emit(app);
@@ -303,6 +328,9 @@ pub fn control(
             return Err(e);
         }
     };
+    if operation != "resume" {
+        super::screen::transition(ws, operation);
+    }
     // Capture has stopped once this returns, so the live ring holds every sample.
     let stopped = call(json!({"operation":if operation=="save" {"stop"} else {operation}}));
     if stopping {
@@ -323,6 +351,9 @@ pub fn control(
             ws.emit(app);
         }
         return Err(error);
+    }
+    if operation == "resume" {
+        super::screen::transition(ws, operation);
     }
     let can_process = operation == "stop"
         && super::readiness::assess(app, &doc.options)

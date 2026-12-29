@@ -186,10 +186,13 @@ fn check(app: &AppHandle, watch: &mut Watch) {
         };
         if should_dismiss_prompt(is_call, shown_at.elapsed(), meeting, mic) {
             crate::meeting_orb::dismiss_prompt(app);
+            return;
         }
-        return;
+        if is_call {
+            return;
+        }
     }
-    if !settings.suggest_meeting_notes || meeting {
+    if !settings.has_completed_onboarding || !settings.suggest_meeting_notes || meeting {
         watch.live_since = None;
         return;
     }
@@ -211,15 +214,7 @@ fn check(app: &AppHandle, watch: &mut Watch) {
     };
     if let Some(call) = watch.observe(Instant::now(), mic_in_use, call) {
         log::info!("Call detected in {}; offering to take notes", call.name);
-        // Name it after the calendar meeting going on, if there is one.
-        let title = crate::calendar::current_meeting(app).map(|event| event.title);
-        crate::meeting_orb::show_prompt(
-            app,
-            crate::meeting_orb::MeetingPrompt {
-                app: Some(call),
-                title,
-            },
-        );
+        crate::calendar::offer(app, Some(call));
     }
 }
 

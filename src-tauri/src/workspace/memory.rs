@@ -11,9 +11,23 @@ pub struct MemoryObservation {
 }
 
 pub fn available() -> u64 {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn ss_model_headroom() -> u64;
+        }
+        // SAFETY: the linked Swift bridge takes no pointers and returns a scalar.
+        let bytes = unsafe { ss_model_headroom() };
+        if bytes > 0 {
+            return bytes;
+        }
+    }
     let mut system = sysinfo::System::new();
     system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
-    system.available_memory()
+    // Preserve 0 for an unavailable query, never for an exhausted known system.
+    system
+        .available_memory()
+        .max(u64::from(system.total_memory() != 0))
 }
 
 fn key(model: &Path, runtime: &Path) -> Result<String> {
@@ -37,6 +51,21 @@ pub fn observation(root: &Path, model: &Path, runtime: &Path) -> Option<MemoryOb
         .join("workspace-metrics")
         .join(format!("{}.json", key(model, runtime).ok()?));
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+}
+/// Before the first local measurement the pinned weight files are a lower
+/// bound for a cold load. Do not double-count a healthy resident engine.
+pub fn cold_estimate(model: &Path) -> Option<MemoryObservation> {
+    let pack: super::packs::ModelPack =
+        serde_json::from_slice(&std::fs::read(model.join("installed.json")).ok()?).ok()?;
+    let weights = pack
+        .artifacts
+        .iter()
+        .filter(|f| f.path.ends_with(".safetensors"))
+        .fold(0u64, |n, f| n.saturating_add(f.bytes));
+    (weights > 0).then_some(MemoryObservation {
+        peak_bytes: weights,
+        samples: 0,
+    })
 }
 pub fn admit(observed: Option<&MemoryObservation>, headroom: u64) -> Result<()> {
     if let Some(observed) = observed {
@@ -92,6 +121,28 @@ mod tests {
         assert!(admit(Some(&observed), 1200).is_ok());
         assert!(admit(None, 100).is_ok());
         assert!(admit(Some(&observed), 0).is_ok());
+    }
+    #[test]
+    fn cold_estimate_uses_only_weights_and_reserves_room_for_generation() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(cold_estimate(dir.path()).is_none());
+        let packs: Vec<super::super::packs::ModelPack> =
+            serde_json::from_str(include_str!("../../resources/local-models.json")).unwrap();
+        for pack in packs
+            .iter()
+            .filter(|p| p.id == "qwen3.5-9b" || p.id == "qwen3.6-27b")
+        {
+            std::fs::write(
+                dir.path().join("installed.json"),
+                serde_json::to_vec(pack).unwrap(),
+            )
+            .unwrap();
+            let estimate = cold_estimate(dir.path()).unwrap();
+            assert_eq!(estimate.samples, 0);
+            assert!(estimate.peak_bytes > 5_000_000_000);
+            assert!(admit(Some(&estimate), 2_000_000_000).is_err());
+            assert!(admit(Some(&estimate), 32_000_000_000).is_ok());
+        }
     }
     #[test]
     fn observation_is_invalidated_by_model_or_runtime_changes() {

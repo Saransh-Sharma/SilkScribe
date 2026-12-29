@@ -323,8 +323,27 @@ async exportDictionary(path: string) : Promise<Result<null, string>> {
 async calendarStatus() : Promise<CalendarStatus> {
     return await TAURI_INVOKE("calendar_status");
 },
+async calendarManage(request: CalendarAction) : Promise<Result<CalendarPanel, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("calendar_manage", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async calendarAgenda(includeHidden: boolean) : Promise<CalendarEvent[]> {
+    return await TAURI_INVOKE("calendar_agenda", { includeHidden });
+},
+async calendarPrompt(action: string, id: string) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("calendar_prompt", { action, id }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
- * Connects the calendar, asking macOS for access the first time.
+ * Kept for older clients. Permission alone never selects every calendar.
  */
 async connectCalendar() : Promise<Result<CalendarStatus, string>> {
     try {
@@ -345,9 +364,6 @@ async changeCalendarRemindersSetting(enabled: boolean) : Promise<Result<null, st
     else return { status: "error", error: e  as any };
 }
 },
-/**
- * The next few meetings in the coming day, for Home.
- */
 async upcomingMeetings() : Promise<CalendarEvent[]> {
     return await TAURI_INVOKE("upcoming_meetings");
 },
@@ -1025,6 +1041,25 @@ async unloadModelManually() : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async workspaceCue(pcm: string | null) : Promise<void> {
+    await TAURI_INVOKE("workspace_cue", { pcm });
+},
+async workspaceScreen(request: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_screen", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspacePrivacy(request: PrivacyRequest) : Promise<Result<PrivacyStatus, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_privacy", { request }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async workspaceList(query: string | null, filter: string | null, offset: number | null) : Promise<Result<DocumentSummary[], string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("workspace_list", { query, filter, offset }) };
@@ -1196,9 +1231,20 @@ async workspaceRetry(id: string, notesOnly: boolean, notesModel: string | null, 
 /**
  * Answers a question across meetings and notes, with citations.
  */
-async workspaceAsk(question: string) : Promise<Result<AskAnswer, string>> {
+async workspaceAsk(question: string, model: string | null) : Promise<Result<AskAnswer, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_ask", { question }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_ask", { question, model }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Answer privately using only the explicitly selected meetings and their typed notes.
+ */
+async workspacePrivateQuestion(question: string, documentIds: string[], model: string | null) : Promise<Result<AskAnswer, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_private_question", { question, documentIds, model }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1337,13 +1383,64 @@ async workspaceRecordHeadsUp(id: string) : Promise<Result<null, string>> {
 }
 },
 /**
- * Writes something from meetings by a recipe (see `recipes::RECIPES`), or
+ * Writes something from meetings by a recipe in the local catalog, or
  * by the person's own instruction with `recipe` "custom". The weekly recap
  * with no meetings given reads the past week's.
  */
-async workspaceRunRecipe(recipe: string, documentIds: string[], instruction: string | null) : Promise<Result<AskAnswer, string>> {
+async workspaceRunRecipe(recipe: string, documentIds: string[], instruction: string | null, model: string | null) : Promise<Result<AskAnswer, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_run_recipe", { recipe, documentIds, instruction }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_run_recipe", { recipe, documentIds, instruction, model }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceNoteBlocks(id: string, change: PrivateNotebook | null) : Promise<Result<PrivateNotebook, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_note_blocks", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceNoteImages(id: string, change: PrivateImageChange | null) : Promise<Result<PrivateImages, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_note_images", { id, change }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspacePrepare(title: string, event: string | null, text: string | null) : Promise<Result<Document, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_prepare", { title, event, text }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceMeetingSeries(id: string, action: string, input: string) : Promise<Result<SeriesInfo, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_meeting_series", { id, action, input }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async workspaceTrash(id: string, remove: boolean) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_trash", { id, remove }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * A person can be tagged independently from the names inferred for the call.
+ */
+async workspaceLabels(id: string | null, kind: string, change: string | null, remove: boolean) : Promise<Result<string[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("workspace_labels", { id, kind, change, remove }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -1548,6 +1645,7 @@ historyUpdatePayload: "history-update-payload"
 
 /** user-defined types **/
 
+export type Account = { id: string; provider: string; label: string; calendars: Choice[]; paused: boolean; error: string | null; last_sync: number; revoked: boolean }
 export type ActionItem = { text: string; owner: string | null; due: string | null; sources: string[]; evidence?: NoteEvidence[]; done: boolean; origin?: NoteOrigin }
 /**
  * The kind of app, which decides the writing style.
@@ -1675,6 +1773,7 @@ export type CalendarAccess =
  * This build or platform can't read calendars.
  */
 "unavailable"
+export type CalendarAction = { action: string; attempt: string; provider: string; id: string; input: string; selected: string[]; muted: string[]; enabled: boolean }
 /**
  * One calendar event. Times are Unix seconds.
  */
@@ -1686,7 +1785,8 @@ attendees?: number;
 /**
  * A Zoom, Meet, Teams or similar link in the event.
  */
-join_url?: string | null }
+join_url?: string | null; color?: string | null; provider?: string | null; sources?: string[] | null; calendar_id?: string; series?: string; recurring?: boolean }
+export type CalendarPanel = { accounts: Account[]; google: boolean; microsoft: boolean; feeds: boolean; access: CalendarAccess; show_titles: boolean; include_solo: boolean; muted_series: string[]; preview: Account | null; stats: Stats | null; syncing: string[] }
 export type CalendarStatus = { access: CalendarAccess; 
 /**
  * The person connected it and macOS allows it.
@@ -1709,6 +1809,7 @@ export type CaptureScope =
  * The microphone and one app's audio, such as the call app.
  */
 { kind: "app"; bundle_id: string }
+export type Choice = { id: string; name: string; color: string; primary: boolean; shared: boolean; selected: boolean; muted: boolean }
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 /**
  * What a meeting recorded about letting people know: what audio it
@@ -1769,6 +1870,7 @@ export type DocumentEdit = { id: string; expected_revision: number; title: strin
  * Compact Library/Activity projection. Transcript content stays behind workspace_get.
  */
 export type DocumentSummary = { attempt_id: string; revision: number; id: string; title: string; source: Source; created_at: number; duration: number; stage: Stage; progress: number; saved: boolean; segment_count: number; speaker_count: number; notes_available: boolean; stage_errors: StageError[]; folder?: string | null }
+export type EarlierMeeting = { id: string; title: string; start: number; decisions: string[]; actions: string[]; summary: string[]; notes: string | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type ExportContent = { original_text?: boolean; transcript: boolean; notes: boolean; speakers: boolean }
 export type FileInspection = { path: string; bytes: number; duration: number | null; error: string | null }
@@ -1858,7 +1960,7 @@ app: FocusedApp | null;
 /**
  * The calendar meeting's title, when there is one.
  */
-title: string | null }
+title: string | null; event_id?: string | null; choices?: PromptChoice[] }
 /**
  * Observations from this machine, not a quality benchmark or guaranteed bound.
  */
@@ -1920,12 +2022,22 @@ export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
 export type PermissionAccess = "allowed" | "denied" | "unknown"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean }
+export type PrivacyRequest = { action: string; id: string | null; days: number | null; revision: number | null; first: number | null; last: number | null }
+export type PrivacyStatus = { days: number; expires: number | null; redacted: boolean; pending: boolean }
+export type PrivateBlock = { id: string; revision: number; depth: number; origin: PrivateOrigin; sources: PrivateReference[] }
+export type PrivateImage = { id: string; png: string }
+export type PrivateImageChange = { epoch: number; id: string; png: string | null }
+export type PrivateImages = { epoch: number; images: PrivateImage[] }
+export type PrivateNotebook = { body: string; revision: number; blocks: PrivateBlock[] }
+export type PrivateOrigin = "written" | "assistant" | "edited_assistant"
+export type PrivateReference = { document_id: string; revision: number; attempt_id: string; start: number | null }
+export type PromptChoice = { id: string; start: number; title: string | null; join: boolean }
 export type ReadinessIssue = { capability: string; model: string; code: string }
 /**
  * An app dictated into, for choosing per-app styles.
  */
 export type RecentApp = { bundle_id: string; name: string; last_used: number; dictations: number }
-export type RecordingOptions = { title: string; microphone_id: string | null; system_audio: boolean; options: JobOptions; 
+export type RecordingOptions = { prepared_id?: string | null; title: string; microphone_id: string | null; system_audio: boolean; options: JobOptions; 
 /**
  * Capture computer audio from just this app (e.g. the call app), by
  * bundle identifier; None captures every app.
@@ -1943,6 +2055,7 @@ mic_gated?: boolean }
  */
 export type Replacement = { from: string; to: string }
 export type Segment = { id: string; start: number; end: number; text: string; original_text: string; speaker: string | null }
+export type SeriesInfo = { linked_id: string | null; event: CalendarEvent | null; recurring: boolean; folder: string | null; earlier: EarlierMeeting[] }
 /**
  * Where the share button is, in the window's web coordinates, so the share
  * menu opens beside it.
@@ -1959,6 +2072,7 @@ export type Speaker = { id: string; name: string }
 export type SpeakerTurn = { start: number; end: number; speaker: string }
 export type Stage = "recording" | "paused" | "queued" | "preparing" | "transcribing" | "diarizing" | "notes" | "complete" | "failed" | "cancelled" | "interrupted"
 export type StageError = { stage: Stage; message: string }
+export type Stats = { count: number; skipped: number; duplicates: number; first: number | null; last: number | null }
 export type ThemePreference = "system" | "light" | "dark"
 export type TypingTool = "auto" | "wtype" | "kwtype" | "dotool" | "ydotool" | "xdotool"
 export type WhisperAcceleratorSetting = "auto" | "cpu" | "gpu"

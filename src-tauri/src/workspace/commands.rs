@@ -260,6 +260,9 @@ pub async fn workspace_retry(
 pub async fn workspace_delete(app: AppHandle, id: String, audio_only: bool) -> Result<(), String> {
     let ws = ws(&app);
     ws.remove(&id, audio_only).map_err(|e| e.to_string())?;
+    if !audio_only {
+        let _ = tauri::Emitter::emit(&app, "workspace-redaction", &id);
+    }
     ws.emit(&app);
     Ok(())
 }
@@ -422,7 +425,9 @@ pub async fn workspace_playback(app: AppHandle, id: String) -> Result<Option<Str
         return Ok(None);
     }
     let normalized = workspace.store.media.join(format!("{}.pcm.wav", id));
-    if normalized.is_file() {
+    // Meeting normalization is a temporary processing cache. Play the durable mix,
+    // including any redactions, even when the player opens during transcription.
+    if !matches!(doc.source, Source::Meeting) && normalized.is_file() {
         return Ok(Some(normalized.to_string_lossy().into()));
     }
     Ok(doc.audio_path.filter(|p| std::path::Path::new(p).is_file()))
@@ -442,6 +447,7 @@ pub async fn workspace_remove_pack(app: AppHandle, id: String) -> Result<(), Str
         .map_err(|e| e.to_string())?
 }
 fn remove_pack(app: &AppHandle, id: String) -> Result<(), String> {
+    worker::release_idle();
     let workspace = ws(app);
     let _guard = workspace.lock.lock().unwrap();
     if workspace.active.lock().unwrap().is_some() || workspace.installing.load(Ordering::SeqCst) {
@@ -662,11 +668,36 @@ pub async fn workspace_discard_partial_import(app: AppHandle, path: String) -> R
 /// Answers a question across meetings and notes, with citations.
 #[tauri::command]
 #[specta::specta]
-pub async fn workspace_ask(app: AppHandle, question: String) -> Result<AskAnswer, String> {
+pub async fn workspace_ask(
+    app: AppHandle,
+    question: String,
+    model: Option<String>,
+) -> Result<AskAnswer, String> {
     let ws = ws(&app);
-    tauri::async_runtime::spawn_blocking(move || ws.ask(&app, &question).map_err(|e| e.to_string()))
-        .await
-        .map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || {
+        ws.ask(&app, &question, model.as_deref())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Answer privately using only the explicitly selected meetings and their typed notes.
+#[tauri::command]
+#[specta::specta]
+pub async fn workspace_private_question(
+    app: AppHandle,
+    question: String,
+    document_ids: Vec<String>,
+    model: Option<String>,
+) -> Result<AskAnswer, String> {
+    let ws = ws(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        ws.private_question(&app, &question, &document_ids, model.as_deref())
+            .map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 /// Files a document in a folder by name, or takes it out of one with none.
@@ -698,7 +729,7 @@ pub async fn workspace_folders(app: AppHandle) -> Result<Vec<String>, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Writes something from meetings by a recipe (see `recipes::RECIPES`), or
+/// Writes something from meetings by a recipe in the local catalog, or
 /// by the person's own instruction with `recipe` "custom". The weekly recap
 /// with no meetings given reads the past week's.
 #[tauri::command]
@@ -708,11 +739,18 @@ pub async fn workspace_run_recipe(
     recipe: String,
     document_ids: Vec<String>,
     instruction: Option<String>,
+    model: Option<String>,
 ) -> Result<AskAnswer, String> {
     let ws = ws(&app);
     tauri::async_runtime::spawn_blocking(move || {
-        ws.run_recipe(&app, &recipe, &document_ids, instruction.as_deref())
-            .map_err(|e| e.to_string())
+        ws.run_recipe(
+            &app,
+            &recipe,
+            &document_ids,
+            instruction.as_deref(),
+            model.as_deref(),
+        )
+        .map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?

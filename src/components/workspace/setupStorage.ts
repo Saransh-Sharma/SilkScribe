@@ -43,3 +43,12 @@ export function readWorkflowOptions(): Record<
   });
   return { meeting: validate(stored.meeting), import: validate(stored.import) };
 }
+
+export function chatModel(): string | null {
+  return readSetup<string>("chat-model", "") || null;
+}
+
+export const compactNotes = {
+  value: "qwen3.5-2b",
+  label: "Qwen3.5 · 2B",
+};

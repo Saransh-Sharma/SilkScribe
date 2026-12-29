@@ -532,6 +532,7 @@ pub fn change_audio_feedback_setting(app: AppHandle, enabled: bool) -> Result<()
     let mut settings = settings::get_settings(&app);
     settings.audio_feedback = enabled;
     settings::write_settings(&app, settings);
+    crate::audio_feedback::stop_workspace_cue();
     Ok(())
 }
 
@@ -541,6 +542,7 @@ pub fn change_audio_feedback_volume_setting(app: AppHandle, volume: f32) -> Resu
     let mut settings = settings::get_settings(&app);
     settings.audio_feedback_volume = volume;
     settings::write_settings(&app, settings);
+    crate::audio_feedback::stop_workspace_cue();
     Ok(())
 }
 
