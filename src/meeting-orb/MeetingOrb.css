@@ -29,7 +29,6 @@
     0 1px 2px rgba(55, 37, 32, 0.08), 0 8px 18px -10px rgba(55, 37, 32, 0.2),
     0 18px 36px -20px rgba(55, 37, 32, 0.3);
   --orb-ease: var(--ss-ease-out-quint, cubic-bezier(0.22, 1, 0.36, 1));
-  --orb-level: 0;
 
   position: relative;
   width: 100%;
@@ -91,65 +90,6 @@
   outline-offset: 2px;
 }
 
-.orb-core,
-.orb-ring {
-  grid-area: 1 / 1;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.orb-core {
-  width: 12px;
-  height: 12px;
-  background: var(--orb-berry);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--orb-berry) 18%, transparent);
-  transition:
-    background 240ms var(--orb-ease),
-    box-shadow 240ms var(--orb-ease);
-}
-
-/* Breathes with the louder of the two sources. Status arrives about once a
-   second, so a long transition turns the steps into a smooth swell. */
-.orb-ring {
-  width: 26px;
-  height: 26px;
-  border: 1.5px solid var(--orb-gold);
-  opacity: calc(0.18 + var(--orb-level) * 0.5);
-  transform: scale(calc(0.9 + var(--orb-level) * 0.45));
-  transition:
-    transform 900ms var(--orb-ease),
-    opacity 900ms var(--orb-ease),
-    border-color 240ms var(--orb-ease);
-}
-
-.orb-stage[data-state="paused"] .orb-core {
-  background: var(--orb-gold);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--orb-gold) 20%, transparent);
-}
-
-.orb-stage[data-state="paused"] .orb-ring {
-  opacity: 0.16;
-  transform: scale(0.9);
-}
-
-.orb-stage[data-state="error"] .orb-core {
-  background: var(--orb-danger);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--orb-danger) 22%, transparent);
-}
-
-.orb-stage[data-state="finishing"] .orb-ring {
-  opacity: 0.7;
-  border-color: var(--orb-gold) transparent var(--orb-gold) transparent;
-  animation: orb-spin 1.1s linear infinite;
-}
-
-/* While dictating, the meeting mic is gated: dim the core so the orb says
-   "not listening to you" without adding another badge. */
-.orb-stage[data-gated] .orb-core {
-  background: transparent;
-  box-shadow: inset 0 0 0 2px var(--orb-berry);
-}
-
 .orb-pin {
   position: absolute;
   top: 3px;
@@ -159,12 +99,6 @@
   border-radius: 50%;
   background: var(--orb-gold);
   box-shadow: 0 0 0 2px var(--orb-surface-top);
-}
-
-@keyframes orb-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* --------------------------------------------------------------- the card */
@@ -257,6 +191,9 @@
 }
 
 .orb-source-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px;
   color: var(--orb-ink-faint);
   white-space: nowrap;
@@ -467,17 +404,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   .orb,
-  .orb-core,
-  .orb-ring,
   .orb-card,
   .orb-line,
   .orb-meter > span {
     animation: none !important;
     transition: none !important;
-  }
-
-  .orb-ring {
-    transform: none !important;
   }
 }
 

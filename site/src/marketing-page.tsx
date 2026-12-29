@@ -1,10 +1,9 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
   AudioLines,
-  BookOpen,
   CalendarDays,
   ChevronRight,
   FileText,
@@ -12,18 +11,15 @@ import {
   LockKeyhole,
   MessageCircle,
   Mic,
-  NotebookPen,
-  Quote,
   ScanText,
   ShieldCheck,
-  SquareCheckBig,
 } from "lucide-react";
-import { Botijo } from "botijo/react";
-import { links, passages, recipes } from "./content";
+import { links } from "./content";
+import { useExample, Meeting, Recipes, SampleWeek } from "./walkthrough";
 import { SiteFrame } from "./shared";
 
 // Draw the two edges of a single sweep behind the sample window.
-function Silk() {
+const Silk = memo(function Silk() {
   return (
     <svg
       className="silk"
@@ -54,163 +50,7 @@ function Silk() {
       })}
     </svg>
   );
-}
-const modes = ["Notes", "Transcript", "Follow-up"] as const;
-type Mode = (typeof modes)[number];
-function Meeting() {
-  const [mode, setMode] = useState<Mode>("Notes");
-  const [selected, select] = useState(0);
-  const item = passages[selected];
-  return (
-    <section
-      id="meeting"
-      aria-label="Interactive example meeting"
-      className="meeting"
-    >
-      <div className="app-bar">
-        <span className="lights" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </span>
-        <span>SilkScribe</span>
-        <span>
-          <LockKeyhole size={13} /> On this Mac
-        </span>
-      </div>
-      <div className="app-body">
-        <div className="document">
-          <div className="metadata">
-            <CalendarDays /> Tuesday, June 16 <span>·</span> 10:00 AM
-          </div>
-          <h2>Launch review</h2>
-          <div role="group" aria-label="Example meeting view" className="modes">
-            {modes.map((m) => (
-              <button
-                key={m}
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-          <div className="passages" aria-live="polite">
-            {mode === "Follow-up" ? (
-              <>
-                <h3>Draft for review</h3>
-                <p>{recipes[0].result}</p>
-                <button className="text-link" onClick={() => setMode("Notes")}>
-                  Check the notes <ArrowRight size={15} />
-                </button>
-              </>
-            ) : (
-              passages.map((line, i) => (
-                <button
-                  className="passage"
-                  aria-pressed={i === selected}
-                  onClick={() => select(i)}
-                  key={line.time}
-                >
-                  {mode === "Notes" ? (
-                    i === 2 ? (
-                      <SquareCheckBig />
-                    ) : (
-                      <FileText />
-                    )
-                  ) : (
-                    <Botijo name={line.who} animate={false} size={24} />
-                  )}
-                  <span>
-                    {mode === "Notes" ? (
-                      line.note
-                    ) : (
-                      <>
-                        <strong>{line.who}</strong> {line.text}
-                      </>
-                    )}
-                  </span>
-                  <time>{line.time}</time>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-        <div className="evidence" aria-live="polite" aria-atomic="true">
-          <div className="metadata">
-            <Quote /> Source passage
-          </div>
-          <div className="speaker">
-            <Botijo name={item.who} animate={false} size={36} />
-            <strong>{item.who}</strong>
-            <time>{item.time}</time>
-          </div>
-          <blockquote>“{item.text}”</blockquote>
-          <div className="wave" aria-hidden="true">
-            {Array.from({ length: 55 }, (_, i) => (
-              <i
-                key={i}
-                style={{
-                  height:
-                    10 +
-                    Math.abs(
-                      Math.sin(i * 0.41 + selected) * Math.cos(i * 0.82) * 83,
-                    ) +
-                    "%",
-                  background:
-                    i < 16 + selected * 10 ? "var(--wine)" : undefined,
-                }}
-              />
-            ))}
-          </div>
-          <p>
-            {mode === "Follow-up"
-              ? "A draft stays here until you choose to share it."
-              : "Select a passage to see where it came from."}
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-function Recipes() {
-  const [selected, setSelected] = useState(0);
-  const example = recipes[selected];
-  return (
-    <section className="recipes wrap section" id="recipes">
-      <div>
-        <div className="label">53 built-in recipes</div>
-        <h2>Start the next conversation.</h2>
-        <p>
-          Choose a meeting, a folder or a set of notes. Turn it into a draft you
-          can edit. Save your own recipe for the next time you need it.
-        </p>
-        <div className="choices" role="group" aria-label="Sample recipes">
-          {recipes.map((r, i) => (
-            <button
-              key={r.title}
-              onClick={() => setSelected(i)}
-              aria-pressed={i === selected}
-            >
-              {r.title}
-              <ChevronRight size={18} />
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="draft" aria-live="polite">
-        <div className="metadata">
-          <NotebookPen /> Example draft
-        </div>
-        <h3>{example.title}</h3>
-        <p>{example.result}</p>
-        <div className="metadata">
-          <BookOpen /> {example.scope} · {example.source}
-        </div>
-      </div>
-    </section>
-  );
-}
+});
 const features = [
   [
     CalendarDays,
@@ -244,6 +84,8 @@ const features = [
   ],
 ] as const;
 export function MarketingPage() {
+  const demo = useExample();
+  const [translation, setTranslation] = useState(false);
   return (
     <SiteFrame page="marketing">
       <section className="hero">
@@ -265,9 +107,8 @@ export function MarketingPage() {
             </a>
           </div>
         </div>
-        <Meeting />
+        <Meeting demo={demo} />
         <div className="demo-caption">
-          Fictional meeting ·{" "}
           <a href="./launch-review.vtt" download>
             Download the sample transcript
           </a>
@@ -277,11 +118,17 @@ export function MarketingPage() {
         <div className="label">Your personal meeting library</div>
         <h2>From the first invite to the last detail.</h2>
         <div className="features">
-          {features.map(([Icon, title, text]) => (
+          {features.map(([Icon, title, text], i) => (
             <article key={title}>
               <Icon size={25} />
               <h3>{title}</h3>
               <p>{text}</p>
+              {i === 0 && (
+                <details className="week-details">
+                  <summary>Try a sample week</summary>
+                  <SampleWeek />
+                </details>
+              )}
             </article>
           ))}
         </div>
@@ -308,17 +155,24 @@ export function MarketingPage() {
               “Budget abhi approve nahi hua hai. I’ll send the estimate on
               Thursday.”
             </blockquote>
-            <div className="metadata">
-              <FileText /> Example English notes
-            </div>
-            <p>
+            <button
+              className="metadata english-toggle"
+              aria-expanded={translation}
+              aria-controls="english"
+              onClick={() => setTranslation((x) => !x)}
+            >
+              <FileText />
+              {translation ? "Hide English notes" : "Show English notes"}{" "}
+              <ChevronRight size={14} />
+            </button>
+            <p hidden={!translation} id="english">
               Budget approval is pending. The speaker will send the estimate on
               Thursday.
             </p>
           </div>
         </div>
       </section>
-      <Recipes />
+      <Recipes demo={demo} />
       <section className="privacy wrap section" id="privacy">
         <div className="label">
           <LockKeyhole size={16} /> Local by design

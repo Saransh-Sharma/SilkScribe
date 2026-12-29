@@ -1,3 +1,4 @@
+import { DraftEnvelope } from "../../ui/rare/DraftEnvelope";
 import meetingI18n from "i18next";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,6 +29,8 @@ export function CitedAnswer({
   onDraft,
   saveTo,
   sample = false,
+  email = false,
+  animate = false,
   documents = [],
 }: {
   result: AskAnswer;
@@ -39,6 +42,8 @@ export function CitedAnswer({
   onDraft?: (next: string | undefined) => void;
   saveTo?: string;
   sample?: boolean;
+  email?: boolean;
+  animate?: boolean;
   documents?: Snapshot[];
 }) {
   const { t } = useTranslation();
@@ -91,11 +96,23 @@ export function CitedAnswer({
     );
   });
 
+  const content = (
+    <p className="ws-ask-answer" dir="auto">
+      {draft ?? parts}
+    </p>
+  );
   return (
     <>
-      <p className="ws-ask-answer" dir="auto">
-        {draft ?? parts}
-      </p>
+      {email ? (
+        <DraftEnvelope
+          label={t("rare.draftReview", "Draft for review")}
+          animate={animate}
+        >
+          {content}
+        </DraftEnvelope>
+      ) : (
+        content
+      )}
       {onDraft && edit !== null && (
         <div className="rc-stack rc-fill">
           <label>

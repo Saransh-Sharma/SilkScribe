@@ -8,6 +8,11 @@ These changes describe the development branch. Feature availability depends on d
 
 ### Added
 
+- **Recording controls.** Measured microphone and computer levels drive the recorder light. Paused, gated, stale and saving states stop responding to old samples. The audio player now tracks native media events.
+- **Meeting navigation.** Switch from upcoming calls to a calendar week, jump to a section of a long note and preview favorite or recent recipes before running them. Add line breaks in questions with Shift+Enter. Email drafts retain their review and copy checks.
+- **Model progress.** See the current processing step, download progress and verification. Pack download notifications are throttled during transfers.
+- **Interactive demo.** Replay a fictional meeting on the website, check the budget against the transcript and compare drafts. The sample needs no microphone or account. See the [interface delivery log](docs/product/rare-ui-delivery.md) and [Rare UI credit and terms](src/ui/rare/LICENSE).
+
 - **Meeting Home.** See upcoming calls, work in progress and recent meetings. Open notes before joining a call. Start a blank note, paste a transcript or import recordings without connecting a calendar.
 - **Optional calendars.** Choose calendars from this Mac where supported, connect Google or Microsoft accounts in configured builds, or use calendar files and subscription feeds. Manage sources independently and return to setup later.
 - **Your notes.** Type alongside the live transcript, organize checklists, paste private images and review suggested rewrites. Keep personal writing separate from shared output.

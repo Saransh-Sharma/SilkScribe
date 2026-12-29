@@ -1,0 +1,81 @@
+/* Rare UI Scratch Card · https://rareui.com · © 2026 Swami Malode */
+.ss-reveal {
+  background:
+    radial-gradient(ellipse at right top, #a23454, transparent 74%), #701938;
+  color: #fff9f3;
+  padding: 19px 22px;
+  border-radius: 16px;
+  font-size: 15px;
+}
+.ss-reveal button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-top: 12px;
+  min-height: 50px;
+  cursor: pointer;
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: #fff7ed;
+  color: #5d1830;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1.4;
+  font-weight: 600;
+  padding: 6px;
+  user-select: none;
+}
+.ss-reveal button[aria-disabled="true"] {
+  cursor: default;
+}
+.ss-reveal button:focus-visible {
+  outline: 3px solid #ffdeb1;
+  outline-offset: 3px;
+}
+.ss-reveal canvas,
+.ss-reveal-action {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.ss-reveal canvas {
+  touch-action: pan-y pinch-zoom;
+  background:
+    repeating-linear-gradient(117deg, #ffffff42 0px 1px, transparent 1px 5px),
+    linear-gradient(110deg, #f5d2bd, #fff5df, #ebbcaf);
+}
+.ss-reveal canvas[data-active="true"] {
+  background: transparent;
+}
+.ss-reveal-action {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: bold;
+}
+.ss-reveal canvas[data-active="true"] + .ss-reveal-action {
+  visibility: hidden;
+}
+.ss-reveal-spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ss-reveal[data-open="true"] > [role="status"] {
+  margin-top: 10px;
+}
+@media (forced-colors: active) {
+  .ss-reveal canvas {
+    display: none;
+  }
+  .ss-reveal-action {
+    background: ButtonFace;
+  }
+}

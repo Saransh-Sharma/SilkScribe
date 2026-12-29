@@ -4,9 +4,10 @@ import {
   type ReviewControls,
 } from "./TranscriptVersions";
 import { captureMerge, revertMerge } from "./speakerUndo";
-import { WorkProgress } from "./WorkProgress";
+import { WorkProgress, WorkRail } from "./WorkProgress";
 import { meetingTiming } from "./meetingTiming";
 import type { WorkDetail } from "./progress";
+import { SectionRail } from "../../ui/rare/SectionRail";
 import { compactNotes } from "./setupStorage";
 import meetingI18n from "i18next";
 import { useEffect, useRef, useState, useMemo } from "react";
@@ -652,6 +653,14 @@ export function Transcript({
     setMatchIndex(index);
     seek(matches[index].start);
   };
+  const sections = tab === "notes" && doc.notes ? itemSections(doc.notes) : [];
+  const railItems =
+    sections.length >= 3
+      ? [
+          ...sections.map(({ key, title }) => ({ id: "notes-" + key, title })),
+          { id: "notes-actions", title: t("workspace.actions") },
+        ]
+      : [];
   const playbackUpdate = (seconds: number) => {
     let left = 0,
       right = doc.segments.length - 1,
@@ -1105,45 +1114,52 @@ export function Transcript({
             }}
           />
         )}
-      {busy(doc.stage) && (
-        <div className="ws-alert" role="status">
-          {t(`workspace.stage.${doc.stage}`)}
-          {["diarizing", "transcribing", "notes"].includes(doc.stage) && (
-            <div>
-              <WorkProgress
-                work={progressDetail}
-                progress={progress}
-                fallback={
-                  ["indic-flex", "maya", "trelis"].includes(
-                    doc.options.model,
-                  ) && doc.stage !== "notes"
-                    ? doc.stage === "diarizing"
-                      ? "Nemotron 3"
-                      : progress >= 0.75
-                        ? "English translation"
-                        : (
-                            {
-                              "indic-flex": "Indic-Transcribe Flex",
-                              maya: "Maya",
-                              trelis: "Trelis Whisper",
-                            } as Record<string, string>
-                          )[doc.options.model]
-                    : doc.stage === "notes"
-                      ? doc.options.notes_model
-                      : doc.options.model
-                }
-              />
-              <progress
-                aria-label={meetingI18n.t("workspace.personal.localProcessing")}
-                max={1}
-                value={
-                  progressDetail?.done === 0 ? undefined : progress || undefined
-                }
-              />
-            </div>
-          )}
-        </div>
-      )}
+      {busy(doc.stage) &&
+        doc.stage !== "recording" &&
+        doc.stage !== "paused" && (
+          <div className="ws-alert">
+            <WorkRail doc={doc} progress={progress} work={progressDetail} />
+            {["diarizing", "transcribing", "notes"].includes(doc.stage) && (
+              <div>
+                <WorkProgress
+                  key={doc.attempt_id}
+                  work={progressDetail}
+                  progress={progress}
+                  fallback={
+                    ["indic-flex", "maya", "trelis"].includes(
+                      doc.options.model,
+                    ) && doc.stage !== "notes"
+                      ? doc.stage === "diarizing"
+                        ? "Nemotron 3"
+                        : progress >= 0.75
+                          ? t("workspace.englishTranslation")
+                          : (
+                              {
+                                "indic-flex": "Indic-Transcribe Flex",
+                                maya: "Maya",
+                                trelis: "Trelis Whisper",
+                              } as Record<string, string>
+                            )[doc.options.model]
+                      : doc.stage === "notes"
+                        ? doc.options.notes_model
+                        : doc.options.model
+                  }
+                />
+                <progress
+                  aria-label={meetingI18n.t(
+                    "workspace.personal.localProcessing",
+                  )}
+                  max={1}
+                  value={
+                    progressDetail?.done === 0
+                      ? undefined
+                      : progress || undefined
+                  }
+                />
+              </div>
+            )}
+          </div>
+        )}
       {doc.audio_path && (
         <div className="ws-player">
           <AudioPlayer
@@ -1971,10 +1987,42 @@ export function Transcript({
             )}
             {doc.notes && (
               <>
-                {itemSections(doc.notes).map((group) => (
+                {railItems.length > 0 && (
+                  <div className="ss-note-index">
+                    <select
+                      aria-label={t("rare.jump", "Jump to section")}
+                      value=""
+                      onChange={(event) => {
+                        const heading = document.getElementById(
+                          event.currentTarget.value,
+                        );
+                        heading?.scrollIntoView({ block: "start" });
+                        heading?.focus({ preventScroll: true });
+                      }}
+                    >
+                      <option value="" disabled>
+                        {t("rare.jump", "Jump to section")}
+                      </option>
+                      {railItems.map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.title}
+                        </option>
+                      ))}
+                    </select>
+                    <SectionRail
+                      label={t("rare.jump", "Jump to section")}
+                      items={railItems}
+                      scrollParent=".ws-main"
+                      offset={126}
+                    />
+                  </div>
+                )}
+                {sections.map((group) => (
                   <div key={group.key}>
                     <div className="ws-actions">
-                      <h2>{group.title}</h2>
+                      <h2 tabIndex={-1} id={"notes-" + group.key}>
+                        {group.title}
+                      </h2>
                       {group.regenerate && regenerateSection(group.regenerate)}
                     </div>
                     {group.items.map((item, index) => (
@@ -2017,7 +2065,9 @@ export function Transcript({
                   </div>
                 ))}
                 <div className="ws-actions">
-                  <h2>{t("workspace.actions")}</h2>
+                  <h2 tabIndex={-1} id="notes-actions">
+                    {t("workspace.actions")}
+                  </h2>
                   {regenerateSection("actions")}
                 </div>
                 {doc.notes.actions.map((item, index) => (

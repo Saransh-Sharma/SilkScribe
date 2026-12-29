@@ -1,5 +1,7 @@
 /* eslint-disable i18next/no-literal-string */
 import React, { useState } from "react";
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
 import ReactDOM from "react-dom/client";
 import "@fontsource/manrope/latin-400.css";
 import "@fontsource/manrope/latin-500.css";
@@ -500,6 +502,7 @@ const OverlayFixture = () => {
         previewTheme={params.get("theme") === "dark" ? "dark" : "light"}
         previewPartial={params.get("partial") ?? undefined}
         previewSilent={params.has("silent")}
+        previewSimple={params.has("simple")}
         previewPayload={{
           canCancel: false,
           ...(withDetail ? SAMPLE_DETAIL[state] : {}),
@@ -607,10 +610,22 @@ const ORB_STATES: Record<string, Omit<MeetingOrbPreview, "mode">> = {
     segments: ORB_SEGMENTS,
   },
   gated: {
-    status: { seconds: 812, mic_gated: true, system_level: 0.4 },
+    status: {
+      seconds: 812,
+      mic_gated: true,
+      microphone_level: 1,
+      system_level: 0.4,
+    },
     segments: ORB_SEGMENTS,
     pinned: true,
   },
+  quiet: { status: { seconds: 5 } },
+  stale: { stale: true, status: { seconds: 5, microphone_level: 1 } },
+  finishing: {
+    phase: "finishing",
+    status: { seconds: 234, microphone_level: 1 },
+  },
+  hidden: { phase: "hidden" },
   empty: { status: { seconds: 4, microphone_level: 0.2 } },
   unavailable: { status: { seconds: 31 }, unavailable: true },
   behind: {
@@ -635,6 +650,69 @@ const ORB_STATES: Record<string, Omit<MeetingOrbPreview, "mode">> = {
   },
 };
 
+// Use the shipping event handlers and pointer logic without opening a second
+// native window, recording audio or requesting device permissions.
+const interactiveOrb = view === "meeting-orb" && params.has("interactive");
+if (interactiveOrb) {
+  const snapshot = {
+    document_id: "fixture",
+    phase: "recording",
+    title: "Weekly launch sync",
+  };
+  mockWindows("meeting-orb");
+  mockIPC(
+    (cmd, args) => {
+      const data = args as Record<string, unknown>;
+      switch (cmd) {
+        case "meeting_orb_snapshot":
+          return snapshot;
+        case "workspace_live_transcript":
+          return {
+            document_id: "fixture",
+            segments: ORB_SEGMENTS,
+            behind: false,
+            unavailable: false,
+          };
+        case "workspace_recording_status":
+          return {
+            document_id: "fixture",
+            paused: false,
+            mic_gated: false,
+            error: null,
+            ...ORB_STATES.recording.status,
+          };
+        case "meeting_orb_set_expanded": {
+          const panel = document.querySelector<HTMLElement>(
+            '[data-testid="orb-panel"]',
+          );
+          const size = ORB_PANEL[data.expanded ? "expanded" : "collapsed"];
+          if (panel) {
+            panel.style.width = size.width + "px";
+            panel.style.height = size.height + "px";
+          }
+          break;
+        }
+        case "meeting_orb_drag":
+          document.body.dataset.drag = data.done ? "ended" : "moving";
+          break;
+        case "get_app_settings":
+          return { app_language: "en" };
+      }
+    },
+    { shouldMockEvents: true },
+  );
+  Object.assign(window, {
+    fixturePointer: (inside: boolean) =>
+      emit("meeting-orb-pointer", { inside }),
+    fixturePhase: (phase: "hidden" | "finishing") =>
+      emit("meeting-orb-state", {
+        ...snapshot,
+        phase,
+        document_id: phase === "hidden" ? null : snapshot.document_id,
+      }),
+  });
+}
+
 const MeetingOrbFixture = () => {
   const mode = params.get("mode") === "expanded" ? "expanded" : "collapsed";
   const state = params.get("state") ?? "recording";
@@ -649,11 +727,15 @@ const MeetingOrbFixture = () => {
         style={{ width: panel.width, height: panel.height, flex: "none" }}
       >
         <MeetingOrb
-          preview={{
-            title: "Weekly launch sync",
-            ...(ORB_STATES[state] ?? ORB_STATES.recording),
-            mode,
-          }}
+          preview={
+            interactiveOrb
+              ? undefined
+              : {
+                  title: "Weekly launch sync",
+                  ...(ORB_STATES[state] ?? ORB_STATES.recording),
+                  mode,
+                }
+          }
         />
       </div>
     </div>

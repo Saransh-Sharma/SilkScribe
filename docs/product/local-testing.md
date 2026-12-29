@@ -50,6 +50,13 @@ bun scripts/meeting-trial.ts
 - [ ] Try a calendar already on the Mac, select one calendar and refresh. Check that unselected calendars stay out of the agenda. A file is a snapshot. A subscribed feed can refresh. Treat a private feed URL like a credential.
 - [ ] In a build with [provider registration](../calendar-release.md), try browser sign-in, cancellation, selection, refresh and disconnection for Google or Microsoft. If setup is unavailable, use the Mac calendar or file path above. [More calendar scenarios](./calendar-onboarding.md)
 
+### Try the interface on a small screen
+
+- [ ] In Home, toggle **Week**. Use the arrow keys to focus another date and Return to select it. Return to **Today**. Use the bell to inspect reminder settings. No meeting should start.
+- [ ] In **Chat**, try a two-line question with Shift+Return. Select a slash recipe and check the sources before running it. After using three different single-meeting transcript recipes, look for **Favorites and recent recipes** under **Write from this meeting**. Moving through the choices should only preview them.
+- [ ] Open notes with several sections. Choose a heading in **Jump to section**, then widen the window to try the side links. Turn on Reduce Motion and repeat. A selected heading should receive keyboard focus.
+- [ ] Open the website sample, replay the call and pause the example. Check the budget against the speaker’s words. Compare the email and action items. Try the shortcut reveal with Return. The demo uses fictional material and never asks for microphone access.
+
 ## 4. Compare speech models on the same recording
 
 Use a supported Apple silicon Mac. Start with **Hinglish · Flex**, Nemotron 3 speaker separation and the English translation pack. Your voice typing model handles live preview separately. Complete downloads while online. The app can load a model into memory later even when the download is complete.

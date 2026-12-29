@@ -1,0 +1,70 @@
+/* Adapted for SilkScribe from Rare UI · Copyright (c) 2026 Swami Malode. See LICENSE. */
+.ss-reel {
+  display: grid;
+  position: relative;
+  min-width: 0;
+  gap: 3px;
+  padding: 3px;
+}
+.ss-reel.ss-reel > button {
+  font: inherit;
+  font-size: inherit;
+  color: inherit;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  text-align: start;
+  position: relative;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+  background: transparent;
+  box-shadow: none;
+  min-height: 44px;
+  height: auto;
+  padding: 9px 12px;
+  line-height: 1.36;
+  gap: 10px;
+}
+.ss-reel.ss-reel > button:before {
+  content: "";
+  flex: 0 0 6px;
+  background: currentColor;
+  opacity: 0.25;
+  height: 2px;
+  border-radius: 3px;
+}
+.ss-reel.ss-reel > button[aria-pressed="true"] {
+  font-weight: 650;
+  background: var(--ss-bg-surface, #fff);
+  border-color: var(--ss-border-subtle, #eddad6);
+  box-shadow: 0 4px 15px #42131e0c;
+  color: var(--ss-text-primary, var(--wine, #95133f));
+}
+.ss-reel.ss-reel > button[aria-pressed="true"]:before {
+  height: 6px;
+  opacity: 1;
+  background: var(--ss-action-primary, var(--wine, #95133f));
+}
+.ss-reel.ss-reel > button:focus-visible {
+  outline: 2px solid var(--ss-action-focus, var(--wine, #95133f));
+  outline-offset: 1px;
+}
+.ss-reel.ss-reel > button:hover {
+  border-color: currentColor;
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 701px) {
+  .ss-reel.ss-reel > button span {
+    display: block;
+    perspective: 300px;
+    transform: perspective(340px) rotateX(var(--ss-angle))
+      scale(calc(1 - var(--ss-curve) * 0.023));
+    transition: transform 0.18s ease-out;
+  }
+  .ss-reel.ss-reel > button:hover span,
+  .ss-reel.ss-reel > button:focus-visible span {
+    transform: none;
+  }
+}

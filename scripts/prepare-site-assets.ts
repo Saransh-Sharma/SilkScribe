@@ -4,6 +4,10 @@ import sharp from "sharp";
 
 const publicDir = resolve("site/public");
 await mkdir(publicDir, { recursive: true });
+await copyFile(
+  "src/ui/rare/LICENSE",
+  resolve(publicDir, "rare-ui-license.txt"),
+);
 const icon = sharp(resolve("Menu Bar Icon.png"));
 for (const [name, size] of [
   ["favicon-32", 32],

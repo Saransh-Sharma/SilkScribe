@@ -1314,12 +1314,12 @@
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--ss-brand-secondary) 18%, transparent);
 }
-.ws-ask-form input:focus,
-.ws-ask-form input:focus-visible {
+.ws-ask-form textarea:focus,
+.ws-ask-form textarea:focus-visible {
   outline: none;
   box-shadow: none;
 }
-.ws-ask-form input {
+.ws-ask-form textarea {
   flex: 1;
   min-width: 0;
   padding: 6px 0;

@@ -156,6 +156,7 @@ const GpuWaveformStage: React.FC<GpuWaveformStageProps> = ({
     const initialize = async () => {
       try {
         const { createWaveformScene } = await import("./waveformScene");
+        if (disposed) return;
         const scene = await createWaveformScene(host, {
           width: host.clientWidth || 272,
           height: host.clientHeight || 44,

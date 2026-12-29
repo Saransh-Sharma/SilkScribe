@@ -1,0 +1,102 @@
+/* Rare UI Theme Selector · Copyright (c) 2026 Swami Malode · src/ui/rare/LICENSE */
+.ss-theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 385px;
+}
+.ss-theme-options label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+.ss-theme-card {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 1.75;
+  isolation: isolate;
+  border-radius: 11px;
+  border: 1px solid var(--ss-border-default);
+}
+.ss-theme-color {
+  position: absolute;
+  inset: 0;
+  --nav: #ebe4dc;
+  --page: #fdfaf7;
+  --stroke: #cfbbb8;
+  --heading: #5f4f50;
+  --active: #a51f48;
+  background: linear-gradient(90deg, var(--nav) 24%, var(--page) 24%);
+}
+.ss-theme-color[data-palette="dark"] {
+  --nav: #30292c;
+  --page: #221f22;
+  --heading: #f7eee7;
+  --stroke: #60555a;
+  --active: #e66a91;
+}
+.ss-theme-color + .ss-theme-color {
+  clip-path: polygon(60% 0, 100% 0, 100% 100%, 34% 100%);
+}
+.ss-theme-color::before,
+.ss-theme-color::after,
+.ss-theme-color i {
+  content: "";
+  position: absolute;
+  border-radius: 5px;
+  height: 6%;
+}
+.ss-theme-color::before {
+  top: 18%;
+  left: 5%;
+  width: 14%;
+  background: var(--active);
+  box-shadow:
+    0 8px var(--stroke),
+    0 16px var(--stroke);
+}
+.ss-theme-color::after {
+  top: 24%;
+  left: 33%;
+  width: 31%;
+  background: var(--heading);
+}
+.ss-theme-color i {
+  left: 33%;
+  width: 56%;
+  top: 44%;
+  background: var(--stroke);
+  box-shadow: 0 8px var(--stroke);
+}
+.ss-theme-options label:has(input:checked) .ss-theme-card {
+  outline: 2px solid var(--ss-action-primary);
+  outline-offset: 2px;
+}
+.ss-theme-options label:focus-within {
+  border-radius: 12px;
+  outline: 2px solid var(--ss-action-focus);
+  outline-offset: 6px;
+}
+.ss-theme-caption {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 550;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.ss-theme-caption input {
+  flex: none;
+  accent-color: var(--ss-action-primary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ss-theme-card {
+    transition: box-shadow 0.18s ease;
+  }
+  .ss-theme-options label:hover .ss-theme-card {
+    box-shadow: var(--ss-shadow-card);
+  }
+}

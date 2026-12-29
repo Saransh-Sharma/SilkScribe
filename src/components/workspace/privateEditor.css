@@ -104,3 +104,28 @@
   max-width: 60px;
   margin-inline-end: 8px;
 }
+.private-preview label input[type="checkbox"] {
+  accent-color: var(--ss-action-primary);
+  flex: none;
+  height: 16px;
+  width: 16px;
+  cursor: pointer;
+}
+.private-preview label {
+  align-items: start;
+  padding-block: 3px;
+  cursor: pointer;
+}
+.private-preview label input {
+  margin-block-start: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .private-preview label:has(input:checked) {
+    animation: ss-task-settle 195ms ease-out;
+  }
+  @keyframes ss-task-settle {
+    50% {
+      transform: translateX(2px);
+    }
+  }
+}

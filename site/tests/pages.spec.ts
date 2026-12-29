@@ -102,16 +102,197 @@ test("The example can be downloaded and imported intact", async ({ page }) => {
     await readFile("docs/product/examples/launch-review.vtt", "utf8"),
   );
 });
-test("Keyboard navigation on small screens", async ({ page }) => {
+test("Keyboard navigation on small screens", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 375, height: 754 });
   await page.goto("/");
   const menu = page.getByRole("button", { name: "Open navigation" });
   await menu.focus();
   await page.keyboard.press("Enter");
-  await page.keyboard.press("Tab");
+  // Safari uses Option-Tab to include links when keyboard navigation is off.
+  await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
   await expect(
     page.getByRole("navigation", { name: "Primary" }).getByText("Meetings"),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
+});
+
+test("the replay uses fictional signals, keeps the draft local and resets", async ({
+  page,
+  baseURL,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("request", (req) => {
+    if (new URL(req.url()).origin !== baseURL) errors.push(req.url());
+  });
+  await page.addInitScript(() => {
+    const forbidden = () => {
+      throw new Error("The website must not request capture or notifications");
+    };
+    for (const [target, key] of [
+      [navigator.mediaDevices, "getUserMedia"],
+      [navigator.mediaDevices, "getDisplayMedia"],
+      [window.Notification, "requestPermission"],
+    ] as const) {
+      if (target) Object.defineProperty(target, key, { value: forbidden });
+    }
+  });
+  await page.goto("/");
+  const meeting = page.locator("#meeting");
+  const button = (name: string) =>
+    meeting.getByRole("button", { name, exact: true });
+  await page.getByRole("button", { name: "Show answer" }).click();
+  await expect(page.locator(".ss-reveal [role=status]")).toContainText("09:05");
+  await button("Replay example").click();
+  await expect(page.locator(".ss-reveal [role=status]")).toBeEmpty();
+  await meeting.getByRole("button", { name: /Mon, June 15/ }).click();
+  await expect(meeting).toContainText("No meetings on June 15");
+  await meeting.getByRole("button", { name: /Tue, June 16/ }).click();
+  await expect(meeting.locator(".day-event")).toContainText("Launch review");
+  await button("Start example recording").click();
+  await expect(meeting.locator(".ss-glow")).toHaveAttribute(
+    "data-state",
+    "recording",
+  );
+  await button("Pause example").click();
+  await expect(meeting.locator(".ss-glow")).toHaveAttribute(
+    "data-state",
+    "paused",
+  );
+  await button("Resume example").click();
+  await button("Review the sample").click();
+  await expect(meeting.locator(".ss-glow")).toHaveCount(0);
+  await expect(meeting.locator(".sample-status")).toContainText(
+    "Separating speakers",
+  );
+  await button("Next stage").click();
+  await button("Next stage").click();
+  await expect(meeting.locator(".sample-status")).toContainText(
+    "English notes",
+  );
+  await button("Open draft").click();
+  await expect(meeting.locator(".ss-letter")).toContainText(
+    "Budget approval is still pending.",
+  );
+  await meeting.getByRole("checkbox").first().check();
+  await expect(meeting.getByRole("checkbox").first()).toBeChecked();
+  await button("Reset example").click();
+  await expect(meeting.locator(".speaker")).toContainText("Mira");
+  await expect(
+    meeting.getByRole("button", { name: "Notes", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("input[type=email],audio,video")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test("the selected source follows the same focused passage on a phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+  for (const who of ["Dev", "Sam", "Mira"]) {
+    const button = page.getByRole("button", {
+      name:
+        who === "Dev"
+          ? /Budget approval/
+          : who === "Sam"
+            ? /Sam will send/
+            : /Move the launch/,
+    });
+    await button.focus();
+    await button.press("Enter");
+    await expect(button).toBeFocused();
+    await expect(page.locator(".speaker")).toContainText(who);
+    await expect(page.locator(".evidence")).toHaveCount(1);
+    const gap = await button.evaluate(
+      (el) =>
+        el.nextElementSibling!.getBoundingClientRect().top -
+        el.getBoundingClientRect().bottom,
+    );
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(15);
+  }
+});
+
+test("guide history, mobile contents and FAQ deep links", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/support/#hinglish");
+  const question = page.locator("#hinglish summary");
+  await expect(question).toBeFocused();
+  await expect(page.locator("#hinglish p").first()).toBeVisible();
+  await page.getByRole("button", { name: "On this page" }).click();
+  await page.locator('#guide-nav a[href="#calendar"]').click();
+  await expect(page.locator("#calendar p").first()).toBeVisible();
+  await expect(page.locator("#calendar summary")).toBeFocused();
+  await page.goBack();
+  await expect(question).toBeFocused();
+  await page.goto("/privacy/#library");
+  await expect(page.locator("#library p").first()).toBeVisible();
+  await expect(page.locator(".guide-faq")).toHaveCount(0);
+});
+
+test("a recipe can be chosen with arrow keys and checked against the sample", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const first = page.locator(".choices button").first();
+  await first.focus();
+  await first.press("ArrowDown");
+  await expect(page.locator(".choices button").nth(1)).toBeFocused();
+  await expect(page.locator(".draft h3")).toHaveText("List outstanding items");
+  await page.getByRole("link", { name: "Check Dev at 06:42" }).click();
+  await expect(page.locator(".evidence blockquote")).toContainText(
+    "hasn’t been approved",
+  );
+  await page.getByRole("button", { name: "Show English notes" }).click();
+  await expect(page.locator("#english")).toContainText(
+    "Budget approval is pending.",
+  );
+});
+
+test.describe("motion and touch", () => {
+  test.use({
+    reducedMotion: "no-preference",
+    hasTouch: true,
+    viewport: { width: 320, height: 740 },
+  });
+  test("replay and scratch offer direct touch alternatives", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    for (const name of [
+      "Replay example",
+      "Record",
+      "Review",
+      "Draft",
+      "Reset example",
+    ]) {
+      await page.getByRole("button", { name, exact: true }).tap();
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(320);
+    }
+    const reveal = page.getByRole("button", { name: "Show answer" });
+    await reveal.tap();
+    await expect(page.locator(".ss-reveal [role=status]")).toContainText(
+      "Thursday",
+    );
+    await expect(page.locator(".ss-reveal canvas")).toHaveCount(0);
+  });
+  test("scratching reveals the cited answer without reading pixels", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const canvas = page.locator(".ss-reveal canvas");
+    await canvas.scrollIntoViewIfNeeded();
+    const box = (await canvas.boundingBox())!;
+    await page.mouse.move(box.x + 5, box.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.75, box.y + 20, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator(".ss-reveal [role=status]")).toContainText(
+      "09:05",
+    );
+  });
 });

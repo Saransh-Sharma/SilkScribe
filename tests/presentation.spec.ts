@@ -507,3 +507,169 @@ test.describe("meeting orb", () => {
     }
   });
 });
+
+test.describe("recording signal", () => {
+  for (const [fixtureState, state, level] of [
+    ["recording", "recording", "0.63"],
+    ["gated", "recording", "0.4"],
+    ["quiet", "recording", "0"],
+    ["stale", "idle", "0"],
+    ["paused", "paused", "0"],
+    ["finishing", "saving", "0"],
+    ["error", "error", "0"],
+  ] as const) {
+    test(
+      "shows a measured, decorative indicator for " + fixtureState,
+      async ({ page }) => {
+        await page.goto(
+          fixture("view=meeting-orb&mode=expanded&state=" + fixtureState),
+        );
+        const orb = page.locator("button.orb .ss-glow");
+        await expect(orb).toHaveAttribute("aria-hidden", "true");
+        await expect(orb).toHaveAttribute("data-state", state);
+        expect(
+          await orb.evaluate((el) =>
+            getComputedStyle(el).getPropertyValue("--ss-signal").trim(),
+          ),
+        ).toBe(level);
+        expect(await orb.locator('[role="status"]').count()).toBe(0);
+        if (fixtureState === "gated") {
+          await expect(page.getByRole("meter").first()).toHaveAttribute(
+            "aria-valuenow",
+            "0",
+          );
+          await expect(page.getByRole("meter").last()).toHaveAttribute(
+            "aria-valuenow",
+            "40",
+          );
+        }
+        if (fixtureState === "stale")
+          await expect(
+            page.getByRole("button", { name: "Pause", exact: true }),
+          ).toBeEnabled();
+        if (fixtureState === "finishing")
+          await expect(
+            page.getByRole("button", { name: "Pause", exact: true }),
+          ).toHaveCount(0);
+      },
+    );
+  }
+
+  test("prompt and hidden phases never paint active capture", async ({
+    page,
+  }) => {
+    for (const state of ["prompt", "hidden"]) {
+      await page.goto(fixture("view=meeting-orb&state=" + state));
+      await expect(page.getByTestId("orb-panel")).toBeVisible();
+      await expect(page.locator(".ss-glow")).toHaveCount(0);
+    }
+  });
+
+  test("voice typing uses no waveform renderer under reduced motion", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 400, height: 116 });
+    await page.goto(fixture("view=overlay&state=recording&locked=1&silent=1"));
+    await expect(page.locator(".overlay-waveform-bay .ss-glow")).toBeVisible();
+    await expect(page.locator(".overlay-lightweight-label")).toHaveText(
+      "Listening",
+    );
+    await expect(page.locator(".overlay-silence")).toBeVisible();
+    await expect(page.locator(".overlay-timer")).toContainText("Hands-free");
+    await expect(page.locator("canvas,.gpu-waveform-mount")).toHaveCount(0);
+  });
+});
+
+for (const finish of ["Stop and transcribe", "Stop and save audio"]) {
+  test(
+    "recording bar supports pause, resume and " + finish,
+    async ({ page }) => {
+      await page.setViewportSize({ width: 830, height: 850 });
+      await page.goto("/playwright/workspace-fixture.html?captions");
+      await page
+        .getByRole("button", { name: "Record meeting" })
+        .first()
+        .click();
+      await page.getByLabel("Title").fill("Status review");
+      await page
+        .getByRole("button", { name: "Start recording", exact: true })
+        .click();
+      const bar = page.locator(".ws-recording-bar");
+      const button = (name: string) =>
+        bar.getByRole("button", { name, exact: true });
+      await expect(bar.getByRole("meter")).toHaveCount(2);
+      await button("Pause").click();
+      await expect(bar.locator(".ss-glow")).toHaveAttribute(
+        "data-state",
+        "paused",
+      );
+      await button("Resume").click();
+      await expect(bar.locator(".ss-glow")).toHaveAttribute(
+        "data-state",
+        "recording",
+      );
+      await button(finish).click();
+      await expect(bar).toHaveCount(0);
+    },
+  );
+}
+
+test("the recording panel distinguishes drag, pin, hover exit and a hidden meeting", async ({
+  page,
+}) => {
+  await page.goto(fixture("view=meeting-orb&interactive"));
+  const orb = page.locator(".orb");
+  const stage = page.locator(".orb-stage");
+  const panel = page.getByTestId("orb-panel");
+  const pointer = (inside: boolean) =>
+    page.evaluate(
+      (value) =>
+        (
+          window as unknown as {
+            fixturePointer: (value: boolean) => Promise<void>;
+          }
+        ).fixturePointer(value),
+      inside,
+    );
+  const phase = (state: string) =>
+    page.evaluate(
+      (value) =>
+        (
+          window as unknown as {
+            fixturePhase: (value: string) => Promise<void>;
+          }
+        ).fixturePhase(value),
+      state,
+    );
+  await expect(stage).toHaveAttribute("data-state", "recording");
+  const box = await orb.boundingBox();
+  if (!box) throw Error("Missing orb");
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 40, { steps: 3 });
+  await page.mouse.up();
+  await expect(page.locator("body")).toHaveAttribute("data-drag", "ended");
+  await expect(stage).toHaveAttribute("data-mode", "collapsed");
+  await orb.click();
+  await expect(orb).toHaveAttribute("aria-pressed", "true");
+  await expect(panel).toHaveCSS("height", "520px");
+  await pointer(true);
+  await pointer(false);
+  await orb.press("Space");
+  await expect(orb).toHaveAttribute("aria-pressed", "false");
+  await expect(stage).toHaveAttribute("data-mode", "collapsed");
+  await expect(panel).toHaveCSS("width", "64px");
+  await pointer(true);
+  await expect(stage).toHaveAttribute("data-mode", "expanded");
+  await pointer(false);
+  await pointer(true);
+  await phase("finishing");
+  await expect(stage).toHaveAttribute("data-state", "saving");
+  await pointer(false);
+  await expect(stage).toHaveAttribute("data-mode", "collapsed");
+  await phase("hidden");
+  await expect(orb).toHaveCount(0);
+});

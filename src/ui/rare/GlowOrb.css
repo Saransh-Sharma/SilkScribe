@@ -1,0 +1,135 @@
+/* Adapted from Rare UI (https://rareui.com), copyright (c) 2026 Swami Malode.
+   MIT + Commons Clause v1.0 + Attribution. See bundled third-party notices. */
+.ss-glow {
+  display: inline-grid;
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  border-radius: 50%;
+  pointer-events: none;
+  vertical-align: middle;
+  place-items: center;
+}
+.ss-glow::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: conic-gradient(
+    from -110deg,
+    #ff7947,
+    #ee5086,
+    #bf265d,
+    #ffbf4e,
+    #ff7947
+  );
+  mask-image: radial-gradient(
+    circle closest-side,
+    #000 46%,
+    #0009 67%,
+    transparent 100%
+  );
+  opacity: calc(0.35 + 0.65 * var(--ss-signal));
+  transform: scale(calc(0.72 + 0.28 * var(--ss-signal)));
+}
+.ss-glow[data-state="recording"]::before {
+  transition:
+    transform 200ms ease-out,
+    opacity 180ms ease-out;
+}
+.ss-glow-pearl {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 53%;
+  height: 53%;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle at 50% 32%,
+    #fff 0%,
+    #fff 58%,
+    #f7f5f3 100%
+  );
+  box-shadow:
+    0 0 0 1px #ca4d5e88,
+    0 0 4px #ffc06866;
+}
+.ss-glow[data-compact] .ss-glow-pearl {
+  width: 64%;
+  height: 64%;
+}
+.ss-glow-pearl::before {
+  content: "";
+  width: 43%;
+  height: 43%;
+  background: #b81b45;
+  border-radius: 50%;
+}
+.ss-glow[data-state="paused"]::before {
+  background: #e1ac3b;
+  opacity: 0.7;
+}
+.ss-glow[data-state="paused"] .ss-glow-pearl {
+  box-shadow: 0 0 0 1px #bc7a12;
+}
+.ss-glow[data-state="paused"] .ss-glow-pearl::before {
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    #874709 35%,
+    transparent 35% 65%,
+    #874709 65%
+  );
+  height: 51%;
+}
+.ss-glow[data-state="idle"]::before,
+.ss-glow[data-state="error"]::before {
+  display: none;
+}
+.ss-glow[data-state="idle"] .ss-glow-pearl {
+  box-shadow: 0 0 0 1.5px #7c7274;
+  background: transparent;
+}
+.ss-glow[data-state="idle"] .ss-glow-pearl::before,
+.ss-glow[data-state="saving"] .ss-glow-pearl::before {
+  display: none;
+}
+.ss-glow[data-state="saving"] .ss-glow-pearl {
+  background: transparent;
+  box-shadow: none;
+  border: 2px solid #a8787366;
+  border-top-color: #ecac3a;
+  border-left-color: #cf425f;
+  animation: ss-glow-settle 400ms ease-out both;
+}
+.ss-glow[data-state="error"] .ss-glow-pearl {
+  background: #aa1535;
+  box-shadow: 0 0 0 1px #ffacaf;
+}
+.ss-glow[data-state="error"] .ss-glow-pearl::before {
+  width: 15%;
+  height: 60%;
+  border-radius: 1px;
+  background: linear-gradient(#fff 63%, transparent 63% 78%, #fff 78%);
+}
+@keyframes ss-glow-settle {
+  from {
+    transform: rotate(-130deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ss-glow[data-state="recording"]::before {
+    transition: none;
+    transform: none;
+    opacity: 0.48;
+  }
+  .ss-glow[data-state="saving"] .ss-glow-pearl {
+    animation: none;
+  }
+}
+@media (forced-colors: active) {
+  .ss-glow {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+  }
+}

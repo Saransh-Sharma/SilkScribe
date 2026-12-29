@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import "tailwindcss" source(".");
 
 @theme {
   --font-sans:
@@ -329,4 +329,53 @@ select {
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Preserve the existing Sonner stack, lifetime, announcements and undo. */
+.ss-notice[data-sonner-toast] {
+  border-inline-start: 3px solid var(--ss-brand-primary);
+  max-width: min(92vw, 400px);
+  overflow-wrap: anywhere;
+}
+.ss-notice[data-type="success"] {
+  border-inline-start-color: var(--ss-state-success);
+}
+.ss-notice[data-type="error"] {
+  border-inline-start-color: var(--ss-state-danger);
+}
+.ss-notice [data-button] {
+  min-height: 32px;
+}
+
+.ss-transport {
+  min-width: 0;
+  border-radius: 22px;
+  padding-inline: 3px 12px;
+  background: var(--ss-bg-surface-alt);
+  box-shadow: inset 0 0 0 1px var(--ss-border-subtle);
+}
+.ss-transport > button {
+  color: var(--ss-text-primary);
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-subtle);
+  flex-shrink: 0;
+}
+.ss-transport[data-playing="true"] > button {
+  color: var(--ss-brand-primary-ink);
+  background: var(--ss-action-primary);
+}
+.ss-transport input[type="range"] {
+  min-width: 24px;
+  max-width: 100%;
+  height: 7px;
+  accent-color: var(--ss-brand-primary);
+}
+.ss-transport [role="alert"] {
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.ss-transport:has([role="alert"]) > div {
+  display: none;
 }

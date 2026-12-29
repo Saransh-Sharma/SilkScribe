@@ -141,6 +141,13 @@ let docs: Document[] = [
     stage_errors: [],
   },
 ];
+if (params.has("longNotes") && docs[0].notes) {
+  docs[0].notes.sections = Array.from({ length: 5 }, (_, index) => ({
+    id: "topic" + index,
+    title: "Topic " + (index + 1),
+    items: docs[0].notes!.summary,
+  }));
+}
 if (params.has("recentMeeting"))
   docs[0].created_at = Math.floor(Date.now() / 1000) - 60;
 if (params.has("changedTranscript")) docs[0].revision++;
@@ -659,14 +666,30 @@ api.storage = async () => ({
   free_bytes: 1e10,
 });
 let recordingId: string | null = null;
+let recordingPaused = false;
 api.status = async () => ({
   document_id: recordingId,
-  paused: false,
+  paused: recordingPaused,
   seconds: 0,
   microphone_level: 0,
   system_level: 0,
   error: null,
 });
+api.control = async (operation) => {
+  const doc = docs.find((item) => item.id === recordingId);
+  if (!doc) throw new Error("No meeting is recording.");
+  recordingPaused = operation === "pause";
+  if (operation === "stop" || operation === "save") {
+    doc.stage = operation === "stop" ? "queued" : "interrupted";
+    if (operation === "save")
+      doc.error =
+        "Recording saved. Choose how to process it when you're ready.";
+    recordingId = null;
+  } else {
+    doc.stage = recordingPaused ? "paused" : "recording";
+  }
+  return api.status();
+};
 api.folders = async () => [...new Set(docs.flatMap(memberships))].sort();
 api.setFolder = async (id, folder) => {
   const doc = docs.find((item) => item.id === id);
@@ -714,6 +737,7 @@ commands.workspaceLiveTranscript = async () =>
     : null;
 // Starting a meeting adds a recording document with no transcript yet.
 api.start = async (options) => {
+  recordingPaused = false;
   recordingId = options.prepared_id || "live-meeting";
   docs = [
     {
@@ -889,6 +913,10 @@ commands.updateCustomWords = async () => ({ status: "ok", data: null });
 commands.updateReplacements = async () => ({ status: "ok", data: null });
 commands.updateSnippets = async () => ({ status: "ok", data: null });
 commands.changeTapToLockSetting = async () => ({ status: "ok", data: null });
+commands.changeThemeSetting = async (theme) => {
+  document.documentElement.dataset.theme = theme;
+  return { status: "ok", data: null };
+};
 commands.changePreviewLanguagesSetting = async () => ({
   status: "ok",
   data: null,

@@ -1,5 +1,6 @@
-import { useState, type PropsWithChildren } from "react";
+import { useEffect, useState, type PropsWithChildren } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
+import { SectionRail } from "../../src/ui/rare/SectionRail";
 import { links } from "./content";
 
 export function SiteFrame({
@@ -69,6 +70,7 @@ export function SiteFrame({
         {brand}
         <span>Personal meeting notes for Mac</span>
         <nav aria-label="Footer">
+          <a href="https://rareui.com">Rare UI</a>
           <a href={links.github}>GitHub</a>
           <a href={home + "support/"}>Support</a>
           <a href={home + "privacy/"}>Privacy</a>
@@ -90,6 +92,54 @@ export function Guide({
   intro: string;
   sections: { id: string; title: string; paragraphs: string[] }[];
 }) {
+  const [expanded, setExpanded] = useState(false);
+  function faqKeys(event: React.KeyboardEvent<HTMLElement>) {
+    const keys = ["ArrowUp", "ArrowDown", "Home", "End"];
+    if (!keys.includes(event.key)) return;
+    const questions = Array.from(
+      document.querySelectorAll<HTMLElement>(".guide-faq summary"),
+    );
+    const index = questions.indexOf(event.currentTarget);
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? questions.length - 1
+          : index + (event.key === "ArrowUp" ? -1 : 1);
+    event.preventDefault();
+    questions[(next + questions.length) % questions.length]?.focus();
+  }
+  useEffect(() => {
+    // Honor links from the main page and history, including a second click on the current hash.
+    function visit(hash: string) {
+      const target = document.getElementById(hash.slice(1));
+      if (!target?.closest(".guide-grid section")) return;
+      const disclosure = target.querySelector("details");
+      if (disclosure) disclosure.open = true;
+      setExpanded(false);
+      const focus = target.querySelector<HTMLElement>("summary") ?? target;
+      focus.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+    const jump = () => visit(location.hash);
+    jump();
+    let folded: HTMLDetailsElement[] = [];
+    function beforePrint() {
+      folded = Array.from(
+        document.querySelectorAll<HTMLDetailsElement>(".guide-faq:not([open])"),
+      );
+      folded.forEach((el) => (el.open = true));
+    }
+    const afterPrint = () => folded.forEach((el) => (el.open = false));
+    window.addEventListener("hashchange", jump);
+    window.addEventListener("beforeprint", beforePrint);
+    window.addEventListener("afterprint", afterPrint);
+    return () => {
+      window.removeEventListener("hashchange", jump);
+      window.removeEventListener("beforeprint", beforePrint);
+      window.removeEventListener("afterprint", afterPrint);
+    };
+  }, []);
   return (
     <SiteFrame page={page}>
       <article className="guide wrap">
@@ -99,26 +149,64 @@ export function Guide({
         <h1>{title}</h1>
         <p className="lede">{intro}</p>
         <div className="guide-grid">
-          <aside>
-            <nav aria-label="On this page">
-              {sections.map((s) => (
-                <a key={s.id} href={"#" + s.id}>
-                  {s.title}
-                </a>
-              ))}
-              <a href="#support-channels">Contact</a>
-            </nav>
+          <aside className={expanded ? "expanded" : undefined}>
+            <button
+              type="button"
+              aria-controls="guide-nav"
+              aria-expanded={expanded}
+              className="contents-button"
+              onClick={() => setExpanded((x) => !x)}
+            >
+              On this page <span aria-hidden>{expanded ? "−" : "+"}</span>
+            </button>
+            <div
+              id="guide-nav"
+              onClick={(e) => {
+                const anchor = (e.target as HTMLElement).closest("a");
+                if (!anchor || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+                  return;
+                const target = document.getElementById(anchor.hash.slice(1));
+                const disclosure = target?.querySelector("details");
+                if (disclosure) disclosure.open = true;
+                setExpanded(false);
+                (
+                  target?.querySelector<HTMLElement>("summary") ?? target
+                )?.focus({ preventScroll: true });
+              }}
+            >
+              <SectionRail
+                items={[
+                  ...sections,
+                  { id: "support-channels", title: "Contact" },
+                ]}
+                label="On this page"
+              >
+                <span className="guide-progress" aria-hidden="true" />
+              </SectionRail>
+            </div>
           </aside>
           <div>
-            {sections.map((s) => (
-              <section key={s.id} id={s.id}>
-                <h2>{s.title}</h2>
-                {s.paragraphs.map((text) => (
-                  <p key={text}>{text}</p>
-                ))}
-              </section>
-            ))}
-            <section id="support-channels">
+            {sections.map((s, i) => {
+              const copy = s.paragraphs.map((text) => <p key={text}>{text}</p>);
+              return (
+                <section key={s.id} id={s.id} tabIndex={-1}>
+                  {page === "support" && i > 0 ? (
+                    <details className="guide-faq">
+                      <summary onKeyDown={faqKeys}>
+                        <h2>{s.title}</h2>
+                      </summary>
+                      {copy}
+                    </details>
+                  ) : (
+                    <>
+                      <h2>{s.title}</h2>
+                      {copy}
+                    </>
+                  )}
+                </section>
+              );
+            })}
+            <section id="support-channels" tabIndex={-1}>
               <h2>Contact</h2>
               <p>
                 Email <a href={links.email}>contact@silkscribe.app</a> for help

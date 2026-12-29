@@ -88,8 +88,8 @@ export function useGeneration(onSetupEngine: () => void) {
     }
   };
   const status = busy ? (
-    <div role="status" className="rc-card rc-stack">
-      <span>
+    <div className="rc-card rc-stack ss-generation">
+      <span role="status" className="ss-thinking">
         {isLive
           ? progress < 0
             ? "Loading the local model for live captions…"

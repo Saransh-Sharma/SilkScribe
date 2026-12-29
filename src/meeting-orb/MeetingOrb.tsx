@@ -1,3 +1,7 @@
+import { MicOff } from "lucide-react";
+import { GlowOrb } from "../ui/rare/GlowOrb";
+import type { CaptureAction } from "./recordingSignal";
+import { useRecordingSignal } from "./useRecordingSignal";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -53,6 +57,7 @@ export interface MeetingOrbPreview {
   unavailable?: boolean;
   behind?: boolean;
   pinned?: boolean;
+  stale?: boolean;
 }
 
 const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
@@ -229,10 +234,43 @@ function CalendarReminder({
   );
 }
 
+const OrbTranscriptLines = React.memo(function OrbTranscriptLines({
+  segments,
+}: {
+  segments: LiveSegment[];
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {segments.map((segment, index) => {
+        const speakerChanged =
+          index === 0 || segments[index - 1].source !== segment.source;
+        return (
+          <li
+            key={segment.id}
+            className="orb-line"
+            data-source={segment.source}
+            data-first={speakerChanged || undefined}
+          >
+            {speakerChanged && (
+              <span className="orb-speaker">
+                {segment.source === "mic"
+                  ? t("meetingOrb.you")
+                  : t("meetingOrb.others")}
+              </span>
+            )}
+            <span className="orb-text">{segment.text}</span>
+          </li>
+        );
+      })}
+    </>
+  );
+});
+
 const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
   const { t } = useTranslation();
   const [phase, setPhase] = useState<MeetingOrbPhase>(
-    preview?.phase ?? "recording",
+    preview?.phase ?? (preview ? "recording" : "hidden"),
   );
   const [documentId, setDocumentId] = useState<string | null>(null);
   const [title, setTitle] = useState(preview?.title ?? "");
@@ -243,6 +281,7 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
   );
   const [status, setStatus] = useState<RecordingStatus>({
     ...EMPTY_STATUS,
+    document_id: preview ? "fixture" : null,
     ...preview?.status,
   });
   const [segments, setSegments] = useState<LiveSegment[]>(
@@ -256,6 +295,10 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
   const [consentCopied, setConsentCopied] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const [operation, setOperation] = useState<CaptureAction | null>(null);
+  const commandRef = useRef<CaptureAction | null>(null);
+  const generation = useRef(0);
+  const reading = useRef(0);
   const modeRef = useRef<Mode>(mode);
   const pinnedRef = useRef(pinned);
   const insideRef = useRef(false);
@@ -265,7 +308,6 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
   const documentIdRef = useRef<string | null>(null);
   modeRef.current = mode;
   pinnedRef.current = pinned;
-  documentIdRef.current = documentId;
 
   const clearTimer = () => {
     if (timerRef.current !== null) {
@@ -278,8 +320,9 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
     clearTimer();
     if (modeRef.current === "expanded") return;
     // Grow the native panel first so the card never renders clipped.
+    const session = generation.current;
     await commands.meetingOrbSetExpanded(true);
-    setMode("expanded");
+    if (generation.current === session) setMode("expanded");
   }, []);
 
   const collapse = useCallback(() => {
@@ -288,7 +331,9 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
     setMode("collapsing");
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
+      const session = generation.current;
       void commands.meetingOrbSetExpanded(false).then(() => {
+        if (generation.current !== session) return;
         // The pointer may have come back during the exit animation.
         if (insideRef.current) {
           setMode("collapsed");
@@ -345,8 +390,16 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
     let disposed = false;
     const cleanups: Array<() => void> = [];
 
+    let observedState = false;
     const acceptDocument = (id: string | null) => {
       if (id !== documentIdRef.current) {
+        clearTimer();
+        generation.current++;
+        commandRef.current = null;
+        setOperation(null);
+        dragRef.current = null;
+        insideRef.current = false;
+        pinnedRef.current = false;
         documentIdRef.current = id;
         setDocumentId(id);
         setSegments([]);
@@ -356,13 +409,15 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
         setPinned(false);
         setActionError(null);
         setConsentCopied(false);
-        setStatus(EMPTY_STATUS);
+        setStatus({ ...EMPTY_STATUS, document_id: id });
       }
     };
 
     const setup = async () => {
       const handlers = [
         listen<OrbStatePayload>("meeting-orb-state", ({ payload }) => {
+          if (disposed) return;
+          observedState = true;
           acceptDocument(payload.document_id);
           // The window lives all session: pick up a language changed in
           // Settings each time it shows.
@@ -388,14 +443,17 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
         }),
         listen<RecordingStatus>("meeting-status", ({ payload }) => {
           if (
+            !disposed &&
+            !commandRef.current &&
             payload.document_id &&
             payload.document_id === documentIdRef.current
           ) {
+            reading.current++;
             setStatus(payload);
           }
         }),
         listen<LiveSegmentPayload>("meeting-live-segment", ({ payload }) => {
-          if (payload.document_id !== documentIdRef.current) return;
+          if (disposed || payload.document_id !== documentIdRef.current) return;
           setSegments((current) =>
             current.some((segment) => segment.id === payload.segment.id)
               ? current
@@ -403,11 +461,12 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
           );
         }),
         listen<LiveStatePayload>("meeting-live-state", ({ payload }) => {
-          if (payload.document_id !== documentIdRef.current) return;
+          if (disposed || payload.document_id !== documentIdRef.current) return;
           setUnavailable(payload.unavailable);
           setBehind(payload.behind);
         }),
         listen<{ inside: boolean }>("meeting-orb-pointer", ({ payload }) => {
+          if (disposed || !documentIdRef.current) return;
           insideRef.current = payload.inside;
           reconcile();
         }),
@@ -418,12 +477,14 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
         else cleanups.push(off);
       }
 
+      if (disposed) return;
+      const version = reading.current;
       const [snapshot, transcript, recording] = await Promise.all([
         commands.meetingOrbSnapshot(),
         commands.workspaceLiveTranscript(),
         commands.workspaceRecordingStatus(),
       ]);
-      if (disposed) return;
+      if (disposed || observedState) return;
       acceptDocument(snapshot.document_id);
       setPhase(snapshot.phase);
       if (snapshot.phase === "prompt") setMode("expanded");
@@ -434,12 +495,18 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
         setUnavailable(transcript.unavailable);
         setBehind(transcript.behind);
       }
-      if (recording.status === "ok") setStatus(recording.data);
+      if (
+        recording.status === "ok" &&
+        version === reading.current &&
+        recording.data.document_id === snapshot.document_id
+      )
+        setStatus(recording.data);
     };
 
     void setup();
     return () => {
       disposed = true;
+      generation.current++;
       clearTimer();
       cleanups.forEach((off) => off());
     };
@@ -504,32 +571,61 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
     }
   };
 
-  const runControl = async (operation: "pause" | "resume" | "stop") => {
+  const runControl = async (action: CaptureAction) => {
+    if (
+      commandRef.current ||
+      !documentId ||
+      documentId !== documentIdRef.current
+    )
+      return;
+    const session = generation.current;
+    reading.current++;
+    commandRef.current = action;
+    setOperation(action);
     setActionError(null);
-    const result = await commands.workspaceRecordingControl(operation);
-    if (result.status === "error") setActionError(result.error);
-    else setStatus(result.data);
+    try {
+      const result = await commands.workspaceRecordingControl(action);
+      if (generation.current !== session) return;
+      if (result.status === "error") setActionError(result.error);
+      else if (result.data.document_id === documentId) setStatus(result.data);
+    } catch (error) {
+      if (generation.current === session) setActionError(String(error));
+    } finally {
+      if (generation.current === session) {
+        commandRef.current = null;
+        setOperation(null);
+      }
+    }
   };
 
+  const recoverStatus = useCallback(async () => {
+    const version = reading.current;
+    const session = generation.current;
+    const result = await commands.workspaceRecordingStatus();
+    if (
+      generation.current !== session ||
+      reading.current !== version ||
+      commandRef.current
+    )
+      return;
+    if (
+      result.status === "ok" &&
+      result.data.document_id === documentIdRef.current
+    )
+      setStatus(result.data);
+  }, []);
   const openDocument = () => {
     if (documentId) void commands.meetingOrbOpenDocument(documentId);
   };
-
-  const state =
-    phase === "finishing"
-      ? "finishing"
-      : status.error
-        ? "error"
-        : status.paused
-          ? "paused"
-          : "recording";
-  const stateLabel = {
-    recording: t("meetingOrb.recording"),
-    paused: t("meetingOrb.paused"),
-    finishing: t("meetingOrb.finishing"),
-    error: t("meetingOrb.needsAttention"),
-  }[state];
-  const level = Math.max(status.microphone_level, status.system_level);
+  const signal = useRecordingSignal(
+    status,
+    phase === "finishing" ? "stop" : operation,
+    preview || phase !== "recording" ? undefined : recoverStatus,
+    preview?.stale,
+  );
+  const stateLabel = signal.label;
+  const gated = status.mic_gated && !status.paused;
+  if (phase === "hidden") return null;
   const expanded = mode !== "collapsed";
   const direction = getLanguageDirection(i18n.language);
 
@@ -605,10 +701,9 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
     <div
       className="orb-stage"
       data-mode={mode}
-      data-state={state}
-      data-gated={status.mic_gated || undefined}
+      data-state={signal.state}
+      data-gated={gated || undefined}
       dir={direction}
-      style={{ "--orb-level": level.toFixed(3) } as React.CSSProperties}
     >
       {expanded && (
         <section className="orb-card" aria-label={t("meetingOrb.cardLabel")}>
@@ -618,7 +713,18 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
                 {title || t("meetingOrb.untitled")}
               </p>
               <p className="orb-meta">
-                <span className="orb-state-label">{stateLabel}</span>
+                <span
+                  className="orb-state-label"
+                  role={status.error ? undefined : "status"}
+                >
+                  {stateLabel}
+                  {gated && (
+                    <span className="sr-only">
+                      {" "}
+                      · {t("meetingOrb.micGated")}
+                    </span>
+                  )}
+                </span>
                 <span aria-hidden="true">·</span>
                 <span className="orb-elapsed">
                   {formatElapsed(status.seconds)}
@@ -630,12 +736,20 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
           <div className="orb-sources">
             <span className="orb-source">
               <span className="orb-source-label">
+                {gated && <MicOff size={12} aria-hidden />}
                 {t("meetingOrb.microphone")}
               </span>
-              <span className="orb-meter" aria-hidden="true">
+              <span
+                className="orb-meter"
+                role="meter"
+                aria-label={t("workspace.microphoneLevel")}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(signal.microphone * 100)}
+              >
                 <span
                   style={{
-                    transform: `scaleX(${status.mic_gated ? 0 : status.microphone_level})`,
+                    transform: `scaleX(${signal.microphone})`,
                   }}
                 />
               </span>
@@ -644,20 +758,27 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
               <span className="orb-source-label">
                 {t("meetingOrb.computerAudio")}
               </span>
-              <span className="orb-meter" aria-hidden="true">
-                <span style={{ transform: `scaleX(${status.system_level})` }} />
+              <span
+                className="orb-meter"
+                role="meter"
+                aria-label={t("workspace.systemLevel")}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(signal.computer * 100)}
+              >
+                <span style={{ transform: `scaleX(${signal.computer})` }} />
               </span>
             </span>
           </div>
 
-          {status.mic_gated && (
-            <p className="orb-notice" role="status">
+          {gated && (
+            <p className="orb-notice" aria-hidden="true">
               {t("meetingOrb.micGated")}
             </p>
           )}
           {(status.error || actionError) && (
             <p className="orb-notice orb-notice-error" role="alert">
-              {actionError ?? status.error}
+              {status.error ?? actionError}
             </p>
           )}
 
@@ -682,28 +803,7 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
                 onScroll={handleScroll}
                 aria-label={t("meetingOrb.transcriptLabel")}
               >
-                {segments.map((segment, index) => {
-                  const speakerChanged =
-                    index === 0 ||
-                    segments[index - 1].source !== segment.source;
-                  return (
-                    <li
-                      key={segment.id}
-                      className="orb-line"
-                      data-source={segment.source}
-                      data-first={speakerChanged || undefined}
-                    >
-                      {speakerChanged && (
-                        <span className="orb-speaker">
-                          {segment.source === "mic"
-                            ? t("meetingOrb.you")
-                            : t("meetingOrb.others")}
-                        </span>
-                      )}
-                      <span className="orb-text">{segment.text}</span>
-                    </li>
-                  );
-                })}
+                <OrbTranscriptLines segments={segments} />
               </ol>
             )}
             {!following && segments.length > 0 && (
@@ -720,12 +820,13 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
 
           <footer className="orb-footer">
             {phase === "finishing" ? (
-              <p className="orb-finishing">{t("meetingOrb.finishing")}</p>
+              <p className="orb-finishing">{stateLabel}</p>
             ) : (
               <>
                 <button
                   type="button"
                   className="orb-button"
+                  disabled={!!operation}
                   onClick={() =>
                     void runControl(status.paused ? "resume" : "pause")
                   }
@@ -737,6 +838,7 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
                 <button
                   type="button"
                   className="orb-button orb-button-primary"
+                  disabled={!!operation}
                   onClick={() => void runControl("stop")}
                 >
                   {t("meetingOrb.stop")}
@@ -753,10 +855,15 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
                   type="button"
                   className="orb-button orb-button-quiet"
                   onClick={() => {
+                    const session = generation.current;
                     void commands
                       .meetingOrbCopy(t("workspace.consent.message"))
                       .then((result) => {
-                        if (result.status === "ok") setConsentCopied(true);
+                        if (
+                          result.status === "ok" &&
+                          session === generation.current
+                        )
+                          setConsentCopied(true);
                       });
                   }}
                 >
@@ -798,8 +905,7 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
           }
         }}
       >
-        <span className="orb-ring" aria-hidden="true" />
-        <span className="orb-core" aria-hidden="true" />
+        <GlowOrb state={signal.state} level={signal.level} size={40} />
         {pinned && expanded && <span className="orb-pin" aria-hidden="true" />}
       </button>
     </div>

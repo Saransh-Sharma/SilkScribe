@@ -150,7 +150,7 @@ function App() {
         unstyled: true,
         classNames: {
           toast:
-            "flex items-center gap-3 rounded-[var(--ss-radius-lg)] border border-ss-border-default bg-ss-bg-surface px-4 py-3 text-sm text-ss-text-primary shadow-[var(--ss-shadow-lift)]",
+            "ss-notice flex items-center gap-3 rounded-[var(--ss-radius-lg)] border border-ss-border-default bg-ss-bg-surface px-4 py-3 text-sm text-ss-text-primary shadow-[var(--ss-shadow-lift)]",
           title: "font-semibold text-ss-text-primary",
           description: "text-ss-text-tertiary",
           actionButton:

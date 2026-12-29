@@ -149,8 +149,10 @@ export function ScreenContext({
     setFailure("");
     setSelection(undefined);
     setExpanded(false);
+    let polling = false;
     const poll = async () => {
-      if (pending.current) return;
+      if (pending.current || polling || (live && document.hidden)) return;
+      polling = true;
       const ticket = ++sequence.current;
       try {
         const data = await screen("status", { id });
@@ -161,17 +163,38 @@ export function ScreenContext({
           if (!data.enabled || data.paused) setSelection(undefined);
         }
       } catch {
-        /* Older builds and non-meeting documents have no screen evidence. */
+        // Don't leave a stale "Reading" signal when the call window vanished.
+        if (mounted && ticket === sequence.current && live) {
+          setState(
+            (previous) =>
+              previous && {
+                ...previous,
+                issue: meetingI18n.t(
+                  "workspace.contextUnavailable",
+                  "Screen analysis unavailable",
+                ),
+              },
+          );
+          setSelection(undefined);
+        }
+      } finally {
+        polling = false;
       }
     };
-    void poll();
-    const timer = live
-      ? window.setInterval(() => void poll(), 1250)
-      : undefined;
+    let timer: number | undefined;
+    const sync = () => {
+      window.clearInterval(timer);
+      if (!live || !document.hidden) void poll();
+      if (live && !document.hidden)
+        timer = window.setInterval(() => void poll(), 1250);
+    };
+    sync();
+    if (live) document.addEventListener("visibilitychange", sync);
     return () => {
       mounted = false;
       sequence.current++;
       pending.current = false;
+      document.removeEventListener("visibilitychange", sync);
       window.clearInterval(timer);
     };
   }, [id, live, revision, onSources]);
@@ -201,20 +224,41 @@ export function ScreenContext({
   };
   if (!state || (!live && !state.evidence?.length) || (live && !state.consent))
     return null;
-  const rows = state.evidence ?? [];
+  const reading =
+    live && state.enabled && !state.paused && !state.issue && !!state.platform;
+  const rows = live && !reading ? [] : (state.evidence ?? []);
   const status = !state.enabled
     ? state.issue || "Screen context off"
     : state.paused
       ? "Screen context paused"
-      : (state.issue ?? "");
+      : state.issue ||
+        (selection
+          ? meetingI18n.t("workspace.choosingWindow", "Choosing a window…")
+          : "");
   return (
     <div className="ws-screen">
       <div className="ws-screen-line">
-        {live && state.enabled && !state.paused && !state.issue ? (
-          <ScanEye size={15} />
-        ) : (
-          <Monitor size={15} />
-        )}
+        <span
+          aria-hidden="true"
+          className="ss-source-signal"
+          data-state={
+            state.issue
+              ? "issue"
+              : state.paused
+                ? "paused"
+                : selection
+                  ? "choosing"
+                  : reading
+                    ? "reading"
+                    : "idle"
+          }
+        >
+          {reading && !selection ? (
+            <ScanEye size={15} />
+          ) : (
+            <Monitor size={15} />
+          )}
+        </span>
         <button
           type="button"
           className="ws-text-button"
@@ -286,7 +330,7 @@ export function ScreenContext({
         )}
       </div>
       {state.shareNotice && <div role="status">{state.shareNotice}</div>}
-      {state.vision && (
+      {reading && state.vision && (
         <div className="ws-screen-line ws-meta">
           {state.vision.endsWith("…") && <progress aria-label={state.vision} />}
           <span role="status">{state.vision}</span>
@@ -354,8 +398,16 @@ export function ScreenContext({
       )}
       {expanded && (
         <div className="ws-screen-panel">
-          {live && state.target && <p className="ws-meta">{state.target}</p>}
-          {!rows.length && (
+          {reading && state.target && <p className="ws-meta">{state.target}</p>}
+          {reading && (
+            <p className="ws-meta">
+              {meetingI18n.t(
+                "workspace.contextDetail",
+                "Text is read on this Mac. SmolVLM can interpret shared slides and diagrams when installed.",
+              )}
+            </p>
+          )}
+          {!rows.length && (!live || reading) && (
             <p className="ws-meta">
               {meetingI18n.t(
                 "workspace.personal.waitingForClearSpeakerOrPresentationCues",

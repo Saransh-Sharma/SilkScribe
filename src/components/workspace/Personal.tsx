@@ -1,7 +1,18 @@
 import meetingI18n from "i18next";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Botijo } from "botijo/react";
-import { CalendarDays, ChevronDown, Plus, X, ArrowUpRight } from "lucide-react";
+import {
+  Bell,
+  BellOff,
+  CalendarDays,
+  ChevronDown,
+  Plus,
+  X,
+  ArrowUpRight,
+} from "lucide-react";
+import { AgendaWeek } from "./AgendaWeek";
+import { agendaDays, dateKey } from "./agendaDays";
+import { FolderStack } from "./FolderStack";
 import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { api } from "./api";
@@ -59,11 +70,17 @@ export function Agenda({
   onOpen,
   onConnect,
   connected,
+  reminders,
+  loadedAt,
+  calendarFailed,
 }: {
   events: CalendarEvent[];
   onOpen: (e: CalendarEvent) => void;
   onConnect: () => void;
   connected: boolean;
+  reminders: boolean;
+  loadedAt: number;
+  calendarFailed: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
@@ -78,8 +95,24 @@ export function Agenda({
       setJoining(null);
     }
   };
-  const soon = events.filter((e) => e.end > Date.now() / 1000);
-  const days = [...new Set(soon.map((e) => day(e.start)))];
+  const [choice, setChoice] = useState<Date | null>(null);
+  const now = useMemo(() => new Date(loadedAt), [loadedAt]);
+  // The native query covers now through 30 x 24 hours. Calendar dates
+  // within that absolute range can be 23 or 25 hours long.
+  const through = useMemo(() => new Date(loadedAt + 30 * 86400000), [loadedAt]);
+  const groups = useMemo(() => agendaDays(events, now), [events, now]);
+  const selected =
+    choice &&
+    dateKey(choice) >= dateKey(now) &&
+    dateKey(choice) <= dateKey(through)
+      ? choice
+      : now;
+  const showing = connected && !!choice;
+  const days = showing
+    ? groups.has(dateKey(selected))
+      ? [dateKey(selected)]
+      : []
+    : Array.from(groups.keys());
   return (
     <section
       className="personal-agenda"
@@ -87,59 +120,111 @@ export function Agenda({
     >
       <header>
         <h1>{meetingI18n.t("workspace.personal.comingUp")}</h1>
-        <button className="ws-text-button" onClick={onConnect}>
-          <CalendarDays size={15} />
-          {connected ? "Calendars" : "Add calendar"}
-        </button>
+        <div className="ss-calendar-tools">
+          {connected && (
+            <button
+              className="ws-text-button"
+              disabled={calendarFailed}
+              aria-pressed={showing}
+              onClick={() => setChoice(showing ? null : now)}
+            >
+              <CalendarDays size={15} />
+              {meetingI18n.t("calendarFlow.week", "Week")}
+            </button>
+          )}
+          <button className="ws-text-button" onClick={onConnect}>
+            {!connected && <CalendarDays size={15} />}
+            {connected
+              ? meetingI18n.t("calendarFlow.calendars", "Calendars")
+              : meetingI18n.t("calendarFlow.addCalendar", "Add calendar")}
+          </button>
+          {connected && (
+            <button
+              className="ws-text-button ss-reminders"
+              onClick={onConnect}
+              aria-label={
+                reminders
+                  ? meetingI18n.t(
+                      "calendarFlow.bellOn",
+                      "Calendar reminders on · Manage reminders",
+                    )
+                  : meetingI18n.t(
+                      "calendarFlow.bellOff",
+                      "Calendar reminders off · Manage reminders",
+                    )
+              }
+            >
+              {reminders ? <Bell size={16} /> : <BellOff size={16} />}
+            </button>
+          )}
+        </div>
       </header>
-      {!days.length ? (
+      {calendarFailed && (
+        <p role="status">
+          {meetingI18n.t(
+            "calendarFlow.refreshFailed",
+            "Calendar refresh failed. Check your calendar connection.",
+          )}
+        </p>
+      )}
+      {showing && !calendarFailed && (
+        <AgendaWeek
+          groups={groups}
+          now={now}
+          selected={selected}
+          through={through}
+          onSelect={setChoice}
+        />
+      )}
+      {calendarFailed ? null : !days.length ? (
         <div className="agenda-empty">
-          {connected
-            ? "No upcoming meetings. Start a note whenever you like."
-            : "Connect a calendar to prepare notes before a call."}
+          {showing
+            ? meetingI18n.t(
+                "calendarFlow.emptyDay",
+                "No upcoming meetings for this day.",
+              )
+            : connected
+              ? "No upcoming meetings. Start a note whenever you like."
+              : "Connect a calendar to prepare notes before a call."}
         </div>
       ) : (
         <div className="agenda-list">
-          {days.slice(0, expanded ? undefined : 2).map((label) => (
-            <section key={label}>
-              <h3>{label}</h3>
-              {soon
-                .filter((e) => day(e.start) === label)
-                .map((event) => (
-                  <div className="agenda-row" key={event.id}>
-                    <button
-                      onClick={() => onOpen(event)}
-                      title={meetingI18n.t(
-                        "workspace.personal.openMeetingNote",
-                      )}
-                    >
-                      <i
-                        style={{ backgroundColor: event.color ?? undefined }}
-                      />
-                      <span>{event.title}</span>
-                      {event.start <= Date.now() / 1000 && (
-                        <small>{meetingI18n.t("workspace.personal.now")}</small>
-                      )}
-                      <time>
-                        {event.all_day
-                          ? "All day"
-                          : clock(event.start) + " – " + clock(event.end)}
-                      </time>
-                    </button>
-                    {event.join_url?.startsWith("https://") && (
-                      <button
-                        className="ws-text-button"
-                        aria-label={"Join " + event.title}
-                        disabled={joining !== null}
-                        aria-busy={joining === event.id}
-                        onClick={() => void join(event.id)}
-                      >
-                        {meetingI18n.t("workspace.personal.join")}{" "}
-                        <ArrowUpRight size={13} />
-                      </button>
+          {days.slice(0, expanded ? undefined : 2).map((key) => (
+            <section key={key}>
+              <h3>
+                {day(Math.max(now.getTime() / 1000, groups.get(key)![0].start))}
+              </h3>
+              {groups.get(key)?.map((event) => (
+                <div className="agenda-row" key={event.id}>
+                  <button
+                    onClick={() => onOpen(event)}
+                    title={meetingI18n.t("workspace.personal.openMeetingNote")}
+                  >
+                    <i style={{ backgroundColor: event.color ?? undefined }} />
+                    <span>{event.title}</span>
+                    {event.start <= Date.now() / 1000 && (
+                      <small>{meetingI18n.t("workspace.personal.now")}</small>
                     )}
-                  </div>
-                ))}
+                    <time>
+                      {event.all_day
+                        ? "All day"
+                        : clock(event.start) + " – " + clock(event.end)}
+                    </time>
+                  </button>
+                  {event.join_url?.startsWith("https://") && (
+                    <button
+                      className="ws-text-button"
+                      aria-label={"Join " + event.title}
+                      disabled={joining !== null}
+                      aria-busy={joining === event.id}
+                      onClick={() => void join(event.id)}
+                    >
+                      {meetingI18n.t("workspace.personal.join")}{" "}
+                      <ArrowUpRight size={13} />
+                    </button>
+                  )}
+                </div>
+              ))}
             </section>
           ))}
           {days.length > 2 && (
@@ -367,6 +452,7 @@ export function Directory({
       />
       {rows.length === 0 && (
         <p>
+          {kind === "folder" && <FolderStack empty size={42} />}
           {meetingI18n.t("workspace.personal.openANoteAndChooseOrganizeTo")}
         </p>
       )}
@@ -374,7 +460,7 @@ export function Directory({
         .filter((row) => row.toLowerCase().includes(query.toLowerCase()))
         .map((row) => (
           <button key={row} onClick={() => onChoose(kind + ":" + row)}>
-            <Avatar identity={row} />
+            {kind === "folder" ? <FolderStack /> : <Avatar identity={row} />}
             {row}
             <ArrowUpRight size={16} />
           </button>

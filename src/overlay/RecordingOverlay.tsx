@@ -1,3 +1,5 @@
+import { GlowOrb } from "../ui/rare/GlowOrb";
+import { boundedLevel } from "../meeting-orb/recordingSignal";
 import { listen } from "@tauri-apps/api/event";
 import React, {
   useCallback,
@@ -110,6 +112,7 @@ interface RecordingOverlayProps {
   previewPartial?: string;
   /** Fixture-only: the mic has heard nothing for a while. */
   previewSilent?: boolean;
+  previewSimple?: boolean;
 }
 
 const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
@@ -119,12 +122,14 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
   previewTheme,
   previewPartial,
   previewSilent,
+  previewSimple,
 }) => {
   const { t } = useTranslation();
   // When the mic last sent anything above silence while recording. A muted
   // or wrong mic, or one without permission, sends nothing for good.
   const heardAtRef = useRef(0);
   const [silent, setSilent] = useState(false);
+  const silentRef = useRef(false);
   const [isVisible, setIsVisible] = useState(false);
   const [overlay, setOverlay] = useState<OverlayEventPayload>({
     state: "recording",
@@ -149,7 +154,24 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
   const state = previewState ?? overlay.state;
   const visible = previewVisible ?? isVisible;
   const isRecording = state === "recording";
-  const shouldRenderGpuWaveform = visible && isRecording;
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const simple = reduced || previewSimple;
+  const shouldRenderGpuWaveform = visible && isRecording && !simple;
+  const bindWaveform = useCallback((pushLevels: (levels: number[]) => void) => {
+    waveformSinkRef.current = pushLevels;
+    pushLevels(levelsRef.current);
+  }, []);
+  const unbindWaveform = useCallback(() => {
+    waveformSinkRef.current = null;
+  }, []);
 
   /** Push the resolved theme onto the document so the CSS token layer picks
    *  it up, exactly as the main window does. */
@@ -249,12 +271,14 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
           overlayStateRef.current = nextOverlay.state;
           isVisibleRef.current = true;
           if (nextOverlay.state === "recording") {
-            recordingStartedAtRef.current = Date.now();
-            if (!nextOverlay.locked) {
+            if (!nextOverlay.locked || recordingStartedAtRef.current === null) {
+              levelsRef.current.fill(0);
+              recordingStartedAtRef.current = Date.now();
+              setElapsedSeconds(0);
               heardAtRef.current = Date.now();
+              silentRef.current = false;
               setSilent(false);
             }
-            setElapsedSeconds(0);
             // A tap locking the recording re-shows it; keep what's heard.
             if (!nextOverlay.locked) setPartial("");
           } else {
@@ -269,37 +293,42 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
           void syncLanguageFromSettings();
         }),
         listen<string>("overlay-partial", (event) => {
-          if (overlayStateRef.current === "recording") {
+          if (isVisibleRef.current && overlayStateRef.current === "recording") {
             setPartial(event.payload);
           }
         }),
         listen("hide-overlay", () => {
           isVisibleRef.current = false;
+          setPartial("");
+          levelsRef.current.fill(0);
+          energyRef.current = 0;
+          pillRef.current?.style.setProperty("--overlay-energy", "0");
           recordingStartedAtRef.current = null;
           setElapsedSeconds(0);
           setIsVisible(false);
         }),
         listen<number[]>("mic-level", (event) => {
-          const newLevels = event.payload as number[];
+          if (!isVisibleRef.current || overlayStateRef.current !== "recording")
+            return;
+          const newLevels = event.payload;
           const nextLevels = levelsRef.current;
           let sum = 0;
           let loudest = 0;
           for (let index = 0; index < WAVEFORM_BUCKET_COUNT; index += 1) {
-            const value = newLevels[index] ?? 0;
+            const value = boundedLevel(newLevels[index] ?? 0);
             nextLevels[index] = value;
             sum += value;
             loudest = Math.max(loudest, value);
           }
           if (loudest > SILENCE_FLOOR) {
             heardAtRef.current = Date.now();
-            setSilent(false);
+            if (silentRef.current) {
+              silentRef.current = false;
+              setSilent(false);
+            }
           }
 
-          if (
-            isVisibleRef.current &&
-            overlayStateRef.current === "recording" &&
-            waveformSinkRef.current
-          ) {
+          if (waveformSinkRef.current) {
             waveformSinkRef.current(nextLevels);
 
             const average = sum / WAVEFORM_BUCKET_COUNT;
@@ -329,10 +358,10 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
       disposed = true;
       unlisteners.forEach((unlisten) => unlisten());
     };
-  }, [applyTheme, previewState, t]);
+  }, [applyTheme, previewState]);
 
   useEffect(() => {
-    if (!visible || !isRecording) return;
+    if (previewState || !visible || !isRecording) return;
 
     const timer = window.setInterval(() => {
       if (recordingStartedAtRef.current === null) {
@@ -346,7 +375,7 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [isRecording, visible]);
+  }, [isRecording, visible, previewState]);
 
   const payload = previewPayload ?? overlay;
   const mode = payload.mode;
@@ -390,13 +419,20 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
   // Say so if a recording has heard nothing for a few seconds, whether the
   // mic sends silence or nothing at all.
   useEffect(() => {
-    if (previewState || !isRecording) return;
-    const timer = window.setInterval(() => {
-      if (Date.now() - heardAtRef.current >= SILENCE_WARNING_MS)
+    if (previewState || !isRecording || !visible || silent) return;
+    let timer: number;
+    const checkSilence = () => {
+      const remaining = SILENCE_WARNING_MS - (Date.now() - heardAtRef.current);
+      if (remaining > 0) {
+        timer = window.setTimeout(checkSilence, remaining);
+      } else {
+        silentRef.current = true;
         setSilent(true);
-    }, 500);
-    return () => window.clearInterval(timer);
-  }, [previewState, isRecording]);
+      }
+    };
+    checkSilence();
+    return () => window.clearTimeout(timer);
+  }, [previewState, isRecording, visible, silent]);
   const showsSilence = isRecording && (previewSilent ?? silent);
 
   const isQuoted = Boolean(payload.previewText);
@@ -430,18 +466,20 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
         <div className="overlay-sheen" aria-hidden="true" />
 
         <div className="overlay-waveform-bay" aria-hidden="true">
-          {shouldRenderGpuWaveform ? (
+          {visible && isRecording && (
+            <GlowOrb state="recording" level={0} size={28} />
+          )}
+          {visible && isRecording && simple ? (
+            <span className="overlay-lightweight-label">
+              {t("overlay.listening")}
+            </span>
+          ) : shouldRenderGpuWaveform ? (
             <GpuWaveformStage
               initialLevels={levelsRef.current}
-              isActive={shouldRenderGpuWaveform}
+              isActive={!showsSilence}
               theme={theme}
-              onReady={(pushLevels) => {
-                waveformSinkRef.current = pushLevels;
-                pushLevels(levelsRef.current);
-              }}
-              onTeardown={() => {
-                waveformSinkRef.current = null;
-              }}
+              onReady={bindWaveform}
+              onTeardown={unbindWaveform}
             />
           ) : (
             <div className="gpu-waveform-host is-dormant" aria-hidden="true" />

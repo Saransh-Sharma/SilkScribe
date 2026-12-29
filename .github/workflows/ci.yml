@@ -74,7 +74,7 @@ jobs:
 
       - name: Browser tests
         run: |
-          bunx playwright install --with-deps chromium
+          bunx playwright install --with-deps chromium webkit
           bunx playwright test --reporter=line
           bun run build:site
           bun run test:site --reporter=line

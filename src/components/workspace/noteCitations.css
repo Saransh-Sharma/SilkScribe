@@ -46,3 +46,42 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
+.ws-notes h2[id^="notes-"] {
+  scroll-margin-block-start: 120px;
+}
+.ss-note-index {
+  margin-block: 12px;
+  font-size: 13px;
+}
+.ss-note-index select {
+  max-width: 100%;
+  min-height: 36px;
+  background: var(--ss-bg-surface);
+  color: inherit;
+  border: 1px solid var(--ss-border-subtle);
+  border-radius: 9px;
+  padding: 6px 12px;
+}
+.ss-note-index .ss-section-rail {
+  display: none;
+}
+@media (min-width: 1440px) {
+  .ws-notes:has(.ss-note-index) {
+    position: relative;
+  }
+  .ss-note-index select {
+    display: none;
+  }
+  .ss-note-index {
+    position: sticky;
+    top: 110px;
+    width: 150px;
+    height: 0;
+    margin-inline-start: -165px;
+  }
+  .ss-note-index .ss-section-rail {
+    display: flex;
+    max-height: 60vh;
+    overflow: auto;
+  }
+}

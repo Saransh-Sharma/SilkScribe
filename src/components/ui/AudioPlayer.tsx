@@ -37,6 +37,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   useEffect(() => {
     setLoadedSrc(initialSrc ?? null);
     setError(false);
+    setDuration(0);
+    setCurrentTime(0);
   }, [initialSrc]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -49,66 +51,19 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const onTimeChangeRef = useRef(onTimeChange);
   onTimeChangeRef.current = onTimeChange;
   const src = loadedSrc;
-  const animationRef = useRef<number>();
-  const dragTimeRef = useRef<number>(0);
-
-  // Use refs to avoid stale closures in animation loop
-  const isPlayingRef = useRef(false);
+  const dragTimeRef = useRef(0);
   const isDraggingRef = useRef(false);
 
-  // Keep refs in sync with state
-  useEffect(() => {
-    isPlayingRef.current = isPlaying;
-  }, [isPlaying]);
-
-  useEffect(() => {
-    isDraggingRef.current = isDragging;
-  }, [isDragging]);
-
-  // Stable animation loop with no dependencies
-  const tick = useCallback(() => {
-    if (audioRef.current && !isDraggingRef.current) {
-      const time = audioRef.current.currentTime;
-      setCurrentTime(time);
-      onTimeChangeRef.current?.(time);
-    }
-
-    if (isPlayingRef.current) {
-      animationRef.current = requestAnimationFrame(tick);
-    }
-  }, []); // Empty dependency array is key!
-
-  // Manage animation loop lifecycle
-  useEffect(() => {
-    if (isPlaying && !isDragging) {
-      // Only start if not already running
-      if (!animationRef.current) {
-        animationRef.current = requestAnimationFrame(tick);
-      }
-    } else {
-      // Stop animation loop
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-        animationRef.current = undefined;
-      }
-    }
-
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-        animationRef.current = undefined;
-      }
-    };
-  }, [isPlaying, isDragging, tick]);
-
+  // The native media clock also covers background playback and seek completion.
+  // No second player, waveform decode, or full-refresh-rate React update.
   // Audio event handlers
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
     const handleLoadedMetadata = () => {
-      setDuration(audio.duration || 0);
-      setCurrentTime(0);
+      setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+      setCurrentTime(audio.currentTime);
     };
 
     const handleEnded = () => {
@@ -123,7 +78,13 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       setIsPlaying(false);
       setIsLoading(false);
     };
-    const handleTime = () => onTimeChangeRef.current?.(audio.currentTime);
+    const handleTime = () => {
+      if (isDraggingRef.current) return;
+      const time = audio.currentTime;
+      setCurrentTime(time);
+      onTimeChangeRef.current?.(time);
+    };
+    audio.addEventListener("timeupdate", handleTime);
     audio.addEventListener("error", handleError);
     audio.addEventListener("seeked", handleTime);
 
@@ -135,6 +96,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     return () => {
       audio.removeEventListener("error", handleError);
       audio.removeEventListener("seeked", handleTime);
+      audio.removeEventListener("timeupdate", handleTime);
       audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("ended", handleEnded);
       audio.removeEventListener("play", handlePlay);
@@ -173,6 +135,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   // Global drag handlers
   const handleMouseUp = useCallback(() => {
     if (isDragging) {
+      isDraggingRef.current = false;
       setIsDragging(false);
       if (audioRef.current) {
         audioRef.current.currentTime = dragTimeRef.current;
@@ -185,10 +148,14 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
     if (isDragging) {
       document.addEventListener("mouseup", handleMouseUp);
       document.addEventListener("touchend", handleMouseUp);
+      document.addEventListener("touchcancel", handleMouseUp);
+      window.addEventListener("blur", handleMouseUp);
 
       return () => {
         document.removeEventListener("mouseup", handleMouseUp);
         document.removeEventListener("touchend", handleMouseUp);
+        document.removeEventListener("touchcancel", handleMouseUp);
+        window.removeEventListener("blur", handleMouseUp);
       };
     }
   }, [isDragging, handleMouseUp]);
@@ -224,8 +191,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
           await audio.play();
         }
       }
-    } catch (error) {
-      console.error("Playback failed:", error);
+    } catch {
+      setError(true);
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -241,10 +210,14 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   };
 
   const handleSliderMouseDown = () => {
+    dragTimeRef.current = currentTime;
+    isDraggingRef.current = true;
     setIsDragging(true);
   };
 
   const handleSliderTouchStart = () => {
+    dragTimeRef.current = currentTime;
+    isDraggingRef.current = true;
     setIsDragging(true);
   };
 
@@ -268,9 +241,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   };
 
   const progressPercent = getProgressPercent();
-  const progressTrack =
-    "color-mix(in srgb, var(--ss-bg-elevated) 94%, transparent)";
-  const progressFill = "var(--ss-brand-secondary)";
+  const progressTrack = "var(--ss-border-default)";
+  const progressFill = "var(--ss-brand-primary)";
   const buttonSizeClass = compact ? "h-11 w-11" : "h-11 w-11";
   const buttonIconSize = compact ? 18 : 20;
   const containerGapClass = compact ? "gap-2" : "gap-3";
@@ -278,7 +250,10 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
   const sliderHeightClass = compact ? "h-1.5" : "h-1";
 
   return (
-    <div className={`flex items-center ${containerGapClass} ${className}`}>
+    <div
+      data-playing={isPlaying}
+      className={`ss-transport flex items-center ${containerGapClass} ${className}`}
+    >
       {error && (
         <span role="alert">
           {t("audioPlayer.error")}{" "}
@@ -304,9 +279,11 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       />
 
       <button
+        type="button"
+        aria-busy={isLoading}
         onClick={togglePlay}
         disabled={isLoading}
-        className={`inline-flex ${buttonSizeClass} items-center justify-center rounded-full border border-transparent text-ss-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:-translate-y-0.5 hover:border-ss-brand-secondary/25 hover:bg-ss-brand-secondary/10 hover:text-ss-brand-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ss-action-focus/40 disabled:cursor-not-allowed disabled:opacity-50`}
+        className={`inline-flex ${buttonSizeClass} items-center justify-center rounded-full border border-transparent text-ss-text-secondary transition-[background-color,border-color,color,transform] duration-150 hover:border-ss-brand-secondary/25 hover:bg-ss-brand-secondary/10 hover:text-ss-brand-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ss-action-focus/40 disabled:cursor-not-allowed disabled:opacity-50`}
         aria-label={t(isPlaying ? "audioPlayer.pause" : "audioPlayer.play")}
       >
         {isPlaying ? (
@@ -325,7 +302,7 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
       </button>
 
       <div
-        className={`flex flex-1 items-center ${compact ? "gap-1.5" : "gap-2"}`}
+        className={`flex min-w-0 flex-1 items-center ${compact ? "gap-1.5" : "gap-2"}`}
       >
         <span
           className={`${timerWidthClass} text-xs tabular-nums text-ss-text-tertiary`}
@@ -335,6 +312,8 @@ export const AudioPlayer: React.FC<AudioPlayerProps> = ({
 
         <input
           type="range"
+          disabled={duration <= 0}
+          dir="ltr"
           aria-label={t("audioPlayer.seek")}
           aria-valuetext={`${formatTime(currentTime)} / ${formatTime(duration)}`}
           min="0"

@@ -2,6 +2,10 @@
 
 [Engineering guide](./silkscribe-execution-plan.md) · [Local walkthrough](./local-testing.md) · [Release matrix](./manual-end-to-end-checklist.md)
 
+## Interface and website
+
+See the [delivery log](./rare-ui-delivery.md) for the recording controls, model and calendar experiences, personal recipes, source-linked walkthrough, browser tests and scoped performance measurements. The measurements below refer to their original revisions.
+
 ## Reliability work at revision `511c654`
 
 [PR #10](https://github.com/Saransh-Sharma/SilkScribe/pull/10) follows the personal meetings work in PRs #7–9. Results below are specific to the tested revisions and development environment. Older counts and smoke results are retained for comparison.

@@ -1,0 +1,45 @@
+.ws-recording-bar .ss-recording-controls,
+.ws-recording-bar .ss-recording-actions,
+.ss-capture-indicator {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ws-recording-bar .ss-recording-controls,
+.ws-recording-bar .ss-recording-actions {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  flex: 0 0 auto;
+}
+.ss-capture-indicator {
+  gap: 6px;
+  font-size: 13px;
+}
+.ss-capture-indicator time {
+  color: var(--ss-text-secondary);
+}
+.ss-capture-source {
+  display: grid;
+  gap: 4px;
+  color: var(--ss-text-secondary);
+  font-size: 11px;
+}
+.ss-capture-source > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ws-recording-bar .ss-capture-source .ws-meter {
+  width: 100%;
+  min-width: 44px;
+  max-width: none;
+}
+.ws-recording-bar .ss-capture-source .ws-meter-fill {
+  transition-duration: 180ms;
+}
+@media (max-width: 860px) {
+  .ws-recording-bar .ss-recording-actions {
+    flex-basis: 100%;
+  }
+}

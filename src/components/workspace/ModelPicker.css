@@ -1,0 +1,33 @@
+.ss-transfer {
+  min-width: 0;
+  width: 100%;
+  margin-block: 7px;
+  font-variant-numeric: tabular-nums;
+}
+.ss-transfer small {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.ss-transfer .ws-meter {
+  width: 100%;
+}
+.ws-pack {
+  flex-wrap: wrap;
+}
+.ws-pack > div {
+  min-width: min(15rem, 100%);
+  overflow-wrap: anywhere;
+}
+.ws-alert > div[role="status"] .ss-steps {
+  margin-block: 4px 8px;
+}
+.ws-work-progress {
+  font-variant-numeric: tabular-nums;
+}
+.ws-models .ss-pack-heading {
+  margin-block: 24px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ss-text-secondary);
+}

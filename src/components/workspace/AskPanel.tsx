@@ -1,3 +1,4 @@
+import { RecipeShortlist } from "./RecipeShortlist";
 import meetingI18n from "i18next";
 import {
   useEffect,
@@ -155,7 +156,15 @@ export function AskPanel({
   }>();
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const input = useRef<HTMLInputElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const freshAnswer = useRef("");
+  // Grow only the composer, without observing or reflowing the thread.
+  useEffect(() => {
+    const box = input.current;
+    if (!box) return;
+    box.style.height = "auto";
+    if (question) box.style.height = Math.min(box.scrollHeight, 128) + "px";
+  }, [question]);
   const pickerId = useId();
   const [includeNotes, setIncludeNotes] = useState(false);
   const privateNotes = includeNotes && !recipe && !isLive;
@@ -173,7 +182,7 @@ export function AskPanel({
   );
   const used = useLibrary((s) => s.used);
   const slash = question.match(/(?:^|\s)\/([^/]*)$/);
-  const entries = usePicker(slash?.[1] ?? "");
+  const entries = usePicker(picker === null ? null : (slash?.[1] ?? ""));
   const index = picker === null ? null : Math.min(picker, entries.length - 1);
 
   const missing = needs(recipe, chosen, selection, question, calendar);
@@ -389,6 +398,7 @@ export function AskPanel({
           documents: before,
           time: Date.now(),
         };
+        freshAnswer.current = answer.id;
         commit([...thread.answers, answer]);
         setRetry(undefined);
         if (recipe) used(recipe.id);
@@ -581,6 +591,9 @@ export function AskPanel({
           )}
         </div>
       )}
+      {quickRecipes && documentId && !recipe && !isLive && !busy && (
+        <RecipeShortlist choose={choose} />
+      )}
       {thread.answers.map((answer) => {
         const stale = staleAnswers.has(answer.id);
         if (stale)
@@ -604,6 +617,11 @@ export function AskPanel({
             )}
             <CitedAnswer
               documents={answer.documents}
+              email={
+                answer.job.recipe === "follow_up_email" &&
+                !answer.job.privateNotes
+              }
+              animate={freshAnswer.current === answer.id}
               result={answer.result}
               onOpen={onOpen}
               copyable={!answer.job.privateNotes}
@@ -769,7 +787,8 @@ export function AskPanel({
         }}
       >
         <MessageCircleQuestion size={17} aria-hidden="true" />
-        <input
+        <textarea
+          rows={1}
           ref={input}
           id={pickerId + "-input"}
           dir="auto"
@@ -805,7 +824,21 @@ export function AskPanel({
             );
           }}
           onKeyDown={(event) => {
-            if (index === null || event.nativeEvent.isComposing) return;
+            if (
+              event.nativeEvent.isComposing ||
+              event.nativeEvent.keyCode === 229
+            )
+              return;
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              if (index !== null) pick(index);
+              else
+                event.currentTarget.form
+                  ?.querySelector<HTMLButtonElement>("button[type=submit]")
+                  ?.click();
+              return;
+            }
+            if (index === null) return;
             if (event.key === "Escape") {
               event.preventDefault();
               event.stopPropagation();
@@ -825,7 +858,7 @@ export function AskPanel({
         <kbd aria-hidden="true">{shortcut}</kbd>
         <button
           type="submit"
-          className="ws-secondary"
+          className="ws-secondary ss-submit"
           disabled={
             busy ||
             (!recipe && !question.trim()) ||

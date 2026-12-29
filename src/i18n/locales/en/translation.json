@@ -945,7 +945,12 @@
       "bodyEvent": "SilkScribe records your mic and computer audio on this Mac. Nothing is uploaded.",
       "start": "Start notes",
       "notNow": "Not now"
-    }
+    },
+    "saving": "Saving audio…",
+    "pausing": "Pausing…",
+    "resuming": "Resuming…",
+    "checking": "Checking recording…",
+    "starting": "Starting…"
   },
   "feedback": {
     "pasteFailed": {
@@ -1663,7 +1668,15 @@
       "nemotron3SeparatesSpeakersAfterRecordingHindi": "Nemotron 3 separates speakers after recording. Hindi and English are transcribed by turn and translated locally into English. Check names and overlapping speech.",
       "fromHuggingFace": "From Hugging Face ·",
       "voiceTyping": "Voice typing"
-    }
+    },
+    "verifyingFiles": "Verifying files…",
+    "mixedRequirement": "Hindi + English · Nemotron 3 and English translation",
+    "contextUnavailable": "Screen analysis unavailable",
+    "choosingWindow": "Choosing a window…",
+    "contextDetail": "Text is read on this Mac. SmolVLM can interpret shared slides and diagrams when installed.",
+    "finalOnly": "These choices apply to final meeting transcripts or imported recordings. Voice typing controls the live preview.",
+    "visionGroup": "Screen understanding",
+    "speechGroup": "Meeting speech and speakers"
   },
   "audioPlayer": {
     "play": "Play",
@@ -1671,5 +1684,34 @@
     "seek": "Playback position",
     "error": "Couldn’t play this audio.",
     "retry": "Try again"
+  },
+  "calendarFlow": {
+    "sample": "Sample agenda",
+    "today": "Today",
+    "prevWeek": "Previous week",
+    "nextWeek": "Next week",
+    "outside": "Outside the loaded range",
+    "upcomingCount": "Upcoming meetings · {{total}}",
+    "range": "Upcoming meetings through {{end}}",
+    "startStep": "Welcome",
+    "sourceStep": "Choose a source",
+    "pickStep": "Select calendars",
+    "setupProgress": "Calendar setup progress",
+    "week": "Week",
+    "addCalendar": "Add calendar",
+    "bellOn": "Calendar reminders on · Manage reminders",
+    "bellOff": "Calendar reminders off · Manage reminders",
+    "refreshFailed": "Calendar refresh failed. Check your calendar connection.",
+    "emptyDay": "No upcoming meetings for this day."
+  },
+  "rare": {
+    "name": "Rare UI",
+    "shortlist": "Favorites and recent recipes",
+    "chooseRecipe": "Use this recipe",
+    "shortcutQuiz": "Remember your shortcut?",
+    "revealShortcut": "Show shortcut",
+    "draftReview": "Draft for review",
+    "credits": "Interface credits",
+    "jump": "Jump to section"
   }
 }
