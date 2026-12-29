@@ -1,4 +1,11 @@
-import React, { useCallback, useEffect, useId, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
@@ -128,7 +135,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (disabled && isOpen) {
       setIsOpen(false);
       setMenuPosition(null);
@@ -139,23 +146,8 @@ export const Dropdown: React.FC<DropdownProps> = ({
 
     updateMenuPosition();
 
-    const animationFrame = window.requestAnimationFrame(() => {
-      updateMenuPosition();
-      const selectedIndex = options.findIndex(
-        (option) => option.value === selectedValue && !option.disabled,
-      );
-      const firstEnabledIndex = options.findIndex((option) => !option.disabled);
-      const nextIndex =
-        focusedIndex >= 0 && !options[focusedIndex]?.disabled
-          ? focusedIndex
-          : selectedIndex >= 0
-            ? selectedIndex
-            : firstEnabledIndex;
-      setFocusedIndex(nextIndex);
-      if (nextIndex >= 0) {
-        optionRefs.current[nextIndex]?.focus();
-      }
-    });
+    // Re-measure at the final width, without resetting keyboard focus.
+    const animationFrame = window.requestAnimationFrame(updateMenuPosition);
     window.addEventListener("resize", updateMenuPosition);
     window.addEventListener("scroll", updateMenuPosition, true);
 
@@ -164,14 +156,25 @@ export const Dropdown: React.FC<DropdownProps> = ({
       window.removeEventListener("resize", updateMenuPosition);
       window.removeEventListener("scroll", updateMenuPosition, true);
     };
-  }, [
-    disabled,
-    focusedIndex,
-    isOpen,
-    options,
-    selectedValue,
-    updateMenuPosition,
-  ]);
+  }, [disabled, isOpen, updateMenuPosition]);
+
+  // Commit the first focus before paint. A key press immediately after
+  // opening must go to the option, not to the still-focused trigger.
+  const positioned = menuPosition !== null;
+  useLayoutEffect(() => {
+    if (!isOpen || disabled || !positioned) return;
+    const selectedIndex = options.findIndex(
+      (option) => option.value === selectedValue && !option.disabled,
+    );
+    const nextIndex =
+      options[focusedIndex] && !options[focusedIndex].disabled
+        ? focusedIndex
+        : selectedIndex >= 0
+          ? selectedIndex
+          : options.findIndex((option) => !option.disabled);
+    setFocusedIndex(nextIndex);
+    if (nextIndex >= 0) optionRefs.current[nextIndex]?.focus();
+  }, [disabled, focusedIndex, isOpen, options, selectedValue, positioned]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -315,7 +318,8 @@ export const Dropdown: React.FC<DropdownProps> = ({
                 width: menuPosition?.width,
                 maxHeight: menuPosition?.maxHeight,
                 zIndex: "var(--ss-layer-dropdown)",
-                opacity: menuPosition ? 1 : 0,
+                visibility: positioned ? "visible" : "hidden",
+                opacity: positioned ? 1 : 0,
                 transform:
                   menuPosition?.placement === "top"
                     ? "translateY(-2px)"

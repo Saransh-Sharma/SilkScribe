@@ -57,7 +57,10 @@ These checkboxes track delivered work and separate outstanding release checks. T
 - [x] Filter the Library by local date before pagination, open the precise transcript hit and file a selection without losing other folder memberships.
 - [x] Review and apply a local rewrite to one selected bullet without changing other notes.
 - [x] Account for downloaded bytes when resuming model setup.
-- [ ] Run native, browser, localization and bundle checks, review the follow-up and confirm the merged tree.
+- [x] Synchronize primary folders with Organize, bound the weekly recap to the current time and suppress obsolete file links when a provider event moves or loses its link.
+- [x] Run native, browser and localization checks. The first [Mac check](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/52503714776) reported 273 Rust tests passing and two opt-in tests. Of 177 Chromium tests, two dropdown tests needed retries. After fixing menu positioning and focus, both passed five consecutive runs with retries disabled.
+
+[PR #9](https://github.com/Saransh-Sharma/SilkScribe/pull/9) tracks the final review, platform checks and merge. Development bundles use a separate synthetic library and ad-hoc signing. The production qualification requirements below remain open.
 
 ## Verification
 
