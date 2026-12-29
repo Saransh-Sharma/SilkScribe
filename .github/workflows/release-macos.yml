@@ -37,6 +37,16 @@ jobs:
         with:
           targets: aarch64-apple-darwin,x86_64-apple-darwin
 
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Check updater staging before using release credentials
+        run: |
+          test "$GITHUB_REPOSITORY" = Saransh-Sharma/SilkScribe
+          command -v minisign || brew install minisign
+          command -v minisign
+          python3 -B -m unittest discover -s scripts/release -v
+
       - name: Validate required secrets
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -92,9 +102,6 @@ jobs:
 
           bun "$RUNNER_TEMP/validate-release-version.mjs"
 
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
       - name: Import Developer ID certificate
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
@@ -141,11 +148,8 @@ jobs:
           chmod 600 "$API_KEY_PATH"
           echo "APPLE_API_KEY_PATH=$API_KEY_PATH" >> "$GITHUB_ENV"
 
-      - name: Build, notarize, and upload release
-        id: tauri
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0.6.2
+      - name: Build and notarize without uploading
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_ID: ${{ vars.SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_ID }}
           SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_SECRET: ${{ secrets.SILKSCRIBE_GOOGLE_CALENDAR_CLIENT_SECRET }}
           SILKSCRIBE_MICROSOFT_CALENDAR_CLIENT_ID: ${{ vars.SILKSCRIBE_MICROSOFT_CALENDAR_CLIENT_ID }}
@@ -153,32 +157,46 @@ jobs:
           APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        with:
-          owner: Saransh-Sharma
-          repo: SilkScribe
-          tagName: ${{ github.ref_name }}
-          releaseName: SilkScribe ${{ github.ref_name }}
-          releaseDraft: true
-          releaseCommitish: ${{ github.sha }}
-          generateReleaseNotes: true
-          includeUpdaterJson: true
-          updaterJsonKeepUniversal: true
-          retryAttempts: 1
-          tauriScript: bun run tauri
-          args: --target universal-apple-darwin --bundles app,dmg --ci
-
-      - name: Verify signed and stapled artifacts
         run: |
-          APP_BUNDLE="src-tauri/target/universal-apple-darwin/release/bundle/macos/SilkScribe.app"
-          UPDATE_ARCHIVE=$(find "src-tauri/target/universal-apple-darwin/release/bundle/macos" -maxdepth 1 -type f -name "*.app.tar.gz" -print -quit)
-          DMG_PATH=$(find "src-tauri/target/universal-apple-darwin/release/bundle/dmg" -maxdepth 1 -type f -name "*.dmg" -print -quit)
+          set -euo pipefail
+          bun run tauri build --target universal-apple-darwin --bundles app,dmg --ci
+          # Some bundlers notarize the nested app only. The distribution
+          # image needs its own ticket for installation on an offline Mac.
+          for dmg in src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg; do
+            [[ "${dmg##*/}" == rw.* ]] && continue
+            test -s "$dmg"
+            if ! xcrun stapler validate "$dmg"; then
+              xcrun notarytool submit "$dmg" --wait --key "$APPLE_API_KEY_PATH" \
+                --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER"
+              xcrun stapler staple "$dmg"
+            fi
+          done
 
-          test -d "$APP_BUNDLE"
-          test -f "$UPDATE_ARCHIVE"
-          test -f "$UPDATE_ARCHIVE.sig"
-          test -n "$DMG_PATH"
+      - name: Verify nested runtimes, signed updater and both install paths
+        run: |
+          set -euo pipefail
+          BUNDLE=src-tauri/target/universal-apple-darwin/release/bundle
+          APP_BUNDLE="$BUNDLE/macos/SilkScribe.app"
+          STAGE="$RUNNER_TEMP/verified-release"
+          python3 scripts/release/stage_macos.py --bundle "$BUNDLE" --stage "$STAGE" \
+            --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
 
-          codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
+          verify_app() {
+            local app="$1"
+            local plist="$app/Contents/Info.plist"
+            local executable
+            executable=$(plutil -extract CFBundleExecutable raw "$plist")
+            test "$(plutil -extract CFBundleIdentifier raw "$plist")" = com.silkscribe.app
+            test "$(plutil -extract CFBundleShortVersionString raw "$plist")" = "${GITHUB_REF_NAME#v}"
+            lipo "$app/Contents/MacOS/$executable" -verify_arch arm64 x86_64
+            codesign --verify --deep --strict --verbose=2 "$app"
+            spctl --assess --type execute --verbose=4 "$app"
+            # Match both the executable and the signed resource envelope.
+            cmp "$app/Contents/MacOS/$executable" "$APP_BUNDLE/Contents/MacOS/$executable"
+            cmp "$app/Contents/_CodeSignature/CodeResources" "$APP_BUNDLE/Contents/_CodeSignature/CodeResources"
+          }
+          verify_app "$APP_BUNDLE"
+          xcrun stapler validate "$APP_BUNDLE"
           runtime="$APP_BUNDLE/Contents/Resources/resources/local-runtime"
           uv run --no-project --python 3.13 scripts/local-models/verify-runtime.py \
             "$runtime/MeetingCore" --signed-app "$APP_BUNDLE" --meeting-core \
@@ -188,10 +206,35 @@ jobs:
               "$runtime/$kind-worker" --signed-app "$APP_BUNDLE" --offline-health \
               --output "$RUNNER_TEMP/$kind-verification.json"
           done
-          codesign -dvvv "$APP_BUNDLE"
-          xcrun stapler validate "$APP_BUNDLE"
-          xcrun stapler validate "$DMG_PATH"
-          spctl --assess --type execute --verbose=4 "$APP_BUNDLE"
+          # Inspect the actual staged payloads, not just the build directory.
+          mkdir "$RUNNER_TEMP/unpacked" "$RUNNER_TEMP/installer"
+          tar -xzf "$STAGE"/*.app.tar.gz -C "$RUNNER_TEMP/unpacked"
+          verify_app "$RUNNER_TEMP/unpacked/SilkScribe.app"
+          xcrun stapler validate "$STAGE"/*.dmg
+          hdiutil verify "$STAGE"/*.dmg
+          hdiutil attach "$STAGE"/*.dmg -readonly -nobrowse -mountpoint "$RUNNER_TEMP/installer"
+          trap 'hdiutil detach "$RUNNER_TEMP/installer"' EXIT
+          verify_app "$RUNNER_TEMP/installer/SilkScribe.app"
+          xcrun stapler validate "$RUNNER_TEMP/installer/SilkScribe.app"
 
-          echo "Release artifacts uploaded:"
-          echo '${{ steps.tauri.outputs.artifactPaths }}'
+      - name: Create a draft with only the verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/verified-release"
+          prerelease=false
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=true; fi
+          gh release create "$GITHUB_REF_NAME" "$STAGE"/* --verify-tag --draft --prerelease="$prerelease" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes \
+            --title "SilkScribe $GITHUB_REF_NAME"
+          test "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
+
+      - name: Verify the draft round trip and leave publication to the owner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/downloaded"
+          python3 scripts/release/stage_macos.py --stage "$RUNNER_TEMP/verified-release" \
+            --downloaded "$RUNNER_TEMP/downloaded" --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"

@@ -61,3 +61,27 @@ After publishing, confirm that the updater metadata is downloadable at:
 ```text
 https://github.com/Saransh-Sharma/SilkScribe/releases/latest/download/latest.json
 ```
+
+## Before uploading
+
+The tag workflow now builds locally on its runner. The only upload command is [GitHub CLI draft creation](https://cli.github.com/manual/gh_release_create) after verification. A failed build, stale tag, missing worker, empty or oversized file, mismatched signature, or mismatched installed app stops the workflow before that command. The runner checks both Apple silicon and Intel slices of the host app. Embedded meeting workers still require Apple silicon.
+
+Run the offline staging tests without Apple credentials or a GitHub token.
+
+```bash
+python3 -B -m unittest discover -s scripts/release -v
+```
+
+The real signature round trip uses the installed Tauri CLI and a disposable key when [Minisign](https://jedisct1.github.io/minisign/) is installed. The release job requires this tool. The local staging command verifies the actual archive against the updater public key from the app configuration. It decodes the Tauri signature for verification and preserves the original encoded signature in both architecture entries of the [static updater manifest](https://v2.tauri.app/plugin/updater/#static-json-file).
+
+```bash
+python3 scripts/release/stage_macos.py \
+  --bundle src-tauri/target/universal-apple-darwin/release/bundle \
+  --stage "$(mktemp -d)/verified-release" \
+  --repo Saransh-Sharma/SilkScribe \
+  --tag "v$(bun -p 'require("./package.json").version')"
+```
+
+The stage must be new and contain exactly four files after verification. These are the DMG, the universal app archive, its detached signature and `latest.json`. If the bundler only notarized the app, the build step submits the DMG to Apple and staples its ticket. The workflow also mounts the staged DMG read-only and unpacks the signed archive, checking the app version, identifier, universal binary, code signatures and resource envelope against the build.
+
+The workflow downloads the draft again, checks its updater signature and compares every SHA-256 digest with the local stage. A failed upload or download check can leave an incomplete **unpublished** draft. Keep it unpublished and inspect the failed check before retrying. The workflow never replaces existing releases. Confirm an upgrade from the previous signed version on an isolated profile before publishing.
