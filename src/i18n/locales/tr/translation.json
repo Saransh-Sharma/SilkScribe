@@ -1051,6 +1051,8 @@
     "chooseFiles": "Dosya seç…",
     "processing": "İşleme",
     "setupNeeded": "Bazı motorlar henüz kurulmadı. Şimdi kaydet, sonra işle.",
+    "englishTranslation": "İngilizce çeviri",
+    "recheckMemory": "Yeniden kontrol et",
     "modelSetup": "Motorları kur",
     "working": "İşleniyor…",
     "startRecording": "Kaydı başlat",
@@ -1156,7 +1158,7 @@
       "runtime": "Bu sürümde bunun için gereken bir bileşen eksik.",
       "fallback_download": "Otomatik algılama bazı diller için Whisper large-v3 gerektirir. Onu indir ya da bir dil seç.",
       "language": "Bu motor o dili desteklemiyor. Başka bir dil ya da motor seç.",
-      "memory": "{{model}} için yeterli boş bellek yok. Birkaç uygulamayı kapat ya da daha küçük bir not motoru seç."
+      "memory": "{{model}} için yeterli boş bellek yok. Birkaç uygulamayı kapat ya da daha küçük bir motoru seç."
     },
     "newNotesReview": "Yeni notlar",
     "newNotesHelp": "Geçerli notların aşağıda. Değiştirmeden önce karşılaştır.",

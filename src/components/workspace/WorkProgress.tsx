@@ -50,7 +50,7 @@ export function WorkProgress({
   const { i18n, t } = useTranslation();
   const name =
     work?.task === "translate"
-      ? t("workspace.englishTranslation", "English translation")
+      ? t("workspace.englishTranslation")
       : work
         ? names[work.task]
         : fallback;

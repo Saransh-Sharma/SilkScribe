@@ -1053,6 +1053,8 @@
     "chooseFiles": "Wybierz pliki…",
     "processing": "Przetwarzanie",
     "setupNeeded": "Niektóre silniki nie są jeszcze skonfigurowane. Nagraj teraz, a przetwórz później.",
+    "englishTranslation": "Tłumaczenie na angielski",
+    "recheckMemory": "Sprawdź ponownie",
     "modelSetup": "Skonfiguruj silniki",
     "working": "Praca…",
     "startRecording": "Rozpocznij nagrywanie",
@@ -1158,7 +1160,7 @@
       "runtime": "W tej wersji brakuje składnika potrzebnego do tego.",
       "fallback_download": "Automatyczne wykrywanie wymaga Whisper large-v3 dla niektórych języków. Pobierz go lub wybierz język.",
       "language": "Ten silnik nie obsługuje tego języka. Wybierz inny język lub silnik.",
-      "memory": "Za mało wolnej pamięci dla {{model}}. Zamknij część aplikacji lub wybierz mniejszy silnik notatek."
+      "memory": "Za mało wolnej pamięci dla {{model}}. Zamknij część aplikacji lub wybierz mniejszy silnik."
     },
     "newNotesReview": "Nowe notatki",
     "newNotesHelp": "Obecne notatki są poniżej. Porównaj je przed zastąpieniem.",

@@ -141,6 +141,45 @@ struct ScreenContextTests {
         let switched = try Screen.inspect(surface([("docs.example.org/inbox", 140, 685),
             ("Private mail", 155, 405)]), platform: nil, browser: true, title: "Demo", request: ["share": true, "page": key!])
         precondition(switched["lost"] as? Bool == true && switched["presentation"] == nil)
+        let hidden = try Screen.inspect(surface([("docs.example.org", 140, 685),
+            ("Private mail", 155, 405)]), platform: nil, browser: true, title: "Demo", request: ["share": true, "page": key!])
+        precondition(hidden["issue"] != nil && hidden["lost"] == nil && hidden["presentation"] == nil)
+        func page(_ header: String, _ platform: String? = nil, expected: String? = nil) -> Screen.Page {
+            Screen.verifyPage(platform: platform, title: title, header: [header],
+                footer: ["Leave", "Raise", "Camera", "Mute", "Video", "12:34 | abc-defg-hij"], expected: expected)
+        }
+        for url in ["http://localhost:5173/", "127.0.0.1:5173/", "localhost:5173/demo",
+                    "https://demo.example.org:8443/review", "docs.example.org:8080/slide/1"] {
+            guard case .verified(let token) = page(url) else { preconditionFailure("Demo rejected \(url)") }
+            precondition(page(url + "private", expected: token) == .changed)
+            precondition(page(url, expected: token) == .verified(token))
+        }
+        for url in ["localhost:5173", "http://127.0.0.1:5173", "demo.example.org:8080",
+                    "demo.example.org/", "demo.example.org", "demo.example.org/slide…",
+                    "localhost:0/demo", "127.0.0.1:65536/demo", "demo.example.org/..."] {
+            precondition(page(url) == .uncertain, "Unverified demo \(url)")
+        }
+        for (platform, host) in [("Teams", "teams.microsoft.com"), ("Zoom", "app.zoom.us")] {
+            guard case .verified(let token) = page(host + "/calls/team", platform) else {
+                preconditionFailure("Call rejected \(host)")
+            }
+            precondition(page(host, platform, expected: token) == .uncertain)
+            precondition(page(host + "/", platform, expected: token) == .uncertain)
+            precondition(page(host + "/calls/another", platform, expected: token) == .changed)
+            precondition(page("http://" + host + "/calls/team", platform) == .changed)
+            precondition(page(host + ":5173/calls/team", platform) == .changed)
+            precondition(page(host + ".example.org/calls/team", platform) == .changed)
+        }
+        precondition(page("http://meet.google.com/abc-defg-hij", "Meet") == .changed)
+        precondition(page("meet.google.com:8443/abc-defg-hij", "Meet") == .changed)
+        precondition(page("meet.google.com/inbox", "Meet") == .uncertain)
+        precondition(page("meet.google.com/inbox/abc-defg-hij", "Meet") == .uncertain)
+        precondition(page("ftp://meet.google.com/abc-defg-hij", "Meet") == .uncertain)
+        precondition(Screen.verifyPage(platform: "Teams", title: "Meeting | Microsoft Teams",
+            header: ["teams.microsoft.com/leave-share-camera"], footer: [], expected: nil) == .uncertain)
+        let demo = try Screen.inspect(surface([("http://localhost:5173/demo", 140, 685),
+            ("Product walkthrough", 155, 405)]), platform: nil, browser: true, title: "Demo", request: ["share": true])
+        precondition(demo["page"] != nil && demo["presentation"] != nil, "Local demo OCR failed \(demo)")
         let old = surface([("Roadmap 250", 155, 405)])
         let revised = surface([("Roadmap 251", 155, 405)])
         let previous = Screen.digest(old)

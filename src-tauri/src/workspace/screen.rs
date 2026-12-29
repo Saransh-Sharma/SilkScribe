@@ -313,20 +313,49 @@ struct Slide {
     text: String,
     needs_visual: bool,
 }
+#[derive(Default)]
+struct Stability {
+    text: bool,
+    pixels: bool,
+}
+
 impl Slide {
-    // The Swift bridge performs OCR only on change. Never store a crop.
-    fn observe(&mut self, presentation: &Value) -> bool {
+    // Swift has already rejected private content. Suppress standalone ticking
+    // clocks, but retain ordinary meeting times, amounts and corrected digits.
+    fn normalize(raw: &str) -> String {
+        static CLOCK: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+            regex::Regex::new(r"^(?:[01]?[0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$").unwrap()
+        });
+        raw.split_whitespace()
+            .filter(|word| !CLOCK.is_match(word))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    // Unchanged crops omit text, so retain the prior sanitized OCR. A caret
+    // or animation can change every pixel hash while leaving the words alone.
+    // Only an exact pixel match may authorize a crop or load the vision model.
+    fn observe(&mut self, presentation: &Value) -> Stability {
         let hash = presentation["hash"].as_str().unwrap_or_default();
         if hash.is_empty() {
             *self = Self::default();
-        } else if hash == self.hash {
-            return true;
-        } else {
-            self.hash = hash.into();
-            self.text = presentation["text"].as_str().unwrap_or_default().into();
-            self.needs_visual = presentation["visual"] == true;
+            return Stability::default();
         }
-        false
+        if hash == self.hash {
+            return Stability {
+                text: !self.text.is_empty(),
+                pixels: true,
+            };
+        }
+        let text = Self::normalize(presentation["text"].as_str().unwrap_or_default());
+        let repeated = !text.is_empty() && text == self.text;
+        self.hash = hash.into();
+        self.text = text;
+        self.needs_visual = presentation["visual"] == true;
+        Stability {
+            text: repeated,
+            pixels: false,
+        }
     }
 }
 
@@ -410,7 +439,7 @@ impl Session {
     /// filesystem and process work outside the recording and session locks.
     fn visual(&mut self, presentation: &Value, t: f64, pressure: bool) -> bool {
         let stable = self.slide.observe(presentation);
-        if stable {
+        if stable.text {
             let text = self.slide.text.clone();
             self.push(t, "slide", &text);
         }
@@ -443,7 +472,7 @@ impl Session {
         }
         // Avoid launching a model for a single frame during a transition,
         // scrolling demo or a short-lived overlay.
-        if !stable || !self.slide.needs_visual {
+        if !stable.pixels || !self.slide.needs_visual {
             return false;
         }
         if self.model.is_none() {
@@ -969,6 +998,37 @@ mod tests {
         assert!(!serde_json::to_string(&session.evidence)
             .unwrap()
             .contains("private"));
+    }
+
+    #[test]
+    fn moving_pixels_do_not_suppress_confirmed_text_or_authorize_vision() {
+        let mut s = Session::default();
+        for tick in 0..5 {
+            let frame = json!({
+                "hash":format!("cursor-{tick}"),
+                "text":format!("Budget   250\nReview at 12:30 09:20:0{tick}"),
+                "visual":true
+            });
+            assert!(!s.visual(&frame, f64::from(tick), false));
+        }
+        assert_eq!(s.evidence.len(), 1);
+        assert_eq!(s.evidence[0].text, "Budget 250 Review at 12:30");
+        assert_eq!(s.evidence[0].end, 5.);
+        let revised = json!({"hash":"edit","text":"Budget 251 Review at 12:30","visual":true});
+        assert!(!s.visual(&revised, 5., false));
+        assert_eq!(s.evidence.len(), 1);
+        let changed = json!({"hash":"cursor","text":"Budget 251 Review at 12:30","visual":true});
+        assert!(!s.visual(&changed, 6., false));
+        assert_eq!(s.evidence.len(), 2);
+        assert_eq!(s.evidence[1].text, "Budget 251 Review at 12:30");
+        assert!(s.visual(&json!({"hash":"cursor"}), 7., false));
+        assert_eq!(s.evidence.len(), 2);
+        assert!(!s.visual(&Value::Null, 8., false));
+        assert!(!s.visual(&changed, 9., false));
+        assert_eq!(s.evidence.len(), 2, "must reconfirm after interruption");
+        assert!(!s.visual(&revised, 10., false));
+        assert_eq!(s.evidence.len(), 3);
+        assert_eq!(s.evidence[2].start, 10.);
     }
 
     #[test]

@@ -1052,6 +1052,8 @@
     "chooseFiles": "Choose files…",
     "processing": "Processing",
     "setupNeeded": "Some engines aren’t set up yet. Record now and process later.",
+    "englishTranslation": "English translation",
+    "recheckMemory": "Check again",
     "modelSetup": "Set up engines",
     "working": "Working…",
     "startRecording": "Start recording",

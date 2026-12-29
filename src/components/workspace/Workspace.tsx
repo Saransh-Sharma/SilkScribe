@@ -434,6 +434,7 @@ export default function Workspace({
         .then(setStorage)
         .catch(() => {});
   }, [page, settingsPage, packs]);
+  const [readinessCheck, setReadinessCheck] = useState(0);
   useEffect(() => {
     let current = true;
     setAssessment(null);
@@ -446,7 +447,7 @@ export default function Workspace({
     return () => {
       current = false;
     };
-  }, [options, packs]);
+  }, [options, packs, readinessCheck, create]);
   const [download, setDownload] = useState<{
     id: string;
     downloaded: number;
@@ -1938,6 +1939,16 @@ export default function Workspace({
                       </li>
                     ))}
                   </ul>
+                  {assessment.issues.some(
+                    (issue) => issue.code === "memory",
+                  ) && (
+                    <button
+                      type="button"
+                      onClick={() => setReadinessCheck((v) => v + 1)}
+                    >
+                      {t("workspace.recheckMemory")}
+                    </button>
+                  )}
                   <button
                     onClick={() => {
                       setReturnToSetup(create);

@@ -1051,6 +1051,8 @@
     "chooseFiles": "Dateien auswählen…",
     "processing": "Verarbeitung",
     "setupNeeded": "Einige Engines sind noch nicht eingerichtet. Jetzt aufnehmen, später verarbeiten.",
+    "englishTranslation": "Englische Übersetzung",
+    "recheckMemory": "Erneut prüfen",
     "modelSetup": "Engines einrichten",
     "working": "Bearbeitung…",
     "startRecording": "Aufnahme starten",
@@ -1156,7 +1158,7 @@
       "runtime": "Diesem Build fehlt eine dafür nötige Komponente.",
       "fallback_download": "Die automatische Erkennung braucht für manche Sprachen Whisper large-v3. Lade es herunter oder wähle eine Sprache.",
       "language": "Diese Engine unterstützt die Sprache nicht. Wähle eine andere Sprache oder Engine.",
-      "memory": "Nicht genug freier Arbeitsspeicher für {{model}}. Schließe einige Apps oder wähle eine kleinere Notiz-Engine."
+      "memory": "Nicht genug freier Arbeitsspeicher für {{model}}. Schließe einige Apps oder wähle eine kleinere Engine."
     },
     "newNotesReview": "Neue Notizen",
     "newNotesHelp": "Deine aktuellen Notizen stehen unten. Vergleiche, bevor du ersetzt.",

@@ -538,8 +538,10 @@ api.runtime = async () => {
   return true;
 };
 api.assess = async () => ({
-  can_process: true,
-  issues: [],
+  can_process: !sessionStorage.getItem("fixture-memory"),
+  issues: sessionStorage.getItem("fixture-memory")
+    ? [{ capability: "transcription", code: "memory", model: "Maya" }]
+    : [],
   languages: ["English", "French", "Japanese"],
   timing: "aligned",
   transcription_model: "qwen3-asr",

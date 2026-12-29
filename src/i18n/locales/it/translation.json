@@ -1052,6 +1052,8 @@
     "chooseFiles": "Scegli file…",
     "processing": "Elaborazione",
     "setupNeeded": "Alcuni motori non sono ancora configurati. Registra ora ed elabora più tardi.",
+    "englishTranslation": "Traduzione in inglese",
+    "recheckMemory": "Controlla di nuovo",
     "modelSetup": "Configura motori",
     "working": "Elaborazione…",
     "startRecording": "Inizia registrazione",
@@ -1157,7 +1159,7 @@
       "runtime": "In questa build manca un componente necessario.",
       "fallback_download": "Il rilevamento automatico richiede Whisper large-v3 per alcune lingue. Scaricalo o scegli una lingua.",
       "language": "Questo motore non supporta quella lingua. Scegli un’altra lingua o un altro motore.",
-      "memory": "Memoria libera insufficiente per {{model}}. Chiudi alcune app o scegli un motore delle note più piccolo."
+      "memory": "Memoria libera insufficiente per {{model}}. Chiudi alcune app o scegli un motore più piccolo."
     },
     "newNotesReview": "Nuove note",
     "newNotesHelp": "Le note attuali sono qui sotto. Confrontale prima di sostituirle.",

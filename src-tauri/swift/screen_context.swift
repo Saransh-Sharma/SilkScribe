@@ -139,16 +139,31 @@ enum MeetingScreen {
     // URLs, tab labels and codes never enter evidence or leave this function.
     static func verifyPage(platform: String?, title: String, header: [String], footer: [String],
                            expected: String?) -> Page {
-        let controls = (header + footer).joined(separator: " ").lowercased()
-        let addresses = header.compactMap { raw -> String? in
-            let label = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let match = label.range(of: #"(?i)^(?:https://)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#][^\s]*)?$"#,
-                                          options: .regularExpression) else { return nil }
-            return String(label[match]).replacingOccurrences(of: #"(?i)^https://"#, with: "", options: .regularExpression)
+        // Parse visible origins for all surfaces so an explicit HTTP URL or
+        // unexpected port cannot masquerade as a hidden Meet address.
+        let candidates = header.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { $0.range(of: #"(?i)^(?:[a-z][a-z0-9+.-]*://|(?:[a-z0-9-]+\.)+[a-z]{2,}\b|localhost\b|(?:[0-9]{1,3}\.){3}[0-9]{1,3}\b)"#,
+                               options: .regularExpression) != nil }
+        guard candidates.count <= 1 else { return .uncertain }
+        var address: URLComponents?
+        if let raw = candidates.first {
+            let schemeShown = raw.lowercased().hasPrefix("http://") || raw.lowercased().hasPrefix("https://")
+            guard raw.range(of: #"(?i)^(?:https?://)?(?:(?:[a-z0-9-]+\.)+[a-z]{2,}|localhost|127\.0\.0\.1)(?::[0-9]{1,5})?(?:[/?#][^\s\\]*)?$"#,
+                            options: .regularExpression) != nil,
+                  !raw.contains("…"), !raw.contains("..."),
+                  let parts = URLComponents(string: schemeShown ? raw : "https://" + raw),
+                  let host = parts.host, !host.isEmpty,
+                  parts.port.map({ (1...65535).contains($0) }) ?? true else { return .uncertain }
+            if platform != nil && (parts.scheme?.lowercased() != "https" || parts.port != nil) {
+                return .changed
+            }
+            address = parts
         }
-        guard addresses.count <= 1 else { return .uncertain }
-        let address = addresses.first
-        let host = address?.prefix { !"/?#".contains($0) }.lowercased()
+        let host = address?.host?.lowercased()
+        // Safari can show only a host for completely different pages with
+        // the same title. Do not bind to it, including while resuming.
+        let path = address?.percentEncodedPath ?? ""
+        let routed = path.contains { $0.isLetter || $0.isNumber }
         let identity: String
         switch platform {
         case "Meet":
@@ -159,8 +174,10 @@ enum MeetingScreen {
             }
             let named = code(title.lowercased())
             let shown = footer.compactMap { code($0.lowercased()) }.first
-            let path = address?.lowercased().split(separator: "/").dropFirst().first.map(String.init)
-            let route = path.flatMap { code($0) }
+            let route = code(path.lowercased())
+            if routed && route != path.trimmingCharacters(in: CharacterSet(charactersIn: "/")).lowercased() {
+                return .uncertain
+            }
             if let named, (route != nil && route != named) || (shown != nil && shown != named) { return .changed }
             if let route, let shown, route != shown { return .changed }
             // Safari can hide the path. Full-screen Meet displays the same
@@ -173,15 +190,23 @@ enum MeetingScreen {
             let trusted = teams ? ["teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft"].contains(host)
                                 : host == "zoom.us" || host.hasSuffix(".zoom.us")
             guard trusted else { return .changed }
+            guard routed, let url = address?.string else { return .uncertain }
+            // URL fragments and "mic" in "microsoft.com" are not controls.
+            let labels = header.filter { !candidates.contains($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+            let controls = (labels + footer).joined(separator: " ").lowercased()
             let hints = teams ? ["raise", "react", "people", "camera", "mic", "share"] :
                                 ["participants", "reactions", "share screen", "mute", "video"]
             guard controls.contains("leave") || controls.contains("end meeting"),
                   hints.filter({ controls.contains($0) }).count >= 2 else { return .uncertain }
-            identity = address ?? host
+            identity = url
         case nil:
-            // Explicitly selected presentation in another browser window.
-            guard let address else { return .uncertain }
-            identity = address
+            // A developer's explicitly selected local demo can be the root
+            // itself. Require a visible slash and port even on loopback.
+            let loopback = host == "localhost" || host == "127.0.0.1"
+            guard let address, let url = address.string,
+                  !loopback || address.port != nil,
+                  routed || (loopback && path == "/") else { return .uncertain }
+            identity = url
         default:
             return .uncertain
         }
@@ -423,8 +448,8 @@ enum MeetingScreen {
             case .verified(let key):
                 result["page"] = key
             case .uncertain:
-                return ["issue": platform == nil ? "Show the address of the shared tab to continue." :
-                        "Show the browser address and call controls to verify this meeting."]
+                return ["issue": platform == nil ? "Show the full shared address, including the page path, to continue." :
+                        "Show the full browser address and call controls to verify this meeting."]
             case .changed:
                 return ["lost": true, "issue": platform == nil ? "Shared tab changed. Select it again." :
                         "Call tab changed. Select the call again."]

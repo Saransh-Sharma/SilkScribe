@@ -201,7 +201,7 @@ function EngineChoice({
             disabled={locked}
             onClick={() => setRefresh((count) => count + 1)}
           >
-            {t("workspace.versions.recheck", "Check again")}
+            {t("workspace.recheckMemory")}
           </button>
         </div>
       )}

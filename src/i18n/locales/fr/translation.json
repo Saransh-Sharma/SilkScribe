@@ -1052,6 +1052,8 @@
     "chooseFiles": "Choisir des fichiers…",
     "processing": "Traitement",
     "setupNeeded": "Certains moteurs ne sont pas encore configurés. Enregistrez maintenant, traitez plus tard.",
+    "englishTranslation": "Traduction en anglais",
+    "recheckMemory": "Vérifier à nouveau",
     "modelSetup": "Configurer les moteurs",
     "working": "Traitement en cours…",
     "startRecording": "Commencer l'enregistrement",
@@ -1157,7 +1159,7 @@
       "runtime": "Il manque à cette version un composant nécessaire.",
       "fallback_download": "La détection automatique a besoin de Whisper large-v3 pour certaines langues. Téléchargez-le ou choisissez une langue.",
       "language": "Ce moteur ne prend pas en charge cette langue. Choisissez une autre langue ou un autre moteur.",
-      "memory": "Pas assez de mémoire libre pour {{model}}. Fermez quelques apps ou choisissez un moteur de notes plus petit."
+      "memory": "Pas assez de mémoire libre pour {{model}}. Fermez quelques apps ou choisissez un moteur plus petit."
     },
     "newNotesReview": "Nouvelles notes",
     "newNotesHelp": "Vos notes actuelles sont ci-dessous. Comparez avant de remplacer.",

@@ -67,7 +67,9 @@ fn recover(root: &Path, id: &str) -> Result<()> {
 }
 
 fn activate(root: &Path, id: &str, temp: &Path) -> Result<()> {
-    let _lock = ACTIVATION.lock().unwrap();
+    let _lock = ACTIVATION
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Model storage is unavailable. Restart SilkScribe."))?;
     recover(root, id)?;
     let dest = root.join(id);
     let previous = root.join(format!(".{id}.previous"));
@@ -88,7 +90,9 @@ fn activate(root: &Path, id: &str, temp: &Path) -> Result<()> {
 }
 
 pub(super) fn remove(root: &Path, id: &str) -> Result<()> {
-    let _lock = ACTIVATION.lock().unwrap();
+    let _lock = ACTIVATION
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Model storage is unavailable. Restart SilkScribe."))?;
     // Remove the backup first. A crash during removal cannot resurrect it.
     for entry in [
         format!(".{id}.previous"),
@@ -128,7 +132,9 @@ pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
     )?;
     let mut packs: Vec<ModelPack> = serde_json::from_slice(&std::fs::read(path)?)?;
     let root = crate::portable::app_data_dir(app)?.join("local-models");
-    let _lock = ACTIVATION.lock().unwrap();
+    let _lock = ACTIVATION
+        .lock()
+        .map_err(|_| anyhow::anyhow!("Model storage is unavailable. Restart SilkScribe."))?;
     for pack in &mut packs {
         if !valid_relative(&pack.id) || pack.id.contains('/') {
             bail!("Invalid model pack identifier");
@@ -250,7 +256,7 @@ pub async fn install(
             bail!("Invalid model artifact manifest");
         }
         let path = checked_child(&temp, &artifact.path)?;
-        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::create_dir_all(path.parent().context("Invalid model storage path")?)?;
         let mut offset = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         if offset > artifact.bytes {
             std::fs::remove_file(&path)?;

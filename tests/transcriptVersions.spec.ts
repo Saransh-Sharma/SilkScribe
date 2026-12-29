@@ -87,3 +87,25 @@ test("the replacement comparison and reversible swap preserve the other sections
     page.getByRole("textbox", { name: "Action item", exact: true }),
   ).toHaveValue("Bring revised screens to the next review.");
 });
+
+test("memory recovery keeps the import and rechecks without changing engines", async ({
+  page,
+}) => {
+  await page.goto(fixture);
+  await page.evaluate(() => {
+    localStorage.setItem(
+      "workspace-pending-files",
+      JSON.stringify(["/fixtures/retry.wav"]),
+    );
+    sessionStorage.setItem("fixture-memory", "low");
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Import audio", exact: true }).click();
+  const submit = page.getByRole("button", { name: "Transcribe", exact: true });
+  await expect(page.getByText(/Not enough free memory for Maya/)).toBeVisible();
+  await expect(submit).toBeDisabled();
+  await page.evaluate(() => sessionStorage.removeItem("fixture-memory"));
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(submit).toBeEnabled();
+  await expect(page.getByText("retry.wav", { exact: false })).toBeVisible();
+});
