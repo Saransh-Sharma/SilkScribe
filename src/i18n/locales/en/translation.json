@@ -961,6 +961,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Private chat about this bullet",
+      "rewriteTitle": "Rewrite one bullet",
+      "rewriteLocal": "Only this bullet and your request go to the local model. This chat stays out of history.",
+      "rewriteReview": "Suggested replacement",
+      "rewriteAsk": "Ask for a change",
+      "rewriteExample": "Make this shorter and keep the deadline",
+      "rewriteProgress": "Rewriting bullet",
+      "rewriteLoading": "Preparing a local suggestion…",
+      "rewriteApply": "Replace bullet",
+      "rewriteRevise": "Revise request",
+      "rewriteSuggest": "Suggest rewrite",
+      "rewriteStop": "Stop rewrite",
+      "rewriteDiscard": "Discard rewrite",
+      "rewriteShorter": "Try a shorter instruction for this bullet.",
+      "rewritePick": "Place the cursor in one bullet or select it first.",
+      "rewriteLimit": "Choose a bullet under 2,000 characters.",
+      "rewriteChanged": "Your note changed. Select the bullet again.",
+      "rewriteBullet": "Ask chat to rewrite this bullet"
+    },
+    "date": {
+      "title": "Edit meeting date",
+      "edit": "Edit meeting date, {{date}}",
+      "field": "Meeting date",
+      "save": "Save date",
+      "reset": "Use original date, {{date}}",
+      "error": "Couldn’t save the meeting date",
+      "help": "This changes where the note appears in your library. Your calendar and audio retention stay the same."
+    },
+    "cite": {
+      "shared": "Shared text",
+      "visual": "Possible visual",
+      "context": "Seen on screen during the cited speech. Check against the transcript before relying on it."
+    },
     "home": "Home",
     "library": "Library",
     "settings": "Settings",
@@ -1052,6 +1086,17 @@
     "chooseFiles": "Choose files…",
     "processing": "Processing",
     "setupNeeded": "Some engines aren’t set up yet. Record now and process later.",
+    "libraryTools": {
+      "select": "Select",
+      "selectPage": "Select first {{count}}",
+      "selected": "Selected · {{count}}",
+      "move": "Move to folder",
+      "add": "Add to folder",
+      "moveHint": "Remove from {{folder}} and keep other folders.",
+      "keep": "Keep existing folders.",
+      "filed": "Filed in {{folder}}",
+      "order": "The end date must be on or after the start date."
+    },
     "englishTranslation": "English translation",
     "recheckMemory": "Check again",
     "modelSetup": "Set up engines",
@@ -1452,6 +1497,7 @@
       "failed": "Couldn’t open the share menu"
     },
     "folders": {
+      "noPrimary": "No primary folder",
       "label": "Folder",
       "none": "No folder",
       "new": "New folder…",

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FolderClosed } from "lucide-react";
 import { Dropdown } from "../ui/Dropdown";
@@ -8,40 +8,95 @@ import { api } from "./api";
 const NONE = "";
 const NEW = "\u0000new";
 
-/** Files a document in a Library folder, or a new one by name. */
-export function FolderPicker({
-  documentId,
-  folder,
-  onChange,
-}: {
-  documentId: string;
-  folder: string | null;
-  onChange: (folder: string | null) => void;
-}) {
-  const { t } = useTranslation();
-  const [folders, setFolders] = useState<string[]>([]);
-  const [naming, setNaming] = useState(false);
-  const [name, setName] = useState("");
+// The primary picker and Organize both change the same memberships. Keep
+// them in one place and ignore reads that predate a later change.
+export function useFiling(
+  id: string,
+  initial: string | null,
+  onUpdated: () => void,
+) {
+  const [folder, setFolder] = useState(initial);
+  const [memberships, setMemberships] = useState<string[]>(
+    initial ? [initial] : [],
+  );
+  const [choices, setChoices] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [version, setVersion] = useState(0);
+  const generation = useRef(0);
 
   useEffect(() => {
-    api
+    const ticket = ++generation.current;
+    void api
       .folders()
-      .then(setFolders)
-      .catch(() => setFolders([]));
-  }, [folder]);
+      .then((values) => {
+        if (ticket === generation.current) setChoices(values);
+      })
+      .catch(() => {});
+    void api
+      .labels(id, "folder")
+      .then((values) => {
+        if (ticket === generation.current) setMemberships(values);
+      })
+      .catch(() => {});
+    return () => {
+      generation.current++;
+    };
+  }, [id, version]);
 
-  const file = async (next: string | null) => {
+  const refresh = () => {
+    setVersion((v) => v + 1);
+    onUpdated();
+  };
+  const mutate = async (operation: () => Promise<void>) => {
+    generation.current++;
+    setBusy(true);
     try {
-      await api.setFolder(documentId, next);
-      onChange(next);
-    } catch (error) {
-      toastError(t("workspace.folders.failed"), error);
+      await operation();
+      onUpdated();
+    } finally {
+      setBusy(false);
+      setVersion((v) => v + 1);
     }
   };
+  const file = (next: string | null) =>
+    mutate(async () => {
+      await api.setFolder(id, next);
+      setMemberships((values) => [
+        ...values.filter((name) => name !== folder && name !== next),
+        ...(next ? [next] : []),
+      ]);
+      setFolder(next);
+    });
+  const label = (name: string, remove: boolean) =>
+    mutate(async () => {
+      const values = await api.labels(id, "folder", name, remove);
+      setMemberships(values);
+      if (remove && folder === name) setFolder(null);
+    });
+  return { folder, memberships, choices, busy, file, label, refresh };
+}
+export type Filing = ReturnType<typeof useFiling>;
+
+export function FolderPicker({ filing }: { filing: Filing }) {
+  const { t } = useTranslation();
+  const { folder, memberships, choices, busy } = filing;
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState("");
+  const file = (next: string | null) =>
+    filing
+      .file(next)
+      .catch((error) => toastError(t("workspace.folders.failed"), error));
 
   const options = [
-    { value: NONE, label: t("workspace.folders.none") },
-    ...[...new Set([...folders, ...(folder ? [folder] : [])])].map((value) => ({
+    {
+      value: NONE,
+      label: memberships.some((name) => name !== folder)
+        ? t("workspace.folders.noPrimary")
+        : t("workspace.folders.none"),
+    },
+    ...[
+      ...new Set([...choices, ...memberships, ...(folder ? [folder] : [])]),
+    ].map((value) => ({
       value,
       label: value,
     })),
@@ -55,7 +110,7 @@ export function FolderPicker({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            if (!name.trim()) return;
+            if (!name.trim() || busy) return;
             setNaming(false);
             void file(name.trim());
             setName("");
@@ -73,13 +128,14 @@ export function FolderPicker({
               if (event.key === "Escape") setNaming(false);
             }}
           />
-          <button type="submit" className="ws-text-button">
+          <button type="submit" disabled={busy} className="ws-text-button">
             {t("workspace.folders.file")}
           </button>
         </form>
       ) : (
         <Dropdown
           ariaLabel={t("workspace.folders.label")}
+          disabled={busy}
           selectedValue={folder ?? NONE}
           options={options}
           onSelect={(value) => {

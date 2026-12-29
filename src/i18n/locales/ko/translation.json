@@ -961,6 +961,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "이 항목에 관한 비공개 채팅",
+      "rewriteTitle": "목록 항목 하나 다시 쓰기",
+      "rewriteLocal": "로컬 모델에는 이 항목과 요청만 전달됩니다. 채팅은 기록에 남지 않습니다.",
+      "rewriteReview": "제안된 문구",
+      "rewriteAsk": "수정 요청",
+      "rewriteExample": "기한은 유지하고 더 짧게 써 줘",
+      "rewriteProgress": "항목 다시 쓰는 중",
+      "rewriteLoading": "이 기기에서 제안 준비 중…",
+      "rewriteApply": "항목 바꾸기",
+      "rewriteRevise": "요청 수정",
+      "rewriteSuggest": "수정안 제안",
+      "rewriteStop": "다시 쓰기 중지",
+      "rewriteDiscard": "제안 버리기",
+      "rewriteShorter": "이 항목의 수정 요청을 더 짧게 작성해 보세요.",
+      "rewritePick": "먼저 목록 항목 하나를 선택하거나 그 안에 커서를 놓으세요.",
+      "rewriteLimit": "2,000자 미만의 항목을 선택하세요.",
+      "rewriteChanged": "노트가 변경되었습니다. 항목을 다시 선택하세요.",
+      "rewriteBullet": "채팅에 이 항목 다시 쓰기 요청"
+    },
+    "date": {
+      "title": "회의 날짜 수정",
+      "edit": "회의 날짜 수정({{date}})",
+      "field": "회의 날짜",
+      "save": "날짜 저장",
+      "reset": "원래 날짜({{date}})로 되돌리기",
+      "error": "회의 날짜를 저장하지 못했습니다",
+      "help": "라이브러리에서 메모가 표시되는 위치가 바뀝니다. 캘린더와 오디오 보관 기간은 그대로 유지됩니다."
+    },
+    "cite": {
+      "shared": "공유된 텍스트",
+      "visual": "추정된 시각 자료",
+      "context": "인용된 발언 당시 화면에 표시된 내용입니다. 사용하기 전에 스크립트와 대조해 보세요."
+    },
     "home": "홈",
     "library": "라이브러리",
     "settings": "설정",
@@ -1051,6 +1085,17 @@
     "chooseFiles": "파일 선택…",
     "processing": "처리 중",
     "setupNeeded": "일부 엔진이 아직 설정되지 않았습니다. 지금 녹음하고 나중에 처리하세요.",
+    "libraryTools": {
+      "select": "선택",
+      "selectPage": "처음 {{count}}개 선택",
+      "selected": "선택됨 · {{count}}",
+      "move": "폴더로 이동",
+      "add": "폴더에 추가",
+      "moveHint": "{{folder}}에서 제거하고 다른 폴더에는 유지합니다.",
+      "keep": "기존 폴더에 유지합니다.",
+      "filed": "{{folder}}에 저장됨",
+      "order": "종료일은 시작일보다 이를 수 없습니다."
+    },
     "englishTranslation": "영어 번역",
     "recheckMemory": "다시 확인",
     "modelSetup": "엔진 설정",
@@ -1446,6 +1491,7 @@
       "failed": "공유 메뉴를 열지 못했습니다"
     },
     "folders": {
+      "noPrimary": "기본 폴더 없음",
       "label": "폴더",
       "none": "폴더 없음",
       "new": "새 폴더…",

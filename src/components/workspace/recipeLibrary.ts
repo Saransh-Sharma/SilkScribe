@@ -107,14 +107,21 @@ export const useLibrary = create<Library>()(
 
 export type Snapshot = Pick<
   DocumentSummary,
-  "id" | "title" | "revision" | "attempt_id"
+  "id" | "title" | "revision" | "attempt_id" | "meeting_date"
 >;
 export const snapshot = ({
   id,
   title,
   revision,
   attempt_id,
-}: DocumentSummary): Snapshot => ({ id, title, revision, attempt_id });
+  meeting_date,
+}: DocumentSummary): Snapshot => ({
+  id,
+  title,
+  revision,
+  attempt_id,
+  meeting_date,
+});
 export function validSnapshot(
   before: Snapshot[],
   now: DocumentSummary[] | Map<string, DocumentSummary>,
@@ -125,6 +132,7 @@ export function validSnapshot(
     return (
       current &&
       current.revision === s.revision &&
+      (current.meeting_date ?? null) === (s.meeting_date ?? null) &&
       current.attempt_id === s.attempt_id &&
       current.title === s.title &&
       current.source !== "dictation"

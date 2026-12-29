@@ -962,6 +962,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Chat privado sobre este punto",
+      "rewriteTitle": "Reescribir un punto",
+      "rewriteLocal": "El modelo local solo recibe este punto y tu solicitud. El chat no se guarda en el historial.",
+      "rewriteReview": "Texto sugerido",
+      "rewriteAsk": "Pide un cambio",
+      "rewriteExample": "Acorta el texto y conserva la fecha límite",
+      "rewriteProgress": "Reescribiendo el punto",
+      "rewriteLoading": "Preparando una sugerencia en este dispositivo…",
+      "rewriteApply": "Reemplazar punto",
+      "rewriteRevise": "Revisar solicitud",
+      "rewriteSuggest": "Sugerir una versión",
+      "rewriteStop": "Detener reescritura",
+      "rewriteDiscard": "Descartar sugerencia",
+      "rewriteShorter": "Prueba con una instrucción más breve para este punto.",
+      "rewritePick": "Coloca el cursor en un punto o selecciónalo primero.",
+      "rewriteLimit": "Elige un punto de menos de 2000 caracteres.",
+      "rewriteChanged": "La nota ha cambiado. Vuelve a seleccionar el punto.",
+      "rewriteBullet": "Pedir al chat que reescriba este punto"
+    },
+    "date": {
+      "title": "Editar la fecha de la reunión",
+      "edit": "Editar la fecha de la reunión, {{date}}",
+      "field": "Fecha de la reunión",
+      "save": "Guardar fecha",
+      "reset": "Usar la fecha original, {{date}}",
+      "error": "No se pudo guardar la fecha de la reunión",
+      "help": "Esto cambia la posición de la nota en tu biblioteca. El calendario y el plazo de conservación del audio no cambian."
+    },
+    "cite": {
+      "shared": "Texto compartido",
+      "visual": "Posible elemento visual",
+      "context": "Se veía en pantalla durante el fragmento citado. Compáralo con la transcripción antes de darlo por válido."
+    },
     "home": "Inicio",
     "library": "Biblioteca",
     "settings": "Configuración",
@@ -1052,6 +1086,17 @@
     "chooseFiles": "Elegir archivos…",
     "processing": "Procesando",
     "setupNeeded": "Algunos motores aún no están configurados. Graba ahora y procesa después.",
+    "libraryTools": {
+      "select": "Seleccionar",
+      "selectPage": "Los primeros {{count}}",
+      "selected": "Selección · {{count}}",
+      "move": "Mover a carpeta",
+      "add": "Añadir a carpeta",
+      "moveHint": "Quitar de {{folder}} y mantener las demás carpetas.",
+      "keep": "Mantener las carpetas actuales.",
+      "filed": "Guardado en {{folder}}",
+      "order": "La fecha final no puede ser anterior a la inicial."
+    },
     "englishTranslation": "Traducción al inglés",
     "recheckMemory": "Volver a comprobar",
     "modelSetup": "Configurar motores",
@@ -1456,6 +1501,7 @@
       "failed": "No se pudo abrir el menú de compartir"
     },
     "folders": {
+      "noPrimary": "Sin carpeta principal",
       "label": "Carpeta",
       "none": "Sin carpeta",
       "new": "Carpeta nueva…",

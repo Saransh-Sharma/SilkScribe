@@ -128,6 +128,7 @@ impl Workspace {
             title,
             source,
             created_at: chrono::Utc::now().timestamp(),
+            meeting_date: None,
             duration: 0.0,
             stage: Stage::Interrupted,
             progress: 0.0,
@@ -1092,7 +1093,7 @@ fn assemble_passages(
             id: format!("p{}", passages.len() + 1),
             document_id: doc.id.clone(),
             title: doc.title.clone(),
-            created_at: doc.created_at,
+            created_at: doc.meeting_date.unwrap_or(doc.created_at),
             start,
             text,
         });
@@ -1223,6 +1224,9 @@ impl Workspace {
         }
         if self.meeting_active.load(Ordering::SeqCst) || self.active.lock().unwrap().is_some() {
             bail!("{ASK_BUSY}");
+        }
+        if recipe == "rewrite_bullet" {
+            return self.rewrite_bullet(app, document_ids, custom.unwrap_or_default(), model);
         }
         let weekly;
         let ids = if document_ids.is_empty() && recipe == recipes::WEEKLY {

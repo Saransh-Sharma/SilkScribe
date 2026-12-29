@@ -259,6 +259,10 @@ pub struct Document {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[serde(default)]
     pub folder: Option<String>,
+    // Optional local Library date override. Never changes the linked calendar event.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
+    pub meeting_date: Option<i64>,
 }
 
 /// What a meeting recorded about letting people know: what audio it
@@ -315,9 +319,21 @@ pub struct LiveTranscript {
     /// Transcription fell behind and dropped some audio.
     pub behind: bool,
 }
-/// Compact Library/Activity projection. Transcript content stays behind workspace_get.
+/// Compact Library/Activity projection. Only an explicit search returns a matching excerpt.
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct DocumentSummary {
+    // The explicit override, if set. Summary created_at is the effective date.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
+    pub meeting_date: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
+    pub match_segment_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(default)]
+    pub match_excerpt: Option<String>,
+    #[serde(default)]
+    pub folders: Vec<String>,
     pub attempt_id: String,
     pub revision: u32,
     pub id: String,

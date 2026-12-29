@@ -5,7 +5,7 @@ import { Monitor, ScanEye } from "lucide-react";
 import { duration } from "./api";
 import "./ScreenContext.css";
 
-type Evidence = {
+export type ScreenEvidence = {
   start: number;
   end: number;
   kind: "active" | "visible" | "slide" | "visual";
@@ -24,7 +24,7 @@ type State = {
   target?: string;
   issue?: string;
   vision?: string;
-  evidence?: Evidence[];
+  evidence?: ScreenEvidence[];
   matches?: Record<string, string>;
   defaults?: Record<string, string>;
   windows?: Selection[];
@@ -100,7 +100,13 @@ const labels = {
   slide: "Shared text",
   visual: "Possible visual",
 };
+export type ScreenSnapshot = {
+  id: string;
+  revision?: number;
+  evidence: ScreenEvidence[];
+};
 type Props = {
+  onSources?: (sources: ScreenSnapshot) => void;
   documentId: string;
   live: boolean;
   revision?: number;
@@ -113,6 +119,7 @@ export function ScreenContext({
   revision,
   onSeek,
   onRename,
+  onSources,
 }: Props) {
   const [state, setState] = useState<State>();
   const [selection, setSelection] = useState<{
@@ -149,6 +156,8 @@ export function ScreenContext({
         const data = await screen("status", { id });
         if (mounted && ticket === sequence.current) {
           setState(data);
+          if (!live)
+            onSources?.({ id, revision, evidence: data.evidence ?? [] });
           if (!data.enabled || data.paused) setSelection(undefined);
         }
       } catch {
@@ -165,7 +174,7 @@ export function ScreenContext({
       pending.current = false;
       window.clearInterval(timer);
     };
-  }, [id, live, revision]);
+  }, [id, live, revision, onSources]);
   const act = async (action: string, share = false, token?: string) => {
     setFailure("");
     dismissPicker();

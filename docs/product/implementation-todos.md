@@ -50,6 +50,15 @@ These checkboxes track delivered work and separate outstanding release checks. T
 - [ ] Complete all three ten-minute ASR runs under controlled load. The first Flex run stopped at 9 of 148 clips after 16m32s with concurrent compilers and memory pressure. No valid ASR score was produced.
 - [x] Run platform checks and resolve packaging, privacy, translation and memory review findings on [PR #8](https://github.com/Saransh-Sharma/SilkScribe/pull/8). Verify final CI on the exact merge candidate in GitHub.
 
+## Personal journeys audit after PR #8
+
+- [x] Open the prepared note when joining from either the Home calendar or reminder.
+- [x] Display time-aligned screen evidence on note citations and let users change the personal date without editing the event.
+- [x] Filter the Library by local date before pagination, open the precise transcript hit and file a selection without losing other folder memberships.
+- [x] Review and apply a local rewrite to one selected bullet without changing other notes.
+- [x] Account for downloaded bytes when resuming model setup.
+- [ ] Run native, browser, localization and bundle checks, review the follow-up and confirm the merged tree.
+
 ## Verification
 
 Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwright tests. One Rust test was ignored.

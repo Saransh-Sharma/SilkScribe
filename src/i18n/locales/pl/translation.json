@@ -963,6 +963,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Prywatny czat o tym punkcie",
+      "rewriteTitle": "Przeredaguj jeden punkt",
+      "rewriteLocal": "Model lokalny otrzyma tylko ten punkt i Twoją prośbę. Czat nie trafi do historii.",
+      "rewriteReview": "Proponowana treść",
+      "rewriteAsk": "Poproś o zmianę",
+      "rewriteExample": "Skróć tekst i zachowaj termin",
+      "rewriteProgress": "Przeredagowywanie punktu",
+      "rewriteLoading": "Przygotowywanie propozycji na urządzeniu…",
+      "rewriteApply": "Zastąp punkt",
+      "rewriteRevise": "Zmień prośbę",
+      "rewriteSuggest": "Zaproponuj nową wersję",
+      "rewriteStop": "Zatrzymaj redagowanie",
+      "rewriteDiscard": "Odrzuć propozycję",
+      "rewriteShorter": "Spróbuj użyć krótszej instrukcji dla tego punktu.",
+      "rewritePick": "Najpierw umieść kursor w jednym punkcie lub go zaznacz.",
+      "rewriteLimit": "Wybierz punkt zawierający mniej niż 2000 znaków.",
+      "rewriteChanged": "Notatka się zmieniła. Wybierz punkt ponownie.",
+      "rewriteBullet": "Poproś czat o przeredagowanie tego punktu"
+    },
+    "date": {
+      "title": "Zmień datę spotkania",
+      "edit": "Zmień datę spotkania, {{date}}",
+      "field": "Data spotkania",
+      "save": "Zapisz datę",
+      "reset": "Użyj pierwotnej daty, {{date}}",
+      "error": "Nie udało się zapisać daty spotkania",
+      "help": "Zmieni się pozycja notatki w bibliotece. Kalendarz i okres przechowywania nagrania pozostaną bez zmian."
+    },
+    "cite": {
+      "shared": "Udostępniony tekst",
+      "visual": "Możliwy element graficzny",
+      "context": "Ta treść była widoczna na ekranie podczas cytowanej wypowiedzi. Przed użyciem porównaj ją z transkryptem."
+    },
     "home": "Start",
     "library": "Biblioteka",
     "settings": "Ustawienia",
@@ -1053,6 +1087,17 @@
     "chooseFiles": "Wybierz pliki…",
     "processing": "Przetwarzanie",
     "setupNeeded": "Niektóre silniki nie są jeszcze skonfigurowane. Nagraj teraz, a przetwórz później.",
+    "libraryTools": {
+      "select": "Wybierz",
+      "selectPage": "Pierwsze {{count}}",
+      "selected": "Wybrano · {{count}}",
+      "move": "Przenieś do folderu",
+      "add": "Dodaj do folderu",
+      "moveHint": "Usuń z folderu {{folder}} i pozostaw w innych.",
+      "keep": "Zachowaj obecne foldery.",
+      "filed": "Zapisano w folderze {{folder}}",
+      "order": "Data końcowa nie może poprzedzać początkowej."
+    },
     "englishTranslation": "Tłumaczenie na angielski",
     "recheckMemory": "Sprawdź ponownie",
     "modelSetup": "Skonfiguruj silniki",
@@ -1462,6 +1507,7 @@
       "failed": "Nie udało się otworzyć menu udostępniania"
     },
     "folders": {
+      "noPrimary": "Brak folderu głównego",
       "label": "Folder",
       "none": "Bez folderu",
       "new": "Nowy folder…",

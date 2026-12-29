@@ -119,7 +119,7 @@ pub fn visit(
                         "Private personal note"
                     }
                     .into(),
-                    created_at: doc.created_at,
+                    created_at: doc.meeting_date.unwrap_or(doc.created_at),
                     start,
                     text: fragment.to_string(),
                 },

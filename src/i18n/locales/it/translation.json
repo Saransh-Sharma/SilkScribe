@@ -962,6 +962,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Chat privata su questo punto",
+      "rewriteTitle": "Riscrivi un punto",
+      "rewriteLocal": "Il modello locale riceve solo questo punto e la tua richiesta. La chat non viene salvata nella cronologia.",
+      "rewriteReview": "Testo suggerito",
+      "rewriteAsk": "Chiedi una modifica",
+      "rewriteExample": "Abbrevia il testo e mantieni la scadenza",
+      "rewriteProgress": "Riscrittura del punto",
+      "rewriteLoading": "Preparazione di un suggerimento in locale…",
+      "rewriteApply": "Sostituisci punto",
+      "rewriteRevise": "Modifica richiesta",
+      "rewriteSuggest": "Suggerisci una riscrittura",
+      "rewriteStop": "Interrompi riscrittura",
+      "rewriteDiscard": "Scarta suggerimento",
+      "rewriteShorter": "Prova a usare un’istruzione più breve per questo punto.",
+      "rewritePick": "Posiziona il cursore su un punto o selezionalo prima.",
+      "rewriteLimit": "Scegli un punto con meno di 2000 caratteri.",
+      "rewriteChanged": "La nota è cambiata. Seleziona di nuovo il punto.",
+      "rewriteBullet": "Chiedi alla chat di riscrivere questo punto"
+    },
+    "date": {
+      "title": "Modifica la data dell’incontro",
+      "edit": "Modifica la data dell’incontro, {{date}}",
+      "field": "Data dell’incontro",
+      "save": "Salva data",
+      "reset": "Usa la data originale, {{date}}",
+      "error": "Impossibile salvare la data dell’incontro",
+      "help": "Cambia la posizione della nota nella biblioteca. Il calendario e il periodo di conservazione dell’audio rimangono invariati."
+    },
+    "cite": {
+      "shared": "Testo condiviso",
+      "visual": "Possibile elemento visivo",
+      "context": "Questo contenuto era visibile sullo schermo durante il passaggio citato. Confrontalo con la trascrizione prima di farvi affidamento."
+    },
     "home": "Home",
     "library": "Biblioteca",
     "settings": "Impostazioni",
@@ -1052,6 +1086,17 @@
     "chooseFiles": "Scegli file…",
     "processing": "Elaborazione",
     "setupNeeded": "Alcuni motori non sono ancora configurati. Registra ora ed elabora più tardi.",
+    "libraryTools": {
+      "select": "Seleziona",
+      "selectPage": "Primi {{count}}",
+      "selected": "Selezionati · {{count}}",
+      "move": "Sposta nella cartella",
+      "add": "Aggiungi alla cartella",
+      "moveHint": "Rimuovi da {{folder}} e mantieni le altre cartelle.",
+      "keep": "Mantieni le cartelle esistenti.",
+      "filed": "Archiviato in {{folder}}",
+      "order": "La data finale non può precedere quella iniziale."
+    },
     "englishTranslation": "Traduzione in inglese",
     "recheckMemory": "Controlla di nuovo",
     "modelSetup": "Configura motori",
@@ -1456,6 +1501,7 @@
       "failed": "Impossibile aprire il menu di condivisione"
     },
     "folders": {
+      "noPrimary": "Nessuna cartella principale",
       "label": "Cartella",
       "none": "Nessuna cartella",
       "new": "Nuova cartella…",

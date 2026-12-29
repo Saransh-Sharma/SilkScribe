@@ -386,6 +386,7 @@ mod tests {
             title: "Design review".into(),
             source: Source::Meeting,
             created_at: 100,
+            meeting_date: None,
             duration: 20.0,
             stage: Stage::Complete,
             progress: 1.0,

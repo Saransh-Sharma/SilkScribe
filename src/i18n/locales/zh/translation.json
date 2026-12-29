@@ -961,6 +961,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "关于此项的私密对话",
+      "rewriteTitle": "改写一条列表项",
+      "rewriteLocal": "本地模型仅接收此项和你的请求。此对话不会保存到历史记录。",
+      "rewriteReview": "建议替换为",
+      "rewriteAsk": "提出修改要求",
+      "rewriteExample": "精简文字，保留截止日期",
+      "rewriteProgress": "正在改写此项",
+      "rewriteLoading": "正在本机生成建议…",
+      "rewriteApply": "替换此项",
+      "rewriteRevise": "修改请求",
+      "rewriteSuggest": "生成改写建议",
+      "rewriteStop": "停止改写",
+      "rewriteDiscard": "放弃改写",
+      "rewriteShorter": "请尝试使用更简短的修改指令。",
+      "rewritePick": "请先将光标放在一个列表项中，或选中该项。",
+      "rewriteLimit": "请选择少于 2,000 个字符的列表项。",
+      "rewriteChanged": "笔记已更改，请重新选择该项。",
+      "rewriteBullet": "让聊天助手改写此项"
+    },
+    "date": {
+      "title": "修改会议日期",
+      "edit": "修改会议日期（{{date}}）",
+      "field": "会议日期",
+      "save": "保存日期",
+      "reset": "恢复原日期（{{date}}）",
+      "error": "无法保存会议日期",
+      "help": "这会改变笔记在资料库中的位置。日历和音频保留期限不变。"
+    },
+    "cite": {
+      "shared": "共享的文字",
+      "visual": "推测的画面内容",
+      "context": "引用的发言期间，屏幕上显示了这些内容。使用前请与转录文本核对。"
+    },
     "home": "主页",
     "library": "资料库",
     "settings": "设置",
@@ -1051,6 +1085,17 @@
     "chooseFiles": "选择文件…",
     "processing": "处理",
     "setupNeeded": "部分引擎尚未设置。现在录音，稍后处理。",
+    "libraryTools": {
+      "select": "选择",
+      "selectPage": "选择前 {{count}} 条",
+      "selected": "已选 · {{count}}",
+      "move": "移动到文件夹",
+      "add": "添加到文件夹",
+      "moveHint": "从 {{folder}} 移除，保留其他文件夹。",
+      "keep": "保留现有文件夹。",
+      "filed": "已存入 {{folder}}",
+      "order": "结束日期不能早于开始日期。"
+    },
     "englishTranslation": "翻译成英语",
     "recheckMemory": "重新检查",
     "modelSetup": "设置引擎",
@@ -1446,6 +1491,7 @@
       "failed": "无法打开共享菜单"
     },
     "folders": {
+      "noPrimary": "无主文件夹",
       "label": "文件夹",
       "none": "无文件夹",
       "new": "新建文件夹…",

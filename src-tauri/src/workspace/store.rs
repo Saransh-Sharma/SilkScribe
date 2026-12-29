@@ -4,6 +4,9 @@ use rusqlite::{params, Connection};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+#[path = "library.rs"]
+mod library;
+
 pub struct Store {
     path: PathBuf,
     pub media: PathBuf,
@@ -21,6 +24,7 @@ const NOTES_SLOT: u32 = (1 << PASSAGE_SLOT_BITS) - 1;
 /// `unicode_contains(haystack, needle)` matches case-insensitively beyond
 /// ASCII, which SQLite's own `lower()` doesn't.
 pub(crate) fn register_functions(conn: &Connection) -> rusqlite::Result<()> {
+    library::register_excerpt(conn)?;
     conn.create_scalar_function(
         "unicode_contains",
         2,
@@ -90,7 +94,9 @@ impl Store {
         }
         store.conn()?.execute_batch("CREATE TABLE IF NOT EXISTS workspace_documents (
             id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, history_id INTEGER UNIQUE, body TEXT NOT NULL);
-            CREATE INDEX IF NOT EXISTS workspace_created ON workspace_documents(created_at DESC);")?;
+            CREATE INDEX IF NOT EXISTS workspace_created ON workspace_documents(created_at DESC);
+            CREATE INDEX IF NOT EXISTS workspace_meeting_date ON workspace_documents(
+                coalesce(json_extract(body,'$.meeting_date'),created_at) DESC,id DESC);")?;
         store.conn()?.execute_batch(
             "CREATE TABLE IF NOT EXISTS workspace_import_receipts (
             request_key TEXT PRIMARY KEY, document_id TEXT NOT NULL, body TEXT NOT NULL);",
@@ -256,7 +262,7 @@ impl Store {
         };
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
-            "SELECT p.document_id, p.segment_id, p.start, p.title, p.text, d.created_at FROM (
+            "SELECT p.document_id, p.segment_id, p.start, p.title, p.text, coalesce(json_extract(d.body,'$.meeting_date'),d.created_at) FROM (
                SELECT document_id, segment_id, start, title, text, bm25(workspace_passages, 0.0, 0.0, 0.0, 2.0, 1.0) AS score
                FROM workspace_passages WHERE workspace_passages MATCH ?1 AND (?3 OR segment_id <> 'user-notes')
                  AND document_id NOT IN (SELECT document_id FROM personal_trash)
@@ -385,17 +391,36 @@ impl Store {
         tx.commit()?;
         Ok(doc)
     }
-    /// Writes the copy a long-running writer (processing, meeting capture) has
-    /// held since it started. Fields only people change (title, saved) are kept
-    /// from the stored document rather than reverted, and a document deleted in
-    /// the meantime stays deleted instead of being written back.
     /// Files a document in a folder by name, or takes it out with `None`.
     /// Not a content change, so editors' revisions stay valid.
     pub fn set_folder(&self, id: &str, folder: Option<String>) -> Result<Document> {
         let folder = folder
             .map(|name| name.trim().chars().take(80).collect::<String>())
             .filter(|name| !name.is_empty());
-        self.update(id, |doc| doc.folder = folder)
+        let mut conn = self.conn()?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let body: String = tx.query_row(
+            "SELECT body FROM workspace_documents WHERE id=?1
+             AND id NOT IN (SELECT document_id FROM personal_trash)",
+            [id],
+            |row| row.get(0),
+        )?;
+        let mut doc: Document = serde_json::from_str(&body)?;
+        // The picker changes just the primary. Clean up legacy duplicates of
+        // the old primary and promote an existing label without retaining a
+        // hidden copy that would reappear on a later unfile.
+        tx.execute(
+            "DELETE FROM personal_labels WHERE document_id=?1
+             AND kind='folder' AND label IN (?2,?3)",
+            params![id, doc.folder, folder],
+        )?;
+        doc.folder = folder;
+        tx.execute(
+            "UPDATE workspace_documents SET body=?2 WHERE id=?1",
+            params![id, serde_json::to_string(&doc)?],
+        )?;
+        tx.commit()?;
+        Ok(doc)
     }
     /// Every folder in use, by name.
     pub fn folders(&self) -> Result<Vec<String>> {
@@ -419,6 +444,10 @@ impl Store {
                 .push(at);
         })
     }
+    /// Writes the copy a long-running writer (processing, meeting capture) has
+    /// held since it started. Fields only people change (title, saved) are kept
+    /// from the stored document rather than reverted, and a document deleted in
+    /// the meantime stays deleted instead of being written back.
     pub fn put_processed(&self, doc: &Document) -> Result<()> {
         self.update(&doc.id, |stored| {
             let title = std::mem::take(&mut stored.title);
@@ -428,11 +457,13 @@ impl Store {
             // copy mustn't drop either.
             let consent = stored.consent.take();
             let folder = stored.folder.take();
+            let meeting_date = stored.meeting_date;
             *stored = doc.clone();
             stored.title = title;
             stored.saved = saved;
             stored.consent = consent;
             stored.folder = folder;
+            stored.meeting_date = meeting_date;
         })?;
         Ok(())
     }
@@ -515,10 +546,11 @@ impl Store {
     pub fn meetings_since(&self, since: i64, limit: usize) -> Result<Vec<String>> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
-            "SELECT id FROM (SELECT id, created_at FROM workspace_documents
-               WHERE id NOT IN (SELECT document_id FROM personal_trash) AND created_at >= ?1 AND json_extract(body,'$.source') IN ('meeting','file')
+            "SELECT id FROM (SELECT id, coalesce(json_extract(body,'$.meeting_date'),created_at) AS effective_date FROM workspace_documents
+               WHERE id NOT IN (SELECT document_id FROM personal_trash) AND effective_date BETWEEN ?1 AND unixepoch()
+                 AND json_extract(body,'$.source') IN ('meeting','file')
                  AND json_array_length(json_extract(body,'$.segments')) > 0
-               ORDER BY created_at DESC LIMIT ?2) ORDER BY created_at",
+               ORDER BY effective_date DESC,id DESC LIMIT ?2) ORDER BY effective_date,id",
         )?;
         let ids = stmt
             .query_map(params![since, limit as i64], |r| r.get(0))?
@@ -532,78 +564,6 @@ impl Store {
             |r| r.get(0),
         )?;
         Ok(serde_json::from_str(&body)?)
-    }
-    #[cfg(test)]
-    pub fn list(
-        &self,
-        query: Option<&str>,
-        filter: Option<&str>,
-        limit: usize,
-        offset: usize,
-    ) -> Result<Vec<Document>> {
-        self.list_rows("body", query, filter, limit, offset)?
-            .into_iter()
-            .map(|body| Ok(serde_json::from_str(&body)?))
-            .collect()
-    }
-    pub fn summaries(
-        &self,
-        query: Option<&str>,
-        filter: Option<&str>,
-        limit: usize,
-        offset: usize,
-    ) -> Result<Vec<DocumentSummary>> {
-        let projection = "json_object('id',id,'attempt_id',coalesce(json_extract(body,'$.attempt_id'),''),'revision',coalesce(json_extract(body,'$.revision'),0),'title',json_extract(body,'$.title'),'source',json_extract(body,'$.source'),
-            'created_at',created_at,'duration',json_extract(body,'$.duration'),'stage',json_extract(body,'$.stage'),
-            'progress',json_extract(body,'$.progress'),'saved',json(coalesce(json_extract(body,'$.saved')=1,0)),
-            'segment_count',json_array_length(body,'$.segments'),'speaker_count',json_array_length(body,'$.speakers'),
-            'notes_available',json(CASE WHEN json_type(body,'$.notes')='object' THEN 'true' ELSE 'false' END),
-            'stage_errors',json(coalesce(json_extract(body,'$.stage_errors'),'[]')),
-            'folder',json_extract(body,'$.folder'))";
-        // SQLite boolean values need JSON booleans for typed deserialization.
-        let projection = projection.replace(
-            "json(coalesce(json_extract(body,'$.saved')=1,0))",
-            "json(CASE WHEN json_extract(body,'$.saved')=1 THEN 'true' ELSE 'false' END)",
-        );
-        self.list_rows(&projection, query, filter, limit, offset)?
-            .into_iter()
-            .map(|body| Ok(serde_json::from_str(&body)?))
-            .collect()
-    }
-    fn list_rows(
-        &self,
-        projection: &str,
-        query: Option<&str>,
-        filter: Option<&str>,
-        limit: usize,
-        offset: usize,
-    ) -> Result<Vec<String>> {
-        let query = query.unwrap_or("");
-        let (search, value) = if query.is_empty() {
-            ("1", String::new())
-        } else if query.chars().count() < 3 {
-            // Trigram indexes cannot match one/two-character strings. Keep literal,
-            // Unicode-aware short searches, scanning only the search projection.
-            ("rowid IN (SELECT rowid FROM workspace_search WHERE unicode_contains(title,?1) OR unicode_contains(transcript,?1))",query.into())
-        } else {
-            (
-                "rowid IN (SELECT rowid FROM workspace_search WHERE workspace_search MATCH ?1)",
-                format!("\"{}\"", query.replace('"', "\"\"")),
-            )
-        };
-        let sql = format!("SELECT {projection} FROM workspace_documents WHERE ({search} OR id IN (SELECT document_id FROM workspace_user_notes WHERE ?5<>'' AND unicode_contains(body,?5)))
-            AND ((?2='trash')=(id IN (SELECT document_id FROM personal_trash)))
-            AND (?2='trash' OR (?2='personal' AND json_extract(body,'$.source') IN ('meeting','file'))
-            OR id IN (SELECT document_id FROM personal_labels WHERE kind || ':' || label=?2)
-            OR ?2=''  OR ?2='all' OR json_extract(body,'$.source')=?2 OR (?2='saved' AND json_extract(body,'$.saved')=1) OR (?2='attention' AND (json_extract(body,'$.stage') IN ('failed','interrupted') OR (json_extract(body,'$.stage')='complete' AND json_array_length(body,'$.stage_errors')>0))) OR (?2='jobs' AND json_extract(body,'$.stage') IN ('queued','preparing','transcribing','diarizing','notes','recording','paused')) OR (substr(?2,1,7)='folder:' AND json_extract(body,'$.folder')=substr(?2,8)))
-            ORDER BY created_at DESC, id DESC LIMIT ?3 OFFSET ?4");
-        let conn = self.conn()?;
-        let mut stmt = conn.prepare(&sql)?;
-        let rows = stmt.query_map(
-            params![value, filter.unwrap_or(""), limit.min(10000), offset, query],
-            |r| r.get::<_, String>(0),
-        )?;
-        Ok(rows.collect::<std::result::Result<Vec<_>, _>>()?)
     }
     /// Documents left mid-processing, for recovery at launch. A row that
     /// doesn't decode is logged and skipped so one bad row can't stop launch.
@@ -704,6 +664,7 @@ impl Store {
                 live_segments: vec![],
                 consent: None,
                 folder: None,
+                meeting_date: None,
             })?;
         }
         // Retrying a dictation rewrites its history row. Refresh the Library
@@ -1158,6 +1119,7 @@ mod tests {
             live_segments: vec![],
             consent: None,
             folder: None,
+            meeting_date: None,
         }
     }
     #[test]
@@ -1204,6 +1166,34 @@ mod tests {
     }
 
     #[test]
+    fn changing_primary_promotes_once_and_preserves_other_folders() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let store = Store::new(dir.path())?;
+        let doc = document();
+        store.put(&doc)?;
+        store.set_folder(&doc.id, Some("First".into()))?;
+        let db = store.conn()?;
+        db.execute(
+            "INSERT INTO personal_labels VALUES
+             (?1,'folder','First'),(?1,'folder','Second'),(?1,'folder','Other'),(?1,'person','First')",
+            [&doc.id],
+        )?;
+        store.set_folder(&doc.id, Some("Second".into()))?;
+        assert_eq!(store.folders()?, ["Other", "Second"]);
+        assert_eq!(store.summaries(None, Some("person:First"), 10, 0)?.len(), 1);
+        store.set_folder(&doc.id, None)?;
+        assert_eq!(store.folders()?, ["Other"]);
+        assert!(store
+            .summaries(None, Some("folder:Second"), 10, 0)?
+            .is_empty());
+        assert_eq!(store.summaries(None, Some("folder:Other"), 10, 0)?.len(), 1);
+        db.execute("INSERT INTO personal_trash VALUES(?1,1)", [&doc.id])?;
+        assert!(store.set_folder(&doc.id, Some("Second".into())).is_err());
+        assert!(store.get(&doc.id)?.folder.is_none());
+        Ok(())
+    }
+
+    #[test]
     fn folders_file_documents_and_survive_processing() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store::new(dir.path()).unwrap();
@@ -1236,6 +1226,7 @@ mod tests {
         for (id, created_at, source, segments) in [
             ("old", 100, Source::Meeting, true),
             ("recent", 1_000, Source::Meeting, true),
+            ("next_week", 1_000, Source::Meeting, true),
             ("empty", 1_100, Source::Meeting, false),
             ("dictated", 1_200, Source::Dictation, true),
             ("imported", 1_300, Source::File, true),
@@ -1244,6 +1235,9 @@ mod tests {
             doc.id = id.into();
             doc.created_at = created_at;
             doc.source = source;
+            if id == "next_week" {
+                doc.meeting_date = Some(chrono::Utc::now().timestamp() + 604_800);
+            }
             if !segments {
                 doc.segments.clear();
             }

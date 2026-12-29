@@ -173,7 +173,12 @@ impl Store {
         accept: impl Fn(&CalendarEvent) -> bool,
     ) -> Vec<CalendarEvent> {
         let mut occurrences = BTreeMap::<String, CalendarEvent>::new();
-        for source in self.sources.values().filter(|s| s.enabled()) {
+        let enabled = self
+            .sources
+            .values()
+            .filter(|s| s.enabled())
+            .collect::<Vec<_>>();
+        for source in &enabled {
             for e in &source.rows {
                 if !accept(e) {
                     continue;
@@ -203,6 +208,30 @@ impl Store {
                     .sources
                     .get_or_insert_default()
                     .push(format!("{} · {}", source.account.label, cal.name));
+            }
+        }
+        // If a direct copy was filtered out (moved outside the window,
+        // no longer a meeting, or muted for reminders), its older export
+        // cannot take its place. Check only surviving file candidates, and
+        // never let an unselected or disconnected calendar affect the agenda.
+        if occurrences
+            .values()
+            .any(|event| event.provider.as_deref() == Some("file"))
+        {
+            for source in enabled.iter().filter(|s| s.account.provider != "file") {
+                for row in &source.rows {
+                    if occurrences
+                        .get(&row.id)
+                        .is_some_and(|e| e.provider.as_deref() == Some("file"))
+                        && source
+                            .account
+                            .calendars
+                            .iter()
+                            .any(|c| c.id == row.calendar_id && c.selected)
+                    {
+                        occurrences.remove(&row.id);
+                    }
+                }
             }
         }
         let mut events = occurrences.into_values().collect::<Vec<_>>();

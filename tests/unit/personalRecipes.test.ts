@@ -168,3 +168,13 @@ test("live fallback matches complete terms and stays bounded", () => {
   expect(liveExcerpts(preview, "Catch up")).toHaveLength(5);
   expect(liveExcerpts("", "Catch up")).toEqual([]);
 });
+
+test("changing a meeting date invalidates its draft and keeps legacy snapshots usable", () => {
+  const doc = meeting("one");
+  const { meeting_date, ...legacy } = snapshot(doc);
+  expect(meeting_date).toBeUndefined();
+  expect(validSnapshot([legacy], [{ ...doc, meeting_date: null }])).toBe(true);
+  const moved = { ...doc, meeting_date: 123456 };
+  expect(validSnapshot([legacy], [moved])).toBe(false);
+  expect(validSnapshot([snapshot(moved)], [doc])).toBe(false);
+});

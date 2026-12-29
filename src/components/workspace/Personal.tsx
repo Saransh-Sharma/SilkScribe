@@ -2,9 +2,10 @@ import meetingI18n from "i18next";
 import { useEffect, useState } from "react";
 import { Botijo } from "botijo/react";
 import { CalendarDays, ChevronDown, Plus, X, ArrowUpRight } from "lucide-react";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { invoke } from "@tauri-apps/api/core";
 import { toast } from "sonner";
 import { api } from "./api";
+import type { Filing } from "./FolderPicker";
 import type { CalendarEvent } from "@/bindings";
 
 export function Avatar({
@@ -65,6 +66,18 @@ export function Agenda({
   connected: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [joining, setJoining] = useState<string | null>(null);
+  const join = async (id: string) => {
+    if (joining) return;
+    setJoining(id);
+    try {
+      await invoke("calendar_prompt", { action: "join-home", id });
+    } catch (error) {
+      toast.error(String(error));
+    } finally {
+      setJoining(null);
+    }
+  };
   const soon = events.filter((e) => e.end > Date.now() / 1000);
   const days = [...new Set(soon.map((e) => day(e.start)))];
   return (
@@ -117,11 +130,9 @@ export function Agenda({
                       <button
                         className="ws-text-button"
                         aria-label={"Join " + event.title}
-                        onClick={() =>
-                          void openUrl(event.join_url!).catch(() =>
-                            toast.error("Could not open meeting link"),
-                          )
-                        }
+                        disabled={joining !== null}
+                        aria-busy={joining === event.id}
+                        onClick={() => void join(event.id)}
                       >
                         {meetingI18n.t("workspace.personal.join")}{" "}
                         <ArrowUpRight size={13} />
@@ -154,13 +165,17 @@ export const categories = {
 };
 export function Organizer({
   id,
+  filing,
   onUpdated,
 }: {
   id: string;
+  filing: Filing;
   onUpdated: () => void;
 }) {
   const [kind, setKind] = useState("folder");
-  const [items, setItems] = useState<string[]>([]);
+  const [labels, setItems] = useState<string[]>([]);
+  const items = kind === "folder" ? filing.memberships : labels;
+  const filingBusy = kind === "folder" && filing.busy;
   const [value, setValue] = useState("");
   const [contacts, setContacts] = useState<string[]>([]);
   const [chosen, setChosen] = useState("");
@@ -175,6 +190,7 @@ export function Organizer({
     !!(value.trim() || (person && chosen)) &&
     identity.length <= 80 &&
     !conflict &&
+    !filingBusy &&
     !items.includes(identity);
   useEffect(() => {
     let disposed = false;
@@ -183,6 +199,7 @@ export function Organizer({
     setContacts([]);
     setChosen("");
     setDetail("");
+    if (kind === "folder") return;
     if (kind === "person")
       void api
         .labels(null, "person")
@@ -202,12 +219,13 @@ export function Organizer({
   }, [id, kind]);
   async function change(label: string, remove = false) {
     try {
-      setItems(await api.labels(id, kind, label, remove));
+      if (kind === "folder") await filing.label(label, remove);
+      else setItems(await api.labels(id, kind, label, remove));
       setValue("");
       setDetail("");
       setChosen("");
       if (kind === "person") setContacts(await api.labels(null, "person"));
-      onUpdated();
+      if (kind !== "folder") onUpdated();
     } catch (e) {
       toast.error(String(e));
     }
@@ -223,6 +241,7 @@ export function Organizer({
       >
         <select
           aria-label={meetingI18n.t("workspace.personal.category")}
+          disabled={filingBusy}
           value={kind}
           onChange={(e) => setKind(e.target.value)}
         >
@@ -303,6 +322,7 @@ export function Organizer({
         <button
           key={item}
           aria-label={"Remove " + item}
+          disabled={filingBusy}
           className="ws-text-button"
           onClick={() => void change(item, true)}
         >

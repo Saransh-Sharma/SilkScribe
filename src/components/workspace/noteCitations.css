@@ -1,0 +1,48 @@
+.ws-source-preview {
+  display: grid;
+  gap: 4px;
+  line-height: 1.4;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  color: var(--ss-text-primary);
+}
+.ws-source-preview > span {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ws-citations button.ws-screen-citation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ws-citations button,
+.ws-date-trigger {
+  min-height: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-date-trigger {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.ws-meeting-date {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+}
+.ws-meeting-date input {
+  border-radius: 6px;
+  background: var(--ss-bg-surface);
+  color: var(--ss-text-primary);
+  border: 1px solid var(--ss-border-default);
+  padding: 7px 10px;
+  max-width: 100%;
+}
+.ws-evidence {
+  max-height: min(60vh, 460px);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

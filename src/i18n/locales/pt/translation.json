@@ -962,6 +962,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Conversa privada sobre este item",
+      "rewriteTitle": "Reescrever um item",
+      "rewriteLocal": "O modelo local recebe apenas este item e seu pedido. Esta conversa não fica no histórico.",
+      "rewriteReview": "Texto sugerido",
+      "rewriteAsk": "Solicite uma alteração",
+      "rewriteExample": "Encurte o texto e mantenha o prazo",
+      "rewriteProgress": "Reescrevendo o item",
+      "rewriteLoading": "Preparando uma sugestão neste dispositivo…",
+      "rewriteApply": "Substituir item",
+      "rewriteRevise": "Revisar pedido",
+      "rewriteSuggest": "Sugerir nova versão",
+      "rewriteStop": "Parar reescrita",
+      "rewriteDiscard": "Descartar sugestão",
+      "rewriteShorter": "Tente uma instrução mais curta para este item.",
+      "rewritePick": "Primeiro, posicione o cursor em um item ou selecione-o.",
+      "rewriteLimit": "Escolha um item com menos de 2.000 caracteres.",
+      "rewriteChanged": "Sua nota mudou. Selecione o item novamente.",
+      "rewriteBullet": "Pedir ao chat para reescrever este item"
+    },
+    "date": {
+      "title": "Editar a data da reunião",
+      "edit": "Editar a data da reunião, {{date}}",
+      "field": "Data da reunião",
+      "save": "Salvar data",
+      "reset": "Usar a data original, {{date}}",
+      "error": "Não foi possível salvar a data da reunião",
+      "help": "A posição da anotação na biblioteca vai mudar. O calendário e o prazo de retenção do áudio permanecem iguais."
+    },
+    "cite": {
+      "shared": "Texto compartilhado",
+      "visual": "Possível elemento visual",
+      "context": "Este conteúdo apareceu na tela durante a fala citada. Confira a transcrição antes de usá-lo."
+    },
     "home": "Início",
     "library": "Biblioteca",
     "settings": "Configurações",
@@ -1052,6 +1086,17 @@
     "chooseFiles": "Escolher arquivos…",
     "processing": "Processamento",
     "setupNeeded": "Alguns mecanismos ainda não estão configurados. Grave agora e processe depois.",
+    "libraryTools": {
+      "select": "Selecionar",
+      "selectPage": "Primeiros {{count}}",
+      "selected": "Seleção · {{count}}",
+      "move": "Mover para pasta",
+      "add": "Adicionar à pasta",
+      "moveHint": "Remover de {{folder}} e manter as outras pastas.",
+      "keep": "Manter as pastas existentes.",
+      "filed": "Guardado em {{folder}}",
+      "order": "A data final não pode ser anterior à inicial."
+    },
     "englishTranslation": "Tradução para inglês",
     "recheckMemory": "Verificar novamente",
     "modelSetup": "Configurar mecanismos",
@@ -1456,6 +1501,7 @@
       "failed": "Não foi possível abrir o menu de compartilhamento"
     },
     "folders": {
+      "noPrimary": "Sem pasta principal",
       "label": "Pasta",
       "none": "Sem pasta",
       "new": "Nova pasta…",

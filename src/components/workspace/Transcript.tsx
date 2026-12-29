@@ -24,12 +24,7 @@ import {
   FileText,
 } from "lucide-react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type {
-  NoteEvidence,
-  NoteItem,
-  NoteSection,
-  NotesSection,
-} from "@/bindings";
+import type { NoteItem, NoteSection, NotesSection } from "@/bindings";
 import { toast } from "sonner";
 import {
   api,
@@ -52,9 +47,18 @@ import { speechEngines, mixed, selectEngine } from "./meetingModels";
 import { MeetingPrivacy } from "./MeetingPrivacy";
 import { MeetingSeries } from "./MeetingSeries";
 import { Avatar, Organizer } from "./Personal";
-import { ScreenContext } from "./ScreenContext";
+import { ScreenContext, type ScreenSnapshot } from "./ScreenContext";
+import {
+  NoteCitations,
+  spokenSource,
+  isShared,
+  useSourceLabel,
+  type Source,
+} from "./NoteCitations";
+import { MeetingDate } from "./MeetingDate";
+import { reviewApi } from "./reviewApi";
 import { AskPanel } from "./AskPanel";
-import { FolderPicker } from "./FolderPicker";
+import { FolderPicker, useFiling } from "./FolderPicker";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { toastError } from "@/lib/utils/toastError";
@@ -119,6 +123,7 @@ export function Transcript({
   onSetupModels,
   saveBarrier,
   openAt = null,
+  openSegment = null,
   focusNotes = false,
   openToken = 0,
 }: {
@@ -135,6 +140,7 @@ export function Transcript({
   focusNotes?: boolean;
   /** Seconds to start at, e.g. when a citation opened it. */
   openAt?: number | null;
+  openSegment?: string | null;
   onBack: () => void;
   onUpdated: () => void;
   onSetupModels: () => void;
@@ -158,7 +164,7 @@ export function Transcript({
     !busy(initial.stage);
   const [conflict, setConflict] = useState(!!recovered.current && !canRestore);
   // Filing isn't an edit to the transcript, so it's kept apart from `doc`.
-  const [folder, setFolder] = useState(initial.folder ?? null);
+  const filing = useFiling(initial.id, initial.folder ?? null, onUpdated);
   const [doc, setDoc] = useState(() =>
     canRestore
       ? {
@@ -184,7 +190,10 @@ export function Transcript({
   // A finished meeting opens on its notes; everything else on its transcript,
   // as does any transcript opened at a moment.
   const [tab, setTab] = useState(() =>
-    openAt === null && initial.source === "meeting" && initial.segments.length
+    !openSegment &&
+    openAt === null &&
+    initial.source === "meeting" &&
+    initial.segments.length
       ? "notes"
       : "transcript",
   );
@@ -194,32 +203,64 @@ export function Transcript({
   const [editing, setEditing] = useState(false);
   const [selectedTurns, setSelectedTurns] = useState<Set<string>>(new Set());
   const [follow, setFollow] = useState(false);
-  const [segmentPage, setSegmentPage] = useState(0);
-  const [matchIndex, setMatchIndex] = useState(-1);
-  const [evidence, setEvidence] = useState<NoteEvidence | null>(null);
-  // The evidence panel opens beside the notes; take focus there so it can be
-  // read and closed (Escape) from the keyboard.
-  const evidenceShown = evidence !== null;
+  const [segmentPage, setSegmentPage] = useState(() =>
+    Math.max(
+      0,
+      Math.floor(initial.segments.findIndex((s) => s.id === openSegment) / 100),
+    ),
+  );
+  // A library match should be readable even if there is no playable audio.
+  // Focus that exact row without starting playback or seeking a neighbor.
   useEffect(() => {
-    if (evidenceShown) evidencePanel.current?.focus({ preventScroll: true });
-  }, [evidenceShown]);
-  const showEvidence = (
-    id: string,
-    snapshots: NoteEvidence[] = [],
-    revision: number | null = doc.revision,
-  ) => {
-    const saved = snapshots.find((e) => e.segment_id === id);
-    const segment = doc.segments.find((s) => s.id === id);
-    if (saved) setEvidence(saved);
-    else if (segment)
-      setEvidence({
-        segment_id: id,
-        text: segment.text,
-        start: doc.history_id === null ? segment.start : null,
-        end: doc.history_id === null ? segment.end : null,
-        transcript_revision: revision,
-      });
+    if (!openSegment) return;
+    const frame = requestAnimationFrame(() => {
+      const row = document.getElementById(`${initial.id}-${openSegment}`);
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [initial.id, openSegment, openToken]);
+  const [matchIndex, setMatchIndex] = useState(-1);
+  const [screenSnapshot, setScreenSnapshot] = useState<ScreenSnapshot>();
+  const sharedSources = useMemo(
+    () =>
+      screenSnapshot?.id === doc.id && screenSnapshot.revision === doc.revision
+        ? screenSnapshot.evidence.filter(isShared)
+        : [],
+    [screenSnapshot, doc.id, doc.revision],
+  );
+  const [opened, setEvidence] = useState<Source | null>(null);
+  const evidence =
+    opened && "kind" in opened && !sharedSources.includes(opened)
+      ? null
+      : opened;
+  const sourceButton = useRef<HTMLButtonElement | null>(null);
+  const labelSource = useSourceLabel();
+  const sourceSegments = useMemo(
+    () => new Map(doc.segments.map((s) => [s.id, s])),
+    [doc.segments],
+  );
+  useEffect(() => {
+    if (evidence) evidencePanel.current?.focus({ preventScroll: true });
+  }, [evidence]);
+  const openSource = (source: Source, button: HTMLButtonElement) => {
+    sourceButton.current = button;
+    setEvidence(source);
   };
+  const closeSource = () => {
+    setEvidence(null);
+    sourceButton.current?.focus({ preventScroll: true });
+  };
+  const citations = (item: Pick<NoteItem, "sources" | "evidence">) => (
+    <NoteCitations
+      item={item}
+      segments={sourceSegments}
+      timed={doc.history_id === null}
+      revision={doc.revision}
+      screens={sharedSources}
+      onOpen={openSource}
+    />
+  );
   const [merge, setMerge] = useState<{ from: string; to: string } | null>(null);
   const [undoMerge, setUndoMerge] = useState<ReturnType<
     typeof captureMerge
@@ -748,8 +789,33 @@ export function Transcript({
       />
       <p className="ws-meta">
         {t(`workspace.source.${doc.source}`)} ·{" "}
-        {new Date(doc.created_at * 1000).toLocaleDateString()} ·{" "}
-        {duration(doc.duration)}
+        <MeetingDate
+          created={doc.created_at}
+          date={doc.meeting_date}
+          editable={
+            !locked &&
+            !inTrash &&
+            doc.stage === "complete" &&
+            doc.source !== "dictation"
+          }
+          onSave={async (next) => {
+            if (!(await flush())) return false;
+            await reviewApi.meetingDate(
+              doc.id,
+              latest.current.revision,
+              doc.meeting_date ?? null,
+              next,
+            );
+            if (mounted.current) {
+              latest.current = { ...latest.current, meeting_date: next };
+              setDoc((current) => ({ ...current, meeting_date: next }));
+              onVersionChanged(latest.current);
+              onUpdated();
+            }
+            return true;
+          }}
+        />{" "}
+        · {duration(doc.duration)}
         {/* A dictation may have been cleaned up by a cloud provider. */}
         {(doc.source !== "dictation" || !cloudProvider) &&
           ` · ${t("workspace.localOnly")}`}
@@ -761,14 +827,7 @@ export function Transcript({
       )}
       <div className="personal-filing">
         {" "}
-        <FolderPicker
-          documentId={doc.id}
-          folder={folder}
-          onChange={(next) => {
-            setFolder(next);
-            onUpdated();
-          }}
-        />
+        {!inTrash && <FolderPicker filing={filing} />}
         {doc.source === "meeting" &&
           !(
             doc.stage === "complete" &&
@@ -776,6 +835,7 @@ export function Transcript({
             !doc.audio_path
           ) && (
             <ScreenContext
+              onSources={setScreenSnapshot}
               revision={doc.revision}
               documentId={doc.id}
               live={doc.stage === "recording" || doc.stage === "paused"}
@@ -796,7 +856,7 @@ export function Transcript({
             />
           )}
         {!inTrash && doc.source !== "dictation" && (
-          <Organizer id={doc.id} onUpdated={onUpdated} />
+          <Organizer id={doc.id} filing={filing} onUpdated={onUpdated} />
         )}
         {doc.source !== "dictation" && (
           <MeetingPrivacy
@@ -810,7 +870,7 @@ export function Transcript({
           />
         )}
         {!inTrash && doc.source === "meeting" && (
-          <MeetingSeries id={doc.id} onUpdated={onUpdated} />
+          <MeetingSeries id={doc.id} onUpdated={filing.refresh} />
         )}
       </div>
       {doc.source === "dictation" && (
@@ -1332,6 +1392,8 @@ export function Transcript({
               <div
                 key={segment.id}
                 id={`${doc.id}-${segment.id}`}
+                tabIndex={segment.id === openSegment ? -1 : undefined}
+                data-library-match={segment.id === openSegment || undefined}
                 className={`ws-segment ${playhead >= segment.start && playhead < segment.end ? "is-playing" : ""}`}
               >
                 <button
@@ -1344,7 +1406,15 @@ export function Transcript({
                 <button
                   className="ws-evidence-trigger"
                   aria-label={t("workspace.evidence")}
-                  onClick={() => showEvidence(segment.id)}
+                  onClick={(e) => {
+                    const source = spokenSource(
+                      segment.id,
+                      segment,
+                      doc.history_id === null,
+                      doc.revision,
+                    );
+                    if (source) openSource(source, e.currentTarget);
+                  }}
                 >
                   <FileText size={14} />
                 </button>
@@ -1675,20 +1745,7 @@ export function Transcript({
                                 .join(" · ")}
                             </p>
                           )}
-                          <div className="ws-citations">
-                            {item.sources.map((id) => (
-                              <button
-                                key={id}
-                                onClick={() => showEvidence(id, item.evidence)}
-                              >
-                                {duration(
-                                  doc.segments.find(
-                                    (segment) => segment.id === id,
-                                  )?.start ?? 0,
-                                )}
-                              </button>
-                            ))}
-                          </div>
+                          {citations(item)}
                         </div>
                       ))}
                     </div>
@@ -1700,6 +1757,7 @@ export function Transcript({
                       {section.items.map((item, index) => (
                         <div className="ws-note-preview" key={index}>
                           <p dir="auto">{item.text}</p>
+                          {citations(item)}
                         </div>
                       ))}
                     </div>
@@ -1856,19 +1914,7 @@ export function Transcript({
                         >
                           {t("workspace.removeItem")}
                         </button>
-                        <div className="ws-citations">
-                          {item.sources.map((id) => (
-                            <button
-                              key={id}
-                              onClick={() => showEvidence(id, item.evidence)}
-                            >
-                              {duration(
-                                doc.segments.find((s) => s.id === id)?.start ??
-                                  0,
-                              )}
-                            </button>
-                          ))}
-                        </div>
+                        {citations(item)}
                       </div>
                     ))}
                   </div>
@@ -1949,16 +1995,7 @@ export function Transcript({
                           }
                         />
                       ))}
-                      {item.sources.map((id) => (
-                        <button
-                          key={id}
-                          onClick={() => showEvidence(id, item.evidence)}
-                        >
-                          {duration(
-                            doc.segments.find((s) => s.id === id)?.start ?? 0,
-                          )}
-                        </button>
-                      ))}
+                      {citations(item)}
                     </div>
                   </div>
                 ))}
@@ -1983,60 +2020,77 @@ export function Transcript({
       {evidence && (
         <aside
           className="ws-evidence"
-          aria-label={t("workspace.evidence")}
+          aria-label={labelSource(evidence)}
           ref={evidencePanel}
           tabIndex={-1}
           onKeyDown={(event) => {
-            if (event.key === "Escape") setEvidence(null);
+            if (event.key === "Escape") closeSource();
           }}
         >
-          <h2>{t("workspace.evidence")}</h2>
+          <h2>{labelSource(evidence)}</h2>
+          <div className="ws-meta">
+            {"kind" in evidence && <>{evidence.platform} · </>}
+            {evidence.start !== null && duration(evidence.start)}
+            {evidence.end !== null && <> – {duration(evidence.end)}</>}
+          </div>
           <p dir="auto">{evidence.text}</p>
-          {doc.segments.find((s) => s.id === evidence.segment_id)?.text !==
-            evidence.text && (
-            <details>
-              <summary>{t("workspace.transcript")}</summary>
-              <p dir="auto">
-                {doc.segments.find((s) => s.id === evidence.segment_id)?.text}
-              </p>
-            </details>
+          {"kind" in evidence ? (
+            <p className="ws-meta">
+              {t(
+                "workspace.cite.context",
+                "Seen on screen during the cited speech. Check against the transcript before relying on it.",
+              )}
+            </p>
+          ) : (
+            <>
+              {doc.segments.find((s) => s.id === evidence.segment_id)?.text !==
+                evidence.text && (
+                <details>
+                  <summary>{t("workspace.transcript")}</summary>
+                  <p dir="auto">
+                    {
+                      doc.segments.find((s) => s.id === evidence.segment_id)
+                        ?.text
+                    }
+                  </p>
+                </details>
+              )}
+              <button
+                disabled={locked}
+                onClick={() => {
+                  const notes = doc.notes ?? {
+                    summary: [],
+                    decisions: [],
+                    actions: [],
+                    transcript_revision: doc.revision,
+                    reviewed: false,
+                  };
+                  editNotes({
+                    ...notes,
+                    summary: [
+                      ...notes.summary,
+                      {
+                        text: evidence.text,
+                        sources: [evidence.segment_id],
+                        evidence: [evidence],
+                      },
+                    ],
+                  });
+                  setTab("notes");
+                  setEvidence(null);
+                }}
+              >
+                {t("workspace.addItem")}
+              </button>
+            </>
           )}
           <button
-            disabled={locked}
-            onClick={() => {
-              const notes = doc.notes ?? {
-                summary: [],
-                decisions: [],
-                actions: [],
-                transcript_revision: doc.revision,
-                reviewed: false,
-              };
-              editNotes({
-                ...notes,
-                summary: [
-                  ...notes.summary,
-                  {
-                    text: evidence.text,
-                    sources: [evidence.segment_id],
-                    evidence: [evidence],
-                  },
-                ],
-              });
-              setTab("notes");
-              setEvidence(null);
-            }}
-          >
-            {t("workspace.addItem")}
-          </button>
-          <button
-            disabled={!playbackPath}
+            disabled={!playbackPath || evidence.start === null}
             onClick={() => seek(evidence.start ?? 0)}
           >
             {t("workspace.playEvidence")}
           </button>
-          <button onClick={() => setEvidence(null)}>
-            {t("workspace.close")}
-          </button>
+          <button onClick={closeSource}>{t("workspace.close")}</button>
         </aside>
       )}
       <ConfirmDialog

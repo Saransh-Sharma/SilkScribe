@@ -961,6 +961,40 @@
     }
   },
   "workspace": {
+    "editor": {
+      "rewriteChat": "Trò chuyện riêng về mục này",
+      "rewriteTitle": "Viết lại một mục",
+      "rewriteLocal": "Mô hình trên thiết bị chỉ nhận mục này và yêu cầu của bạn. Cuộc trò chuyện này không được lưu vào lịch sử.",
+      "rewriteReview": "Nội dung đề xuất",
+      "rewriteAsk": "Yêu cầu chỉnh sửa",
+      "rewriteExample": "Viết ngắn gọn hơn và giữ nguyên thời hạn",
+      "rewriteProgress": "Đang viết lại mục",
+      "rewriteLoading": "Đang chuẩn bị đề xuất trên thiết bị…",
+      "rewriteApply": "Thay mục này",
+      "rewriteRevise": "Sửa yêu cầu",
+      "rewriteSuggest": "Đề xuất cách viết lại",
+      "rewriteStop": "Dừng viết lại",
+      "rewriteDiscard": "Bỏ đề xuất",
+      "rewriteShorter": "Hãy thử dùng chỉ dẫn ngắn hơn cho mục này.",
+      "rewritePick": "Trước tiên, hãy đặt con trỏ vào một mục hoặc chọn mục đó.",
+      "rewriteLimit": "Chọn mục có dưới 2.000 ký tự.",
+      "rewriteChanged": "Ghi chú đã thay đổi. Vui lòng chọn lại mục.",
+      "rewriteBullet": "Yêu cầu trợ lý viết lại mục này"
+    },
+    "date": {
+      "title": "Chỉnh sửa ngày họp",
+      "edit": "Chỉnh sửa ngày họp, {{date}}",
+      "field": "Ngày họp",
+      "save": "Lưu ngày",
+      "reset": "Dùng ngày ban đầu, {{date}}",
+      "error": "Không thể lưu ngày họp",
+      "help": "Thao tác này thay đổi vị trí ghi chú trong thư viện. Lịch và thời gian lưu bản ghi âm vẫn giữ nguyên."
+    },
+    "cite": {
+      "shared": "Văn bản được chia sẻ",
+      "visual": "Hình ảnh dự đoán",
+      "context": "Nội dung này xuất hiện trên màn hình trong lúc diễn ra đoạn thoại được trích dẫn. Hãy đối chiếu với bản ghi trước khi sử dụng."
+    },
     "home": "Trang chủ",
     "library": "Thư viện",
     "settings": "Cài đặt",
@@ -1051,6 +1085,17 @@
     "chooseFiles": "Chọn tệp…",
     "processing": "Xử lý",
     "setupNeeded": "Một số công cụ chưa được thiết lập. Hãy ghi ngay và xử lý sau.",
+    "libraryTools": {
+      "select": "Chọn",
+      "selectPage": "Chọn {{count}} mục đầu",
+      "selected": "Đã chọn · {{count}}",
+      "move": "Chuyển vào thư mục",
+      "add": "Thêm vào thư mục",
+      "moveHint": "Xóa khỏi {{folder}} và giữ các thư mục khác.",
+      "keep": "Giữ các thư mục hiện có.",
+      "filed": "Đã lưu vào {{folder}}",
+      "order": "Ngày kết thúc không được trước ngày bắt đầu."
+    },
     "englishTranslation": "Dịch sang tiếng Anh",
     "recheckMemory": "Kiểm tra lại",
     "modelSetup": "Thiết lập công cụ",
@@ -1446,6 +1491,7 @@
       "failed": "Không mở được menu chia sẻ"
     },
     "folders": {
+      "noPrimary": "Không có thư mục chính",
       "label": "Thư mục",
       "none": "Không có thư mục",
       "new": "Thư mục mới…",

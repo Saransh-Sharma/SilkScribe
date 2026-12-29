@@ -2,6 +2,12 @@ import { commands } from "@/bindings";
 import { unwrap } from "./api";
 
 export const reviewApi = {
+  meetingDate: (
+    id: string,
+    revision: number,
+    previous: number | null,
+    date: number | null,
+  ) => unwrap(commands.workspaceSetMeetingDate(id, revision, previous, date)),
   transcript: (
     id: string,
     action:
