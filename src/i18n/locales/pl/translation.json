@@ -1371,7 +1371,7 @@
       "placeholder": "Zapytaj o spotkania i notatki…",
       "submit": "Zapytaj",
       "thinking": "Czytam Twoje spotkania… Pierwsze pytanie może potrwać minutę, gdy wczytuje się silnik notatek.",
-      "nothingFound": "Nic w Twojej Bibliotece o tym nie wspomina.",
+      "nothingFound": "Brak odpowiedzi popartej źródłami. Doprecyzuj pytanie lub sprawdź wybrane spotkania.",
       "checkSources": "Odpowiedzi pochodzą z Twoich transkryptów. Sprawdź źródła, zanim na nich polegniesz.",
       "yourNotes": "Twoje notatki",
       "openSource": "Otwórz {{source}}",

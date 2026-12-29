@@ -1371,7 +1371,7 @@
       "placeholder": "Zeptejte se na své schůzky a poznámky…",
       "submit": "Zeptat se",
       "thinking": "Procházíme vaše schůzky… První dotaz může trvat minutu, než se načte modul pro poznámky.",
-      "nothingFound": "Nic ve vaší Knihovně se o tom nezmiňuje.",
+      "nothingFound": "Chybí odpověď podložená zdroji. Upřesněte otázku nebo zkontrolujte vybrané schůzky.",
       "checkSources": "Odpovědi vycházejí z vašich přepisů. Než se na ně spolehnete, ověřte si zdroje.",
       "yourNotes": "Vaše poznámky",
       "openSource": "Otevřít {{source}}",

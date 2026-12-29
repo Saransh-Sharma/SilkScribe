@@ -1364,7 +1364,7 @@
       "placeholder": "Ask about your meetings and notes…",
       "submit": "Ask",
       "thinking": "Reading your meetings… The first question can take a minute while the notes engine loads.",
-      "nothingFound": "Nothing in your Library mentions that.",
+      "nothingFound": "No answer with supporting sources. Try a more specific question or check the selected meetings.",
       "checkSources": "Answers come from your transcripts. Check the sources before relying on them.",
       "yourNotes": "Your notes",
       "openSource": "Open {{source}}",

@@ -1359,7 +1359,7 @@
       "placeholder": "Toplantıların ve notların hakkında soru sor…",
       "submit": "Sor",
       "thinking": "Toplantıların okunuyor… Not motoru yüklenirken ilk soru bir dakika sürebilir.",
-      "nothingFound": "Kütüphane’nde bundan söz eden bir şey yok.",
+      "nothingFound": "Kaynaklarla desteklenen bir yanıt bulunamadı. Daha net bir soru sorun veya seçili toplantıları kontrol edin.",
       "checkSources": "Yanıtlar transkriptlerinden gelir. Güvenmeden önce kaynakları denetle.",
       "yourNotes": "Notların",
       "openSource": "{{source}} kaynağını aç",

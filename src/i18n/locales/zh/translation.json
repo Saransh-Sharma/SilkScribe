@@ -1355,7 +1355,7 @@
       "placeholder": "就你的会议和笔记提问…",
       "submit": "提问",
       "thinking": "正在阅读你的会议… 第一个问题可能需要一分钟，因为要载入笔记引擎。",
-      "nothingFound": "资料库中没有相关内容。",
+      "nothingFound": "未找到有来源支持的答案。请提出更具体的问题或检查所选会议。",
       "checkSources": "答案来自你的文字稿。请先核对来源再采用。",
       "yourNotes": "你的笔记",
       "openSource": "打开 {{source}}",

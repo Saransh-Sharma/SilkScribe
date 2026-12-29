@@ -35,15 +35,15 @@ These checkboxes track delivered work and separate outstanding release checks. T
 - [x] Exercise real Ruido rendering, native route decisions, stale playback cancellation and native Vision text recognition on rendered fixtures.
 - [x] Add cold memory estimates, guard active generation under sustained pressure, and release idle workers.
 - [x] Wire signed worker packaging, optional provider build variables and post-bundle validation into the macOS release workflow.
-- [ ] Exercise the signed development app with a clean, isolated local library, a synthetic calendar and mixed-language audio.
-- [ ] Verify the bundled workers without network access, review the final checks and merge reviewed changes.
+- [x] Exercise the signed development app with a clean, isolated local library, a synthetic calendar and mixed-language audio.
+- [x] Verify the available bundled workers without network access. Track the final platform checks and merge on [PR #7](https://github.com/Saransh-Sharma/SilkScribe/pull/7).
 
 ## Verification
 
 Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwright tests. One Rust test was ignored.
 
-- [x] 240 Rust tests passed, two ignored in the standard run. The opt-in Keychain rotation test also passed on this Mac. Cargo fmt and Clippy checked the library.
-- [x] 82 frontend unit tests and 33 Python worker tests passed. All 53 recipes were exercised with mocked generation.
+- [x] 246 Rust tests passed, two ignored in the standard run. The opt-in Keychain rotation test also passed on this Mac. Cargo fmt and Clippy checked the library.
+- [x] 82 frontend unit tests and 35 Python worker tests passed. All 53 recipes were exercised with mocked generation.
 - [x] TypeScript, ESLint and the Vite production build passed. Strict translation validation passed across 16 non-English locales. Computer Use exposed an issue with the application’s inline fallbacks. The calendar fixture now loads the production translation setup.
 - [x] 160 Chromium tests passed in one run with three workers.
 - [x] 10 synthetic Swift screen checks, 20 targeted calendar and related Rust checks, and simulated redaction recovery.
@@ -58,6 +58,8 @@ Baseline on this Mac was 203 Rust tests, 21 frontend unit tests and 137 Playwrig
 ## Native development verification
 
 The ad-hoc signed app ran on Apple silicon in an isolated profile. Computer Use opened a recurring ICS event, typed a private note, navigated away and reopened it after restart. Calendar settings showed the configured file and unavailable direct sign-in choices. The Google and Microsoft client variables were absent. No real account, participant or system permission was used.
+
+A 16-second synthetic Hindi-English import exposed a second ASR pass after Flex. After the fix, retry completed and separated two voices, retained the Friday-to-Monday change and Thursday deadline, but mistranslated the budget negation. The editor saved the correction and both new names. The 2B recap kept the dates and linked to the correct passage, but omitted the budget. A follow-up initially returned a date as a citation. The worker now asks for structured source IDs and leaves ambiguous first-person email commitments for review. These checks do not establish model accuracy.
 
 The offline health checks covered 15,567 manifest entries and 565 nested ad-hoc signatures across translation, Hinglish, vision and notes. The Swift MeetingCore binary and app passed separate signature checks. The development bundle did not contain the legacy Qwen ASR worker. Developer ID, Gatekeeper and notarization require the release credentials.
 

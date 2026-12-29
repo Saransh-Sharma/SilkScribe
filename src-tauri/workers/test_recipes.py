@@ -83,6 +83,28 @@ class RecipeContracts(unittest.TestCase):
         self.assertEqual(result["answer"], "Friday [p1476].")
         self.assertEqual(result["citations"], ["p1476"])
 
+    def test_email_cannot_assume_sender_identity_from_a_meeting(self):
+        from worker import unsigned_email
+        original = "Subject: Pilot\nHi team,\n\nLaunch moved. I’ll send the plan [p1].\n\nBest,\nPriya"
+        self.assertEqual(unsigned_email(original),
+                         "Subject: Pilot\nHi team,\n\nLaunch moved. [Confirm owner] will send the plan [p1].")
+        self.assertEqual(unsigned_email("Sam: I will send it."), "Sam: I will send it.")
+
+    def test_recipe_requires_model_selected_evidence_after_prefill(self):
+        req = dict(model_path=self.path, instruction="Write the email",
+                   passages=[{"id":"p31", "text":"Sam: Thursday."}])
+        with patch("mlx_lm.generate", return_value='["p31"],"answer":"Sam said Thursday."}') as generate:
+            result = recipe(req)
+            prompt = generate.call_args.kwargs["prompt"]
+            self.assertTrue(prompt.endswith('{"citations":'))
+            self.assertIn('[p31] {"id": "p31"', prompt)
+            self.assertEqual(result["answer"], "Sam said Thursday.")
+            self.assertEqual(result["citations"], ["p31"])
+        for output in ('[],"answer":"Friday"}', '["p32"],"answer":"Friday"}',
+                       '["p31"],"answer":"broken [p31]', '{"answer":"broken [p31]'):
+            with patch("mlx_lm.generate", return_value=output):
+                self.assertEqual(recipe(req)["answer"], "")
+
     def test_live_answers_require_inline_support_and_short_generation(self):
         from worker import ask
         req = dict(model_path=self.path, live=True, question="When?",

@@ -1355,7 +1355,7 @@
       "placeholder": "針對你的會議和筆記提問…",
       "submit": "提問",
       "thinking": "正在閱讀你的會議… 第一個問題可能需要一分鐘，因為要載入筆記引擎。",
-      "nothingFound": "檔案庫中沒有相關內容。",
+      "nothingFound": "找不到有來源支持的答案。請提出更具體的問題或檢查所選會議。",
       "checkSources": "答案來自你的逐字稿。請先核對來源再採用。",
       "yourNotes": "你的筆記",
       "openSource": "打開 {{source}}",

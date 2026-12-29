@@ -72,11 +72,16 @@ test("slash, scoped private thread, draft editing and review stay local", async 
     .poll(() => page.evaluate(() => localStorage.getItem("fixture-recipe")))
     .toBe('["write_tldr",["one"]]');
   await button("Edit draft").click();
+  await page.getByLabel("Review draft").fill("[Confirm owner] will review");
+  await button("Save draft").click();
+  await expect(button("Copy draft")).toBeDisabled();
+  await button("Edit draft").click();
   await page.getByLabel("Review draft").fill("Review on Friday");
   await button("Save draft").click();
   await expect(
     page.getByText("Review on Friday", { exact: true }),
   ).toBeVisible();
+  await expect(button("Copy draft")).toBeEnabled();
   await page.reload();
   await button("Chat").click();
   await expect(

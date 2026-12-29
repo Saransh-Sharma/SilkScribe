@@ -865,13 +865,15 @@ test("Ask can recap the past week of meetings", async ({ page }) => {
   ).toBe('["weekly_recap",[]]');
 });
 
-test("asking says when nothing in the Library matches", async ({ page }) => {
+test("asking explains when there is no cited answer", async ({ page }) => {
   await page.goto(fixture);
   const box = page.getByLabel("Ask about your meetings");
   await box.fill("What is the budget?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await expect(
-    page.getByText("Nothing in your Library mentions that."),
+    page.getByText(
+      "No answer with supporting sources. Try a more specific question or check the selected meetings.",
+    ),
   ).toBeVisible();
 });
 

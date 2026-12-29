@@ -1365,7 +1365,7 @@
       "placeholder": "Pergunte sobre suas reuniões e anotações…",
       "submit": "Perguntar",
       "thinking": "Lendo suas reuniões… A primeira pergunta pode levar um minuto enquanto o mecanismo de anotações carrega.",
-      "nothingFound": "Nada na sua Biblioteca menciona isso.",
+      "nothingFound": "Não há resposta com fontes. Faça uma pergunta mais específica ou confira as reuniões selecionadas.",
       "checkSources": "As respostas vêm das suas transcrições. Confira as fontes antes de confiar nelas.",
       "yourNotes": "Suas anotações",
       "openSource": "Abrir {{source}}",

@@ -1365,7 +1365,7 @@
       "placeholder": "Posez une question sur vos réunions et vos notes…",
       "submit": "Demander",
       "thinking": "Lecture de vos réunions… La première question peut prendre une minute, le temps de charger le moteur de notes.",
-      "nothingFound": "Rien dans votre bibliothèque n’en parle.",
+      "nothingFound": "Aucune réponse étayée par des sources. Précisez votre question ou vérifiez les réunions sélectionnées.",
       "checkSources": "Les réponses viennent de vos transcriptions. Vérifiez les sources avant de vous y fier.",
       "yourNotes": "Vos notes",
       "openSource": "Ouvrir {{source}}",

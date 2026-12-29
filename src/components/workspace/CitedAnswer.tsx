@@ -42,6 +42,7 @@ export function CitedAnswer({
   const { t } = useTranslation();
   const original = withoutCitations(result.answer);
   const finalText = draft ?? original;
+  const unresolved = finalText.includes("[Confirm owner]");
   const [edit, setEdit] = useState<string | null>(null);
   const [previous, setPrevious] = useState<string | null>(null);
   const [review, setReview] = useState(false);
@@ -114,6 +115,14 @@ export function CitedAnswer({
           </div>
         </div>
       )}
+      {copyable && edit === null && unresolved && (
+        <p role="status" className="ws-meta">
+          {t(
+            "workspace.recipes.confirmOwner",
+            "Edit the draft and replace [Confirm owner] before copying.",
+          )}
+        </p>
+      )}
       {copyable && edit === null && (
         <div className="rc-row">
           {onDraft && (
@@ -143,6 +152,7 @@ export function CitedAnswer({
           <button
             className="ws-secondary"
             type="button"
+            disabled={unresolved}
             onClick={() =>
               writeText(finalText)
                 .then(() => toast.success(t("workspace.recipes.copied")))

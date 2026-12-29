@@ -1355,7 +1355,7 @@
       "placeholder": "Hỏi về các cuộc họp và ghi chú của bạn…",
       "submit": "Hỏi",
       "thinking": "Đang đọc các cuộc họp… Câu hỏi đầu tiên có thể mất một phút trong lúc tải công cụ ghi chú.",
-      "nothingFound": "Không có gì trong Thư viện nhắc tới điều đó.",
+      "nothingFound": "Chưa có câu trả lời kèm nguồn. Hãy hỏi cụ thể hơn hoặc kiểm tra các cuộc họp đã chọn.",
       "checkSources": "Câu trả lời lấy từ các bản ghi của bạn. Hãy kiểm tra nguồn trước khi dựa vào.",
       "yourNotes": "Ghi chú của bạn",
       "openSource": "Mở {{source}}",

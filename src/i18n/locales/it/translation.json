@@ -1365,7 +1365,7 @@
       "placeholder": "Chiedi qualcosa su riunioni e note…",
       "submit": "Chiedi",
       "thinking": "Lettura delle riunioni in corso… La prima domanda può richiedere un minuto mentre si carica il motore delle note.",
-      "nothingFound": "Niente nella tua Biblioteca ne parla.",
+      "nothingFound": "Nessuna risposta supportata da fonti. Prova una domanda più specifica o controlla le riunioni selezionate.",
       "checkSources": "Le risposte provengono dalle tue trascrizioni. Controlla le fonti prima di fidarti.",
       "yourNotes": "Le tue note",
       "openSource": "Apri {{source}}",

@@ -1359,7 +1359,7 @@
       "placeholder": "Frag etwas zu deinen Meetings und Notizen…",
       "submit": "Fragen",
       "thinking": "Deine Meetings werden gelesen… Die erste Frage kann eine Minute dauern, während die Notiz-Engine lädt.",
-      "nothingFound": "Nichts in deiner Bibliothek erwähnt das.",
+      "nothingFound": "Keine Antwort mit Quellenangaben. Stelle eine genauere Frage oder prüfe die ausgewählten Meetings.",
       "checkSources": "Antworten stammen aus deinen Transkripten. Prüfe die Quellen, bevor du dich darauf verlässt.",
       "yourNotes": "Deine Notizen",
       "openSource": "{{source}} öffnen",
