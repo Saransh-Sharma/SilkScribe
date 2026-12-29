@@ -818,7 +818,7 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
               <p>
                 {t(
                   "calendarFlow.stats",
-                  "{{events}} events · {{skip}} skipped · {{duplicates}} duplicates",
+                  "Events {{events}} · Skipped {{skip}} · Duplicates {{duplicates}}",
                   {
                     events: summary.count,
                     skip: summary.skipped,
@@ -826,9 +826,12 @@ export function CalendarFlow({ onFinish, onDictation }: Props) {
                   },
                 )}
               </p>
-              {summary.first && summary.last ? (
+              {summary.first != null ? (
                 <small>
-                  {format(summary.first)} – {format(summary.last)}
+                  {format(summary.first)}
+                  {summary.last != null && summary.last !== summary.first
+                    ? ` – ${format(summary.last)}`
+                    : null}
                 </small>
               ) : null}
               {active && (

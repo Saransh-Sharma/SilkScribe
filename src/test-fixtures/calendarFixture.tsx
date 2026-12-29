@@ -53,6 +53,7 @@ mockIPC(
             },
           ]
         : [];
+    if (cmd === "plugin:dialog|open") return "/tmp/launch-review.ics";
     if (cmd !== "calendar_manage") return;
     const req = (
       args as {
@@ -77,6 +78,8 @@ mockIPC(
         throw Error("Unexpected calendar selection");
       confirmed = true;
     }
+    const snapshot = req.action === "discover" && req.provider === "file";
+    const multiple = new URLSearchParams(location.search).has("multiple");
     return {
       accounts: confirmed ? [ready] : [],
       access: "not_determined",
@@ -87,8 +90,20 @@ mockIPC(
       show_titles: false,
       include_solo: false,
       syncing: [],
-      preview: req.action === "discover" ? ready : null,
-      stats: null,
+      preview: snapshot
+        ? { ...ready, provider: "file", label: "launch-review.ics" }
+        : req.action === "discover"
+          ? ready
+          : null,
+      stats: snapshot
+        ? {
+            count: multiple ? 2 : 1,
+            skipped: 0,
+            duplicates: 0,
+            first: start,
+            last: multiple ? start + 86400 : start,
+          }
+        : null,
     };
   },
   { shouldMockEvents: true },
