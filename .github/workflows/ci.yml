@@ -147,6 +147,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
+          # ort-sys walks three parents above OUT_DIR to place DirectML.
+          # Cargo's split build paths put that directory inside debug/build.
+          # cargo check does not create its examples or deps subdirectories.
+          mkdir -p /d/t/debug/{build/,}{examples,deps}
           echo "CMAKE_GENERATOR=Visual Studio 18 2026" >> "$GITHUB_ENV"
           echo 'CARGO_TARGET_DIR=D:\t' >> "$GITHUB_ENV"
 
