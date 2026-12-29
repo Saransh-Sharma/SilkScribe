@@ -36,6 +36,7 @@ jobs:
           bun-version: latest
 
       - name: Set up Rust
+        timeout-minutes: 10
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
         with:
           components: rustfmt, clippy
@@ -107,6 +108,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Rust
+        timeout-minutes: 10
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
 
       - name: Cache Cargo
