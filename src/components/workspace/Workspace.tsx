@@ -2311,7 +2311,8 @@ export default function Workspace({
                       {packs
                         .filter((pack) =>
                           settingsPage === "models"
-                            ? pack.purpose !== "notes"
+                            ? pack.purpose !== "notes" &&
+                              pack.purpose !== "benchmark"
                             : pack.purpose === "notes",
                         )
                         .map((pack) => (
@@ -2326,9 +2327,11 @@ export default function Workspace({
                                   ? t("workspace.englishTranslation")
                                   : pack.purpose === "vision"
                                     ? "Screen understanding"
-                                    : t(
-                                        `workspace.purpose.${pack.purpose}`,
-                                      )}{" "}
+                                    : pack.purpose === "decoder"
+                                      ? "Requires Flex · Used automatically when installed"
+                                      : t(
+                                          `workspace.purpose.${pack.purpose}`,
+                                        )}{" "}
                                 ·{" "}
                                 {pack.artifacts.length
                                   ? t("workspace.sizeGB", {

@@ -2,6 +2,8 @@
 """Download a pinned pack into build artifacts, verify it, and run the shipped worker offline.
 Examples: smoke.py --task notes --download
           smoke.py --task transcribe --audio /absolute/fixture.wav --download
+          smoke.py --task flex --cached --audio /absolute/mono16k.wav --end 10 --download
+          smoke.py --task diarize --preset offline --compute-units cpuAndGPU --audio /absolute/mono16k.wav --download
 """
 import argparse, hashlib, json, math, pathlib, subprocess, urllib.request
 ROOT=pathlib.Path(__file__).resolve().parents[2]
@@ -43,7 +45,13 @@ def validate_turns(result):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--task',choices=['notes','transcribe','diarize'],required=True);p.add_argument('--download',action='store_true');p.add_argument('--notes-model',choices=['qwen3.5-2b','qwen3.5-9b','qwen3.6-27b'],default='qwen3.5-9b');p.add_argument('--section',choices=['summary','decisions','actions']);p.add_argument('--audio');p.add_argument('--step',action='store_true');p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float);p.add_argument('--runtime-root',type=pathlib.Path,default=ROOT/'src-tauri/resources/local-runtime');args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--task',choices=['notes','transcribe','diarize','flex'],required=True);p.add_argument('--download',action='store_true');p.add_argument('--notes-model',choices=['qwen3.5-2b','qwen3.5-9b','qwen3.6-27b'],default='qwen3.5-9b');p.add_argument('--section',choices=['summary','decisions','actions']);p.add_argument('--audio');p.add_argument('--step',action='store_true');p.add_argument('--start',type=float,default=0);p.add_argument('--end',type=float);p.add_argument('--runtime-root',type=pathlib.Path,default=ROOT/'src-tauri/resources/local-runtime')
+    p.add_argument('--cached', action='store_true', help='Require DecoderKV and reject legacy fallback')
+    p.add_argument('--preset', choices=['fast128', 'offline'])
+    p.add_argument('--compute-units', choices=['all', 'cpuAndNeuralEngine', 'cpuAndGPU'])
+    args = p.parse_args()
+    if args.cached and args.task != 'flex': p.error('--cached requires --task flex')
+    if (args.preset or args.compute_units) and args.task != 'diarize': p.error('Preset and compute units require --task diarize')
     if args.section and args.task != 'notes': p.error('--section applies only to notes')
     packs={p['id']:p for p in json.loads((ROOT/'src-tauri/resources/local-models.json').read_text())}
     def model(id):
@@ -59,7 +67,15 @@ def main():
         request.update(audio_path=str(pathlib.Path(args.audio).resolve()))
         if args.task=='diarize':
             if args.start or args.end is not None: p.error('Diarization uses the full recording for consistent speaker identities')
-            request.update(task='nemotron', model_path=model('nemotron-3'))
+            request.update(task='nemotron', preset=args.preset or 'fast128', compute_units=args.compute_units or 'all',
+                           model_path=model('nemotron-3-offline' if args.preset == 'offline' else 'nemotron-3'))
+            binary=args.runtime_root/'MeetingCore/MeetingCore'
+        elif args.task == 'flex':
+            if not (args.end is not None and 0 <= args.start < args.end <= args.start + 15):
+                p.error('Flex requires --end and a clip of at most 15 seconds')
+            request.update(model_path=model('indic-flex'),
+                           clips=[dict(start=args.start, end=args.end, speaker='s1')])
+            if args.cached: request.update(decoder_path=model('indic-flex-kv'), require_cached=True)
             binary=args.runtime_root/'MeetingCore/MeetingCore'
         else:
             request.update(model_path=model('qwen3-asr'),aligner_path=model('qwen3-aligner'),language='English')
@@ -69,6 +85,9 @@ def main():
     command=['/usr/bin/sandbox-exec','-p','(version 1) (allow default) (deny network*)',str(binary)]
     result=subprocess.run(command,input=json.dumps(request)+'\n',text=True,capture_output=True,timeout=900)
     label=args.notes_model if args.task=='notes' else args.task
+    if args.cached: label += '-cached'
+    if args.preset: label += '-' + args.preset
+    if args.compute_units: label += '-' + args.compute_units
     if args.section: label += '-' + args.section
     output=ROOT/'.build'/f'{label}-smoke-result.json';output.write_text(result.stdout)
     if result.returncode:raise SystemExit(result.stdout+'\n'+result.stderr[-5000:])
@@ -77,6 +96,16 @@ def main():
     if response.get('protocol') != 1 or not isinstance(response.get('result'), dict): raise SystemExit('Invalid worker protocol response')
     if args.task=='diarize':
         validate_turns(response['result'])
+        for key in ('preset', 'compute_units'):
+            if (args.preset or args.compute_units) and response['result'].get(key) != request[key]:
+                raise SystemExit('Requested Nemotron preset or compute units not confirmed')
+    if args.task == 'flex':
+        result = response['result']
+        if result.get('decoder') != ('cached' if args.cached else 'legacy') or result.get('fallback') is not False:
+            raise SystemExit('Requested Flex decoder not confirmed')
+        if (result.get('unclear_indices') != [] or result.get('truncated_indices') != [] or
+                len(result.get('lines', [])) != 1 or not result['lines'][0].strip()):
+            raise SystemExit('Incomplete Flex smoke transcription')
     if args.task=='transcribe':
         for segment in response['result'].get('segments',[]):
             midpoint=(segment['start']+segment['end'])/2

@@ -7,8 +7,10 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 SOURCES = [
-    ("indic-flex", "Indic-Transcribe Flex · Hinglish", "asr", "simple-voice/indic-transcribe-flex-coreml", "9fd3d003b999", "Indic Open Model License v1", 8),
-    ("nemotron-3", "Nemotron 3 · Speaker separation", "speakers", "FluidInference/nemotron-3-diarization-coreml", "25a90f97f254", "OpenMDW-1.1", 8),
+    ("indic-flex", "Indic-Transcribe Flex · Hinglish", "asr", "simple-voice/indic-transcribe-flex-coreml", "9fd3d003b999fad572aeb1d54c5f954118d9c63d", "Indic Open Model License v1", 8),
+    ("indic-flex-kv", "Indic-Transcribe Flex · Optional cached decoder", "decoder", "simple-voice/indic-transcribe-flex-coreml", "9fd3d003b999fad572aeb1d54c5f954118d9c63d", "Indic Open Model License v1", 8),
+    ("nemotron-3-offline", "Nemotron 3 · Offline benchmark", "benchmark", "FluidInference/nemotron-3-diarization-coreml", "25a90f97f254428d4b30374b76af9c74fdee8327", "OpenMDW-1.1", 8),
+    ("nemotron-3", "Nemotron 3 · Speaker separation", "speakers", "FluidInference/nemotron-3-diarization-coreml", "25a90f97f254428d4b30374b76af9c74fdee8327", "OpenMDW-1.1", 8),
     ("indic-mt", "Indic Chat Translator · English", "translation", "altslate/indic-chat-mt-small", "958254078041", "MIT", 8),
     ("maya", "Maya Transcribe · Hinglish", "asr", "maya-research/maya-transcribe", "a7acd1a9e0a2", "Apache-2.0", 8),
     ("trelis", "Trelis Whisper Hinglish", "asr", "Trelis/whisper-hinglish-preview", "eab1188fd2d0", "Apache-2.0", 16),
@@ -28,6 +30,10 @@ def selected(key, name):
             'model.safetensors.index.json', 'tokenizer.json',
             'tokenizer_config.json', 'vocab.json',
         }
+    if key == 'indic-flex-kv':
+        return name.startswith('DecoderKV.mlmodelc/') or name in {'Indic_Open_Model_License.md', 'NOTICE.md'}
+    if key == 'nemotron-3-offline':
+        return name.startswith('monolithic/v2/Nemotron3Diarizer_offline.mlmodelc/') or name == 'learnable_sil_emb.bin'
     if key == 'indic-flex':
         return not name.startswith('DecoderKV')
     if key == 'nemotron-3':
@@ -39,7 +45,10 @@ def selected(key, name):
 
 def pack(source):
     key, name, purpose, repo, revision, license_name, memory = source
-    info = json.load(urlopen(f'https://huggingface.co/api/models/{repo}?blobs=true', timeout=30))
+    endpoint = f'https://huggingface.co/api/models/{repo}'
+    if len(revision) == 40:
+        endpoint += f'/revision/{revision}'
+    info = json.load(urlopen(f'{endpoint}?blobs=true', timeout=30))
     if not info['sha'].startswith(revision) or info['gated']:
         raise RuntimeError(f'Review changed revision or access for {repo}')
     def artifact(item):
@@ -53,6 +62,10 @@ def pack(source):
         return dict(path=path.removeprefix('monolithic/v2/'),url=url,sha256=digest,bytes=item['size'])
     with ThreadPoolExecutor(6) as pool:
         files = list(pool.map(artifact, [a for a in info['siblings'] if selected(key,a['rfilename'])]))
+    if not files or (key == 'indic-flex-kv' and not any(a['path'].startswith('DecoderKV.mlmodelc/') for a in files)) or (
+        key == 'nemotron-3-offline' and not any(a['path'].startswith('Nemotron3Diarizer_offline.mlmodelc/') for a in files)
+    ):
+        raise ValueError(f'Missing model bundle for {key}')
     print(name, len(files), sum(f['bytes'] for f in files),flush=True)
     return dict(id=key,name=name,purpose=purpose,revision=info['sha'],license=license_name,
                 languages=['hi','en'] if purpose in ('asr','translation') else [],artifacts=files,minimum_memory_gb=memory)

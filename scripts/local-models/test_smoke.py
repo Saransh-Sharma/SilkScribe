@@ -1,5 +1,8 @@
 """Smoke preparation must verify offline files and never accept unpublished packs."""
 import hashlib
+import json
+import sys
+from types import SimpleNamespace
 import importlib.util
 import pathlib
 import tempfile
@@ -35,6 +38,37 @@ class SmokePreparationTests(unittest.TestCase):
                 self.assertTrue(args[0][-1].endswith('/MeetingCore/MeetingCore'))
                 self.assertIn('(deny network*)', args[0][-2])
                 self.assertEqual(json.loads(kwargs['input'])['task'], 'nemotron')
+
+    def test_strict_decoder_and_offline_preset_are_verified(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            catalog = root / 'src-tauri/resources/local-models.json'
+            catalog.parent.mkdir(parents=True)
+            catalog.write_text(json.dumps([{'id': key} for key in ['indic-flex', 'indic-flex-kv', 'nemotron-3-offline']]))
+            (root / '.build').mkdir()
+            result = {'lines':['test'], 'decoder':'cached', 'fallback':False,
+                      'unclear_indices':[], 'truncated_indices':[]}
+
+            def run(args, reply):
+                with patch.object(smoke, 'ROOT', root), patch.object(sys, 'argv', [
+                        'smoke.py', '--audio', 'fixture.wav', *args]), \
+                        patch.object(smoke, 'install', side_effect=lambda p, download: '/' + p['id']), \
+                        patch.object(smoke.subprocess, 'run', return_value=SimpleNamespace(
+                            stdout=json.dumps({'protocol':1, 'result':reply}), returncode=0)) as worker:
+                    smoke.main()
+                    return json.loads(worker.call_args.kwargs['input'])
+
+            flags = ['--task', 'flex', '--end', '10', '--cached']
+            request = run(flags, result)
+            self.assertEqual(request['decoder_path'], '/indic-flex-kv')
+            self.assertEqual(request['model_path'], '/indic-flex')
+            self.assertTrue(request['require_cached'])
+            for fields in [{'fallback':True}, {'decoder':'legacy'}, {'truncated_indices':[0]}, {'unclear_indices':[0]}]:
+                with self.assertRaises(SystemExit):
+                    run(flags, {**result, **fields})
+            checked = run(['--task', 'diarize', '--preset', 'offline', '--compute-units', 'cpuAndGPU'],
+                          {'turns':[{'start':0,'end':2,'speaker':'s1'}], 'preset':'offline', 'compute_units':'cpuAndGPU'})
+            self.assertEqual(checked['model_path'], '/nemotron-3-offline')
 
     def test_speaker_smoke_rejects_invalid_or_empty_intervals(self):
         for turns in ([], [{}], [{'speaker':'a','start':1,'end':0}],

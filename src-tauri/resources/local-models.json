@@ -479,6 +479,94 @@
     "minimum_memory_gb": 8
   },
   {
+    "id": "indic-flex-kv",
+    "name": "Indic-Transcribe Flex · Optional cached decoder",
+    "purpose": "decoder",
+    "revision": "9fd3d003b999fad572aeb1d54c5f954118d9c63d",
+    "license": "Indic Open Model License v1",
+    "languages": [],
+    "artifacts": [
+      {
+        "path": "DecoderKV.mlmodelc/analytics/coremldata.bin",
+        "url": "https://huggingface.co/simple-voice/indic-transcribe-flex-coreml/resolve/9fd3d003b999fad572aeb1d54c5f954118d9c63d/DecoderKV.mlmodelc/analytics/coremldata.bin",
+        "sha256": "f13e3fa1d3e68f7c6e1aea5b16b270c3c9db2a6d9983870f5f161c458e07c5eb",
+        "bytes": 243
+      },
+      {
+        "path": "DecoderKV.mlmodelc/coremldata.bin",
+        "url": "https://huggingface.co/simple-voice/indic-transcribe-flex-coreml/resolve/9fd3d003b999fad572aeb1d54c5f954118d9c63d/DecoderKV.mlmodelc/coremldata.bin",
+        "sha256": "91c9498673d50f4481c998ccc64ff06b8fc8d8de79a4b2739a5c564f46357c71",
+        "bytes": 4475
+      },
+      {
+        "path": "DecoderKV.mlmodelc/model.mil",
+        "url": "https://huggingface.co/simple-voice/indic-transcribe-flex-coreml/resolve/9fd3d003b999fad572aeb1d54c5f954118d9c63d/DecoderKV.mlmodelc/model.mil",
+        "sha256": "54aa793c724e81b01ed4568b7e5ecac05822197a8d9c548d9bb1bf6f3293f0e6",
+        "bytes": 1332796
+      },
+      {
+        "path": "DecoderKV.mlmodelc/weights/weight.bin",
+        "url": "https://huggingface.co/simple-voice/indic-transcribe-flex-coreml/resolve/9fd3d003b999fad572aeb1d54c5f954118d9c63d/DecoderKV.mlmodelc/weights/weight.bin",
+        "sha256": "9b9f297a1c28f652f61d8a3fc1e3e00b9596b9b9a68723d1499e2673da5a593e",
+        "bytes": 222895168
+      },
+      {
+        "path": "Indic_Open_Model_License.md",
+        "url": "https://huggingface.co/simple-voice/indic-transcribe-flex-coreml/resolve/9fd3d003b999fad572aeb1d54c5f954118d9c63d/Indic_Open_Model_License.md",
+        "sha256": "b39f2a9cb2d5ace3a03f4425cbc6db38ebd9a53ab7a7648d67dc1e0998ad75c2",
+        "bytes": 25546
+      },
+      {
+        "path": "NOTICE.md",
+        "url": "https://huggingface.co/simple-voice/indic-transcribe-flex-coreml/resolve/9fd3d003b999fad572aeb1d54c5f954118d9c63d/NOTICE.md",
+        "sha256": "256cc3c70932577ea0e8ae7072dc0b17be530ee71e83d392bf6f02130aaadd66",
+        "bytes": 577
+      }
+    ],
+    "minimum_memory_gb": 8
+  },
+  {
+    "id": "nemotron-3-offline",
+    "name": "Nemotron 3 · Offline benchmark",
+    "purpose": "benchmark",
+    "revision": "25a90f97f254428d4b30374b76af9c74fdee8327",
+    "license": "OpenMDW-1.1",
+    "languages": [],
+    "artifacts": [
+      {
+        "path": "learnable_sil_emb.bin",
+        "url": "https://huggingface.co/FluidInference/nemotron-3-diarization-coreml/resolve/25a90f97f254428d4b30374b76af9c74fdee8327/learnable_sil_emb.bin",
+        "sha256": "d4417b3c0eabdf7c47032fac2b5b5a7ee83d819a6ddda8fd8eaf74e2b5cc4ac7",
+        "bytes": 2048
+      },
+      {
+        "path": "Nemotron3Diarizer_offline.mlmodelc/analytics/coremldata.bin",
+        "url": "https://huggingface.co/FluidInference/nemotron-3-diarization-coreml/resolve/25a90f97f254428d4b30374b76af9c74fdee8327/monolithic/v2/Nemotron3Diarizer_offline.mlmodelc/analytics/coremldata.bin",
+        "sha256": "491594df92282a4f2cef65e96d236e210a5c4627063e37e822ec858aaaad416d",
+        "bytes": 243
+      },
+      {
+        "path": "Nemotron3Diarizer_offline.mlmodelc/coremldata.bin",
+        "url": "https://huggingface.co/FluidInference/nemotron-3-diarization-coreml/resolve/25a90f97f254428d4b30374b76af9c74fdee8327/monolithic/v2/Nemotron3Diarizer_offline.mlmodelc/coremldata.bin",
+        "sha256": "8b790c919c65744648c17290a26d3371e0e55db655310e7f8445080757b0bf08",
+        "bytes": 758
+      },
+      {
+        "path": "Nemotron3Diarizer_offline.mlmodelc/model.mil",
+        "url": "https://huggingface.co/FluidInference/nemotron-3-diarization-coreml/resolve/25a90f97f254428d4b30374b76af9c74fdee8327/monolithic/v2/Nemotron3Diarizer_offline.mlmodelc/model.mil",
+        "sha256": "ea5673d9e9ec785e7c8fb628acd82f9f86214c46b6584eaacdb6faddcb3f0277",
+        "bytes": 505274
+      },
+      {
+        "path": "Nemotron3Diarizer_offline.mlmodelc/weights/weight.bin",
+        "url": "https://huggingface.co/FluidInference/nemotron-3-diarization-coreml/resolve/25a90f97f254428d4b30374b76af9c74fdee8327/monolithic/v2/Nemotron3Diarizer_offline.mlmodelc/weights/weight.bin",
+        "sha256": "bab76e5f190d0e4a4e174e7fcb1e9beea58c6b2be56e665e2cac8fba6d10f7f1",
+        "bytes": 198654080
+      }
+    ],
+    "minimum_memory_gb": 8
+  },
+  {
     "id": "nemotron-3",
     "name": "Nemotron 3 · Speaker separation",
     "purpose": "speakers",

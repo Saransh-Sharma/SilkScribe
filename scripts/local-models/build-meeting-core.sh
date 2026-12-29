@@ -14,10 +14,19 @@ original = 'let e = exp - 15 + 127'
 patched = 'let e = exp + (127 - 15)'
 source = p.read_text()
 if original in source:
-    p.chmod(0o644)
-    p.write_text(source.replace(original, patched))
+    source = source.replace(original, patched)
 elif patched not in source:
     sys.exit('Unexpected FluidAudio Canary source')
+# Surface a missing EOS to the worker instead of committing a truncated clause.
+ret = '        return generated'
+check = '        if pos == s { throw NSError(domain: "SilkScribe.Flex", code: 256) }'
+if check not in source:
+    if source.count(ret) != 1:
+        sys.exit('Unexpected Canary decoder termination')
+    source = source.replace(ret, check + '\n' + ret)
+if source != p.read_text():
+    p.chmod(0o644)
+    p.write_text(source)
 PY
 swift build -c release --package-path "$package" --scratch-path "$scratch" -j 4
 out=src-tauri/resources/local-runtime/MeetingCore
