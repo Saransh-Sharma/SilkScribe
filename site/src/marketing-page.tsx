@@ -97,7 +97,7 @@ export function MarketingPage() {
               Bring your next <em>meeting.</em>
             </h2>
             <p>
-              For Apple silicon Macs running macOS 15 or later. Open the DMG
+              For Apple silicon Macs running macOS 15 or later. Open the 28.94 MB DMG
               and drag SilkScribe into Applications.
             </p>
             <p>

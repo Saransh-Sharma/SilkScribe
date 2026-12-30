@@ -2,6 +2,18 @@
 
 The [tag workflow](../.github/workflows/release-macos.yml) signs and notarizes the Apple silicon app and DMG. The installer and updater each have a 50 MB limit. The unpacked app has a 100 MB limit. Only MeetingCore ships inside the application. See [Mac App Store release](mac-app-store.md) for the separate sandboxed build.
 
+## Published 1.2.0 measurements
+
+The [signed release](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.2.0) passed the [release workflow](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/52849746220). Both public downloads were checked against the GitHub digests. The updater signature matched the app's public key. Gatekeeper accepted the arm64 app from each download. File lengths below exclude optional downloads.
+
+| Artifact | 1.1.1 bytes | 1.2.0 bytes | Reduction |
+| --- | ---: | ---: | ---: |
+| DMG | 1,405,239,863 | 28,936,910 | 97.9% |
+| Signed app update | 1,423,369,787 | 29,744,307 | 97.9% |
+| Installed app | 4,335,689,564 | 63,960,362 | 98.5% |
+
+See [first-use downloads](product/engine-downloads.md) before planning offline use. The [acceptance checklist](product/manual-end-to-end-checklist.md) covers new installations, recovery and compatible updates.
+
 ## Optional engines
 
 The signed app pins the URL, size, SHA-256 and manifest identity of each archive in [engines.json](../src-tauri/engines.json). The 1.2.0 workflow splits the unchanged signed workers from the checksum-pinned, stapled 1.1.1 DMG. It checks every nested signature and runs each extracted engine with networking denied. Model weights are separate.
