@@ -2,7 +2,7 @@
 
 The site and desktop share lightweight React patterns adapted from [Rare UI](https://rareui.com). See the [source inventory](../docs/product/rare-ui-delivery.md) and [license](../src/ui/rare/LICENSE). The site build copies the notice to `rare-ui-license.txt`.
 
-The site lets someone walk through a fictional launch review before installing the app. Start at the finished notes, inspect the source of a decision or replay the example from the calendar through recording, review and a follow-up draft. Every step waits for a visitor to advance. The recipe picker shows how the same conversation changes with a different question. Visitors can download [the exact transcript](../docs/product/examples/launch-review.vtt) for the [desktop trial](../docs/product/local-testing.md).
+The site lets someone walk through a fictional launch review before installing the app. Scroll through three captioned speaker turns or choose a speaker directly. Inspect the source of a decision or replay the sample from the calendar through recording, review and a follow-up draft. The recipe picker shows how the same conversation changes with a different question. Visitors can download [the exact transcript](../docs/product/examples/launch-review.vtt) for the [desktop trial](../docs/product/local-testing.md).
 
 The public site lives at [saransh-sharma.github.io/SilkScribe](https://saransh-sharma.github.io/SilkScribe/). Keep `macVersion` in `site/src/content.ts` pinned to the published DMG. Verify the download and the release notes before changing it. Update the URL checks in `site/tests/pages.spec.ts` with each installer release.
 
@@ -34,8 +34,16 @@ The tests start their own preview on port 4299. They run against Chromium and We
 - [Home](./src/marketing-page.tsx) contains the product overview and [interactive walkthrough](./src/walkthrough.tsx). [Content](./src/content.ts) holds fixed fictional examples and outbound destinations. These examples never capture audio, contact a model or request access to a library.
 - [Support](./src/support-page.tsx) covers setup and recovery. [Privacy](./src/privacy-page.tsx) describes local data, optional connections and deletion. Review both when capture, storage, providers or export behavior changes.
 - [Shared components](./src/shared.tsx), [styles](./src/site.css) and the [mount helper](./src/mount.tsx) serve all three pages. The [interaction components](../src/ui/rare) are also used in the Mac app. Preserve the heading, navigation, focus order, reduced motion and narrow layouts.
-- [Asset preparation](../scripts/prepare-site-assets.ts) generates the icons, social preview and downloadable sample. Update the source [preview image](../docs/product/meeting-preview.png) only with fictional content. Keep the sample's names, times and promises aligned with the site.
+- [Asset preparation](../scripts/prepare-site-assets.ts) generates icons from the app SVG and copies the downloadable sample. The 1200 × 630 social preview in site/public is a static composition of the opening scene with the site icon and fictional participants. Keep the sample's names, times and promises aligned with the site.
 - [Prerendering](../scripts/prerender-site.tsx) writes content into each built HTML file. React hydrates it on load. Update each HTML entry's title, summary and sharing metadata alongside the page copy.
+
+## Illustration and interaction
+
+The website uses original landscape artwork and transparent botanical layers. [Scenery](./src/scenery.tsx) drives the sunset, breeze, swallows, boat and reflections with visibility observers and native scroll. [Cast](./src/cast.tsx) uses Botijo with a stable shape and color per name. The botijo-site alias pins the site to Botijo 0.2 for plush and gloss while leaving desktop avatars on the app version. Selecting Mira, Dev or Sam triggers a spin, nod or cheer through the SVG play method. Large faces follow the pointer. The question scene briefly uses the thinking pose before resuming eye tracking. A shared pause control covers scenery and faces. The operating system’s reduced motion preference keeps the notebook and captions accessible without movement.
+
+[Story](./src/story.tsx) uses the interaction patterns of [Voice Note](https://www.rareui.com/components/voicenote) for a silent caption strip, [Theme Selector](https://www.rareui.com/components/themeselector) for language choices, and [AI Prompt Box](https://www.rareui.com/components/promptbox) and [Streaming Response](https://www.rareui.com/components/streamingresponse) for scripted questions with immediate, fully readable answers. The [walkthrough](./src/walkthrough.tsx) adapts [Task List](https://www.rareui.com/components/tasklist) for a private checklist. The site also uses the shared WeekStrip, GlowOrb, WorkSteps, SectionRail, DraftEnvelope, RecipeReel and RevealCard components. Keep the visible credits and license notice.
+
+The four language samples are human-readable scripts in content.ts. They illustrate meaning and attribution. Only the Hindi and English setup links to the dedicated model workflow. Verify a conversion against the released app and a matching recording before presenting a script as measured output.
 
 ## Deployment settings
 

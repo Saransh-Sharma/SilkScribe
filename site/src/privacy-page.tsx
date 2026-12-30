@@ -1,6 +1,14 @@
 import { Guide } from "./shared";
 const sections = [
   {
+    id: "website",
+    title: "Trying the website",
+    paragraphs: [
+      "The meeting walkthrough uses fictional conversations. Your sample reminder and checklist live in this page until you reset the example or reload. The walkthrough never requests a microphone, opens your calendar or sends a draft.",
+      "The illustrations, fonts and animated participants load with the website. Download links take you to the release on GitHub.",
+    ],
+  },
+  {
     id: "recording",
     title: "Recording and permissions",
     paragraphs: [

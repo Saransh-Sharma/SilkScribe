@@ -1,3 +1,5 @@
+import { Motion, useMotionSettings, MotionControl, Cast } from "./cast";
+import { Scenery } from "./scenery";
 import { useEffect, useState, type PropsWithChildren } from "react";
 import { ArrowUpRight, Menu, X } from "lucide-react";
 import { SectionRail } from "../../src/ui/rare/SectionRail";
@@ -7,78 +9,93 @@ export function SiteFrame({
   page,
   children,
 }: PropsWithChildren<{ page: "marketing" | "privacy" | "support" }>) {
+  const motion = useMotionSettings();
   const [open, setOpen] = useState(false);
   const home = page === "marketing" ? "./" : "../";
   const section = page === "marketing" ? "" : home;
   const brand = (
     <a href={home} className="brand" aria-label="SilkScribe home">
-      <img src={home + "apple-touch-icon.png"} width="42" height="42" alt="" />
+      <img
+        src={home + "apple-touch-icon.png?v=2"}
+        width="42"
+        height="42"
+        alt=""
+      />
       SilkScribe
     </a>
   );
   return (
-    <>
-      <a className="skip" href="#main">
-        Skip to content
-      </a>
-      <header
-        className="mast wrap"
-        onKeyDown={(e) => {
-          if (e.key === "Escape" && open) {
-            setOpen(false);
-            document.getElementById("menu-toggle")?.focus();
-          }
-        }}
-      >
-        {brand}
-        <button
-          id="menu-toggle"
-          aria-label={open ? "Close navigation" : "Open navigation"}
-          aria-expanded={open}
-          aria-controls="nav"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X /> : <Menu />}
-        </button>
-        <nav
-          id="nav"
-          aria-label="Primary"
-          className={open ? "visible" : ""}
-          onClick={() => setOpen(false)}
-        >
-          <a href={section + "#meeting"}>Meetings</a>
-          <a href={section + "#recipes"}>Recipes</a>
-          <a
-            href={home + "privacy/"}
-            aria-current={page === "privacy" ? "page" : undefined}
-          >
-            Privacy
-          </a>
-          <a
-            href={home + "support/"}
-            aria-current={page === "support" ? "page" : undefined}
-          >
-            Support
-          </a>
-        </nav>
-        <a className="button compact" href={section + "#get"}>
-          Get SilkScribe <ArrowUpRight size={16} />
+    <Motion.Provider value={motion}>
+      <div className={"site " + page} data-paused={motion.paused}>
+        <a className="skip" href="#main">
+          Skip to content
         </a>
-      </header>
-      <main id="main">{children}</main>
-      <footer className="wrap">
-        {brand}
-        <span>Personal meeting notes for Mac</span>
-        <nav aria-label="Footer">
-          <a href="https://rareui.com">Rare UI</a>
-          <a href={links.releaseNotes}>Release notes</a>
-          <a href={links.github}>GitHub</a>
-          <a href={home + "support/"}>Support</a>
-          <a href={home + "privacy/"}>Privacy</a>
-          <a href={links.email}>Contact</a>
-        </nav>
-      </footer>
-    </>
+        <a className="skip" href={section + "#get"}>
+          Skip to download
+        </a>
+        <header
+          className="mast wrap"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && open) {
+              setOpen(false);
+              document.getElementById("menu-toggle")?.focus();
+            }
+          }}
+        >
+          {brand}
+          <button
+            id="menu-toggle"
+            aria-label={open ? "Close navigation" : "Open navigation"}
+            aria-expanded={open}
+            aria-controls="nav"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X /> : <Menu />}
+          </button>
+          <nav
+            id="nav"
+            aria-label="Primary"
+            className={open ? "visible" : ""}
+            onClick={() => setOpen(false)}
+          >
+            <a href={section + "#meeting"}>Meetings</a>
+            <a href={section + "#use-cases"}>Languages</a>
+            <a href={section + "#recipes"}>Recipes</a>
+            <a
+              href={home + "privacy/"}
+              aria-current={page === "privacy" ? "page" : undefined}
+            >
+              Privacy
+            </a>
+            <a
+              href={home + "support/"}
+              aria-current={page === "support" ? "page" : undefined}
+            >
+              Support
+            </a>
+          </nav>
+          <MotionControl />
+          <a className="button compact" href={section + "#get"}>
+            Download <ArrowUpRight size={16} />
+          </a>
+        </header>
+        <main id="main">{children}</main>
+        {page !== "marketing" && <Scenery base="../" kind="dusk" />}
+        <footer className="wrap">
+          {brand}
+          <span>Personal meeting notes for Mac</span>
+          <nav aria-label="Footer">
+            <a href="https://rareui.com">Rare UI</a>
+            <a href="https://github.com/zamarrowski/botijo">Botijo</a>
+            <a href={links.releaseNotes}>Release notes</a>
+            <a href={links.github}>GitHub</a>
+            <a href={home + "support/"}>Support</a>
+            <a href={home + "privacy/"}>Privacy</a>
+            <a href={links.email}>Contact</a>
+          </nav>
+        </footer>
+      </div>
+    </Motion.Provider>
   );
 }
 
@@ -196,6 +213,11 @@ export function Guide({
                       <summary onKeyDown={faqKeys}>
                         <h2>{s.title}</h2>
                       </summary>
+                      {s.id === "start" && (
+                        <a className="return-cast" href="../#meeting">
+                          <Cast /> Try the sample meeting
+                        </a>
+                      )}
                       {copy}
                     </details>
                   ) : (

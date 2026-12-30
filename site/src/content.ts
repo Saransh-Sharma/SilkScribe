@@ -64,3 +64,74 @@ export const recipes = [
     source: "04:18",
   },
 ];
+
+export const conversations = [
+  {
+    label: "English + Spanish",
+    lines: [
+      { name: "Mira", lang: "en", text: "Are we still launching Friday?" },
+      {
+        name: "Dev",
+        lang: "es",
+        text: "No, lo pasamos al lunes.",
+        english: "We need the weekend for testing.",
+      },
+    ],
+    note: "Launch moved to Monday to allow weekend testing.",
+  },
+  {
+    label: "English + French",
+    lines: [
+      { name: "Sam", lang: "en", text: "Can I tell the team it’s approved?" },
+      {
+        name: "Dev",
+        lang: "fr",
+        text: "Pas encore.",
+        english: "We’re waiting for the final estimate.",
+      },
+    ],
+    note: "Budget approval is pending. The team is waiting for the final estimate.",
+  },
+  {
+    label: "Hindi + English",
+    lines: [
+      { name: "Mira", lang: "hi-Latn", text: "Budget approve ho gaya?" },
+      {
+        name: "Dev",
+        lang: "hi-Latn",
+        text: "Abhi nahi.",
+        english: "We’re still waiting for the estimate.",
+      },
+    ],
+    note: "Budget approval is pending. The estimate hasn’t arrived yet.",
+  },
+  {
+    label: "Spanish + Portuguese",
+    lines: [
+      {
+        name: "Mira",
+        lang: "es",
+        text: "¿Quién va a enviar el plan actualizado?",
+      },
+      { name: "Sam", lang: "pt", text: "Eu envio até quinta-feira." },
+    ],
+    note: "Sam will send the revised plan by Thursday.",
+  },
+];
+export const prompts = [
+  {
+    question: "When are we launching?",
+    answer: "Monday. The team needs the weekend to finish testing.",
+    source: 0,
+  },
+  {
+    question: "Is the budget approved?",
+    answer: "Not yet. The team is still waiting for the final estimate.",
+    source: 1,
+  },
+  {
+    question: "Who’s sending the plan?",
+    answer: "Sam will send the revised plan by Thursday.",
+    source: 2,
+  },
+];

@@ -6,9 +6,8 @@ on:
       - main
       - master
     paths:
-      - "docs/product/meeting-preview.png"
       - "docs/product/examples/launch-review.vtt"
-      - "Menu Bar Icon.png"
+      - "src/assets/silkscribe.svg"
       - "scripts/prepare-site-assets.ts"
       - "scripts/prerender-site.tsx"
       - "site/**"
@@ -55,7 +54,7 @@ jobs:
         env:
           SITE_BASE: ${{ vars.SITE_BASE }}
           VITE_SITE_APP_STORE_URL: ${{ vars.SITE_APP_STORE_URL }}
-          VITE_SITE_URL: ${{ vars.SITE_URL }}
+          VITE_SITE_URL: ${{ vars.SITE_URL || 'https://saransh-sharma.github.io/SilkScribe/' }}
         run: bun run build:site
 
       - name: Upload Pages artifact

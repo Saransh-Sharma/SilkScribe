@@ -278,6 +278,7 @@ test("a recipe can be chosen with arrow keys and checked against the sample", as
   await expect(page.locator(".evidence blockquote")).toContainText(
     "hasn’t been approved",
   );
+  await page.getByRole("button", { name: "Hindi + English" }).click();
   await page.getByRole("button", { name: "Show English notes" }).click();
   await expect(page.locator("#english")).toContainText(
     "Budget approval is pending.",
@@ -328,4 +329,175 @@ test.describe("motion and touch", () => {
       "09:05",
     );
   });
+});
+
+test("multilingual examples reset the note and preserve speaker identity", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/#use-cases");
+  const sample = page.locator(".translation");
+  await expect(page.locator(".pairs [aria-pressed=true]")).toHaveText(
+    "English + Spanish",
+  );
+  for (const [pair, passage, result, person] of [
+    ["English + Spanish", "lo pasamos", "Monday", "Dev"],
+    ["English + French", "Pas encore", "pending", "Dev"],
+    ["Hindi + English", "Abhi nahi", "pending", "Dev"],
+    ["Spanish + Portuguese", "até quinta-feira", "Thursday", "Sam"],
+  ]) {
+    await page.getByRole("button", { name: pair }).click();
+    await expect(sample).toContainText(passage);
+    await expect(sample.locator("#english")).toBeHidden();
+    await expect(sample.locator(".face").last()).toHaveAttribute(
+      "data-person",
+      person,
+    );
+    await sample.getByRole("button", { name: "Show English notes" }).click();
+    await expect(sample.locator("#english")).toContainText(result);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(320);
+  }
+  await expect(page.locator("audio,video")).toHaveCount(0);
+});
+
+test("sample answer returns to the correct source and private text stays out of drafts", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/#ask");
+  await page.getByRole("button", { name: "Is the budget approved?" }).click();
+  await page.locator(".answer a").click();
+  await expect(page.locator(".speaker")).toContainText("Dev");
+  await page.getByRole("button", { name: "Replay example" }).click();
+  await page
+    .getByRole("textbox", { name: "Private reminder" })
+    .fill("Private test phrase");
+  await page.getByRole("button", { name: "Draft", exact: true }).click();
+  await expect(page.locator(".ss-letter")).not.toContainText(
+    "Private test phrase",
+  );
+  await expect(page.locator(".checklist [data-person=Sam]")).toBeVisible();
+  await expect(page.locator(".face[data-moving=true]")).toHaveCount(0);
+  await expect(page.locator(".story-notes")).toBeHidden();
+});
+
+test.describe("illustrated story", () => {
+  test.use({ reducedMotion: "no-preference" });
+  for (const width of [390, 1440]) {
+    test(
+      "speaker follows scroll, pause and rewind at " + width,
+      async ({ page }) => {
+        await page.setViewportSize({ width, height: 850 });
+        await page.goto("/");
+        await page.evaluate(() => document.fonts.ready);
+        const stage = page.locator(".cast-row");
+        const speaker = stage.locator("[data-pose=speaking]");
+        await expect(page.locator(".valley")).toHaveClass(/entered/);
+        await expect(page.locator(".valley .stem img").first()).toHaveCSS(
+          "animation-name",
+          "breeze",
+        );
+        const turn = async (index: number) => {
+          await page.evaluate((i) => {
+            const track = document.getElementById("story")!,
+              frame = track.firstElementChild!;
+            if (innerWidth < 1050)
+              track
+                .querySelectorAll(".scene-line")
+                [i].scrollIntoView({ block: "center", behavior: "instant" });
+            else
+              window.scrollBy({
+                top:
+                  track.getBoundingClientRect().top -
+                  parseFloat(getComputedStyle(frame).top) +
+                  ((track.offsetHeight - frame.clientHeight) * (i + 0.5)) / 3,
+                behavior: "instant",
+              });
+          }, index);
+          await expect(speaker).toHaveAttribute(
+            "data-person",
+            ["Mira", "Dev", "Sam"][index],
+          );
+        };
+        await turn(1);
+        await expect(speaker).toHaveAttribute("data-moving", "true");
+        const markup = await speaker.innerHTML();
+        await expect
+          .poll(async () => (await speaker.innerHTML()) !== markup)
+          .toBe(true);
+        await page.getByRole("button", { name: "Pause animations" }).click();
+        await expect(speaker).toHaveAttribute("data-moving", "false");
+        await expect(page.locator(".valley .stem img").first()).toHaveCSS(
+          "animation-play-state",
+          "paused",
+        );
+        await turn(2);
+        await turn(0);
+        await turn(1);
+        await page.getByRole("button", { name: "Resume animations" }).click();
+        await expect(speaker).toHaveAttribute("data-moving", "true");
+        await turn(1);
+        await page
+          .locator(width === 390 ? ".scene-line" : ".story-speech")
+          .getByRole("link", { name: /Budget pending/ })
+          .click();
+        await expect(page.locator(".evidence .speaker")).toContainText("Dev");
+        await expect(page.locator(".evidence blockquote")).toContainText(
+          "hasn’t been approved",
+        );
+        await expect(page).toHaveURL(/#meeting$/);
+      },
+    );
+  }
+});
+
+test("Botijo responds to speaker selection and keyboard activation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  await page
+    .locator("#story")
+    .evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  const cast = page.locator(".cast-row");
+  await expect(cast.locator("[data-moving=true]")).toHaveCount(3);
+  await expect(cast.locator("[data-finish=plush]")).toHaveCount(2);
+  await expect(cast.locator("[data-finish=gloss]")).toHaveCount(1);
+  // Observe calls while keeping the library's real gesture and rendering active.
+  await cast.locator(".face").evaluateAll((els) =>
+    els.forEach((el) => {
+      const bot = el as SVGSVGElement & { play: (gesture: string) => void };
+      const play = bot.play;
+      bot.play = (gesture) => {
+        bot.dataset.lastGesture = gesture;
+        play(gesture);
+      };
+    }),
+  );
+  for (const [who, gesture] of [
+    ["Mira", "spin"],
+    ["Dev", "nod"],
+    ["Sam", "cheer"],
+  ]) {
+    const button = cast.getByRole("button", { name: who });
+    await button.click();
+    await expect(button.locator("svg")).toHaveAttribute(
+      "data-last-gesture",
+      gesture,
+    );
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+  }
+  await page
+    .locator("#ask")
+    .evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  const curious = page.getByRole("button", { name: "Make Mira spin" });
+  await expect(curious.locator(".face")).toHaveAttribute("data-moving", "true");
+  await curious.focus();
+  await page.keyboard.press("Enter");
+  await expect(curious.locator(".face")).toHaveAttribute("data-pose", "happy");
+  await expect(curious.locator(".face")).toHaveAttribute("data-pose", "idle");
 });

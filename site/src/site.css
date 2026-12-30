@@ -1,3 +1,5 @@
+@import "@fontsource/instrument-serif/latin-400.css";
+@import "@fontsource/instrument-serif/latin-400-italic.css";
 @import "@fontsource/manrope/latin-400.css";
 @import "@fontsource/manrope/latin-500.css";
 @import "@fontsource/manrope/latin-600.css";
@@ -5,14 +7,14 @@
 @import "@fontsource/manrope/latin-800.css";
 :root {
   color-scheme: light;
-  --paper: #fffcf8;
-  --ink: #251b20;
-  --wine: #95133f;
-  --muted: #62595c;
+  --paper: #fffaf1;
+  --ink: #30251d;
+  --wine: #a74121;
+  --muted: #65584d;
   --line: #e7dedb;
-  --tint: #f9eee9;
-  --pink: #fff4f5;
-  --serif: Georgia, "Times New Roman", serif;
+  --tint: #faecd9;
+  --pink: #fff1de;
+  --serif: "Instrument Serif", Georgia, "Times New Roman", serif;
   font:
     500 16px/1.62 Manrope,
     system-ui,
@@ -20,7 +22,6 @@
   color: var(--ink);
   background: var(--paper);
   scroll-behavior: smooth;
-  scroll-padding-top: 26px;
 }
 * {
   box-sizing: border-box;
@@ -42,7 +43,7 @@ h1,
 h2 {
   font-family: var(--serif);
   font-weight: 400;
-  letter-spacing: -0.055em;
+  letter-spacing: -0.032em;
   line-height: 1.04;
 }
 h2 {
@@ -89,7 +90,7 @@ nav [aria-current] {
   color: var(--wine);
 }
 ::selection {
-  background: #f6ccd8;
+  background: #ffdbab;
   color: #46112a;
 }
 .wrap {
@@ -164,7 +165,7 @@ nav a {
     inset 0 1px #ffffff30;
 }
 .button:hover {
-  background: #741432;
+  background: #853014;
   color: white;
   box-shadow: 0 5px 18px #7a214433;
 }
@@ -180,26 +181,6 @@ nav a {
 .text-link:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
-}
-.hero {
-  isolation: isolate;
-  position: relative;
-  overflow: hidden;
-  padding: clamp(54px, 5vw, 80px) 0 46px;
-  background: linear-gradient(
-    var(--paper) 12%,
-    #fff6ec 47%,
-    #f9e4e1 75%,
-    var(--paper)
-  );
-}
-.hero-copy {
-  text-align: center;
-  position: relative;
-}
-.hero h1 {
-  font-size: clamp(61px, 6.08vw, 92px);
-  line-height: 1.06;
 }
 em {
   font-weight: normal;
@@ -223,16 +204,6 @@ em {
 .hero .text-link {
   color: var(--ink);
 }
-.silk {
-  position: absolute;
-  top: 22%;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max(100%, 1280px);
-  height: 60%;
-  z-index: -1;
-  pointer-events: none;
-}
 .meeting {
   position: relative;
   margin: clamp(48px, 4.4vw, 68px) auto 0;
@@ -245,7 +216,7 @@ em {
     0 7px 20px -10px #39142140;
   border-radius: 20px;
   font-size: 14px;
-  scroll-margin-block: 45px;
+  scroll-margin-block: 108px 45px;
 }
 .app-bar {
   border-bottom: 1px solid var(--line);
@@ -554,7 +525,7 @@ time {
   cursor: pointer;
   flex: none;
 }
-.checklist svg {
+.checklist svg:not(.face) {
   position: absolute;
   left: 2px;
   opacity: 0;
@@ -639,7 +610,7 @@ blockquote,
   margin: 18px 0 10px;
 }
 .language {
-  background: #36162a;
+  background: #202e40;
   color: #fff6ed;
 }
 .language .section,
@@ -663,7 +634,7 @@ blockquote,
   margin-top: 20px;
 }
 .translation {
-  background: linear-gradient(132deg, #ffffff0e, #ff8aa116);
+  background: #28394b;
   border-radius: 22px;
   padding: clamp(24px, 4vw, 48px);
   border: 1px solid #ffffff2b;
@@ -743,7 +714,7 @@ blockquote,
   border-top: 1px solid var(--line);
 }
 .get {
-  background: linear-gradient(110deg, #faede7, #f8e3e8);
+  background: #fff0d7;
 }
 .release-line,
 .release-line a,
@@ -866,10 +837,10 @@ footer img {
 }
 .guide #guide-nav {
   position: sticky;
-  top: 36px;
+  top: 106px;
   display: grid;
   gap: 0;
-  max-height: calc(100vh - 50px);
+  max-height: calc(100vh - 130px);
   overflow: auto;
 }
 .guide nav a {
@@ -918,7 +889,7 @@ footer img {
 .guide section {
   border-top: 1px solid var(--line);
   padding: 26px 0;
-  scroll-margin-top: 10px;
+  scroll-margin-top: 108px;
 }
 .guide section p {
   margin-top: 17px;
@@ -941,9 +912,7 @@ footer img {
   .meeting {
     width: 91%;
   }
-  .hero em {
-    display: block;
-  }
+
   .hero-copy p {
     max-width: 530px;
   }
@@ -1052,12 +1021,7 @@ footer img {
   .install {
     text-align: center;
   }
-  .hero {
-    padding: 34px 0 25px;
-  }
-  .hero h1 {
-    font-size: clamp(43px, 10.4vw, 61px);
-  }
+
   .hero-copy p {
     margin-top: 18px;
     max-width: 460px;
@@ -1282,7 +1246,7 @@ footer img {
   .checklist input {
     appearance: auto;
   }
-  .checklist svg {
+  .checklist svg:not(.face) {
     display: none;
   }
   .modes button[aria-pressed="true"],

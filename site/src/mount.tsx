@@ -7,3 +7,4 @@ export function mount(app: ReactElement) {
   if (root.hasChildNodes()) hydrateRoot(root, app);
   else createRoot(root).render(app);
 }
+import "./editorial.css";

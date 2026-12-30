@@ -7,15 +7,13 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
-  FileText,
   NotebookPen,
   Pause,
   Play,
   Quote,
   RotateCcw,
-  SquareCheckBig,
 } from "lucide-react";
-import { Botijo } from "botijo/react";
+import { Cast, Face } from "./cast";
 import { DraftEnvelope } from "../../src/ui/rare/DraftEnvelope";
 import { RecipeReel } from "../../src/ui/rare/RecipeReel";
 import { RevealCard } from "../../src/ui/rare/RevealCard";
@@ -54,7 +52,7 @@ export function SampleWeek() {
       <div className="day-event" role="status">
         {day === "16" ? (
           <>
-            <time>10:00 AM</time> Launch review
+            <time>10:00 AM</time> Launch review <Cast size={24} />
           </>
         ) : (
           "No meetings on June " + day
@@ -69,6 +67,7 @@ export function useExample() {
   const [source, select] = useState(0);
   const [recipe, choose] = useState(recipes[0].title);
   const [step, setStep] = useState<number | null>(null);
+  const [reminder, setReminder] = useState("Has the budget been approved?");
   const [epoch, restart] = useState(0);
   const [done, setDone] = useState<string[]>([]);
   const [processing, setProcessing] = useState(0);
@@ -99,6 +98,7 @@ export function useExample() {
     if (index === 3) setLetterViews((v) => v + 1);
   }
   function reset(step: number | null) {
+    setReminder("Has the budget been approved?");
     restart((i) => i + 1);
     select(0);
     choose(recipes[0].title);
@@ -114,6 +114,8 @@ export function useExample() {
     recipe,
     choose,
     step,
+    reminder,
+    setReminder,
     epoch,
     done,
     setDone,
@@ -136,7 +138,7 @@ function Passage({ index, mode }: { index: number; mode: string }) {
         Source passage
       </div>
       <div className="speaker">
-        <Botijo name={item.who} animate={false} size={36} />
+        <Face name={item.who} state="reading" size={36} />
         <strong>{item.who}</strong>
         <time>{item.time}</time>
       </div>
@@ -235,6 +237,9 @@ function Draft({ demo }: { demo: Demo }) {
   return (
     <div className="sample-letter">
       <DraftEnvelope label="Draft for review" animate={demo.letterViews < 2}>
+        <div className="recipients">
+          <Cast size={26} /> Launch review
+        </div>
         <p>{recipes[0].result}</p>
       </DraftEnvelope>
       <button className="text-link" onClick={() => demo.visit(null, true)}>
@@ -349,11 +354,19 @@ export function Meeting({ demo }: { demo: Demo }) {
                     ? "Private preparation"
                     : "Separate speech example"}
                 </div>
-                <blockquote>
-                  {preparing
-                    ? "Has the budget been approved?"
-                    : "“Budget abhi approve nahi hua hai. We’re waiting for the estimate.”"}
-                </blockquote>
+                {preparing ? (
+                  <textarea
+                    className="reminder"
+                    aria-label="Private reminder"
+                    value={demo.reminder}
+                    onChange={(e) => demo.setReminder(e.target.value)}
+                  />
+                ) : (
+                  <blockquote>
+                    <Face name="Dev" size={40} state="speaking" /> “Budget abhi
+                    approve nahi hua hai. We’re waiting for the estimate.”
+                  </blockquote>
+                )}
                 <p>
                   {preparing
                     ? "Keep personal questions beside the meeting without including them in shared drafts."
@@ -383,6 +396,15 @@ export function Meeting({ demo }: { demo: Demo }) {
                         />
                         <Check size={16} aria-hidden />
                         <span>{task}</span>
+                        {task.includes("Sam") && (
+                          <Face
+                            name="Sam"
+                            state={
+                              demo.done.includes(task) ? "success" : "waiting"
+                            }
+                            size={28}
+                          />
+                        )}
                       </label>
                     ))}
                   </div>
@@ -423,15 +445,12 @@ export function Meeting({ demo }: { demo: Demo }) {
                     aria-controls="sample-source"
                     onClick={() => openSource(i)}
                   >
-                    {mode === "Notes" ? (
-                      i === 2 ? (
-                        <SquareCheckBig />
-                      ) : (
-                        <FileText />
-                      )
-                    ) : (
-                      <Botijo name={line.who} animate={false} size={24} />
-                    )}
+                    <Face
+                      name={line.who}
+                      gesture="nod"
+                      state={source === i ? "reading" : "idle"}
+                      size={24}
+                    />
                     <span>
                       {mode === "Notes" ? (
                         line.note
@@ -490,7 +509,9 @@ export function Recipes({ demo }: { demo: Demo }) {
     <section className="recipes wrap section" id="recipes">
       <div>
         <div className="label">53 built-in recipes</div>
-        <h2>Start the next conversation.</h2>
+        <h2>
+          From a conversation <em>to a first draft.</em>
+        </h2>
         <p>
           Choose a meeting, a folder or a set of notes. Turn it into a draft you
           can edit. Save your own recipe for the next time you need it.
@@ -525,7 +546,7 @@ export function Recipes({ demo }: { demo: Demo }) {
                       demo.change("Notes");
                     }}
                   >
-                    {line.time}
+                    <Face name={line.who} size={26} /> {line.time}
                   </a>
                 ),
             )}
@@ -544,7 +565,7 @@ export function Recipes({ demo }: { demo: Demo }) {
               demo.change("Notes");
             }}
           >
-            Sam · 09:05 · “{passages[2].text}”
+            <Face name="Sam" size={26} /> Sam · 09:05 · “{passages[2].text}”
           </a>
         </RevealCard>
       </div>

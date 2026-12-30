@@ -1,12 +1,11 @@
-import { memo, useState } from "react";
+import { useState } from "react";
 import {
   Download,
   ArrowRight,
   ArrowUpRight,
   AudioLines,
   CalendarDays,
-  ChevronRight,
-  FileText,
+  ArrowDown,
   Moon,
   Sun,
   LockKeyhole,
@@ -19,39 +18,9 @@ import { links, macVersion } from "./content";
 import { useExample, Meeting, Recipes, SampleWeek } from "./walkthrough";
 import { SiteFrame } from "./shared";
 
-// Draw the two edges of a single sweep behind the sample window.
-const Silk = memo(function Silk() {
-  return (
-    <svg
-      className="silk"
-      viewBox="0 0 1600 650"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id="thread" x1="0" y1="0" x2="1" y2="0">
-          <stop stopColor="#a20d44" />
-          <stop offset=".23" stopColor="#f9ab76" />
-          <stop offset=".68" stopColor="#df91a1" />
-          <stop offset="1" stopColor="#b3154c" />
-        </linearGradient>
-      </defs>
-      {Array.from({ length: 68 }, (_, i) => {
-        const v = i / 67;
-        return (
-          <path
-            key={i}
-            fill="none"
-            stroke={i % 9 === 0 ? "#de9854" : "url(#thread)"}
-            strokeWidth={i % 9 === 0 ? 1.3 : 1}
-            opacity={0.22 + v * 0.32}
-            d={`M-30 ${75 + v * 252} C250 ${45 + v * 466} 260 ${590 - v * 258} 650 ${485 + v * 65} S1170 ${65 + v * 720} 1630 ${152 + v * 219}`}
-          />
-        );
-      })}
-    </svg>
-  );
-});
+import { Story, Languages, Questions } from "./story";
+import { Scenery } from "./scenery";
+import { Cast } from "./cast";
 const features = [
   [
     CalendarDays,
@@ -120,23 +89,23 @@ function DesktopPreview() {
 
 export function MarketingPage() {
   const demo = useExample();
-  const [translation, setTranslation] = useState(false);
+
   return (
     <SiteFrame page="marketing">
       <section className="hero">
-        <Silk />
+        <Scenery />
         <div className="hero-copy wrap">
           <h1>
-            Meeting notes <em>you can check.</em>
+            What did we <em>actually decide?</em>
           </h1>
           <p>
-            Record a call on your Mac. Click a decision to hear who said it,
-            then draft a follow-up while the details are fresh.
+            SilkScribe turns conversations into private meeting notes on your
+            Mac. Trace every decision back to the words behind it.
           </p>
           <div className="actions">
             <MacDownload />
-            <a href="#meeting" className="text-link">
-              Explore a meeting <ChevronRight size={18} />
+            <a href="#story" className="text-link">
+              Follow a meeting <ArrowDown size={18} />
             </a>
           </div>
           <div className="release-line">
@@ -145,6 +114,20 @@ export function MarketingPage() {
               What’s new in {macVersion} <ArrowUpRight size={14} />
             </a>
           </div>
+        </div>
+      </section>
+      <Story demo={demo} />
+      <section className="notebook" aria-label="Try SilkScribe">
+        <Scenery kind="flock" />
+        <div className="wrap">
+          <div className="label">Inside SilkScribe</div>
+          <h2>
+            Read the note. <em>Check the source.</em>
+          </h2>
+          <p className="lede">
+            Select a line to see who said it and when. Replay the meeting to try
+            a private reminder, a recording and a draft.
+          </p>
         </div>
         <Meeting demo={demo} />
         <div className="demo-caption">
@@ -155,7 +138,9 @@ export function MarketingPage() {
       </section>
       <section className="section wrap" id="how-it-works">
         <div className="label">Your personal meeting library</div>
-        <h2>From the first invite to the last detail.</h2>
+        <h2>
+          A notebook for the <em>whole conversation.</em>
+        </h2>
         <div className="features">
           {features.map(([Icon, title, text], i) => (
             <article key={title}>
@@ -172,51 +157,16 @@ export function MarketingPage() {
           ))}
         </div>
       </section>
-      <section className="language" id="use-cases">
-        <div className="wrap section">
-          <div>
-            <div className="label">Hindi + English</div>
-            <h2>Switch languages mid-sentence.</h2>
-            <p>
-              Pick Indic-Transcribe Flex for Hinglish. After you stop or import
-              audio, SilkScribe separates speakers and writes the conversation
-              in English. Review uncertain passages against the recording.
-            </p>
-            <a className="text-link" href="support/#hinglish">
-              Set up a Hinglish meeting <ArrowRight size={17} />
-            </a>
-          </div>
-          <div className="translation">
-            <div className="metadata">
-              <Mic /> Spoken
-            </div>
-            <blockquote>
-              “Budget abhi approve nahi hua hai. I’ll send the estimate on
-              Thursday.”
-            </blockquote>
-            <button
-              className="metadata english-toggle"
-              aria-expanded={translation}
-              aria-controls="english"
-              onClick={() => setTranslation((x) => !x)}
-            >
-              <FileText />
-              {translation ? "Hide English notes" : "Show English notes"}{" "}
-              <ChevronRight size={14} />
-            </button>
-            <p hidden={!translation} id="english">
-              Budget approval is pending. The speaker will send the estimate on
-              Thursday.
-            </p>
-          </div>
-        </div>
-      </section>
+      <Languages />
+      <Questions demo={demo} />
       <Recipes demo={demo} />
       <section className="privacy wrap section" id="privacy">
         <div className="label">
           <LockKeyhole size={16} /> Local by design
         </div>
-        <h2>Your notes live on your Mac.</h2>
+        <h2>
+          Your meetings are <em>yours.</em>
+        </h2>
         <p>
           Download the models you need, then transcribe, generate notes and ask
           questions offline. Calendar connections, update checks and optional
@@ -265,6 +215,10 @@ export function MarketingPage() {
           </div>
           <DesktopPreview />
         </div>
+        <a className="return-cast" href="#story">
+          <Cast size={44} /> Revisit the launch review <ArrowRight size={16} />
+        </a>
+        <Scenery kind="dusk" />
       </section>
     </SiteFrame>
   );

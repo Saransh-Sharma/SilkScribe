@@ -28,6 +28,14 @@ const sections = [
     ],
   },
   {
+    id: "languages",
+    title: "Meetings in more than one language",
+    paragraphs: [
+      "Choose a speech model that covers the languages you use. Try a short recording first. Listen back at each language switch and check names, dates and words such as “not” before sharing.",
+      "The website’s sample conversations are written illustrations. Recognizing two languages separately does not guarantee that a model can translate a conversation that switches between them. You can also paste a transcript and add your own notes.",
+    ],
+  },
+  {
     id: "hinglish",
     title: "Hindi and English together",
     paragraphs: [
