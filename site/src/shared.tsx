@@ -11,6 +11,9 @@ export function SiteFrame({
 }: PropsWithChildren<{ page: "marketing" | "privacy" | "support" }>) {
   const motion = useMotionSettings();
   const [open, setOpen] = useState(false);
+  // Prerendered navigation is visible before React can handle an activation.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const home = page === "marketing" ? "./" : "../";
   const section = page === "marketing" ? "" : home;
   const brand = (
@@ -45,6 +48,7 @@ export function SiteFrame({
           {brand}
           <button
             id="menu-toggle"
+            disabled={!ready}
             aria-label={open ? "Close navigation" : "Open navigation"}
             aria-expanded={open}
             aria-controls="nav"

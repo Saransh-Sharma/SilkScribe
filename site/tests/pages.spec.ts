@@ -139,6 +139,7 @@ test("Keyboard navigation on small screens", async ({ page, browserName }) => {
   await page.setViewportSize({ width: 375, height: 754 });
   await page.goto("/");
   const menu = page.getByRole("button", { name: "Open navigation" });
+  await expect(menu).toBeEnabled();
   await menu.focus();
   await page.keyboard.press("Enter");
   // Safari uses Option-Tab to include links when keyboard navigation is off.
@@ -624,4 +625,29 @@ test("app viewer opens from both locations and returns focus", async ({
     await expect(viewer).toHaveCount(0);
     await expect(button).toBeFocused();
   }
+});
+
+test("mobile navigation is enabled only once the support page can open it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  let resume!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route("**/assets/support-*.js", async (route) => {
+    await hold;
+    await route.continue();
+  });
+  await page.goto("/support/", { waitUntil: "commit" });
+  const menu = page.getByRole("button", { name: "Open navigation" });
+  try {
+    await expect(menu).toBeVisible();
+    await expect(menu).toBeDisabled();
+  } finally {
+    resume();
+  }
+  await expect(menu).toBeEnabled({ timeout: 15000 });
+  await menu.click();
+  await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
 });

@@ -28,6 +28,10 @@
   width: 37px;
   height: 37px;
 }
+#menu-toggle:disabled {
+  cursor: progress;
+  opacity: 0.45;
+}
 .motion-switch,
 .story-nav button {
   display: grid;
