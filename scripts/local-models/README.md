@@ -6,7 +6,7 @@ SilkScribe can turn a Hindi–English conversation into an editable English tran
 
 ## Choose a build
 
-Use an Apple silicon Mac with macOS 15 or later, Xcode with Swift 6, stable Rust, Bun and uv. See [build prerequisites](../../BUILD.md). Run these commands from the repository root. Each creates executables under `src-tauri/resources/local-runtime/`, which is ignored by Git. Tauri copies them into the app on the next build. Quit and relaunch the development app after a worker rebuild.
+Use an Apple silicon Mac with macOS 15 or later, Xcode with Swift 6, stable Rust, Bun and uv. See [build prerequisites](../../BUILD.md). Run these commands from the repository root. Each creates executables under `src-tauri/resources/local-runtime/`, which is ignored by Git. Debug builds read this directory directly. Distribution builds include only MeetingCore. Quit and relaunch the development app after a worker rebuild.
 
 | Goal                                             | Command                                                                                   |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------- |
@@ -18,7 +18,7 @@ Use an Apple silicon Mac with macOS 15 or later, Xcode with Swift 6, stable Rust
 | Add Qwen3 ASR and word alignment                 | `uv run --no-project --python 3.13 scripts/local-models/package-runtime.py --kind speech` |
 | Build all six components                         | `bun run local:runtime`                                                                   |
 
-A packaged build includes the Python runtime used by its workers. Someone using that build does not need to install Python. A build without the workers can still use native dictation models, a private text notebook and native file transcription.
+Each optional worker download includes its own Python runtime. Someone using that build does not need to install Python. A build without the workers can still use native dictation models, a private text notebook and native file transcription.
 
 The Swift [MeetingCore package](../../src-tauri/meeting-core/Package.swift) pins FluidAudio 0.17.4. Its [build script](build-meeting-core.sh) patches an exponent conversion and surfaces decoder truncation in the local SwiftPM checkout under `.build/core`. Python workers have separate environments. In particular, Qwen ASR uses Transformers 4 while other paths use Transformers 5. The [packager](package-runtime.py) installs dependencies from hash-locked files in `src-tauri/workers/`, runs PyInstaller, signs native files inside out, checks dependency startup and writes a runtime manifest. Use `--resolve` only to review a deliberate dependency change.
 
@@ -82,19 +82,15 @@ The Flex smoke test measures raw recognition. Use [paired qualification](QUALIFI
 
 ## Verify distribution builds
 
-Development packaging defaults to ad-hoc signing. For distribution, supply `APPLE_SIGNING_IDENTITY` when building the workers and the outer app. Rebuild every changed worker before packaging. The verifier checks the app's Developer ID team, dependency file hashes, copied framework aliases, nested signatures and Python startup with networking denied. Run it on the **bundled** paths.
+Development packaging defaults to ad-hoc signing. For distribution, supply `APPLE_SIGNING_IDENTITY` when building the workers and the outer app. Rebuild every changed worker before packaging. The verifier checks the app's Developer ID team, dependency file hashes, copied framework aliases, nested signatures and Python startup with networking denied. Run it on the bundled core and each extracted archive. Set `SILKSCRIBE_TEST_ENGINES` to the absolute directory holding the five release archives.
 
 ```sh
-app="src-tauri/target/universal-apple-darwin/release/bundle/macos/SilkScribe.app"
+app="src-tauri/target/aarch64-apple-darwin/release/bundle/macos/SilkScribe.app"
 runtime="$app/Contents/Resources/resources/local-runtime"
 uv run --no-project --python 3.13 scripts/local-models/verify-runtime.py \
   "$runtime/MeetingCore" --signed-app "$app" --meeting-core \
   --output .build/MeetingCore-verification.json
-for kind in speech notes translation hinglish vision; do
-  uv run --no-project --python 3.13 scripts/local-models/verify-runtime.py \
-    "$runtime/$kind-worker" --signed-app "$app" --offline-health \
-    --output ".build/$kind-verification.json"
-done
+(cd src-tauri && cargo test --lib signed_archives_work_offline -- --ignored --nocapture)
 ```
 
-The [build CLI](../../docs/build-cli.md) checks worker directories present in a distribution build. The [tag workflow](../../.github/workflows/release-macos.yml) expects all six. Verify Gatekeeper, notarization, installation and offline startup separately before distribution.
+The [release workflow](../../.github/workflows/release-macos.yml) checks the size of the installed app, installer and updater separately. See the [release guide](../../docs/direct-download-release.md) for versioning and verification.

@@ -98,10 +98,7 @@ export async function runPreflight(
       },
       { allowFailure: true },
     );
-    const needed =
-      plan.target === "universal-apple-darwin"
-        ? ["aarch64-apple-darwin", "x86_64-apple-darwin"]
-        : [plan.target];
+    const needed = [plan.target];
     const missing = needed.filter(
       (target) => !targets.stdout.split(/\s+/u).includes(target),
     );

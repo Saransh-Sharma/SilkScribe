@@ -10,12 +10,7 @@ import { CliError } from "./types";
 
 const commands = new Set(["build", "rebuild", "clean", "doctor", "help"]);
 const modes = new Set<BuildMode>(["adhoc", "distribution"]);
-const architectures = new Set<Architecture>([
-  "host",
-  "aarch64",
-  "x86_64",
-  "universal",
-]);
+const architectures = new Set<Architecture>(["host", "aarch64", "x86_64"]);
 const bundles = new Set<Bundle>([
   "app",
   "dmg",

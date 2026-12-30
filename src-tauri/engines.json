@@ -1,0 +1,52 @@
+{
+  "translation": {
+    "manifest": "72d55873dd0df26136c93fabe535ffafd82abd494745faeee8822f5e9f9d91ea",
+    "unpacked": 121449431,
+    "archive": {
+      "url": "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.2.0/SilkScribe-translation-arm64.tar.gz",
+      "bytes": 38888646,
+      "sha256": "41e1eca5f0f8fe8cda930055b0a770e976859b82036f4cbfcb048bb726c7eef3",
+      "path": "SilkScribe-translation-arm64.tar.gz"
+    }
+  },
+  "notes": {
+    "manifest": "d560ca08dcf2c9b27cd25ea9f954294a23685ef20341e59d7d80fcde03fc8783",
+    "unpacked": 565105711,
+    "archive": {
+      "url": "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.2.0/SilkScribe-notes-arm64.tar.gz",
+      "bytes": 195136316,
+      "sha256": "977a8a1c660ff75950d3f263f8aa983c96c5cc332758affb8e947e9d7b21c35d",
+      "path": "SilkScribe-notes-arm64.tar.gz"
+    }
+  },
+  "speech": {
+    "manifest": "84dde9d33a1f9d001dda318d2f402d0d3f2add13ebe9722d7305e4600de3cb79",
+    "unpacked": 1473662914,
+    "archive": {
+      "url": "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.2.0/SilkScribe-speech-arm64.tar.gz",
+      "bytes": 462921177,
+      "sha256": "d32893b4281a795fe11cbdf1a4701af5df46e952046a97772f1263635c64d5c4",
+      "path": "SilkScribe-speech-arm64.tar.gz"
+    }
+  },
+  "hinglish": {
+    "manifest": "26fa3cec09566b3b6658f2ccdd2cb56e144ba8a3a95ee210e023d84f30fa21ab",
+    "unpacked": 1363654890,
+    "archive": {
+      "url": "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.2.0/SilkScribe-hinglish-arm64.tar.gz",
+      "bytes": 406864101,
+      "sha256": "3671c5c4c8ac607d9089ed45b8313d2e26f146a42fb8a2985c504943673b6173",
+      "path": "SilkScribe-hinglish-arm64.tar.gz"
+    }
+  },
+  "vision": {
+    "manifest": "f7abb807d895d72008af5ff20897ac8f61c82f4512254ccba666b8e3e344c756",
+    "unpacked": 739266129,
+    "archive": {
+      "url": "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.2.0/SilkScribe-vision-arm64.tar.gz",
+      "bytes": 266529433,
+      "sha256": "5569f7eddd09f078674b7a64538c89a728d6337d708078c3d0822a5dcb36298e",
+      "path": "SilkScribe-vision-arm64.tar.gz"
+    }
+  }
+}

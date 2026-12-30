@@ -1128,6 +1128,7 @@
     "startTranscription": "Transcribe",
     "localIntelligence": "Engines",
     "localModelsHelp": "Download only what you need. Everything runs on this Mac — bigger engines need more memory.",
+    "engineDownloads": "Downloads include the tools needed to run each model offline. Installed tools are reused.",
     "runtimeReady": "Ready to run on this Mac.",
     "runtimeMissing": "This build can’t run these engines yet. Dictation still works.",
     "unpublished": "Not available yet",

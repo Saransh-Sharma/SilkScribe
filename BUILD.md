@@ -75,7 +75,7 @@ On first launch, choose **Get started** → **Skip for now**, review reminders a
 
 ## Build the Apple silicon meeting engines
 
-A fresh checkout contains the app and model catalog. Build the worker executables separately, then restart Tauri so the bundle includes them. Allow room for Python environments, Rust and Swift builds, packaged workers and downloaded weights.
+A fresh checkout contains the app and model catalog. Debug builds can use locally built workers directly. The direct distribution bundles MeetingCore and fetches optional workers with their models. Allow room for Python environments, Rust and Swift builds, packaged workers and downloaded weights.
 
 ```sh
 # Smallest Hindi–English speech path, with speaker separation

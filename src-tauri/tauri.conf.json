@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "SilkScribe",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "identifier": "com.silkscribe.app",
   "build": {
     "beforeDevCommand": "bun run dev",
@@ -27,7 +27,13 @@
     "active": true,
     "createUpdaterArtifacts": true,
     "targets": "all",
-    "resources": ["resources/**/*"],
+    "resources": [
+      "resources/default_settings.json",
+      "resources/local-models.json",
+      "resources/*.png",
+      "resources/*.wav",
+      "resources/models/silero_vad_v4.onnx"
+    ],
     "license": "MIT",
     "shortDescription": "Local-first meeting notes and voice typing",
     "longDescription": "Keep a personal library of notes and searchable transcripts. Dictate into other apps with on-device speech recognition. On supported Macs, record meetings, review speaker turns and trace summaries to the conversation.",

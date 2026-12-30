@@ -10,7 +10,7 @@ describe("arguments", () => {
         "--mode",
         "distribution",
         "--arch",
-        "universal",
+        "aarch64",
         "--bundles",
         "app,dmg",
         "--yes",
@@ -20,7 +20,7 @@ describe("arguments", () => {
     ).toMatchObject({
       command: "rebuild",
       mode: "distribution",
-      arch: "universal",
+      arch: "aarch64",
       bundles: ["app", "dmg"],
       yes: true,
       open: false,
@@ -35,6 +35,10 @@ describe("arguments", () => {
     } catch (error) {
       expect((error as { exitCode: number }).exitCode).toBe(2);
     }
+  });
+
+  test("rejects universal Mac builds", () => {
+    expect(() => parseCliArgs(["build", "--arch", "universal"])).toThrow();
   });
 
   test("suggests close command names", () => {

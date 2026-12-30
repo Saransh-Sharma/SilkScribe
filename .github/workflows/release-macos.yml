@@ -129,14 +129,40 @@ jobs:
 
           echo "APPLE_SIGNING_IDENTITY=$CERT_ID" >> "$GITHUB_ENV"
 
-      - name: Package signed Apple silicon meeting workers
+      - name: Prepare pinned notarized engines for separate distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           test "$(uname -m)" = arm64
           command -v uv || brew install uv
-          bun run local:runtime
-          for kind in speech notes translation hinglish vision; do
-            test -s "src-tauri/resources/local-runtime/$kind-worker/runtime-manifest.json"
-          done
+          # Workers and Swift code are unchanged since the last notarized app.
+          # Use its exact signed bytes so compatible app updates keep the same pins.
+          gh release download v1.1.1 --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir "$RUNNER_TEMP/base"
+          cd "$RUNNER_TEMP/base"
+          echo 'd114c986ac49db71c1b23d1e1646ba329df6b6f173a2d0c3bca0a9bb883df992  SilkScribe_1.1.1_aarch64.dmg' | shasum -a 256 -c -
+          mkdir "$RUNNER_TEMP/original"
+          hdiutil attach *.dmg -readonly -nobrowse -mountpoint "$RUNNER_TEMP/original"
+          trap 'hdiutil detach "$RUNNER_TEMP/original"' EXIT
+          cd "$GITHUB_WORKSPACE"
+          app="$RUNNER_TEMP/original/SilkScribe.app"
+          xcrun stapler validate "$app"
+          codesign --verify --deep --strict "$app"
+          runtime="$app/Contents/Resources/resources/local-runtime"
+          mkdir -p src-tauri/resources/local-runtime
+          cp -R "$runtime/MeetingCore" src-tauri/resources/local-runtime/
+          if [[ "$GITHUB_REF_NAME" == v1.2.0 ]]; then
+            uv run --no-project --python 3.12.11 python scripts/release/engines.py "$runtime" "$RUNNER_TEMP/engines"
+            for kind in speech notes translation hinglish vision; do
+              mkdir "$RUNNER_TEMP/$kind-worker"
+              tar -xzf "$RUNNER_TEMP/engines/SilkScribe-$kind-arm64.tar.gz" -C "$RUNNER_TEMP/$kind-worker"
+              python3 scripts/local-models/verify-runtime.py "$RUNNER_TEMP/$kind-worker" \
+                --team CJ43UNM3AR --offline-health --output "$RUNNER_TEMP/$kind-verification.json"
+            done
+          fi
+          # Deliberately leave an unbundled worker in resources to catch broad globs.
+          mkdir -p src-tauri/resources/local-runtime/speech-worker
+          touch src-tauri/resources/local-runtime/speech-worker/should-never-ship
 
       - name: Prepare App Store Connect API key
         env:
@@ -159,7 +185,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          bun run tauri build --target aarch64-apple-darwin --bundles app,dmg --ci
+          bun run tauri build --config src-tauri/tauri.distribution.conf.json --target aarch64-apple-darwin --bundles app,dmg --ci
           # Some bundlers notarize the nested app only. The distribution
           # image needs its own ticket for installation on an offline Mac.
           for dmg in src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg; do
@@ -183,6 +209,7 @@ jobs:
 
           verify_app() {
             local app="$1"
+            python3 scripts/release/verify_size.py "$app" "$STAGE"/*.dmg "$STAGE"/*.app.tar.gz
             local plist="$app/Contents/Info.plist"
             local executable
             executable=$(plutil -extract CFBundleExecutable raw "$plist")
@@ -201,11 +228,6 @@ jobs:
           uv run --no-project --python 3.13 scripts/local-models/verify-runtime.py \
             "$runtime/MeetingCore" --signed-app "$APP_BUNDLE" --meeting-core \
             --output "$RUNNER_TEMP/MeetingCore-verification.json"
-          for kind in speech notes translation hinglish vision; do
-            uv run --no-project --python 3.13 scripts/local-models/verify-runtime.py \
-              "$runtime/$kind-worker" --signed-app "$APP_BUNDLE" --offline-health \
-              --output "$RUNNER_TEMP/$kind-verification.json"
-          done
           # Inspect the actual staged payloads, not just the build directory.
           mkdir "$RUNNER_TEMP/unpacked" "$RUNNER_TEMP/installer"
           tar -xzf "$STAGE"/*.app.tar.gz -C "$RUNNER_TEMP/unpacked"
@@ -225,16 +247,45 @@ jobs:
           STAGE="$RUNNER_TEMP/verified-release"
           prerelease=false
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease=true; fi
-          gh release create "$GITHUB_REF_NAME" "$STAGE"/* --verify-tag --draft --prerelease="$prerelease" \
-            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes \
+          assets=("$STAGE"/*)
+          if [[ "$GITHUB_REF_NAME" == v1.2.0 ]]; then
+            assets+=("$RUNNER_TEMP/engines"/*.tar.gz)
+          fi
+          notes=(--generate-notes)
+          if [[ -f "docs/releases/${GITHUB_REF_NAME#v}.md" ]]; then
+            notes=(--notes-file "docs/releases/${GITHUB_REF_NAME#v}.md")
+          fi
+          gh release create "$GITHUB_REF_NAME" "${assets[@]}" --verify-tag --draft --prerelease="$prerelease" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" "${notes[@]}" \
             --title "SilkScribe $GITHUB_REF_NAME"
           test "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
 
-      - name: Verify the draft round trip and leave publication to the owner
+      - name: Verify the draft round trip
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/downloaded"
+          if [[ "$GITHUB_REF_NAME" == v1.2.0 ]]; then
+            for asset in "$RUNNER_TEMP/engines"/*.tar.gz; do
+              copy="$RUNNER_TEMP/downloaded/${asset##*/}"
+              cmp "$asset" "$copy"
+              mv "$copy" "$RUNNER_TEMP/"
+            done
+          fi
           python3 scripts/release/stage_macos.py --stage "$RUNNER_TEMP/verified-release" \
             --downloaded "$RUNNER_TEMP/downloaded" --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
+
+      - name: Publish only when explicitly requested by the annotated release tag
+        if: github.ref_name == 'v1.2.0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME")
+          if [[ "$(jq -r .object.type <<< "$ref")" != tag ]]; then exit 0; fi
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<< "$ref")")
+          if [[ "$(jq -r .message <<< "$tag")" != "Publish verified SilkScribe $GITHUB_REF_NAME" ]]; then exit 0; fi
+          test "$(jq -r .object.sha <<< "$tag")" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...main" --jq .merge_base_commit.sha)" = "$GITHUB_SHA"
+          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false

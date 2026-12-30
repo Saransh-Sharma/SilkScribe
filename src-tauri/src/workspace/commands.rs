@@ -386,7 +386,7 @@ pub async fn workspace_export_preview(
 #[tauri::command]
 #[specta::specta]
 pub async fn workspace_packs(app: AppHandle) -> Result<Vec<packs::ModelPack>, String> {
-    packs::catalog(&app).map_err(|e| e.to_string())
+    super::engines::downloads(&app).map_err(|e| e.to_string())
 }
 #[tauri::command]
 #[specta::specta]
@@ -413,16 +413,12 @@ pub async fn workspace_install_pack(app: AppHandle, id: String) -> Result<(), St
 #[tauri::command]
 #[specta::specta]
 pub async fn workspace_runtime_ready(app: AppHandle) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        if worker::binary(&app, false).is_err() || worker::binary(&app, true).is_err() {
-            return Ok(false);
-        }
-        worker::health(&app, false).map_err(|e| format!("Speech runtime: {e}"))?;
-        worker::health(&app, true).map_err(|e| format!("Notes runtime: {e}"))?;
-        Ok(true)
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    // Individual model downloads include their own worker when needed.
+    Ok(cfg!(all(
+        target_os = "macos",
+        target_arch = "aarch64",
+        not(feature = "mac-app-store")
+    )) && worker::named_binary(&app, "MeetingCore").is_ok())
 }
 #[tauri::command]
 #[specta::specta]
@@ -581,7 +577,9 @@ pub async fn workspace_storage(app: AppHandle) -> Result<WorkspaceStorage, Strin
         let root = crate::portable::app_data_dir(&app).map_err(|e| e.to_string())?;
         Ok(WorkspaceStorage {
             audio_bytes: size(&root.join("workspace-audio")) + size(&root.join("recordings")),
-            model_bytes: size(&root.join("local-models")) + size(&root.join("models")),
+            model_bytes: size(&root.join("local-engines"))
+                + size(&root.join("local-models"))
+                + size(&root.join("models")),
             free_bytes: fs4::available_space(root).map_err(|e| e.to_string())?,
         })
     })

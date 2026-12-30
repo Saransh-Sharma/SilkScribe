@@ -1,9 +1,13 @@
 fn main() {
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    // build.rs runs on the host, including for the Intel half of a universal app.
-    if std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() == Ok("aarch64") {
-        build_apple_intelligence_bridge();
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        assert_eq!(
+            std::env::var("CARGO_CFG_TARGET_ARCH").as_deref(),
+            Ok("aarch64"),
+            "SilkScribe requires Apple silicon"
+        );
     }
+    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
+    build_apple_intelligence_bridge();
 
     #[cfg(target_os = "macos")]
     build_meeting_bridge();
@@ -264,11 +268,7 @@ fn build_meeting_bridge() {
     println!("cargo:rerun-if-changed=swift/meeting_capture.swift");
     println!("cargo:rerun-if-changed=swift/screen_context.swift");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    let arch = if env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "aarch64" {
-        "arm64"
-    } else {
-        "x86_64"
-    };
+    let arch = "arm64";
     let object = out.join("meeting_capture.o");
     let status = Command::new("xcrun")
         .args([
@@ -321,11 +321,7 @@ fn build_text_context_bridge() {
     use std::{env, path::PathBuf, process::Command};
     println!("cargo:rerun-if-changed=swift/text_context.swift");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    let arch = if env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "aarch64" {
-        "arm64"
-    } else {
-        "x86_64"
-    };
+    let arch = "arm64";
     let object = out.join("text_context.o");
     let status = Command::new("xcrun")
         .args([
@@ -363,11 +359,7 @@ fn build_calendar_bridge() {
     use std::{env, path::PathBuf, process::Command};
     println!("cargo:rerun-if-changed=swift/calendar.swift");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
-    let arch = if env::var("CARGO_CFG_TARGET_ARCH").unwrap() == "aarch64" {
-        "arm64"
-    } else {
-        "x86_64"
-    };
+    let arch = "arm64";
     let object = out.join("calendar.o");
     let status = Command::new("xcrun")
         .args([

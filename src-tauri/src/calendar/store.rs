@@ -191,7 +191,7 @@ impl Store {
                 else {
                     continue;
                 };
-                if !hidden && !(e.is_meeting() || self.include_solo && !e.all_day) {
+                if !(hidden || e.is_meeting() || self.include_solo && !e.all_day) {
                     continue;
                 }
                 if reminders && (cal.muted || self.muted_series.contains(&e.series)) {

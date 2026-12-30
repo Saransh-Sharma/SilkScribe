@@ -54,7 +54,7 @@ COMMANDS
 
 OPTIONS
   --mode <adhoc|distribution>  Signing/updater mode (default: adhoc)
-  --arch <host|aarch64|x86_64|universal>
+  --arch <host|aarch64|x86_64>
                                Target architecture (default: host)
   --bundles <list>             Comma-separated native bundle formats
   --output <directory>         Artifact root (default: artifacts)
@@ -76,7 +76,7 @@ MODES
 EXAMPLES
   bun run app:build
   bun run app:build -- build --mode adhoc --yes
-  bun run app:build -- rebuild --arch universal --bundles app,dmg
+  bun run app:build -- rebuild --arch aarch64 --bundles app,dmg
   bun run app:build -- doctor --mode distribution
   bun run app:build -- clean --dry-run --yes
 
@@ -102,7 +102,7 @@ architecture, and bundles explicitly. Use --yes to suppress confirmation.
 
 Examples:
   bun run app:build -- build --mode adhoc --arch host --bundles app,dmg --yes
-  bun run app:build -- doctor --mode distribution --arch universal`,
+  bun run app:build -- doctor --mode distribution --arch aarch64`,
   examples: `${header}
 
 COMMON EXAMPLES
@@ -113,7 +113,7 @@ COMMON EXAMPLES
   bun run app:build -- rebuild --mode adhoc --bundles app,dmg --yes
 
   # macOS public distribution
-  bun run app:build -- build --mode distribution --arch universal --bundles app,dmg
+  bun run app:build -- build --mode distribution --arch aarch64 --bundles app,dmg
 
   # Windows signed installers
   bun run app:build -- build --mode distribution --bundles nsis,msi
@@ -174,11 +174,11 @@ The CLI never prints, stores, or writes secret values.`,
   macos: `${header}
 
 MACOS BUILDS
-  Architectures: host, aarch64, x86_64, universal
+  Architectures: Apple silicon (aarch64) only
   Bundles: app, dmg
 
-Universal builds require:
-  rustup target add aarch64-apple-darwin x86_64-apple-darwin
+Install the Rust target:
+  rustup target add aarch64-apple-darwin
 
 Ad hoc builds require Xcode Command Line Tools and use signing identity "-".
 Distribution builds additionally require Developer ID and notarization setup.

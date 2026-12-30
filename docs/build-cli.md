@@ -31,7 +31,7 @@ For scripts or CI, supply the mode, architecture and bundles explicitly.
 
 ```bash
 bun run app:build -- build --mode adhoc --arch host --bundles app,dmg --yes
-bun run app:build -- rebuild --mode distribution --arch universal
+bun run app:build -- rebuild --mode distribution --arch aarch64
 bun run app:build -- clean --mode adhoc --dry-run --yes
 bun run app:build -- doctor --mode distribution
 ```
@@ -58,7 +58,7 @@ The CLI accepts the following options.
 
 ```text
 --mode adhoc|distribution
---arch host|aarch64|x86_64|universal
+--arch host|aarch64|x86_64
 --bundles <comma-separated-list>
 --output <directory>
 --yes
@@ -85,11 +85,10 @@ Distribution mode enables Tauri updater artifacts and requires
 `TAURI_SIGNING_PRIVATE_KEY`. The optional
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` is used for encrypted keys.
 
-macOS supports Apple Silicon, Intel, and universal builds. Universal builds
-require both targets.
+SilkScribe supports Apple silicon Macs only.
 
 ```bash
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
+rustup target add aarch64-apple-darwin
 ```
 
 Windows and Linux currently build the host architecture only.
@@ -121,11 +120,11 @@ On Apple silicon, package the signed runtime before the distribution build.
 
 ```bash
 bun run local:runtime
-bun run app:build -- doctor --mode distribution --arch universal
-bun run app:build -- rebuild --mode distribution --arch universal --bundles app,dmg
+bun run app:build -- doctor --mode distribution --arch aarch64
+bun run app:build -- rebuild --mode distribution --arch aarch64 --bundles app,dmg
 ```
 
-The CLI validates the app and DMG with `codesign`, `xcrun stapler` and `spctl`. It verifies the worker directories present in the macOS distribution bundle. A partial app can pass this check. The [tagged release workflow](direct-download-release.md) requires MeetingCore and all five Python workers for speech, notes, translation, alternative Hindi–English engines and vision. A universal host app still needs Apple silicon to run those workers.
+The CLI validates the app and DMG with `codesign`, `xcrun stapler` and `spctl`. The [tagged release workflow](direct-download-release.md) verifies MeetingCore inside the app and the five optional engines separately.
 
 ## Windows Distribution
 

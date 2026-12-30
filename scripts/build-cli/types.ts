@@ -1,7 +1,7 @@
 export type BuildCommand = "build" | "rebuild" | "clean" | "doctor";
 export type HostPlatform = "macos" | "windows" | "linux";
 export type BuildMode = "adhoc" | "distribution";
-export type Architecture = "host" | "aarch64" | "x86_64" | "universal";
+export type Architecture = "host" | "aarch64" | "x86_64";
 export type MacBundle = "app" | "dmg";
 export type WindowsBundle = "nsis" | "msi";
 export type LinuxBundle = "appimage" | "deb" | "rpm";

@@ -3,6 +3,7 @@ pub mod capture;
 mod checkpoint;
 pub mod commands;
 mod decode;
+mod engines;
 mod export;
 mod grounding;
 mod hinglish;

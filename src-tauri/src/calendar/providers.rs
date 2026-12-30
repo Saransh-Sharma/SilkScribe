@@ -639,11 +639,11 @@ pub fn sync(app: &AppHandle, source: &mut Source) -> Result<(), String> {
     )?;
     if let Some(refresh) = session.refresh.as_deref() {
         let state = lock(app);
-        if !state
+        if state
             .db
             .sources
             .get(&account.id)
-            .is_some_and(|s| s.revision == source.revision)
+            .is_none_or(|s| s.revision != source.revision)
         {
             return Err("Refresh cancelled.".into());
         }

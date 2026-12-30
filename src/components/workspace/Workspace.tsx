@@ -2683,13 +2683,16 @@ export default function Workspace({
                             message={t("workspace.errors.runtimeCheck")}
                             detail={runtimeError}
                           />
+                        ) : runtime ? (
+                          t(
+                            "workspace.engineDownloads",
+                            "Downloads include the tools needed to run each model offline. Installed tools are reused.",
+                          )
                         ) : (
                           t(
                             runtime === null
                               ? "common.loading"
-                              : runtime
-                                ? "workspace.runtimeReady"
-                                : "workspace.runtimeMissing",
+                              : "workspace.runtimeMissing",
                           )
                         )}
                       </div>

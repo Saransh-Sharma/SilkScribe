@@ -1,6 +1,5 @@
 import * as p from "@clack/prompts";
 import type {
-  Architecture,
   BuildCommand,
   BuildMode,
   Bundle,
@@ -56,21 +55,7 @@ export async function promptForOptions(
         ],
       }),
     );
-  const arch =
-    current.arch ??
-    (platform === "macos"
-      ? unwrap(
-          await p.select<Architecture>({
-            message: "Architecture",
-            options: [
-              { value: "host", label: "Host", hint: process.arch },
-              { value: "universal", label: "Universal", hint: "Apple + Intel" },
-              { value: "aarch64", label: "Apple Silicon" },
-              { value: "x86_64", label: "Intel" },
-            ],
-          }),
-        )
-      : "host");
+  const arch = current.arch ?? (platform === "macos" ? "aarch64" : "host");
   const available = defaultBundles(platform);
   const selectedBundles =
     current.bundles ??

@@ -54,16 +54,15 @@ export function targetFor(
   architecture: Exclude<Architecture, "host">,
 ): string {
   if (platform === "macos") {
-    if (architecture === "universal") return "universal-apple-darwin";
-    return `${architecture}-apple-darwin`;
-  }
-  if (architecture === "universal") {
-    throw new CliError(
-      "Universal builds are supported only on macOS.",
-      2,
-      "modes",
-      "planning",
-    );
+    if (architecture !== "aarch64") {
+      throw new CliError(
+        "SilkScribe requires Apple silicon.",
+        2,
+        "macos",
+        "planning",
+      );
+    }
+    return "aarch64-apple-darwin";
   }
   if (platform === "windows") return `${architecture}-pc-windows-msvc`;
   return `${architecture}-unknown-linux-gnu`;

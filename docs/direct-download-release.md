@@ -1,6 +1,14 @@
 # macOS Direct Download Release
 
-The [tag workflow](../.github/workflows/release-macos.yml) uses the normal Tauri configuration to build a macOS app for Apple silicon and DMG. It signs with Developer ID, notarizes, staples, verifies the packaged runtime and creates an **unpublished draft**. Intel support is deferred. Only Apple silicon Macs receive this update. For a sandboxed build see [Mac App Store release](mac-app-store.md).
+The [tag workflow](../.github/workflows/release-macos.yml) signs and notarizes the Apple silicon app and DMG. The installer and updater each have a 50 MB limit. The unpacked app has a 100 MB limit. Only MeetingCore ships inside the application. See [Mac App Store release](mac-app-store.md) for the separate sandboxed build.
+
+## Optional engines
+
+The signed app pins the URL, size, SHA-256 and manifest identity of each archive in [engines.json](../src-tauri/engines.json). The 1.2.0 workflow splits the unchanged signed workers from the checksum-pinned, stapled 1.1.1 DMG. It checks every nested signature and runs each extracted engine with networking denied. Model weights are separate.
+
+For a compatible app update, keep the existing URLs and manifest identities. Never replace published archives. If worker source or dependencies change, build, sign, notarize and verify the new payloads first. Update the engine release version and source in [the packager](../scripts/release/engines.py) and workflow, regenerate the catalog with `--write-catalog`, then test all five archives. A changed MeetingCore requires a new signed native binary.
+
+The app installs engines in its data directory under `local-engines`, keyed by manifest identity. A cancelled transfer can resume. The app checks the archive before extraction and verifies the executable before activation. Test a fresh Flex installation with translation and notes, then repeat offline and after an app-only update. Neither the optional vision engine nor the two alternative speech workers should be needed.
 
 ## Before signing
 
@@ -28,12 +36,12 @@ Set the local [signing and notarization variables](build-cli.md#macos-distributi
 bun install --frozen-lockfile
 rustup target add aarch64-apple-darwin
 export APPLE_SIGNING_IDENTITY="Developer ID Application: Name (TEAMID)"
-bun run local:runtime
+bash scripts/local-models/build-meeting-core.sh
 bun run app:build -- doctor --mode distribution --arch aarch64
 bun run app:build -- rebuild --mode distribution --arch aarch64 --bundles app,dmg
 ```
 
-Inspect `artifacts/<version>/macos/aarch64/distribution/`. Verify [all six embedded components](../scripts/local-models/README.md#verify-distribution-builds) and the selected model downloads. Model weights install after launch.
+Inspect `artifacts/<version>/macos/aarch64/distribution/`. Verify [the embedded core and the separate engines](../scripts/local-models/README.md#verify-distribution-builds).
 
 ## GitHub Release Command
 
@@ -45,7 +53,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. Review the uploaded DMG, updater archive, signature, generated `latest.json` and release notes before publication.
+The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. Ordinary tags leave it unpublished. For the approved 1.2.0 release only, use an annotated tag with the exact message `Publish verified SilkScribe v1.2.0` in place of the lightweight tag above. The workflow publishes only after confirming the tag points to the verified commit on main and the draft download matches every staged file.
 
 ## Verification
 
@@ -86,7 +94,7 @@ python3 scripts/release/stage_macos.py \
 
 The stage must be new and contain exactly four files after verification. These are the DMG, the Apple silicon app archive, its detached signature and `latest.json`. If the bundler only notarized the app, the build step submits the DMG to Apple and staples its ticket. The workflow also mounts the staged DMG read-only and unpacks the signed archive, checking the app version, identifier, arm64 binary, code signatures and resource envelope against the build.
 
-The workflow downloads the draft again, checks its updater signature and compares every SHA-256 digest with the local stage. A failed upload or download check can leave an incomplete **unpublished** draft. Keep it unpublished and inspect the failed check before retrying. The workflow never replaces existing releases. Confirm an upgrade from the previous signed version on an isolated profile before publishing.
+The workflow downloads the draft again, checks its updater signature and compares every SHA-256 digest with the local stage. A failed upload or download check can leave an incomplete **unpublished** draft. Keep it unpublished and inspect the failed check before retrying. The workflow never replaces existing releases. The 1.2.0 draft also includes five separately verified engine archives. These are checked separately from the four updater and installer files.
 
 ## Source previews
 

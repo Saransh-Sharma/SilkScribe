@@ -63,7 +63,6 @@ export function verificationCommands(
             "Contents/Resources/resources/local-runtime",
             kind === "MeetingCore" ? kind : `${kind}-worker`,
           );
-          // Existing Intel-only distributions do not contain premium workers.
           // If any worker directory is shipped, its manifest and dependencies
           // must verify; an incomplete bundle cannot silently skip this gate.
           if (fs.existsSync(runtime)) {

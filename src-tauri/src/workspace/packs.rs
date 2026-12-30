@@ -41,7 +41,7 @@ pub fn valid_relative(path: &str) -> bool {
 // an interrupted swap, recover the old installation before exposing the pack.
 static ACTIVATION: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-fn checked_child(root: &Path, relative: &str) -> Result<PathBuf> {
+pub(super) fn checked_child(root: &Path, relative: &str) -> Result<PathBuf> {
     if !valid_relative(relative) {
         bail!("Invalid model artifact path");
     }
@@ -69,7 +69,7 @@ fn recover(root: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-fn activate(root: &Path, id: &str, temp: &Path) -> Result<()> {
+pub(super) fn activate(root: &Path, id: &str, temp: &Path) -> Result<()> {
     let _lock = ACTIVATION
         .lock()
         .map_err(|_| anyhow::anyhow!("Model storage is unavailable. Restart SilkScribe."))?;
@@ -128,7 +128,7 @@ fn resume_response(
     }
 }
 
-fn staged_bytes(temp: &Path, files: &[Artifact]) -> u64 {
+pub(super) fn staged_bytes(temp: &Path, files: &[Artifact]) -> u64 {
     if !temp.is_dir() {
         return 0;
     }
@@ -266,16 +266,42 @@ pub async fn install(
         );
         bail!("This engine isn't available for download yet.");
     }
+    let added_engine = super::engines::install(&app, &pack, cancelled).await?;
+    if added_engine && pack.installed && pack.staged_bytes == 0 {
+        return Ok(());
+    }
     let root = crate::portable::app_data_dir(&app)?.join("local-models");
     std::fs::create_dir_all(&root)?;
     let temp = checked_child(&root, &format!(".{}.download", pack.id))?;
     std::fs::create_dir_all(&temp)?;
+    download(&app, &id, &temp, &pack.artifacts, 0, cancelled).await?;
+    // The committed metadata must not vary with the number of download attempts.
+    let mut pack = pack;
+    pack.staged_bytes = 0;
+    let marker = checked_child(&temp, "installed.json")?;
+    let file = std::fs::File::create(marker)?;
+    serde_json::to_writer_pretty(&file, &pack)?;
+    file.sync_all()?;
+    drop(file);
+    activate(&root, &pack.id, &temp)
+}
+
+pub(super) async fn download(
+    app: &tauri::AppHandle,
+    id: &str,
+    temp: &Path,
+    files: &[Artifact],
+    extra_space: u64,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<()> {
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(1800))
         .build()?;
-    let total = pack.artifacts.iter().map(|a| a.bytes).sum::<u64>();
-    let existing = prepare_staging(&temp, &pack.artifacts)?;
-    if fs4::available_space(&root)? < total.saturating_sub(existing) + 512 * 1024 * 1024 {
+    let total = files.iter().map(|a| a.bytes).sum::<u64>();
+    let existing = prepare_staging(temp, files)?;
+    if fs4::available_space(temp)?
+        < total.saturating_sub(existing) + extra_space + 512 * 1024 * 1024
+    {
         bail!("Not enough disk space. Free some up and try again — your progress is saved.");
     }
 
@@ -290,11 +316,11 @@ pub async fn install(
             serde_json::json!({"id":id,"downloaded":downloaded,"total":total,"verifying":verifying}),
         );
     };
-    for (index, artifact) in pack.artifacts.iter().enumerate() {
+    for (index, artifact) in files.iter().enumerate() {
         if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
             bail!("Download paused. Resume anytime.");
         }
-        let path = checked_child(&temp, &artifact.path)?;
+        let path = checked_child(temp, &artifact.path)?;
         std::fs::create_dir_all(path.parent().context("Invalid model storage path")?)?;
         let mut offset = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
         if offset > artifact.bytes {
@@ -349,7 +375,7 @@ pub async fn install(
             }
             file.sync_all()?;
         }
-        if artifact.bytes >= 8 * 1024 * 1024 || index + 1 == pack.artifacts.len() {
+        if artifact.bytes >= 8 * 1024 * 1024 || index + 1 == files.len() {
             report(downloaded, true);
             last_progress = None;
         }
@@ -373,15 +399,7 @@ pub async fn install(
             bail!("The download was damaged. Try again.");
         }
     }
-    // The committed metadata must not vary with the number of download attempts.
-    let mut pack = pack;
-    pack.staged_bytes = 0;
-    let marker = checked_child(&temp, "installed.json")?;
-    let file = std::fs::File::create(marker)?;
-    serde_json::to_writer_pretty(&file, &pack)?;
-    file.sync_all()?;
-    drop(file);
-    activate(&root, &pack.id, &temp)
+    Ok(())
 }
 
 #[cfg(test)]

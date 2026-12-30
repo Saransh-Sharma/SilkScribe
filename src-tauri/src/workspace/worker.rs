@@ -8,12 +8,6 @@ use std::{
     time::Duration,
 };
 use tauri::Manager;
-/// Successful checks are process-local and tied to the installed runtime bytes.
-/// Import checks share inference admission so loading Python dependencies cannot
-/// compete with an active model stage. No model weights are loaded here.
-pub fn health(app: &tauri::AppHandle, notes: bool) -> Result<()> {
-    health_cancellable(app, notes, &std::sync::atomic::AtomicBool::new(false))
-}
 fn cancellable_lock<'a, T>(
     mutex: &'a Mutex<T>,
     cancelled: &std::sync::atomic::AtomicBool,
@@ -88,17 +82,22 @@ pub fn binary(app: &tauri::AppHandle, notes: bool) -> Result<std::path::PathBuf>
     named_binary(app, name)
 }
 pub fn named_binary(app: &tauri::AppHandle, name: &str) -> Result<std::path::PathBuf> {
-    let path = app.path().resolve(
-        format!("resources/local-runtime/{name}/{name}"),
-        tauri::path::BaseDirectory::Resource,
-    )?;
+    let relative = format!("resources/local-runtime/{name}/{name}");
+    #[cfg(debug_assertions)]
+    {
+        let local = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(&relative);
+        if local.is_file() {
+            return Ok(local);
+        }
+    }
+    if name != "MeetingCore" {
+        return super::engines::installed(app, name);
+    }
+    let path = app
+        .path()
+        .resolve(relative, tauri::path::BaseDirectory::Resource)?;
     if !path.is_file() {
-        // Called on every readiness check, so keep this at debug level.
-        log::debug!(
-            "Local AI runtime missing at {}. Package it with `bun run local:runtime` before distributing the app.",
-            path.display()
-        );
-        bail!("This build doesn't include these engines.");
+        bail!("This build doesn't include MeetingCore.");
     }
     Ok(path)
 }
@@ -198,7 +197,7 @@ fn retain(child: Child, key: String, task: &str) {
             0
         };
         let mut slot = IDLE.lock().unwrap();
-        if !slot.as_ref().is_some_and(|w| w.created == created) {
+        if slot.as_ref().is_none_or(|w| w.created != created) {
             break;
         }
         if created.elapsed().as_secs() >= remaining {

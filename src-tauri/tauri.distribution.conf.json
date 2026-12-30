@@ -2,7 +2,10 @@
   "bundle": {
     "createUpdaterArtifacts": true,
     "macOS": {
-      "signingIdentity": null
+      "signingIdentity": null,
+      "files": {
+        "Resources/resources/local-runtime/MeetingCore": "resources/local-runtime/MeetingCore"
+      }
     },
     "windows": {
       "signCommand": "trusted-signing-cli -e https://eus.codesigning.azure.net/ -a CJ-Signing -c cjpais-dev -d SilkScribe %1"

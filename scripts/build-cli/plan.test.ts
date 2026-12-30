@@ -11,34 +11,50 @@ describe("build plan", () => {
     expect(defaultBundles("linux")).toEqual(["appimage", "deb", "rpm"]);
   });
 
-  test("constructs a universal distribution command", () => {
+  test("constructs an Apple silicon distribution command", () => {
     const plan = createBuildPlan({
       root,
       command: "rebuild",
       platform: "macos",
       mode: "distribution",
-      arch: "universal",
+      arch: "aarch64",
       version: "1.2.3",
       bundles: ["app", "dmg"],
     });
 
-    expect(plan.target).toBe("universal-apple-darwin");
+    expect(plan.target).toBe("aarch64-apple-darwin");
     expect(plan.updaterArtifacts).toBe(true);
     expect(plan.targetDirectory).toBe(
-      path.join(root, "src-tauri/target/universal-apple-darwin"),
+      path.join(root, "src-tauri/target/aarch64-apple-darwin"),
     );
     expect(plan.tauriArgs).toEqual([
       "run",
       "tauri",
       "build",
       "--target",
-      "universal-apple-darwin",
+      "aarch64-apple-darwin",
       "--bundles",
       "app,dmg",
       "--config",
       path.join(root, "src-tauri/tauri.distribution.conf.json"),
       "--ci",
     ]);
+  });
+
+  test("rejects Intel Mac builds", () => {
+    for (const arch of ["x86_64", "host"] as const) {
+      expect(() =>
+        createBuildPlan({
+          root,
+          command: "build",
+          platform: "macos",
+          mode: "distribution",
+          arch,
+          hostArch: "x64",
+          version: "1.2.0",
+        }),
+      ).toThrow("Apple silicon");
+    }
   });
 
   test("disables updater artifacts for ad hoc builds", () => {

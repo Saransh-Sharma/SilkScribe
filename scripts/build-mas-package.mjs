@@ -87,10 +87,9 @@ const arch = optional("MAS_ARCH", "aarch64-apple-darwin");
 const version = JSON.parse(
   readFileSync(resolve(root, "package.json"), "utf8"),
 ).version;
-const targetRoot =
-  arch === "universal-apple-darwin"
-    ? resolve(srcTauri, "target/universal-apple-darwin/release")
-    : resolve(srcTauri, `target/${arch}/release`);
+if (arch !== "aarch64-apple-darwin")
+  throw new Error("SilkScribe requires Apple silicon.");
+const targetRoot = resolve(srcTauri, `target/${arch}/release`);
 const appPath = resolve(targetRoot, `bundle/macos/${appName}.app`);
 const pkgPath = resolve(srcTauri, `target/mas/${appName}_${version}_mas.pkg`);
 const generatedConfigPath = resolve(
