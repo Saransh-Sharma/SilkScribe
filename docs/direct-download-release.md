@@ -1,6 +1,6 @@
 # macOS Direct Download Release
 
-The [tag workflow](../.github/workflows/release-macos.yml) uses the normal Tauri configuration to build a universal macOS app and DMG. It signs with Developer ID, notarizes, staples, verifies the packaged runtime and creates an **unpublished draft**. The host app has Apple silicon and Intel slices. MeetingCore and the packaged Python workers require Apple silicon. For a sandboxed build see [Mac App Store release](mac-app-store.md).
+The [tag workflow](../.github/workflows/release-macos.yml) uses the normal Tauri configuration to build a macOS app for Apple silicon and DMG. It signs with Developer ID, notarizes, staples, verifies the packaged runtime and creates an **unpublished draft**. Intel support is deferred. Only Apple silicon Macs receive this update. For a sandboxed build see [Mac App Store release](mac-app-store.md).
 
 ## Before signing
 
@@ -26,14 +26,14 @@ Set the local [signing and notarization variables](build-cli.md#macos-distributi
 
 ```bash
 bun install --frozen-lockfile
-rustup target add aarch64-apple-darwin x86_64-apple-darwin
+rustup target add aarch64-apple-darwin
 export APPLE_SIGNING_IDENTITY="Developer ID Application: Name (TEAMID)"
 bun run local:runtime
-bun run app:build -- doctor --mode distribution --arch universal
-bun run app:build -- rebuild --mode distribution --arch universal --bundles app,dmg
+bun run app:build -- doctor --mode distribution --arch aarch64
+bun run app:build -- rebuild --mode distribution --arch aarch64 --bundles app,dmg
 ```
 
-Inspect `artifacts/<version>/macos/universal/distribution/`. Verify [all six embedded components](../scripts/local-models/README.md#verify-distribution-builds) and the selected model downloads. Model weights install after launch.
+Inspect `artifacts/<version>/macos/aarch64/distribution/`. Verify [all six embedded components](../scripts/local-models/README.md#verify-distribution-builds) and the selected model downloads. Model weights install after launch.
 
 ## GitHub Release Command
 
@@ -66,7 +66,7 @@ https://github.com/Saransh-Sharma/SilkScribe/releases/latest/download/latest.jso
 
 ## Before uploading
 
-The tag workflow builds on its runner. The only GitHub Release upload command is [GitHub CLI draft creation](https://cli.github.com/manual/gh_release_create) after verification. A failed build, stale tag, missing worker, empty or oversized file, mismatched signature, or mismatched installed app stops the workflow before that command. The runner checks both Apple silicon and Intel slices of the host app. Embedded meeting workers still require Apple silicon.
+The tag workflow builds on its runner. The only GitHub Release upload command is [GitHub CLI draft creation](https://cli.github.com/manual/gh_release_create) after verification. A failed build, stale tag, missing worker, empty or oversized file, mismatched signature, or mismatched installed app stops the workflow before that command. The runner checks that each copy of the host executable is arm64 only.
 
 Run the offline staging tests without Apple credentials or a GitHub token.
 
@@ -74,17 +74,17 @@ Run the offline staging tests without Apple credentials or a GitHub token.
 python3 -B -m unittest discover -s scripts/release -v
 ```
 
-The real signature round trip uses the installed Tauri CLI and a disposable key when [Minisign](https://jedisct1.github.io/minisign/) is installed. The release job requires this tool. The local staging command verifies the actual archive against the updater public key from the app configuration. It decodes the Tauri signature for verification and preserves the original encoded signature in both architecture entries of the [static updater manifest](https://v2.tauri.app/plugin/updater/#static-json-file).
+The real signature round trip uses the installed Tauri CLI and a disposable key when [Minisign](https://jedisct1.github.io/minisign/) is installed. The release job requires this tool. The local staging command verifies the actual archive against the updater public key from the app configuration. It decodes the Tauri signature for verification and preserves the original encoded signature in the Apple silicon entry of the [static updater manifest](https://v2.tauri.app/plugin/updater/#static-json-file).
 
 ```bash
 python3 scripts/release/stage_macos.py \
-  --bundle src-tauri/target/universal-apple-darwin/release/bundle \
+  --bundle src-tauri/target/aarch64-apple-darwin/release/bundle \
   --stage "$(mktemp -d)/verified-release" \
   --repo Saransh-Sharma/SilkScribe \
   --tag "v$(bun -p 'require("./package.json").version')"
 ```
 
-The stage must be new and contain exactly four files after verification. These are the DMG, the universal app archive, its detached signature and `latest.json`. If the bundler only notarized the app, the build step submits the DMG to Apple and staples its ticket. The workflow also mounts the staged DMG read-only and unpacks the signed archive, checking the app version, identifier, universal binary, code signatures and resource envelope against the build.
+The stage must be new and contain exactly four files after verification. These are the DMG, the Apple silicon app archive, its detached signature and `latest.json`. If the bundler only notarized the app, the build step submits the DMG to Apple and staples its ticket. The workflow also mounts the staged DMG read-only and unpacks the signed archive, checking the app version, identifier, arm64 binary, code signatures and resource envelope against the build.
 
 The workflow downloads the draft again, checks its updater signature and compares every SHA-256 digest with the local stage. A failed upload or download check can leave an incomplete **unpublished** draft. Keep it unpublished and inspect the failed check before retrying. The workflow never replaces existing releases. Confirm an upgrade from the previous signed version on an isolated profile before publishing.
 

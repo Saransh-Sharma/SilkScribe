@@ -13,7 +13,7 @@ import tempfile
 REPOSITORY = "Saransh-Sharma/SilkScribe"
 RELEASES = f"https://github.com/{REPOSITORY}/releases"
 CONFIG = Path(__file__).resolve().parents[2] / "src-tauri" / "tauri.conf.json"
-PLATFORMS = ("darwin-aarch64", "darwin-x86_64")
+PLATFORMS = ("darwin-aarch64",)
 MAX_BYTES = 2 * 1024**3
 
 
@@ -63,7 +63,7 @@ def manifest(version, archive_name, signature):
 
 def validate(directory, config, repository, tag):
     validate_config(config, repository, tag)
-    stem = f"SilkScribe_{config['version']}_universal"
+    stem = f"SilkScribe_{config['version']}_aarch64"
     archive = directory / (stem + ".app.tar.gz")
     expected = {archive.name, archive.name + ".sig", stem + ".dmg", "latest.json"}
     require({p.name for p in directory.iterdir()} == expected, "Unexpected asset set")
@@ -73,7 +73,7 @@ def validate(directory, config, repository, tag):
     latest = directory / "latest.json"
     require(latest.stat().st_size < 64_000, "Oversized update manifest")
     require(json.loads(latest.read_text()) == manifest(config["version"], archive.name, signature),
-            "Manifest does not describe this signed universal archive")
+            "Manifest does not describe this signed Apple silicon archive")
 
 
 def single_asset(directory, pattern):
@@ -91,7 +91,7 @@ def stage(bundle, directory, config, repository, tag):
     require(signature.stat().st_size < 16_384, "Unexpected signature size")
     dmg = single_asset(bundle / "dmg", "*.dmg")
     directory.mkdir()
-    stem = f"SilkScribe_{config['version']}_universal"
+    stem = f"SilkScribe_{config['version']}_aarch64"
     target = stem + ".app.tar.gz"
     for src, name in [(archive, target), (signature, target + ".sig"), (dmg, stem + ".dmg")]:
         shutil.copyfile(src, directory / name)

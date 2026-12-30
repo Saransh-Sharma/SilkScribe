@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.1] — Apple silicon release
+
+This Mac release brings the meeting notebook to Apple silicon. The installer and updater now target arm64 only. Intel support is deferred. Use macOS 15 or later for the local meeting tools.
+
 ## [1.1.0] — Meeting notebook
 
 SilkScribe opens on your meetings. Start with a private note, capture a conversation or bring in a transcript. When someone asks what changed, search for their exact words or ask a question and open the supporting passage.

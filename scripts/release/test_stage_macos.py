@@ -44,13 +44,19 @@ class ReleaseGate(unittest.TestCase):
         run.assert_called_once()
         path = self.staged / "latest.json"
         data = json.loads(path.read_text())
-        self.assertEqual(set(data["platforms"]), {"darwin-aarch64", "darwin-x86_64"})
-        for name in ["url", "signature", "version", "platform"]:
+        self.assertEqual(set(data["platforms"]), {"darwin-aarch64"})
+        stem = f"SilkScribe_{self.config['version']}_aarch64"
+        self.assertTrue((self.staged / (stem + ".dmg")).is_file())
+        self.assertEqual(data["platforms"]["darwin-aarch64"]["url"],
+                         f"{release.RELEASES}/download/{self.args[2]}/{stem}.app.tar.gz")
+        for name in ["url", "signature", "version", "platform", "intel"]:
             changed = json.loads(path.read_text())
             if name == "version":
                 changed["version"] = "9.9.9"
             elif name == "platform":
-                del changed["platforms"]["darwin-x86_64"]
+                del changed["platforms"]["darwin-aarch64"]
+            elif name == "intel":
+                changed["platforms"]["darwin-x86_64"] = changed["platforms"]["darwin-aarch64"]
             else:
                 changed["platforms"]["darwin-aarch64"][name] = "incorrect"
             path.write_text(json.dumps(changed))
