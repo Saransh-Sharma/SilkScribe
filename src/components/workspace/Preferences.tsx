@@ -1,3 +1,4 @@
+import { ProfileEditor } from "../field/Portrait";
 import rareNotice from "../../ui/rare/LICENSE?raw";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useEffect, useState } from "react";
@@ -59,6 +60,7 @@ export function Preferences({ page }: { page: PreferencesPage }) {
     <div className="space-y-5">
       {page === "general" && (
         <>
+          <ProfileEditor />
           <SettingsGroup title={t("workspace.appearance")}>
             <ThemeSelector descriptionMode="inline" grouped />
             <AppLanguageSelector descriptionMode="inline" grouped />

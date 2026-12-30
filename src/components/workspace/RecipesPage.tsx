@@ -1,3 +1,4 @@
+import { Scenery } from "../field/Scenery";
 import meetingI18n from "i18next";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -657,7 +658,10 @@ export function RecipesPage({
               <p className="ws-eyebrow">
                 {meetingI18n.t("workspace.personal.personalLibrary")}
               </p>
-              <h1>{meetingI18n.t("workspace.personal.recipes")}</h1>
+              <h1 className="fn-illustrated">
+                {meetingI18n.t("workspace.personal.recipes")}
+                <Scenery scene={7} />
+              </h1>
             </div>
             <span className="rc-spacer" />
             <button

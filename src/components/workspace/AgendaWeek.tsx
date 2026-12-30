@@ -6,6 +6,7 @@ import { dateKey, localWeek, nearbyDay } from "./agendaDays";
 import type { CalendarEvent } from "@/bindings";
 
 type Props = {
+  compact?: boolean;
   selected: Date;
   now: Date;
   through: Date;
@@ -40,7 +41,7 @@ export const AgendaWeek = memo(function AgendaWeek(
   const sampleTitle = t("calendarFlow.sample", "Sample agenda");
   return (
     <div className="ss-agenda-week">
-      {!sample && (
+      {!sample && !props.compact && (
         <div className="ss-week-head">
           <strong>{range}</strong>
           <button
@@ -106,7 +107,7 @@ export const AgendaWeek = memo(function AgendaWeek(
             props.onSelect(date);
         }}
       />
-      {!sample && (
+      {!sample && !props.compact && (
         <small className="ss-range">
           {t("calendarFlow.range", "Upcoming meetings through {{end}}", {
             end: props.through.toLocaleString(locale, {

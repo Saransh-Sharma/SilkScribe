@@ -1,3 +1,4 @@
+import { Scenery } from "../field/Scenery";
 import { RecipeShortlist } from "./RecipeShortlist";
 import meetingI18n from "i18next";
 import {
@@ -626,7 +627,10 @@ export function AskPanel({
           <p className="ws-eyebrow">
             {meetingI18n.t("workspace.personal.privateOnThisDevice")}
           </p>
-          <h1>{meetingI18n.t("workspace.personal.chat")}</h1>
+          <h1 className="fn-illustrated">
+            {meetingI18n.t("workspace.personal.chat")}
+            <Scenery scene={4} />
+          </h1>
         </header>
       )}
       {quickRecipes && documentId && !isLive && (

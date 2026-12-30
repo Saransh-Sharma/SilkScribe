@@ -1,3 +1,5 @@
+import { Scenery } from "../field/Scenery";
+import { Portrait } from "../field/Portrait";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { invoke } from "@tauri-apps/api/core";
@@ -634,6 +636,7 @@ export function CalendarFlow({ onFinish }: Props) {
       {onboarding && (
         <header className="cal-brand">
           <SilkScribeWordmark height={32} />
+          {step === "welcome" && <Scenery scene={11} />}
           {step !== "welcome" && (
             <button className="cal-link" onClick={() => void finish("new")}>
               <NotebookPen size={15} />
@@ -695,6 +698,16 @@ export function CalendarFlow({ onFinish }: Props) {
                   {t("calendarFlow.guests", "3 guests · Google Meet")}
                 </small>
               </span>
+              <div className="fn-group">
+                {[0, 1, 2].map((i) => (
+                  <Portrait
+                    key={i}
+                    identity={"example" + i}
+                    preview={i}
+                    size={41}
+                  />
+                ))}
+              </div>
             </div>
             <div className="cal-sample-event">
               <time>14:00</time>

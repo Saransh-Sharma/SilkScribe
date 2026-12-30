@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 for (const theme of ["dark", "light"]) {
-  test(`Graphite ${theme} opens saved meetings and keeps the voice workspace reachable`, async ({
+  test(`Field Notes ${theme} opens saved meetings and keeps the voice workspace reachable`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1220, height: 820 });
@@ -16,7 +16,7 @@ for (const theme of ["dark", "light"]) {
     await expect(pin).toBeVisible();
     await expect(page.locator(".ws-shell")).toHaveCSS(
       "background-color",
-      theme === "dark" ? "rgb(38, 38, 37)" : "rgb(250, 249, 247)",
+      theme === "dark" ? "rgb(34, 34, 31)" : "rgb(250, 248, 241)",
     );
     await expect(page.locator(".ss-agenda-event").first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

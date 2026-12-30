@@ -1,3 +1,5 @@
+import { Portrait } from "../field/Portrait";
+import { Users } from "lucide-react";
 import { listen } from "@tauri-apps/api/event";
 import { MicOff, NotebookPen, Pause, Play, Square } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -118,6 +120,12 @@ function BarContents({
         </span>
         <div className="ss-capture-source">
           <span>
+            <Portrait
+              mine
+              identity="self"
+              size={22}
+              pose={!status.paused && !gated ? "listening" : "idle"}
+            />
             {gated && <MicOff size={12} aria-hidden />}
             {t("meetingOrb.microphone")}
           </span>
@@ -127,7 +135,10 @@ function BarContents({
           />
         </div>
         <div className="ss-capture-source">
-          <span>{t("meetingOrb.computerAudio")}</span>
+          <span>
+            <Users size={16} aria-hidden />
+            {t("meetingOrb.computerAudio")}
+          </span>
           <WsMeter label={t("workspace.systemLevel")} value={signal.computer} />
         </div>
         <button

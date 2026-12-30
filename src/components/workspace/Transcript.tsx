@@ -1,3 +1,5 @@
+import { selfKey, forgetLink, speakerAt } from "../field/speaker";
+import { Scenery } from "../field/Scenery";
 import {
   TranscriptVersions,
   ReplacementHistory,
@@ -131,6 +133,7 @@ let focusedOpen = 0;
 
 export function Transcript({
   document: initial,
+  onScene,
   progress,
   progressDetail,
   onRecord,
@@ -147,6 +150,7 @@ export function Transcript({
   openToken = 0,
 }: {
   document: Document;
+  onScene: (scene: number) => void;
   progress: number;
   progressDetail?: WorkDetail;
   onRecord: (draft: Document) => void;
@@ -267,6 +271,46 @@ export function Transcript({
   const findInput = useRef<HTMLInputElement>(null);
   const [preview, setPreview] = useState("");
   const [playhead, setPlayhead] = useState(0);
+  const lookup = useMemo(() => speakerAt(doc.segments), [doc.segments]);
+  const [currentSpeaker, setCurrentSpeaker] = useState<string | null>(null);
+  const [self, setSelf] = useState<string | null>(null);
+  const attempt = doc.attempt_id ?? "";
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(selfKey(doc.id)) ?? "null");
+      if (
+        saved &&
+        saved.attempt === attempt &&
+        doc.speakers.some((s) => s.id === saved.id)
+      )
+        setSelf(saved.id);
+      else {
+        setSelf(null);
+        forgetLink(doc.id);
+      }
+    } catch {
+      setSelf(null);
+    }
+  }, [doc.id, attempt, doc.speakers]);
+  function identify(id: string) {
+    try {
+      if (self === id) {
+        forgetLink(doc.id);
+        setSelf(null);
+      } else {
+        localStorage.setItem(selfKey(doc.id), JSON.stringify({ id, attempt }));
+        setSelf(id);
+      }
+    } catch {
+      toast.error(t("field.failed"));
+    }
+  }
+  useEffect(() => {
+    onScene(tab === "speakers" ? 5 : tab === "notes" || notebook ? 3 : 2);
+  }, [tab, notebook, onScene]);
+  useEffect(() => {
+    setCurrentSpeaker(null);
+  }, [doc.id, lookup]);
   const [playing, setPlaying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [selectedTurns, setSelectedTurns] = useState<Set<string>>(new Set());
@@ -760,6 +804,9 @@ export function Transcript({
         ]
       : [];
   const playbackUpdate = (seconds: number) => {
+    const nextSpeaker = lookup(seconds);
+    setCurrentSpeaker(nextSpeaker);
+    if (currentSpeaker !== nextSpeaker) setPlayhead(seconds);
     let left = 0,
       right = doc.segments.length - 1,
       index = -1;
@@ -965,29 +1012,48 @@ export function Transcript({
         </div>
         {!notebook && deleteButton}
       </div>
-      <input
-        className="ws-title-input"
-        dir="auto"
-        aria-label={t("workspace.title")}
-        placeholder={notebook ? t("workspace.meetingTitle") : undefined}
-        title={doc.title}
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            !event.nativeEvent.isComposing &&
-            notebook
-          ) {
-            root.current
-              ?.querySelector<HTMLTextAreaElement>(
-                ".ws-user-notes textarea:enabled",
-              )
-              ?.focus();
-          }
-        }}
-        value={doc.title}
-        disabled={locked}
-        onChange={(e) => change({ ...doc, title: e.target.value })}
-      />
+      <div className="fn-meeting-title">
+        <input
+          className="ws-title-input"
+          dir="auto"
+          aria-label={t("workspace.title")}
+          placeholder={notebook ? t("workspace.meetingTitle") : undefined}
+          title={doc.title}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.nativeEvent.isComposing &&
+              notebook
+            ) {
+              root.current
+                ?.querySelector<HTMLTextAreaElement>(
+                  ".ws-user-notes textarea:enabled",
+                )
+                ?.focus();
+            }
+          }}
+          value={doc.title}
+          disabled={locked}
+          onChange={(e) => change({ ...doc, title: e.target.value })}
+        />
+        {doc.speakers.length > 0 ? (
+          <div className="fn-cast">
+            {doc.speakers.slice(0, 4).map((s) => (
+              <SpeakerAvatar
+                key={s.id}
+                identity={doc.id + ":" + s.id}
+                mine={self === s.id}
+                size={48}
+                interactive
+                label={s.name}
+                speaking={playing && currentSpeaker === s.id}
+              />
+            ))}
+          </div>
+        ) : (
+          <Scenery scene={notebook || tab === "notes" ? 3 : 2} />
+        )}
+      </div>
       {!notebook && (
         <p className="ws-meta ws-meeting-meta">
           <span>{t(`workspace.source.${doc.source}`)}</span>
@@ -1346,6 +1412,35 @@ export function Transcript({
           onEnded={() => setPlaying(false)}
           onWaiting={() => setPlaying(false)}
         >
+          {!!doc.speakers.length && (
+            <div className="fn-listening">
+              {currentSpeaker && speakers.names.has(currentSpeaker) ? (
+                <>
+                  <SpeakerAvatar
+                    key={currentSpeaker}
+                    identity={doc.id + ":" + currentSpeaker}
+                    mine={currentSpeaker === self}
+                    size={58}
+                    interactive
+                    label={speakers.names.get(currentSpeaker)}
+                    speaking={playing}
+                  />
+                  <span dir="auto">{speakers.names.get(currentSpeaker)}</span>
+                </>
+              ) : (
+                <div className="fn-group">
+                  {doc.speakers.slice(0, 3).map((s) => (
+                    <SpeakerAvatar
+                      key={s.id}
+                      identity={doc.id + ":" + s.id}
+                      mine={self === s.id}
+                      size={34}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <AudioPlayer
             className="ws-player-transport"
             src={playbackPath ? convertFileSrc(playbackPath) : undefined}
@@ -1808,8 +1903,10 @@ export function Transcript({
                       {segment.speaker && (
                         <SpeakerAvatar
                           identity={doc.id + ":" + segment.speaker}
+                          mine={self === segment.speaker}
                           speaking={
                             playing &&
+                            currentSpeaker === segment.speaker &&
                             playhead >= segment.start &&
                             playhead < segment.end
                           }
@@ -1932,8 +2029,22 @@ export function Transcript({
             {doc.speakers.map((s) => (
               <div className="ws-speaker-row" key={s.id}>
                 <span className="ws-speaker-avatar">
-                  <SpeakerAvatar identity={doc.id + ":" + s.id} />
+                  <SpeakerAvatar
+                    identity={doc.id + ":" + s.id}
+                    mine={self === s.id}
+                    size={44}
+                    interactive
+                    label={s.name}
+                  />
                 </span>
+                <button
+                  className="fn-me"
+                  type="button"
+                  aria-pressed={self === s.id}
+                  onClick={() => identify(s.id)}
+                >
+                  {t(self === s.id ? "field.unset" : "field.set")}
+                </button>
                 <input
                   aria-label={t("workspace.speakerName")}
                   value={s.name}
@@ -2298,6 +2409,11 @@ export function Transcript({
                   </h2>
                   {regenerateSection("actions")}
                 </div>
+                {doc.notes.actions.length > 0 && (
+                  <div className="fn-steps">
+                    <Scenery scene={8} />
+                  </div>
+                )}
                 {doc.notes.actions.map((item, index) => (
                   <div
                     key={index}
@@ -2607,6 +2723,7 @@ export function Transcript({
           try {
             if (!(await flush())) return;
             await api.remove(doc.id, remove === "audio");
+            if (remove !== "audio") forgetLink(doc.id);
             drafts.remove(doc.id);
             onUpdated();
             onBack();

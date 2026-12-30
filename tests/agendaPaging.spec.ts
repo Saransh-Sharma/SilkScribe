@@ -18,15 +18,22 @@ test("the agenda can step through event dates, return to Today and reveal filing
   await expect(button("Previous day")).toBeDisabled();
   await button("Next day").click();
   await expect(first).toHaveCount(0);
-  await expect(agenda.getByText("Design review")).toBeVisible();
+  await expect(
+    agenda.locator(".ss-open-event").filter({ hasText: "Design review" }),
+  ).toBeVisible();
   await expect(button("Next day")).toBeDisabled();
-  await agenda.getByText("Design review").click();
+  await agenda
+    .locator(".ss-open-event")
+    .filter({ hasText: "Design review" })
+    .click();
   const invitationDate = await page.evaluate(() =>
     new Date(2030, 1, 15).toLocaleDateString(),
   );
   await expect(page.locator(".ws-date-trigger")).toHaveText(invitationDate);
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(agenda.getByText("Design review")).toBeVisible();
+  await expect(
+    agenda.locator(".ss-open-event").filter({ hasText: "Design review" }),
+  ).toBeVisible();
   await expect(first).toHaveCount(0);
   await button("Previous day").click();
   await expect(first).toBeVisible();

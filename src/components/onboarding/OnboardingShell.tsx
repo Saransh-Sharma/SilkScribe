@@ -1,3 +1,4 @@
+import { Scenery } from "../field/Scenery";
 import React from "react";
 import { useTranslation } from "react-i18next";
 import SilkScribeWordmark from "../icons/SilkScribeWordmark";
@@ -47,6 +48,7 @@ const OnboardingShell: React.FC<OnboardingShellProps> = ({
                   />
                 </div>
 
+                <Scenery scene={11} />
                 <div className="rounded-full border border-ss-border-subtle bg-ss-bg-surface-alt px-3 py-1.5 text-xs font-semibold tabular-nums text-ss-text-secondary">
                   {t("onboarding.shared.stepCounter", {
                     current: activeStep + 1,

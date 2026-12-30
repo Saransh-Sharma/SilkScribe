@@ -75,6 +75,12 @@ const DEFAULT_AUDIO_DEVICE: AudioDevice = {
   is_default: true,
 };
 
+// Only one native profile write can be outstanding. Preserve the latest UI
+// selection during a burst of edits and roll back to the last acknowledged one.
+let writes = Promise.resolve();
+let lastSaved: Settings["field_profile"];
+let pending = 0;
+
 const settingUpdaters: {
   [K in keyof Settings]?: (value: Settings[K]) => Promise<unknown>;
 } = {
@@ -302,6 +308,33 @@ export const useSettingsStore = create<SettingsStore>()(
     ) => {
       const { settings, setUpdating } = get();
       const updateKey = String(key);
+      if (key === "field_profile" && settings) {
+        const profile = value as Settings["field_profile"];
+        if (!profile) return;
+        if (!pending) lastSaved = settings.field_profile;
+        pending++;
+        set({ settings: { ...settings, field_profile: profile } });
+        writes = writes.then(async () => {
+          try {
+            const response = await commands.changeFieldProfile(profile);
+            if (response.status === "error") throw new Error(response.error);
+            lastSaved = profile;
+          } catch {
+            if (pending === 1) {
+              set((state) => ({
+                settings: state.settings
+                  ? { ...state.settings, field_profile: lastSaved }
+                  : null,
+              }));
+              const { toast } = await import("sonner");
+              toast.error((await import("i18next")).default.t("field.failed"));
+            }
+          } finally {
+            pending--;
+          }
+        });
+        return writes;
+      }
       const originalValue = settings?.[key];
 
       setUpdating(updateKey, true);

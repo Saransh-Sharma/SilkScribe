@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.0] — Field Notes
+
+- Home now follows the time of day with eight local paintings, a week strip and a meeting preview. The Mac app has a new illustrated notebook icon.
+- Choose a personal portrait in General settings. Link it to a speaker for one meeting and follow identified turns during playback. Live capture keeps microphone and computer audio separate.
+- Pause ambient motion or use macOS Reduce Motion. Sidebar illustrations respond to the pointer within their own bounds.
+- Meeting setup now explains why a model download can follow an engine download. Existing 1.2.0 engine pins remain unchanged.
+
+[Release notes and screenshot](docs/releases/1.3.0.md)
+
 ## [1.2.0] — Smaller Mac downloads
 
 The Apple silicon installer and routine updates now include only the app and native MeetingCore. Select a feature to download its optional engine and models. The app checks the files before installation and reuses compatible engines across updates. See [release notes](docs/releases/1.2.0.md).

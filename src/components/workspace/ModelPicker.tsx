@@ -113,6 +113,7 @@ export function TransferStatus({
         <span role="status">{label}</span> · {displayBytes(downloaded)}
         {total > 0 && " / " + displayBytes(total)}
       </small>
+      <small className="fn-install-hint">{t("field.transfer")}</small>
       {total > 0 && (
         <WsMeter
           variant="progress"

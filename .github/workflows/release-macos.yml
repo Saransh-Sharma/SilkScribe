@@ -251,13 +251,14 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == v1.2.0 ]]; then
             assets+=("$RUNNER_TEMP/engines"/*.tar.gz)
           fi
+          if [[ "$GITHUB_REF_NAME" == v1.3.0 ]]; then RELEASE_SUFFIX=" · Field Notes"; fi
           notes=(--generate-notes)
           if [[ -f "docs/releases/${GITHUB_REF_NAME#v}.md" ]]; then
             notes=(--notes-file "docs/releases/${GITHUB_REF_NAME#v}.md")
           fi
           gh release create "$GITHUB_REF_NAME" "${assets[@]}" --verify-tag --draft --prerelease="$prerelease" \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" "${notes[@]}" \
-            --title "SilkScribe $GITHUB_REF_NAME"
+            --title "SilkScribe $GITHUB_REF_NAME${RELEASE_SUFFIX:-}"
           test "$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
 
       - name: Verify the draft round trip
@@ -277,7 +278,7 @@ jobs:
             --downloaded "$RUNNER_TEMP/downloaded" --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
 
       - name: Publish only when explicitly requested by the annotated release tag
-        if: github.ref_name == 'v1.2.0'
+        if: github.ref_name == 'v1.3.0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

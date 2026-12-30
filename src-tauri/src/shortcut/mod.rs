@@ -1319,6 +1319,18 @@ pub fn mcp_launch_command() -> Result<McpLaunch, String> {
 
 #[tauri::command]
 #[specta::specta]
+pub fn change_field_profile(app: AppHandle, profile: settings::FieldProfile) -> Result<(), String> {
+    if !profile.valid() {
+        return Err("Unsupported portrait preference".into());
+    }
+    let mut prefs = settings::get_settings(&app);
+    prefs.field_profile = profile;
+    settings::write_settings(&app, prefs);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub fn change_theme_setting(app: AppHandle, theme: String) -> Result<(), String> {
     let parsed = match theme.as_str() {
         "system" => ThemePreference::System,

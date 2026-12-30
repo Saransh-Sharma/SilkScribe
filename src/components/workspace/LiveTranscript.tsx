@@ -1,3 +1,5 @@
+import { Portrait } from "../field/Portrait";
+import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
@@ -93,6 +95,11 @@ export function LiveTranscript({
           >
             {(index === 0 || segments[index - 1].source !== segment.source) && (
               <span className="ws-live-speaker">
+                {segment.source === "mic" ? (
+                  <Portrait mine identity="self" size={25} />
+                ) : (
+                  <Users size={18} aria-hidden="true" />
+                )}
                 {segment.source === "mic"
                   ? t("meetingOrb.you")
                   : t("meetingOrb.others")}

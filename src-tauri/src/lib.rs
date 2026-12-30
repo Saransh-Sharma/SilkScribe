@@ -676,6 +676,7 @@ fn command_builder() -> Builder<tauri::Wry> {
             shortcut::change_preview_languages_setting,
             shortcut::change_mcp_enabled_setting,
             shortcut::mcp_launch_command,
+            shortcut::change_field_profile,
             shortcut::change_theme_setting,
             shortcut::change_update_checks_setting,
             shortcut::change_keyboard_implementation_setting,

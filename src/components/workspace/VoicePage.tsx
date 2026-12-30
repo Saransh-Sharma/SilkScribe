@@ -1,3 +1,4 @@
+import { Portrait } from "../field/Portrait";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -316,7 +317,16 @@ export function VoicePage({
   return (
     <div className="voice-page">
       <header className="voice-heading">
-        <h1>{t("workspace.personal.voiceTyping")}</h1>
+        <h1 className="fn-voice">
+          <Portrait
+            mine
+            interactive
+            identity="self"
+            label={t("field.avatar")}
+            size={56}
+          />
+          {t("workspace.personal.voiceTyping")}
+        </h1>
         <button
           className="ws-text-button"
           onClick={() => onSettings("dictation")}

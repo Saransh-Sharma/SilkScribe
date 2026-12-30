@@ -1088,6 +1088,18 @@ if (startup) {
     { shouldMockEvents: true },
   );
 }
+// Simulate a native preference round trip across fixture reloads.
+const storedProfile = localStorage.getItem("fixture-profile");
+useSettingsStore.setState((state) => ({
+  settings: {
+    ...state.settings,
+    field_profile: storedProfile ? JSON.parse(storedProfile) : undefined,
+  } as AppSettings,
+}));
+commands.changeFieldProfile = async (profile) => {
+  localStorage.setItem("fixture-profile", JSON.stringify(profile));
+  return { status: "ok", data: null };
+};
 createRoot(document.getElementById("root")!).render(
   <I18nextProvider i18n={i18n}>
     {startup ? (

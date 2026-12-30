@@ -1,0 +1,453 @@
+@import "@fontsource/instrument-serif/latin-400.css";
+
+:root:not([data-theme="dark"])
+  :is(.ws-shell, .ss-onboarding-card, .cal-onboarding) {
+  --ss-bg-canvas: #faf8f1;
+  --ss-bg-surface: #fffdf8;
+  --ss-bg-elevated: #fffefa;
+  --ss-bg-surface-alt: #f4efe5;
+  --ss-sidebar: #f0ecdf;
+  --ss-text-primary: #302a23;
+  --ss-text-secondary: #625c52;
+  --ss-text-tertiary: #746b5e;
+  --ss-brand-primary: #ad4328;
+  --ss-action-primary: #322b22;
+  --ss-border-default: #dfd9cb;
+  --ss-border-subtle: #e5dfd2;
+}
+:root[data-theme="dark"] :is(.ws-shell, .ss-onboarding-card, .cal-onboarding) {
+  --ss-bg-canvas: #22221f;
+  --ss-bg-surface: #2d2b27;
+  --ss-bg-elevated: #393630;
+  --ss-bg-surface-alt: #32312a;
+  --ss-sidebar: #2b2924;
+  --ss-brand-primary: #ffac86;
+  --ss-text-primary: #faf3df;
+  --ss-text-secondary: #d9cfbe;
+  --ss-border-default: #514a40;
+  --ss-border-subtle: #464137;
+}
+.ws-shell,
+.cal-onboarding,
+.ss-onboarding-card {
+  --ss-heading: "Instrument Serif", Georgia, serif;
+  --fn-accent: #ae4328;
+}
+.ws-shell .ws-sidebar nav button.is-active {
+  color: var(--ss-brand-primary);
+  background: var(--ss-bg-canvas);
+}
+.ws-shell .ws-sidebar {
+  padding-bottom: 0;
+}
+.ws-shell .ws-sidebar .fn-print {
+  width: calc(100% + 26px);
+  margin-inline: -13px;
+  height: clamp(70px, 13vh, 151px);
+  margin-top: 5px;
+}
+.ws-shell .ws-sidebar-bottom {
+  padding-top: 5px;
+}
+.ws-shell .ws-sidebar-bottom > p {
+  padding-block: 10px;
+}
+.ws-shell .ws-sidebar-bottom nav button:first-child {
+  padding-inline: 2px 6px;
+}
+.ws-shell .ws-sidebar-bottom nav {
+  flex-wrap: wrap;
+}
+.ws-shell .ws-sidebar nav .fn-face svg,
+.ws-shell .fn-face svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  margin: 0;
+  stroke-width: revert;
+}
+.fn-face,
+.fn-react,
+.fn-group,
+.fn-guests,
+.fn-voice,
+.fn-listening {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.fn-face {
+  line-height: 1;
+}
+.ws-shell .fn-react {
+  border: 0;
+  background: none;
+  padding: 0;
+  box-shadow: none;
+  border-radius: 32%;
+  transition: scale 0.14s;
+}
+.ws-shell .fn-react:active {
+  scale: 0.95;
+  transition-duration: 0.09s;
+}
+.ws-shell .ws-main .personal-agenda > header h2 {
+  font: 400 clamp(32px, 3.8vw, 43px) / 1.15 var(--ss-heading);
+  letter-spacing: -0.02em;
+}
+.ws-shell .personal-home > .ws-section-heading h2,
+.ws-shell .personal-home .ws-active-jobs h2 {
+  font: 400 30px/1.15 var(--ss-heading);
+}
+.ws-shell .ws-main .personal-home {
+  max-width: 914px;
+}
+.fn-postcard {
+  border-radius: 18px;
+  background: var(--ss-bg-surface);
+  overflow: hidden;
+  box-shadow: 0 0 0 1px var(--ss-border-default);
+  margin: 14px 1px 18px;
+}
+.fn-feature {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 11px 19px;
+  min-height: 84px;
+}
+.fn-feature time {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.5;
+  font-size: 14px;
+}
+.fn-feature time b {
+  font: 400 38px/1 var(--ss-heading);
+}
+.fn-feature small,
+.fn-listening span {
+  display: block;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+}
+.fn-feature .fn-title {
+  text-align: start;
+  min-width: 0;
+  flex: 1;
+  border-inline-start: 3px solid #91b3dc;
+  padding-inline-start: 15px;
+}
+.fn-title strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+}
+.fn-title:hover strong {
+  color: var(--ss-brand-primary);
+}
+.fn-guests {
+  gap: 8px;
+}
+.ws-shell .personal-agenda .ss-agenda-week {
+  margin: 0 0 20px;
+}
+.ws-shell .ss-week.ss-week > button[aria-pressed="true"] {
+  background: var(--fn-accent);
+  color: white;
+}
+.ws-shell .personal-home .personal-agenda .ss-agenda-days {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.fn-next {
+  font: 700 11px/1.5 var(--font-sans);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ss-text-tertiary);
+  margin: 0 0 5px 4px;
+}
+.ws-shell .personal-agenda .ss-agenda-day {
+  padding: 10px 6px;
+  grid-template-columns: min(155px, 26%) minmax(0, 1fr);
+}
+.ws-shell .personal-agenda .ss-agenda-events {
+  gap: 12px;
+}
+.ws-shell .ss-agenda-event {
+  align-items: center;
+}
+.ws-shell .ss-agenda-event .fn-select {
+  padding: 5px;
+  color: var(--ss-text-tertiary);
+  border-radius: 50%;
+}
+.ws-shell .ss-agenda-event[data-featured="true"] .fn-select {
+  background: var(--ss-wash);
+  color: var(--ss-brand-primary);
+}
+.ws-shell .ss-agenda-event[data-featured="true"] .ss-open-event {
+  border-color: var(--ss-brand-primary);
+}
+.fn-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 20px;
+  border: 1px solid var(--ss-border-default);
+  border-radius: 20px;
+  background: var(--ss-bg-surface);
+}
+.fn-preview,
+.fn-options {
+  display: grid;
+  gap: 9px;
+}
+.fn-preview {
+  justify-items: center;
+}
+.fn-options {
+  flex: 1;
+}
+.fn-options h3 {
+  font: 26px/1.15 var(--ss-heading);
+}
+.fn-options > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fn-options button {
+  min-width: 32px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+.fn-options button span {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+.fn-options .fn-finish,
+.ws-shell button.fn-me {
+  background: var(--ss-bg-surface-alt);
+  border-radius: 20px;
+  padding-inline: 14px;
+  font-size: 12px;
+}
+.fn-options label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ss-text-secondary);
+  accent-color: var(--fn-accent);
+}
+.fn-options button:is(:hover, [aria-pressed="true"]),
+.ws-shell button.fn-me[aria-pressed="true"] {
+  background: var(--ss-wash);
+  color: var(--ss-brand-primary);
+  border: 1px solid currentColor;
+}
+.fn-listening {
+  gap: 7px;
+  min-height: 59px;
+  width: 135px;
+  justify-content: flex-start;
+}
+.fn-listening > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.fn-group .fn-face + .fn-face {
+  margin-inline-start: -5px;
+}
+.ws-shell .ws-transcript .ws-player {
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-default);
+  border-radius: 18px;
+  padding: 6px 12px;
+}
+.ws-shell .ws-speaker-avatar {
+  width: auto;
+  height: auto;
+}
+.ws-shell .ws-live-speaker {
+  align-items: center;
+}
+.fn-voice {
+  gap: 15px;
+}
+.fn-steps {
+  height: 72px;
+  overflow: hidden;
+  display: flex;
+  justify-content: flex-end;
+}
+.fn-steps .fn-print,
+.ss-onboarding-card header .fn-print {
+  width: 130px;
+  height: 74px;
+  mask-image: linear-gradient(to right, transparent, #000 28% 70%, transparent);
+}
+.fn-steps .motif,
+.ss-onboarding-card header .fn-print .motif {
+  height: 100%;
+}
+.ss-onboarding-card header .fn-print {
+  margin-block: -15px;
+}
+.ws-shell .ws-note-item:has(input[type="checkbox"]:checked) {
+  background: color-mix(in srgb, #83a781 10%, transparent);
+}
+.ws-shell .ws-note-item input[type="checkbox"] {
+  accent-color: #467453;
+}
+:root[data-theme="dark"] .fn-print {
+  filter: brightness(0.73) saturate(0.82);
+}
+@container (max-width:575px) {
+  .fn-feature {
+    gap: 9px;
+    padding: 10px;
+  }
+  .fn-guests {
+    gap: 2px;
+  }
+  .fn-feature .fn-face {
+    width: 40px !important;
+    height: 40px !important;
+  }
+  .fn-feature time span {
+    display: none;
+  }
+  .ws-shell .personal-agenda .ss-agenda-day {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width:405px) {
+  .fn-feature time,
+  .fn-guests .fn-react:nth-child(n + 2) {
+    display: none;
+  }
+}
+@media (max-height: 670px) {
+  .ws-sidebar > .fn-print,
+  .ss-onboarding-card header .fn-print {
+    display: none;
+  }
+}
+@media (max-width: 840px) {
+  .fn-listening > span {
+    display: none;
+  }
+  .fn-listening {
+    width: 66px;
+  }
+  .fn-listening .fn-group .fn-face {
+    width: 24px !important;
+  }
+  .ss-onboarding-card header .fn-print {
+    display: none;
+  }
+}
+.fn-meeting-title,
+.ws-shell h1.fn-illustrated,
+.fn-cast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.fn-meeting-title .ws-title-input {
+  min-width: 0;
+  flex: 1;
+}
+.fn-meeting-title .fn-print,
+.ws-shell .fn-illustrated .fn-print {
+  width: 105px;
+  height: 58px;
+  mask-image: linear-gradient(to right, transparent, #000 25% 70%, transparent);
+}
+.fn-meeting-title .fn-print .motif,
+.ws-shell .fn-illustrated .motif {
+  height: 100%;
+}
+.fn-cast {
+  gap: 2px;
+}
+.fn-install-hint {
+  display: block;
+  color: var(--ss-text-secondary);
+  margin: 4px 0;
+}
+.ws-shell .personal-agenda .ss-agenda-week:not(:has(.ss-week-head)) {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.ws-shell .ss-directory-items .fn-face {
+  margin-inline-end: 10px;
+}
+.ws-shell .ws-sidebar-bottom nav {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.ws-shell .ws-sidebar-bottom nav button:first-child {
+  grid-column: 1/-1;
+  width: 100%;
+  justify-content: flex-start;
+}
+@media (max-width: 680px) {
+  .fn-cast .fn-react:nth-child(n + 3) {
+    display: none;
+  }
+  .fn-cast .fn-face {
+    height: 33px !important;
+    width: 33px !important;
+  }
+}
+/* Confine every pointer target to the illustration's own layout box. */
+.fn-print {
+  overflow: hidden;
+  contain: paint;
+}
+.ws-sidebar .fn-print .motif {
+  height: 100%;
+}
+.ws-shell .ws-sidebar-bottom {
+  flex: none;
+}
+.cal-flow .cal-brand .fn-print {
+  height: 66px;
+  width: 124px;
+  margin-block: -12px;
+  mask-image: linear-gradient(to right, transparent, #000 24% 70%, transparent);
+}
+.cal-flow .fn-print .motif {
+  height: 100%;
+}
+.cal-onboarding .cal-flow .cal-title {
+  font: 400 clamp(32px, 4.5vw, 48px) / 1.08 var(--ss-heading);
+}
+.cal-flow .cal-sample-event .fn-group {
+  margin-inline-start: auto;
+}
+.cal-flow .fn-group .fn-face {
+  padding: 0;
+  border: 0;
+}
+@media (max-height: 680px), (max-width: 480px) {
+  .cal-flow .cal-brand .fn-print,
+  .cal-flow .cal-sample-event .fn-group {
+    display: none;
+  }
+}

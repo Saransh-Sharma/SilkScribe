@@ -1,4 +1,4 @@
-import mark from "../../assets/silkscribe.svg";
+import mark from "../../assets/field/tiny.svg";
 
 const SilkScribeMark = ({
   width,

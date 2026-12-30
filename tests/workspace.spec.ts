@@ -693,8 +693,12 @@ test("Calendar entries open one durable note across visits", async ({
 }) => {
   await page.goto(fixture + "?calendar");
   const upcoming = page.getByRole("region", { name: "Coming up" });
-  await expect(upcoming.getByText("Team standup")).toBeVisible();
-  const event = upcoming.getByRole("button", { name: /Design review/ });
+  await expect(
+    upcoming.locator(".ss-open-event").filter({ hasText: "Team standup" }),
+  ).toBeVisible();
+  const event = upcoming
+    .locator(".ss-open-event")
+    .filter({ hasText: "Design review" });
   await event.click();
   const draft = page.getByRole("textbox", { name: "Your notes" });
   await draft.fill("Ask about timelines");

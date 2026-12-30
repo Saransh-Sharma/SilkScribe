@@ -341,6 +341,90 @@ pub enum OrtAcceleratorSetting {
     Rocm,
 }
 
+/// Stored as one preference so a portrait never renders half a change.
+#[derive(Serialize, Deserialize, Debug, Clone, Type, PartialEq, Eq)]
+pub struct FieldProfile {
+    pub version: u8,
+    pub shape: String,
+    pub color: String,
+    pub finish: String,
+    pub paused: bool,
+}
+
+impl Default for FieldProfile {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            shape: "star".into(),
+            color: "#ffcd59".into(),
+            finish: "plush".into(),
+            paused: false,
+        }
+    }
+}
+
+impl FieldProfile {
+    pub fn valid(&self) -> bool {
+        self.version == 1
+            && matches!(
+                self.shape.as_str(),
+                "star" | "bear" | "cloud" | "bunny" | "heart" | "pebble" | "cat" | "ghost"
+            )
+            && matches!(
+                self.color.as_str(),
+                "#ffcd59"
+                    | "#baa0ff"
+                    | "#fa93aa"
+                    | "#58c6ae"
+                    | "#efa459"
+                    | "#8acded"
+                    | "#d1dc72"
+                    | "#f37564"
+            )
+            && matches!(self.finish.as_str(), "plush" | "gloss")
+    }
+}
+
+fn read_profile<'de, D: serde::Deserializer<'de>>(d: D) -> Result<FieldProfile, D::Error> {
+    let raw = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value::<FieldProfile>(raw)
+        .ok()
+        .filter(FieldProfile::valid)
+        .unwrap_or_default())
+}
+
+#[test]
+fn profile_migration_preserves_settings() {
+    let mut raw = serde_json::to_value(get_default_settings()).unwrap();
+    raw["theme"] = serde_json::json!("dark");
+    for value in [
+        None,
+        Some(serde_json::json!({"version": 3})),
+        Some(serde_json::json!(false)),
+    ] {
+        raw.as_object_mut().unwrap().remove("field_profile");
+        if let Some(v) = value {
+            raw["field_profile"] = v;
+        }
+        let restored: AppSettings = serde_json::from_value(raw.clone()).unwrap();
+        assert_eq!(restored.field_profile, FieldProfile::default());
+        assert_eq!(restored.theme, ThemePreference::Dark);
+    }
+    let profile = FieldProfile {
+        shape: "bear".into(),
+        finish: "gloss".into(),
+        paused: true,
+        ..Default::default()
+    };
+    raw["field_profile"] = serde_json::json!(profile);
+    assert_eq!(
+        serde_json::from_value::<AppSettings>(raw)
+            .unwrap()
+            .field_profile,
+        profile
+    );
+}
+
 /* still silkscribe for composing the initial JSON in the store ------------- */
 #[derive(Serialize, Deserialize, Debug, Clone, Type)]
 pub struct AppSettings {
@@ -481,6 +565,8 @@ pub struct AppSettings {
     pub keyboard_implementation: KeyboardImplementation,
     #[serde(default)]
     pub theme: ThemePreference,
+    #[serde(default, deserialize_with = "read_profile")]
+    pub field_profile: FieldProfile,
     #[serde(default = "default_show_tray_icon")]
     pub show_tray_icon: bool,
     #[serde(default = "default_paste_delay_ms")]
@@ -1111,6 +1197,7 @@ pub fn get_default_settings() -> AppSettings {
         lazy_stream_close: false,
         keyboard_implementation: KeyboardImplementation::default(),
         theme: ThemePreference::default(),
+        field_profile: FieldProfile::default(),
         show_tray_icon: default_show_tray_icon(),
         paste_delay_ms: default_paste_delay_ms(),
         typing_tool: default_typing_tool(),

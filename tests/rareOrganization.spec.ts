@@ -6,7 +6,9 @@ test("Week filters the existing agenda, survives focus refresh, and offers Today
 }) => {
   await page.goto(fixture + "?calendar");
   const agenda = page.getByRole("region", { name: "Coming up" });
-  await expect(agenda.getByText("Team standup")).toBeVisible();
+  await expect(
+    agenda.locator(".ss-open-event").filter({ hasText: "Team standup" }),
+  ).toBeVisible();
   const toggle = agenda.getByRole("button", { name: "Week", exact: true });
   await toggle.click();
   const dates = agenda.locator(".ss-week button");
@@ -19,7 +21,9 @@ test("Week filters the existing agenda, survives focus refresh, and offers Today
   const previous = agenda.getByRole("button", { name: "Previous week" });
   await expect(previous).toBeDisabled();
   await next.click();
-  await expect(agenda.getByText("Team standup")).toHaveCount(0);
+  await expect(
+    agenda.locator(".ss-open-event").filter({ hasText: "Team standup" }),
+  ).toHaveCount(0);
   await dates.first().focus();
   await page.keyboard.press("ArrowRight");
   await expect(dates.nth(1)).toBeFocused();

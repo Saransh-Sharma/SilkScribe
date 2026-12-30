@@ -1,6 +1,7 @@
 import meetingI18n from "i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Botijo } from "botijo/react";
+import { Portrait } from "../field/Portrait";
+import { Scenery } from "../field/Scenery";
 import {
   Bell,
   BellOff,
@@ -25,27 +26,7 @@ import { api } from "./api";
 import type { Filing } from "./FolderPicker";
 import type { CalendarEvent } from "@/bindings";
 
-export function Avatar({
-  identity,
-  speaking = false,
-}: {
-  identity: string;
-  speaking?: boolean;
-}) {
-  return (
-    <Botijo
-      aria-hidden="true"
-      name={identity}
-      size={30}
-      state={speaking ? "speaking" : "idle"}
-      animate={
-        speaking &&
-        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      }
-    />
-  );
-}
-
+export const Avatar = Portrait;
 export function day(seconds: number) {
   const date = new Date(seconds * 1000);
   const today = new Date();
@@ -102,6 +83,7 @@ export function Agenda({
   onOpen,
   onFile,
   cursor,
+  selection,
   onConnect,
   connected,
   reminders,
@@ -111,6 +93,7 @@ export function Agenda({
   events: CalendarEvent[];
   onOpen: (e: CalendarEvent) => void;
   onFile?: (event: CalendarEvent) => void;
+  selection: { current: { day: Date | null; event: string } };
   cursor?: { current: string | null };
   onConnect: () => void;
   connected: boolean;
@@ -133,7 +116,19 @@ export function Agenda({
       setJoining(null);
     }
   };
-  const [choice, setChoice] = useState<Date | null>(null);
+  const [choice, choose] = useState<Date | null>(selection.current.day);
+  const [featuredId, setFeaturedId] = useState(selection.current.event);
+  const [compact, setCompact] = useState(true);
+  function setChoice(d: Date | null) {
+    selection.current.day = d;
+    feature("");
+    choose(d);
+    if (!d) setCompact(false);
+  }
+  function feature(id: string) {
+    selection.current.event = id;
+    setFeaturedId(id);
+  }
   // Store a date rather than an index. Calendar refreshes can insert earlier
   // events or remove the first visible day while the person is browsing.
   const [anchor, setAnchor] = useState<string | null>(
@@ -157,6 +152,7 @@ export function Agenda({
   function moveTo(index: number) {
     const key = index > 0 ? dates[index] : null;
     setAnchor(key);
+    feature("");
     if (cursor) cursor.current = key;
     setExpanded(false);
   }
@@ -172,6 +168,13 @@ export function Agenda({
       ? [dateKey(selected)]
       : []
     : dates.slice(start);
+  const visible = days
+    .slice(0, expanded ? undefined : 2)
+    .flatMap((key) => groups.get(key) ?? []);
+  const featured = visible.find((e) => e.id === featuredId) ?? visible[0];
+  const featuredDate = featured
+    ? new Date(Math.max(loadedAt, featured.start * 1000))
+    : selected;
   return (
     <section
       className="personal-agenda"
@@ -260,6 +263,62 @@ export function Agenda({
           )}
         </div>
       </header>
+      <div className="fn-postcard">
+        <Scenery />
+        {featured && !calendarFailed && (
+          <div className="fn-feature">
+            <time>
+              <b>{formats.number.format(featuredDate.getDate())}</b>
+              <span>
+                {formats.month.format(featuredDate)}
+                <small>{formats.weekday.format(featuredDate)}</small>
+              </span>
+            </time>
+            <button
+              type="button"
+              className="fn-title"
+              aria-label={
+                meetingI18n.t("workspace.personal.openMeetingNote") +
+                " · " +
+                featured.title
+              }
+              onClick={() => {
+                rememberEvent(dateKey(featuredDate));
+                onOpen(featured);
+              }}
+            >
+              <strong dir="auto">{featured.title}</strong>
+              <small>
+                {featured.all_day
+                  ? day(featured.start)
+                  : formats.range(featured.start, featured.end)}
+              </small>
+            </button>
+            <div className="fn-guests">
+              {featured.attendees ? (
+                Array.from(
+                  { length: Math.min(3, featured.attendees) },
+                  (_, i) => (
+                    <Portrait
+                      preview={i}
+                      key={i}
+                      identity={"guest" + i}
+                      size={55}
+                      interactive
+                      label={meetingI18n.t("field.guest", { number: i + 1 })}
+                    />
+                  ),
+                )
+              ) : (
+                <CalendarDays aria-hidden="true" />
+              )}
+              {(featured.attendees ?? 0) > 3 && (
+                <small>+{featured.attendees! - 3}</small>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
       {calendarFailed && (
         <p role="status">
           {meetingI18n.t(
@@ -268,11 +327,12 @@ export function Agenda({
           )}
         </p>
       )}
-      {showing && !calendarFailed && (
+      {connected && (showing || compact) && !calendarFailed && (
         <AgendaWeek
+          compact={!showing}
           groups={groups}
           now={now}
-          selected={selected}
+          selected={showing ? selected : featuredDate}
           through={through}
           onSelect={(date) => {
             setChoice(date);
@@ -299,6 +359,7 @@ export function Agenda({
         </div>
       ) : (
         <div className="agenda-list ss-agenda-days">
+          <h3 className="fn-next">{meetingI18n.t("field.next")}</h3>
           {days.slice(0, expanded ? undefined : 2).map((key) => {
             const meetings = groups.get(key)!;
             // Match agendaDays when an ongoing meeting started yesterday.
@@ -323,7 +384,11 @@ export function Agenda({
                 </h3>
                 <div className="ss-agenda-events">
                   {meetings.map((event) => (
-                    <div className="ss-agenda-event" key={event.id}>
+                    <div
+                      className="ss-agenda-event"
+                      key={event.id}
+                      data-featured={featured === event}
+                    >
                       <button
                         className="ss-open-event"
                         data-agenda-id={event.id}
@@ -331,6 +396,7 @@ export function Agenda({
                           borderInlineStartColor: event.color || undefined,
                         }}
                         onClick={() => {
+                          feature(event.id);
                           rememberEvent(key);
                           onOpen(event);
                         }}
@@ -388,6 +454,16 @@ export function Agenda({
                           <ArrowUpRight size={13} aria-hidden="true" />
                         </button>
                       )}
+                      <button
+                        className="fn-select"
+                        aria-label={meetingI18n.t("field.feature", {
+                          title: event.title,
+                        })}
+                        aria-pressed={featured === event}
+                        onClick={() => feature(event.id)}
+                      >
+                        <ChevronRight size={16} />
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -706,7 +782,7 @@ export function Directory({
           {kind === "folder" ? (
             <FolderStack empty size={42} />
           ) : kind === "person" ? (
-            <Avatar identity="SilkScribe" />
+            <Avatar identity="self" mine size={58} />
           ) : (
             <Building2 size={30} aria-hidden="true" />
           )}
@@ -732,7 +808,7 @@ export function Directory({
               {kind === "folder" ? (
                 <FolderStack size={30} />
               ) : kind === "person" ? (
-                <Avatar identity={row} />
+                <Avatar identity={row} size={44} />
               ) : (
                 <Building2 size={23} aria-hidden="true" />
               )}

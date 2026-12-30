@@ -108,7 +108,10 @@ test("Home Join retries the occurrence and reopens prepared notes without record
   await expect(agenda.getByRole("button", { name: /Join Design/ })).toHaveCount(
     0,
   );
-  await agenda.getByText("Team standup").click();
+  await agenda
+    .locator(".ss-open-event")
+    .filter({ hasText: "Team standup" })
+    .click();
   const draft = page.getByRole("textbox", { name: "Your notes" });
   await draft.fill("Prepared privately");
   await page.getByRole("button", { name: "Back", exact: true }).click();
@@ -156,7 +159,8 @@ test("a Join from the alert keeps the current note on a failed save and acknowle
   await page.goto("/playwright/workspace-fixture.html?calendar");
   await page
     .getByRole("region", { name: "Coming up" })
-    .getByText("Team standup")
+    .locator(".ss-open-event")
+    .filter({ hasText: "Team standup" })
     .click();
   const draft = page.getByRole("textbox", { name: "Your notes" });
   await expect(draft).toBeVisible();

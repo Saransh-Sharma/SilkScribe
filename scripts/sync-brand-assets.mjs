@@ -11,6 +11,7 @@ const ROOT = path.resolve(__dirname, "..");
 const SOURCE_BANNER = path.join(ROOT, "Banner.png");
 
 const FRONTEND_ASSETS_DIR = path.join(ROOT, "src", "assets");
+const DESKTOP_ICON = path.join(FRONTEND_ASSETS_DIR, "field/cover.svg");
 const SOURCE_ICON = path.join(FRONTEND_ASSETS_DIR, "silkscribe.svg");
 const TAURI_RESOURCES_DIR = path.join(ROOT, "src-tauri", "resources");
 const TAURI_ICONS_DIR = path.join(ROOT, "src-tauri", "icons");
@@ -189,7 +190,7 @@ async function generateTrayIcons() {
 }
 
 async function generateLogoPng() {
-  await sharp(SOURCE_ICON, { density: 576 })
+  await sharp(DESKTOP_ICON)
     .resize(512, 512, {
       fit: "contain",
       background: { r: 0, g: 0, b: 0, alpha: 0 },
@@ -205,7 +206,7 @@ async function regenerateTauriIcons() {
   try {
     execFileSync(
       "bun",
-      ["run", "tauri", "icon", SOURCE_ICON, "--output", output],
+      ["run", "tauri", "icon", DESKTOP_ICON, "--output", output],
       {
         cwd: ROOT,
         stdio: "inherit",

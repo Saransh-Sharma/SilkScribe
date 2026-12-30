@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128"><defs>
+<linearGradient id="paper" x1="0" x2=".7" y1="0" y2="1"><stop stop-color="#fff6dc"/><stop offset="1" stop-color="#f1cd93"/></linearGradient>
+<linearGradient id="spine"><stop stop-color="#782f20"/><stop offset=".4" stop-color="#cb5332"/><stop offset=".84" stop-color="#b3452c"/><stop offset="1" stop-color="#7e2f1d"/></linearGradient>
+<clipPath id="book"><rect x="2" y="2" width="124" height="124" rx="29"/></clipPath>
+</defs><g clip-path="url(#book)"><rect width="128" height="128" fill="#ffe7bc"/><circle cx="106" cy="42" r="13" fill="#e6793a"/><path d="M0 116Q28 94 58 104T135 85V130H0Z" fill="#45634f"/><path d="M0 0H20V130H0Z" fill="#b44329"/><path d="M39 75C46 100 99 85 83 67C77 59 36 58 46 39C52 26 88 16 85 31Q85 38 74 42M31 92Q48 78 63 76" stroke="#33271c" stroke-width="10" fill="none" stroke-linecap="round"/></g></svg>

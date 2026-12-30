@@ -455,6 +455,14 @@ async mcpLaunchCommand() : Promise<Result<McpLaunch, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async changeFieldProfile(profile: FieldProfile) : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("change_field_profile", { profile }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async changeThemeSetting(theme: string) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("change_theme_setting", { theme }) };
@@ -1760,7 +1768,7 @@ preview_languages?: boolean;
  * Let AI apps read the library through `silkscribe --mcp`. Off until
  * the person turns it on.
  */
-mcp_enabled?: boolean; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; theme?: ThemePreference; show_tray_icon?: boolean; paste_delay_ms?: number; typing_tool?: TypingTool; external_script_path: string | null; custom_filler_words?: string[] | null; whisper_accelerator?: WhisperAcceleratorSetting; ort_accelerator?: OrtAcceleratorSetting; whisper_gpu_device?: number; extra_recording_buffer_ms?: number; 
+mcp_enabled?: boolean; experimental_enabled?: boolean; lazy_stream_close?: boolean; keyboard_implementation?: KeyboardImplementation; theme?: ThemePreference; field_profile?: FieldProfile; show_tray_icon?: boolean; paste_delay_ms?: number; typing_tool?: TypingTool; external_script_path: string | null; custom_filler_words?: string[] | null; whisper_accelerator?: WhisperAcceleratorSetting; ort_accelerator?: OrtAcceleratorSetting; whisper_gpu_device?: number; extra_recording_buffer_ms?: number; 
 /**
  * Where the meeting orb sits on the right screen edge, as a fraction of the
  * usable height from the top (its centre).
@@ -1926,6 +1934,10 @@ export type DocumentSummary = { private_revision?: number; meeting_date?: number
 export type EarlierMeeting = { id: string; title: string; start: number; decisions: string[]; actions: string[]; summary: string[]; notes: string | null }
 export type EngineType = "Whisper" | "Parakeet" | "Moonshine" | "MoonshineStreaming" | "SenseVoice" | "GigaAM" | "Canary" | "Cohere"
 export type ExportContent = { original_text?: boolean; transcript: boolean; notes: boolean; speakers: boolean }
+/**
+ * Stored as one preference so a portrait never renders half a change.
+ */
+export type FieldProfile = { version: number; shape: string; color: string; finish: string; paused: boolean }
 export type FileInspection = { path: string; bytes: number; duration: number | null; error: string | null }
 /**
  * The app that was frontmost when a dictation started.

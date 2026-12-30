@@ -1,3 +1,5 @@
+import { Scenery } from "../field/Scenery";
+import { Portrait } from "../field/Portrait";
 import { QuickFind } from "./QuickFind";
 import { RecordingBar, useRecordingFeed } from "./RecordingBar";
 import type { CaptureAction } from "../../meeting-orb/recordingSignal";
@@ -111,6 +113,7 @@ import "./meetingDetail.css";
 import "./desktop.css";
 import { HistoryActions } from "./HistoryActions";
 import "./notebook.css";
+import "../field/paper.css";
 import { bounds, LibraryTools, noDates } from "./LibraryTools";
 import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
 import { RecipesPage } from "./RecipesPage";
@@ -202,6 +205,7 @@ export default function Workspace({
       window.removeEventListener("focus", loadCalendar);
     };
   }, [loadCalendar]);
+  const [readingScene, setReadingScene] = useState(3);
   const [page, setPage] = useState("home");
   const [finding, setFinding] = useState(false);
   const [pinsVisible, setPinsVisible] = useState(true);
@@ -237,6 +241,10 @@ export default function Workspace({
     DocumentSummary,
     "id" | "title"
   > | null>(null);
+  const homeSelection = useRef<{ day: Date | null; event: string }>({
+    day: null,
+    event: "",
+  });
   const agendaCursor = useRef<string | null>(null);
   const lastList = useRef<{
     page: string;
@@ -827,6 +835,7 @@ export default function Workspace({
       setLoading(true);
     }
     agendaCursor.current = null;
+    homeSelection.current = { day: null, event: "" };
     lastList.current = null;
     setPage(next);
     setSelected(null);
@@ -1720,7 +1729,7 @@ export default function Workspace({
               className={page === "settings" ? "is-active" : ""}
               onClick={() => navigate("settings")}
             >
-              <Settings size={18} />
+              <Portrait mine identity="self" size={30} />
               {t("workspace.settings")}
             </button>
             {[
@@ -1741,6 +1750,27 @@ export default function Workspace({
             ))}
           </nav>
         </div>
+        <Scenery
+          scene={
+            recordingId || create === "meeting"
+              ? 1
+              : selected
+                ? readingScene
+                : showPaste
+                  ? 3
+                  : ((
+                      {
+                        home: 0,
+                        chat: 4,
+                        person: 5,
+                        company: 5,
+                        recipes: 7,
+                        voice: 9,
+                        settings: 10,
+                      } as Record<string, number>
+                    )[page] ?? 6)
+          }
+        />
       </aside>
       <ConfirmDialog
         open={!!trashCandidate}
@@ -2000,6 +2030,7 @@ export default function Workspace({
           )}
           {selected ? (
             <Transcript
+              onScene={setReadingScene}
               onVersionChanged={(next) =>
                 setSelected((current) =>
                   current?.id === next.id ? next : current,
@@ -2978,6 +3009,7 @@ export default function Workspace({
                         calendarFailed={calendarFailed}
                         onConnect={onSetupEngine}
                         cursor={agendaCursor}
+                        selection={homeSelection}
                         onFile={(e) => void openNote(e.id, e.title, null, true)}
                         onOpen={(e) => void openNote(e.id, e.title)}
                       />
