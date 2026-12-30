@@ -71,6 +71,7 @@ export function SiteFrame({
         <span>Personal meeting notes for Mac</span>
         <nav aria-label="Footer">
           <a href="https://rareui.com">Rare UI</a>
+          <a href={links.releaseNotes}>Release notes</a>
           <a href={links.github}>GitHub</a>
           <a href={home + "support/"}>Support</a>
           <a href={home + "privacy/"}>Privacy</a>

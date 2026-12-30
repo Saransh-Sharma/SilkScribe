@@ -736,8 +736,7 @@ blockquote,
   padding-top: 10px;
   font-size: 12px;
 }
-.privacy,
-.get {
+.privacy {
   text-align: center;
 }
 .privacy {
@@ -746,7 +745,88 @@ blockquote,
 .get {
   background: linear-gradient(110deg, #faede7, #f8e3e8);
 }
-.get .label,
+.release-line,
+.release-line a,
+.release-line span,
+.desktop-preview figcaption,
+.desktop-preview [role="group"],
+.desktop-preview button {
+  display: flex;
+  align-items: center;
+}
+.release-line {
+  flex-wrap: wrap;
+  gap: 3px 18px;
+  color: var(--muted);
+  margin-top: 14px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.hero .release-line {
+  justify-content: center;
+}
+.release-line a,
+.release-line span {
+  gap: 5px;
+  min-height: 28px;
+}
+.release-line a {
+  color: var(--wine);
+  font-weight: 700;
+}
+.release-line a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.install {
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  align-items: center;
+  gap: clamp(36px, 6vw, 82px);
+}
+.install .actions {
+  justify-content: flex-start;
+  column-gap: 20px;
+}
+.install p {
+  margin: 18px 0 0;
+  font-size: clamp(16px, 1.4vw, 18px);
+}
+.desktop-preview {
+  min-width: 0;
+  margin: 0;
+}
+.desktop-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 1px #48132718,
+    0 22px 58px -22px #67163552;
+}
+.desktop-preview figcaption {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.desktop-preview button {
+  min-height: 38px;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 24px;
+}
+.desktop-preview button:hover {
+  background: var(--pink);
+}
+.desktop-preview button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
 .privacy .label {
   justify-content: center;
 }
@@ -912,6 +992,7 @@ footer img {
     min-height: 40px;
     padding: 9px 15px;
   }
+  .install,
   .language .section,
   .recipes {
     grid-template-columns: 1fr;
@@ -961,6 +1042,15 @@ footer img {
 @media (max-width: 700px) {
   .mast {
     gap: 5px;
+  }
+  .desktop-preview figcaption,
+  .install .actions,
+  .install .release-line,
+  .install .label {
+    justify-content: center;
+  }
+  .install {
+    text-align: center;
   }
   .hero {
     padding: 34px 0 25px;
@@ -1156,6 +1246,9 @@ footer img {
 }
 
 @media (scripting: none) {
+  .desktop-preview [role="group"] {
+    display: none;
+  }
   .replay,
   .reset-link,
   .modes,

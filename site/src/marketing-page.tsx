@@ -1,20 +1,21 @@
 import { memo, useState } from "react";
 import {
-  ArrowDown,
+  Download,
   ArrowRight,
   ArrowUpRight,
   AudioLines,
   CalendarDays,
   ChevronRight,
   FileText,
-  Github,
+  Moon,
+  Sun,
   LockKeyhole,
   MessageCircle,
   Mic,
   ScanText,
   ShieldCheck,
 } from "lucide-react";
-import { links } from "./content";
+import { links, macVersion } from "./content";
 import { useExample, Meeting, Recipes, SampleWeek } from "./walkthrough";
 import { SiteFrame } from "./shared";
 
@@ -55,7 +56,7 @@ const features = [
   [
     CalendarDays,
     "Start from your calendar",
-    "Open a note from an upcoming event. Use Apple Calendar, import an ICS file or subscribe to a feed. Configured builds also connect to Google and Microsoft.",
+    "Open a note from an upcoming event. Use the calendars on your Mac, import an ICS file or subscribe to a feed.",
   ],
   [
     AudioLines,
@@ -83,6 +84,40 @@ const features = [
     "Hold a shortcut to dictate into your active app. Keep a dictionary of names, phrases and replacements.",
   ],
 ] as const;
+function MacDownload() {
+  return (
+    <a className="button" href={links.installer}>
+      <Download size={18} /> Download for Mac
+    </a>
+  );
+}
+
+function DesktopPreview() {
+  const [dark, setDark] = useState(false);
+  return (
+    <figure className="desktop-preview">
+      <img
+        src={dark ? "./home-dark.png" : "./home-light.png"}
+        alt="SilkScribe Home with a sample standup, a design review and a recent meeting"
+        width="1160"
+        height="740"
+        loading="lazy"
+      />
+      <figcaption>
+        <span>Home · Sample calendar</span>
+        <div role="group" aria-label="Preview appearance">
+          <button aria-pressed={!dark} onClick={() => setDark(false)}>
+            <Sun size={15} /> Light
+          </button>
+          <button aria-pressed={dark} onClick={() => setDark(true)}>
+            <Moon size={15} /> Dark
+          </button>
+        </div>
+      </figcaption>
+    </figure>
+  );
+}
+
 export function MarketingPage() {
   const demo = useExample();
   const [translation, setTranslation] = useState(false);
@@ -95,15 +130,19 @@ export function MarketingPage() {
             Meeting notes <em>you can check.</em>
           </h1>
           <p>
-            Turn calls into clear notes and follow-ups. Jump from a decision to
-            the exact words behind it. All on your Mac.
+            Record a call on your Mac. Click a decision to hear who said it,
+            then draft a follow-up while the details are fresh.
           </p>
           <div className="actions">
-            <a href="#get" className="button">
-              Get SilkScribe for Mac <ArrowDown size={18} />
-            </a>
+            <MacDownload />
             <a href="#meeting" className="text-link">
               Explore a meeting <ChevronRight size={18} />
+            </a>
+          </div>
+          <div className="release-line">
+            <span>Apple silicon · macOS 15+</span>
+            <a href={links.releaseNotes}>
+              What’s new in {macVersion} <ArrowUpRight size={14} />
             </a>
           </div>
         </div>
@@ -188,29 +227,43 @@ export function MarketingPage() {
         </a>
       </section>
       <section className="get" id="get">
-        <div className="wrap section">
-          <div className="label" id="open-source">
-            Open source · No SilkScribe account
-          </div>
-          <h2>Bring your next meeting.</h2>
-          <p>
-            For the full meeting experience, use an Apple silicon Mac with macOS
-            15 or later. Check the release notes for included features. The
-            latest meeting tools are available in the source build.
-          </p>
-          <div className="actions">
-            <a className="button" href={links.releases}>
-              <Github size={19} /> View Mac releases <ArrowUpRight size={16} />
-            </a>
-            <a className="text-link" href={links.guide}>
-              Build and test locally <ArrowRight size={17} />
-            </a>
-            {links.store && (
-              <a className="text-link" href={links.store}>
-                Mac App Store edition <ArrowUpRight size={17} />
+        <div className="wrap section install">
+          <div>
+            <div className="label" id="open-source">
+              SilkScribe {macVersion} · Open source
+            </div>
+            <h2>
+              Bring your next <em>meeting.</em>
+            </h2>
+            <p>
+              For Apple silicon Macs running macOS 15 or later. Open the 1.41 GB
+              DMG and drag SilkScribe into Applications.
+            </p>
+            <p>
+              Start with a private note or paste a transcript. No account
+              needed. Download speech and notes models when you’re ready.
+            </p>
+            <div className="actions">
+              <MacDownload />
+              <a className="text-link" href="support/#install">
+                Install help <ArrowRight size={16} />
               </a>
-            )}
+              {links.store && (
+                <a className="text-link" href={links.store}>
+                  Mac App Store edition <ArrowUpRight size={17} />
+                </a>
+              )}
+            </div>
+            <div className="release-line">
+              <span>
+                <ShieldCheck size={16} /> Signed and notarized
+              </span>
+              <a href={links.releaseNotes}>
+                Release notes <ArrowUpRight size={14} />
+              </a>
+            </div>
           </div>
+          <DesktopPreview />
         </div>
       </section>
     </SiteFrame>

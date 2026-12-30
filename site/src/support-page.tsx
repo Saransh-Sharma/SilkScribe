@@ -1,6 +1,15 @@
 import { Guide } from "./shared";
 const sections = [
   {
+    id: "install",
+    title: "Install or update SilkScribe",
+    paragraphs: [
+      "Choose Apple menu → About This Mac. Look for an Apple M-series chip and macOS 15 or later. The current download does not run on Intel Macs.",
+      "Open the DMG, drag SilkScribe into Applications and eject the disk image. Launch the app from Applications. Add local models in meeting setup when you need them.",
+      "Moving from an early preview? Quit SilkScribe first. If the built-in updater cannot verify this version, download the signed DMG from the website and replace the app in Applications. Keep your existing library.",
+    ],
+  },
+  {
     id: "start",
     title: "Try a first meeting",
     paragraphs: [
@@ -13,7 +22,7 @@ const sections = [
     id: "models",
     title: "Downloads and memory",
     paragraphs: [
-      "For the full local meeting workflow use an Apple silicon Mac running macOS 15 or later and a build with the meeting workers included. Some releases and the Store edition have different capabilities. An unavailable worker requires a compatible build. Downloading weights alone cannot add it.",
+      "The Mac download includes the meeting tools. Model files download separately so you can choose which languages and features to install.",
       "Check the models requested in meeting setup. Speech, speaker separation, translation, vision and notes use separate downloads. Allow space for temporary files. Once installed, weights can stay on disk while inactive engines release memory.",
       "If memory runs low, save the recording and close other heavy apps. Retry the failed stage, or choose a smaller supported notes model. A first run may need extra time to prepare the model.",
     ],
@@ -47,7 +56,7 @@ const sections = [
     title: "Calendar setup",
     paragraphs: [
       "Open Calendars from Home. Choose Mac calendar access, import an ICS file for a snapshot, or subscribe to a feed for updates. Treat a private feed link like a password.",
-      "Google and Microsoft sign-in require a configured build. If a provider is unavailable, use the calendar already synced to your Mac, or import an ICS file. Check calendar selection and time zone if an invitation is missing. Joining and recording are separate actions.",
+      "This release does not include direct Google or Microsoft sign-in. To use those events, sync the account with Apple Calendar first or import an ICS file. Check calendar selection and time zone if an invitation is missing. Joining and recording are separate actions.",
     ],
   },
   {

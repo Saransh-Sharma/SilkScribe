@@ -2,6 +2,10 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.1.1/SilkScribe_1.1.1_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.1.1](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.1.1)
+
+Open the DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. The installer includes the workers. Download the models you need in the app. Intel support is deferred.
+
 [Try it locally](docs/product/local-testing.md) · [Explore the features](docs/product/personal-feature-map.md) · [Build from source](BUILD.md) · [Published releases](https://github.com/Saransh-Sharma/SilkScribe/releases)
 
 ![An interactive SilkScribe example showing a decision to move a launch to Monday and Mira’s original words at 04:18](docs/product/meeting-preview.png)
@@ -51,7 +55,7 @@ Choose **Hinglish · Flex** for meetings or imports. The live preview uses the v
 | Explore the interface                                                  | Use the [fictional browser fixture](BUILD.md#preview-without-a-microphone). It simulates desktop commands.                                                               |
 | Write notes and try the library                                        | Run the desktop app. Connecting a calendar is optional.                                                                                                                  |
 | Record, transcribe Hinglish, analyze shared screens and generate notes | Use the direct desktop build on an Apple silicon Mac with macOS 15 or later. Include the [local workers](scripts/local-models/README.md) and install the packs you want. |
-| Dictate on another desktop                                             | Voice typing also supports Intel Macs, Windows and Linux. Shortcuts and text insertion depend on the platform.                                                           |
+| Dictate on another desktop                                             | See the source build instructions for Windows and Linux. Shortcuts and text insertion depend on the platform.                                                           |
 
 The full meeting workflow and Mac App Store edition have different capabilities. Start small. Flex, speaker separation, translation and the 2B notes model together download about **3.42 GB** of weights. The optional visual model adds about 150 MB. Disk sizes and working memory differ. The [model guide](docs/product/meeting-inference.md) explains the tradeoffs.
 

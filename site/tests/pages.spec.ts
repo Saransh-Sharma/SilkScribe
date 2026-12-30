@@ -50,9 +50,35 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     }
     await page.locator(".mast .compact").click();
     await expect(page).toHaveURL(/#get$/);
-    await expect(
-      page.getByRole("link", { name: "View Mac releases" }),
-    ).toHaveAttribute("href", /\/releases\/latest$/);
+    const downloads = page.getByRole("link", { name: "Download for Mac" });
+    await expect(downloads).toHaveCount(2);
+    for (const link of await downloads.all()) {
+      await expect(link).toHaveAttribute(
+        "href",
+        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.1.1/SilkScribe_1.1.1_aarch64.dmg",
+      );
+    }
+    await expect(page.locator(".hero .release-line")).toContainText(
+      "Apple silicon",
+    );
+    await expect(page.locator(".hero .release-line a")).toHaveAttribute(
+      "href",
+      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.1.1",
+    );
+    const preview = page.locator(".desktop-preview");
+    await preview.scrollIntoViewIfNeeded();
+    for (const theme of ["Dark", "Light"]) {
+      const button = preview.getByRole("button", { name: theme });
+      await button.click();
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      const img = preview.locator("img");
+      await expect(img).toHaveAttribute(
+        "src",
+        "./home-" + theme.toLowerCase() + ".png",
+      );
+      await img.evaluate((el: HTMLImageElement) => el.decode());
+      await check();
+    }
     const openMenu = async () => {
       if (width <= 800)
         await page.getByRole("button", { name: "Open navigation" }).click();
@@ -63,6 +89,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
       .getByText("Support")
       .click();
     await expect(page.locator("#hinglish")).toBeVisible();
+    await expect(page.locator("#install")).toContainText("Apple M-series chip");
     await check();
     await openMenu();
     await page
@@ -85,6 +112,12 @@ test("All three pages contain meaningful HTML without JavaScript", async ({
     await page.goto(path);
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.locator("main p").first()).toBeVisible();
+    if (path === "/") {
+      await expect(page.locator(".hero .button")).toHaveAttribute(
+        "href",
+        /_aarch64\.dmg$/,
+      );
+    }
     await expect(page.locator("footer a").first()).toBeVisible();
   }
   await page.close();

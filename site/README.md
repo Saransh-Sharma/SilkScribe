@@ -4,6 +4,10 @@ The site and desktop share lightweight React patterns adapted from [Rare UI](htt
 
 The site lets someone walk through a fictional launch review before installing the app. Start at the finished notes, inspect the source of a decision or replay the example from the calendar through recording, review and a follow-up draft. Every step waits for a visitor to advance. The recipe picker shows how the same conversation changes with a different question. Visitors can download [the exact transcript](../docs/product/examples/launch-review.vtt) for the [desktop trial](../docs/product/local-testing.md).
 
+The public site lives at [saransh-sharma.github.io/SilkScribe](https://saransh-sharma.github.io/SilkScribe/). Keep `macVersion` in `site/src/content.ts` pinned to the published DMG. Verify the download and the release notes before changing it. Update the URL checks in `site/tests/pages.spec.ts` with each installer release.
+
+The Home previews in `site/public/home-{light,dark}.png` show the fictional calendar fixture at 1160 × 740. To refresh them, open `/playwright/workspace-fixture.html?calendar&dictation=ready&theme=light` and its dark equivalent in the development server. Keep real calendar data out of screenshots.
+
 ## Preview and test
 
 Run from the repository root with Bun and a supported Node installation.
@@ -17,7 +21,7 @@ bun run site:dev
 Visit the local address Vite prints. The development server mounts the React pages in the browser. To check the actual static HTML, build and preview the output.
 
 ```sh
-VITE_SITE_URL=https://silkscribe.app bun run build:site
+VITE_SITE_URL=https://saransh-sharma.github.io/SilkScribe/ bun run build:site
 bunx playwright install chromium webkit
 bun run test:site
 bun run preview:site
