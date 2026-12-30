@@ -11,16 +11,31 @@ For a local development run start with the [walkthrough](./local-testing.md). Th
 
 ## 2. Distribution packaging
 
-For release owners, use the [direct release guide](../direct-download-release.md) and [worker verification](../../scripts/local-models/README.md#verify-distribution-builds). On the build machine configure the Developer ID identity, notarization and updater secrets outside the repository. Rebuild the native components and sign them with the same team as the app.
+For release owners, use the [direct release guide](../direct-download-release.md) and [worker verification](../../scripts/local-models/README.md#verify-distribution-builds). On the build machine configure the Developer ID identity, notarization and updater secrets outside the repository. Build MeetingCore with the same signing identity as the app. Keep optional engines separate.
 
 ```sh
-bun run local:runtime
+bash scripts/local-models/build-meeting-core.sh
 bun run app:build -- doctor --mode distribution --arch aarch64
 bun run app:build -- build --mode distribution --arch aarch64 --bundles app,dmg
 ```
 
-- [ ] Verify bundled MeetingCore and the speech, translation, Hinglish, notes and vision workers. Check nested signatures, matching fingerprints, offline startup, stapling, Gatekeeper, installer and updater signatures.
-- [ ] Install the resulting package on a clean Mac without development tools, Python or a Hugging Face login. Exercise the supported upgrade and rollback path separately. Qualify other packages independently.
+- [ ] Verify that only MeetingCore ships in the runtime folder of both the mounted DMG and extracted updater. Verify the five optional archives independently. Check nested signatures, matching fingerprints, offline startup, stapling, Gatekeeper, installer and updater signatures.
+- [ ] Install the resulting package on a clean Mac without development tools, Python or a Hugging Face login. Compare observed transfers against [the download guide](engine-downloads.md). Record only asset names and byte counts. Exclude credentials and request headers.
+
+### Installation faults and app updates
+
+Use a disposable macOS account. Start each independent trial with a known inventory of installed packs. The [delivery log](implementation-todos.md) distinguishes the checks already run from this acceptance plan.
+
+| Trial | Expected result |
+| --- | --- |
+| Launch offline with an empty library, paste the sample and restart | The library works. No optional engine is necessary to read the sample. |
+| Install Flex and 2B notes with no other selections | Only translation and notes engine archives are needed. The Flex, Nemotron, Indic translation and 2B weight sets complete. |
+| Pause during an archive, quit, then resume. Repeat with a large weight file | Resumed bytes count once. A full response to a range request safely restarts that file. A partial engine cannot launch. |
+| Simulate a damaged archive and a truncated weight in a test fixture | Reject each before activation. Retrying fetches the failed file. A previously valid installation remains usable. |
+| Fill a disposable test volume until there is room for the compressed engine but insufficient space to unpack | Stop with a space warning. Free space and retry. Check the app library and earlier completed packs. |
+| Add 9B after 2B on a suitable Mac and remove 2B | Only the new weights are needed. A fresh offline question using 9B still works. |
+| Apply a signed app update with identical engine pins | No engine or weight download. Compare installed identities, restart offline and generate a new transcript and recap. |
+| Test a changed identity in a dedicated signed test build | Only the changed engine needs replacement. Cancel once, then complete setup and test both the new feature and an unaffected feature. |
 
 ## 3. Product setup on a clean Mac
 

@@ -54,10 +54,10 @@ Choose **Hinglish · Flex** for meetings or imports. The live preview uses the v
 | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Explore the interface                                                  | Use the [fictional browser fixture](BUILD.md#preview-without-a-microphone). It simulates desktop commands.                                                               |
 | Write notes and try the library                                        | Run the desktop app. Connecting a calendar is optional.                                                                                                                  |
-| Record, transcribe Hinglish, analyze shared screens and generate notes | Use the direct desktop build on an Apple silicon Mac with macOS 15 or later. Include the [local workers](scripts/local-models/README.md) and install the packs you want. |
+| Record, transcribe Hinglish, analyze shared screens and generate notes | Use the direct desktop build on an Apple silicon Mac with macOS 15 or later. Choose the [downloads you need](docs/product/engine-downloads.md) in meeting setup. |
 | Dictate on another desktop                                             | See the source build instructions for Windows and Linux. Shortcuts and text insertion depend on the platform.                                                           |
 
-The full meeting workflow and Mac App Store edition have different capabilities. Start small. Flex, speaker separation, translation and the 2B notes model together download about **3.42 GB** of weights. The optional visual model adds about 150 MB. Disk sizes and working memory differ. The [model guide](docs/product/meeting-inference.md) explains the tradeoffs.
+The full meeting workflow and Mac App Store edition have different capabilities. Start with a private note for **zero extra downloads**. Flex with speaker separation and English translation downloads **1.71 GB**. Add 2B notes for **3.66 GB total**. These amounts include the optional engines and weights. [Plan disk space and try working offline](docs/product/engine-downloads.md). The [model guide](docs/product/meeting-inference.md) explains the tradeoffs.
 
 ### Run the source build
 

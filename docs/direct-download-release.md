@@ -10,6 +10,57 @@ For a compatible app update, keep the existing URLs and manifest identities. Nev
 
 The app installs engines in its data directory under `local-engines`, keyed by manifest identity. A cancelled transfer can resume. The app checks the archive before extraction and verifies the executable before activation. Test a fresh Flex installation with translation and notes, then repeat offline and after an app-only update. Neither the optional vision engine nor the two alternative speech workers should be needed.
 
+## Why the earlier download was large
+
+The 1.1.1 DMG was 1,405,239,863 bytes. Its updater carried another full app in a 1,423,369,787 byte archive. The installed app contained 4,335,689,564 bytes of files. Five independent workers accounted for about 98.3% of that installed size. Each carried its own runtime, native dependencies and libraries so that the algorithms could run without a system Python installation. Model weights were already separate. The prior DMG was already Apple silicon only.
+
+| Optional engine | 1.1.1 installed bytes | 1.2.0 on-demand download bytes |
+| --- | ---: | ---: |
+| Speech | 1,473,662,914 | 462,921,177 |
+| Hinglish | 1,363,654,890 | 406,864,101 |
+| Vision | 739,266,129 | 266,529,433 |
+| Notes | 565,105,711 | 195,136,316 |
+| Translation | 121,449,431 | 38,888,646 |
+| All five | 4,263,139,075 | 1,370,339,673 |
+
+The [base resource list](../src-tauri/tauri.conf.json) now includes the catalog, VAD, settings, sounds and images. The [distribution overlay](../src-tauri/tauri.distribution.conf.json) adds MeetingCore explicitly. CI leaves a dummy speech worker in the source directory to catch broad resource globs. The [size check](../scripts/release/verify_size.py) rejects any sibling of MeetingCore in the final runtime directory. Run it on the built app, the mounted DMG copy and the unpacked updater copy. Use file lengths for comparisons. Finder and allocated disk blocks can differ.
+
+### Reproduce the engine split
+
+On an Apple silicon release machine, start in the repository root with GitHub CLI and uv available. Use an empty working directory with room for the source DMG, the five compressed archives and temporary extraction. This reproduces the 1.2.0 catalog without rewriting it.
+
+```bash
+set -euo pipefail
+work=$(mktemp -d)
+mkdir "$work/mounted"
+gh release download v1.1.1 --repo Saransh-Sharma/SilkScribe \
+  --pattern SilkScribe_1.1.1_aarch64.dmg --dir "$work"
+dmg="$work/SilkScribe_1.1.1_aarch64.dmg"
+echo "d114c986ac49db71c1b23d1e1646ba329df6b6f173a2d0c3bca0a9bb883df992  $dmg" | shasum -a 256 -c -
+hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$work/mounted"
+trap 'hdiutil detach "$work/mounted"' EXIT
+app="$work/mounted/SilkScribe.app"
+xcrun stapler validate "$app"
+codesign --verify --deep --strict "$app"
+uv run --no-project --python 3.12.11 python scripts/release/engines.py \
+  "$app/Contents/Resources/resources/local-runtime" "$work/engines"
+export SILKSCRIBE_TEST_ENGINES="$work/engines"
+(cd src-tauri && cargo test --lib signed_archives_work_offline -- --ignored --nocapture)
+```
+
+Run the block as a Bash script so the exit trap detaches the image. Keep the five verification reports with the release evidence. The archive check needs a working Rust build environment and application resources as described in [BUILD.md](../BUILD.md). Do not skip a digest mismatch by regenerating the pins.
+
+### Engine integrity and recovery
+
+1. The signed app compiles in the catalog. A model maps to zero or one extra executable. Selecting a workflow may request several models. The app checks the manifest identity and expected binary before treating an engine as present.
+2. The [transfer code](../src-tauri/src/workspace/packs.rs) checks free space, stages files, validates range responses and verifies length and SHA-256. An engine requires room for compressed and expanded data together. Its transfer runs before the corresponding model files.
+3. The [engine installer](../src-tauri/src/workspace/engines.rs) accepts regular files under a fresh temporary directory. It rejects path traversal, links, duplicate entries, unexpected expanded length, the wrong manifest or an executable without the required Developer ID signature. The release job additionally checks nested signatures and network-denied startup.
+4. After verification, the installer activates the directory under `local-engines/<kind>-<manifest hash>` in app data. The weights marker remains independent in `local-models`. A failed rename attempts to restore the previous directory. A cancelled transfer can retain staged bytes. Test the actual feature after a repair because checking a weight set alone cannot prove that its engine launches.
+
+### Keeping compatible updates small
+
+The 1.2.0 tag is the initial engine host. Keep these URLs reachable even after a new release becomes latest. The workflow still obtains MeetingCore from the pinned 1.1.1 DMG, so that build input must also remain accessible until replaced. Review changes in `src-tauri/meeting-core`, `src-tauri/workers` and `scripts/local-models` before tagging. New source alone will not refresh these prebuilt binaries. For a changed worker, update the workflow's source, version condition, packaging and upload steps together. Compare the new catalog with the old one and retain unchanged pins where possible.
+
 ## Before signing
 
 Use [the local walkthrough](product/local-testing.md) first. Run a recording and an import through the final transcript, English notes, timestamp review and export. Check that private writing remains private. With packs installed, repeat offline. Verify the [calendar configuration](calendar-release.md) for each sign-in provider intended to ship. The workflow accepts both calendar client IDs as repository variables and the optional Google installed-client exchange value as a secret.

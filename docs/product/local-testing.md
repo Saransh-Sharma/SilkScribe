@@ -6,14 +6,14 @@ Start with a launch review. Can you find the decision, tell who promised an upda
 
 ## Choose a clean library
 
-If you have a local preview app, quit other copies of SilkScribe and open the preview. If you're building from source, follow the [build guide](../../BUILD.md) and use a distinct identifier for this trial.
+For the signed Mac release, [install the DMG and choose downloads](engine-downloads.md). Use a fresh macOS account for a genuinely empty test library. Quit other copies of SilkScribe. If you're building from source, follow the [build guide](../../BUILD.md) and use a distinct identifier for this trial.
 
 ```sh
 bun install --frozen-lockfile
 bun run tauri dev --config '{"identifier":"com.silkscribe.qa.local"}'
 ```
 
-This keeps the trial library and downloads in a different application data directory. Reuse that identifier to resume. Local meeting AI requires the [Apple silicon workers](../../BUILD.md#build-the-apple-silicon-meeting-engines). The browser fixture is useful for layout checks and simulates native commands.
+This keeps the trial library and downloads in a different application data directory. Reuse that identifier to resume. Debug builds can use [locally built Apple silicon workers](../../BUILD.md#build-the-apple-silicon-meeting-engines). A debug checkout can hide a missing download. Repeat installation tests with the signed app. The browser fixture is useful for layout checks and simulates native commands.
 
 Choose **Open Home** for a direct start, or **Get started → Skip for now** to review reminders first. On the next launch, check that Home opens with **Coming up** even with microphone and Accessibility permissions off. If you choose **Join a meeting now**, you'll land in a blank note. Return to Home to start the example. No meeting starts recording just because you opened it.
 

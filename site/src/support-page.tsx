@@ -6,7 +6,7 @@ const sections = [
     paragraphs: [
       "Choose Apple menu → About This Mac. Look for an Apple M-series chip and macOS 15 or later. The current download does not run on Intel Macs.",
       "Open the DMG, drag SilkScribe into Applications and eject the disk image. Launch the app from Applications. Add local models in meeting setup when you need them.",
-      "Moving from an early preview? Quit SilkScribe first. If the built-in updater cannot verify this version, download the signed DMG from the website and replace the app in Applications. Keep your existing library.",
+      "Download only the DMG. SilkScribe handles the other release files for you. You can start with a private note without installing Python or downloading a model.",
     ],
   },
   {
@@ -23,7 +23,7 @@ const sections = [
     title: "Downloads and memory",
     paragraphs: [
       "Choose your features in meeting setup. SilkScribe downloads the engines and model files they need. Finish setup online before your first offline call.",
-      "Routine app updates reuse compatible engines and models. If you had a version with built-in engines, open setup to download any missing tools. Allow space for temporary files.",
+      "Hinglish Flex with speakers and translation downloads about 1.71 GB. Adding 2B notes brings the total to 3.66 GB. Allow extra space for unpacking and recordings. App updates reuse compatible engines and models.",
       "If memory runs low, save the recording and close other heavy apps. Retry the failed stage, or choose a smaller supported notes model. A first run may need extra time to prepare the model.",
     ],
   },

@@ -6,9 +6,9 @@ Try a short conversation where someone switches languages in the middle of a sen
 
 ## Choose what to install
 
-The full pipeline targets the direct desktop build on Apple silicon with macOS 15 or later. It needs packaged executables **and** installed model weights. The [catalog](../../src-tauri/resources/local-models.json) pins files, revisions, licenses, sizes and hashes. The [installer](../../src-tauri/src/workspace/packs.rs) downloads meeting weights directly from Hugging Face, stages partial files and checks integrity before activation. Keep space for the download, updates and the recordings themselves.
+The full pipeline targets the direct desktop build on Apple silicon with macOS 15 or later. Meeting setup fetches missing engines from GitHub Releases and weights from Hugging Face. The table counts weights only. See [complete download sizes](engine-downloads.md) for engine sharing, storage and offline setup. The [catalog](../../src-tauri/resources/local-models.json) pins files, revisions, licenses, sizes and hashes. The [installer](../../src-tauri/src/workspace/packs.rs) downloads meeting weights directly from Hugging Face, stages partial files and checks integrity before activation. Keep space for the download, updates and the recordings themselves.
 
-| Use | What runs | Approximate download |
+| Use | What runs | Model files only |
 | --- | --- | ---: |
 | Recommended Hindi-English setup | Indic-Transcribe Flex via Core ML, Nemotron 3 fast128 and Indic translation | 1.67 GB together |
 | Test the cached Flex decoder | Additional stateful decoder, used with Flex | 224 MB |
@@ -17,7 +17,7 @@ The full pipeline targets the direct desktop build on Apple silicon with macOS 1
 | Interpret shared visuals | SmolVLM 256M, 4-bit | 150 MB |
 | Use the separate Qwen speech path | Qwen3 ASR and aligner | 6.54 GB together |
 
-For a first trial with generated notes, budget roughly **3.42 GB** for Flex, speakers, translation and the 2B notes pack. Download size measures transfer. Model memory, working buffers, other apps and meeting length all affect whether a job fits. The larger options need substantially more headroom. Flex is the recommended first trial. No comparative accuracy ranking has been established on personal meetings.
+For a first trial with generated notes, budget **3.66 GB** for Flex, speakers, translation and the 2B notes pack including both engines. Download size measures transfer. Model memory, working buffers, other apps and meeting length all affect whether a job fits. The larger options need substantially more headroom. Flex is the recommended first trial. No comparative accuracy ranking has been established on personal meetings.
 
 ## Follow one turn
 

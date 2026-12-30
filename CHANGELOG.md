@@ -6,7 +6,7 @@ The Apple silicon installer and routine updates now include only the app and nat
 
 ## [1.1.1] — Apple silicon release
 
-This Mac release brings the meeting notebook to Apple silicon. The installer and updater now target arm64 only. Intel support is deferred. Use macOS 15 or later for the local meeting tools.
+This Mac release brings the meeting notebook to Apple silicon. The installer and updater now target arm64 only. This build runs on Apple silicon only. Use macOS 15 or later for the local meeting tools.
 
 ## [1.1.0] — Meeting notebook
 

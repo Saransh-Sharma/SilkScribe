@@ -7,17 +7,17 @@ to produce that platform's packages.
 
 ## Decide what to package
 
-For regular development start with [Build SilkScribe locally](../BUILD.md) or the [testing walkthrough](product/local-testing.md). From the repository root run `bun install --frozen-lockfile`. Check which resources exist before running the CLI. It bundles the workers present in `src-tauri/resources/local-runtime/`. Downloadable model weights are installed separately in the app.
+For regular development start with [Build SilkScribe locally](../BUILD.md) or the [testing walkthrough](product/local-testing.md). From the repository root run `bun install --frozen-lockfile`. Pick the build that matches the test.
 
-On Apple silicon with macOS 15 or later, use a focused build for a Hindi–English meeting with speakers, an English transcript and generated notes.
+- For private notes and basic desktop checks, use the ad hoc command below. This configuration omits MeetingCore.
+- For local worker development, [build the components](../BUILD.md#build-the-apple-silicon-meeting-engines) and run `bun run tauri dev`. Debug mode can use executables from `src-tauri/resources/local-runtime/`.
+- For the signed Mac app, the [distribution configuration](../src-tauri/tauri.distribution.conf.json) adds only MeetingCore to the base resources. Meeting setup downloads the optional engines and weights. Extra worker directories in the checkout stay outside the app.
 
 ```bash
-bash scripts/local-models/package-hinglish.sh flex
-uv run --no-project --python 3.13 scripts/local-models/package-runtime.py --kind notes
 bun run app:build -- build --mode adhoc --arch host --bundles app --yes
 ```
 
-For distribution, build the full runtime with the same signing identity as the app. The [meeting engine guide](../scripts/local-models/README.md) covers rebuilding individual workers and checking the final bundle. Set [calendar client IDs](calendar-release.md) before compilation for Google and Microsoft sign-in. Use the [Store packaging path](mac-app-store.md) for the sandboxed edition.
+The [meeting engine guide](../scripts/local-models/README.md) covers rebuilding individual workers and checking the final bundle. Set [calendar client IDs](calendar-release.md) before compilation for Google and Microsoft sign-in. Use the [Store packaging path](mac-app-store.md) for the sandboxed edition.
 
 ## Quick Start
 
@@ -116,10 +116,10 @@ export APPLE_API_KEY_PATH="$HOME/private_keys/AuthKey_<key ID>.p8"
 export TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/silkscribe.key"
 ```
 
-On Apple silicon, package the signed runtime before the distribution build.
+On Apple silicon, build the signed MeetingCore executable before the distribution build.
 
 ```bash
-bun run local:runtime
+bash scripts/local-models/build-meeting-core.sh
 bun run app:build -- doctor --mode distribution --arch aarch64
 bun run app:build -- rebuild --mode distribution --arch aarch64 --bundles app,dmg
 ```

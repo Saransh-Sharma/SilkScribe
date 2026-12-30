@@ -23,9 +23,9 @@ This command is a local readiness build. App Store Connect requires a signed
 `.pkg`, so use the packaging command below for the actual upload artifact.
 
 The readiness build targets Apple silicon (`aarch64-apple-darwin`) and
-sets the Mac App Store minimum system version to macOS 12.0. A universal build
-was attempted, but the current ONNX Runtime dependency path does not provide
-prebuilt `x86_64-apple-darwin` binaries for this feature set.
+sets the Mac App Store minimum system version to macOS 12.0. The packaging
+script and native build require Apple silicon. Follow the separate
+[direct download guide](direct-download-release.md) for meeting engines.
 
 ## App Store Package Command
 

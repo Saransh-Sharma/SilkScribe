@@ -62,3 +62,11 @@ The fictional calendar and the replay keep their own selections. During replay, 
 The six feature examples, the privacy diagram and the two app viewers are in [examples.tsx](./src/examples.tsx). The Search previews use the same fictional September calendar as Home. Open the calendar fixture in each theme and invoke Search to refresh `find-light.png` and `find-dark.png`. The viewer supports keyboard dismissal and zoom. The launch review in June is a separate example.
 
 The four paper folds share vertex order in [scenery.tsx](./src/scenery.tsx). Check the flight at desktop widths and the plane, boat and envelope on the lake at both phone and desktop widths. Check the lights against the farmhouse if replacing the valley illustration. Pause and reduced motion must keep every source accessible. The [journey styles](./src/journey.css) also reserve the translation's space before reveal.
+
+## Publishing a new Mac download
+
+1. Verify the [published release](../docs/direct-download-release.md#verification) in a signed-out request. Check the DMG, its version and its SHA-256 digest. The stage can contain several archives that look like downloads. Visitors need the file ending in `_aarch64.dmg`.
+2. Change `macVersion` in [content.ts](src/content.ts) and the expected direct download and release notes URLs in [the browser tests](tests/pages.spec.ts). Review the root README, support and privacy copy together. Use the measured installer size separately from [optional feature transfers](../docs/product/engine-downloads.md).
+3. Run `bun run build:site` and `bun run test:site`. Check the two **Download for Mac** links and the release notes in the generated HTML. They should work before JavaScript loads.
+4. Merge to `main`. Confirm **Deploy Site** succeeded for the corresponding commit and inspect the live home, support and privacy pages. Validate both live download links against the published DMG. A successful local preview does not confirm deployment.
+5. If a link points to a missing asset, restore the last verified site version while investigating. Keep previous engine download URLs available to the installed apps that reference them.

@@ -2,6 +2,24 @@
 
 [Engineering guide](./silkscribe-execution-plan.md) · [Local walkthrough](./local-testing.md) · [Release matrix](./manual-end-to-end-checklist.md)
 
+## Apple silicon release 1.2.0
+
+The [release change](https://github.com/Saransh-Sharma/SilkScribe/commit/36ca0c48545be37ce8d8deb742d07d62a4cc26db) separates the app, five optional engines and model files. See [download sizes and setup](engine-downloads.md) and [release verification](../direct-download-release.md). Older bundle counts below describe earlier builds.
+
+### Evidence for this change
+
+- The local Rust library suite passed 291 tests with four opt-in checks skipped in the default run. The frontend passed 99 unit tests. The build CLI passed 32 tests when run with explicit test paths.
+- A separate opt-in Rust run checked archive digests, extracted the actual five signed archives through the app installer code and ran the runtime verifier with networking denied. It checked 1,049 Developer ID signatures and 21,940 manifest records. Each engine answered its startup probe.
+- In separate network-denied runs with preloaded model files, Qwen3 speech and alignment returned the move from Friday to Monday, pending budget and Thursday review from synthesized speech. On a different two-turn text fixture, Qwen3.5 9B returned two summary statements with the expected source IDs. These trials exercised individual executables with cached inputs. They leave the first download, microphone path and complete in-app session untested.
+
+### Next checks in order
+
+1. **First use on a clean Mac.** Follow the [installation matrix](manual-end-to-end-checklist.md#installation-faults-and-app-updates) without a developer checkout or model cache. Measure time and bytes through the first usable transcript, then through the first cited recap. Pass when the standard path needs only its two optional engines and a second new example works offline after restart.
+2. **Recovery under interruption.** Pause once in each transfer stage. Exercise an interrupted extraction, insufficient space and a failed integrity check in a disposable account. Compare requested byte ranges, accepted file digests, available packs and saved meetings before and after retry. Keep network traces free of request tokens and meeting content.
+3. **App-only update.** Install a second signed version with the same engine pins. Test a new transcription and question after relaunch. Require zero engine and model bytes in the update. Repeat with one changed pin in a test build and check that only that engine is replaced.
+4. **Storage after switching models.** Measure actual disk use after adding 9B, removing 2B and cancelling a vision transfer. The current app retains shared engines. Before adding cleanup, map every installed pack to its consumers, include staged files and running jobs, and test removal without breaking the remaining offline models.
+5. **Investigate duplication only if measured.** Group identical files across engines by digest and count duplicate compressed and installed bytes separately. Evaluate common dependencies only where Python, native libraries and Transformers versions are compatible. Compare cold start, signature verification and isolated recovery with today's independent archives. Keep the smaller app and updater limits in every trial.
+
 ## Interface and website
 
 See the [delivery log](./rare-ui-delivery.md) for the recording controls, model and calendar experiences, personal recipes, source-linked walkthrough, browser tests and scoped performance measurements. The measurements below refer to their original revisions.

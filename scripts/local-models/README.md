@@ -26,7 +26,7 @@ The Swift [MeetingCore package](../../src-tauri/meeting-core/Package.swift) pins
 
 In **Record meeting** or **Import audio**, choose **Hinglish · Flex** and use the download action. The base bundle pairs Flex with standard Nemotron 3 and Indic translation. Add a notes engine for summaries, questions and recipes. Check **Settings** for the optional cached decoder, alternative speech packs and shared-screen model.
 
-The [catalog](../../src-tauri/resources/local-models.json) pins revisions, licenses, artifact sizes and SHA-256 values. These are approximate decimal **downloads** before filesystem overhead. Memory guidance in the catalog is separate. Leave space for partial downloads, model updates and the recording itself.
+The [catalog](../../src-tauri/resources/local-models.json) pins revisions, licenses, artifact sizes and SHA-256 values. These are approximate decimal **weight downloads**. See [first-use transfers](../../docs/product/engine-downloads.md) for optional engine sizes. Memory guidance in the catalog is separate. Leave space for partial downloads, model updates and the recording itself.
 
 | Pack                            |            Download | Role                                                               |
 | ------------------------------- | ------------------: | ------------------------------------------------------------------ |
@@ -42,7 +42,7 @@ The [catalog](../../src-tauri/resources/local-models.json) pins revisions, licen
 | `qwen3-asr` and `qwen3-aligner` |    6.54 GB combined | Separate transcription path with alignment for supported languages |
 | `nemotron-3-offline`            |              199 MB | Benchmark-only alternative to fast128                              |
 
-The three base packs total about **1.67 GB**, or **3.42 GB** with the 2B notes pack. The [pack installer](../../src-tauri/src/workspace/packs.rs) stages files and verifies them before activation. Meeting weights come directly from pinned Hugging Face sources. The community [Flex Core ML conversion](https://huggingface.co/simple-voice/indic-transcribe-flex-coreml) uses [Indic-Transcribe Flex](https://huggingface.co/bodhan-ai/indic-transcribe-flex). Review the Indic Open Model License, notices and the terms of each model before distributing it. The application license covers the app code.
+Including the corresponding engines, the three base packs download **1.71 GB**, or **3.66 GB** with the 2B notes pack. The [pack installer](../../src-tauri/src/workspace/packs.rs) stages files and verifies them before activation. Meeting weights come directly from pinned Hugging Face sources. The community [Flex Core ML conversion](https://huggingface.co/simple-voice/indic-transcribe-flex-coreml) uses [Indic-Transcribe Flex](https://huggingface.co/bodhan-ai/indic-transcribe-flex). Review the Indic Open Model License, notices and the terms of each model before distributing it. The application license covers the app code.
 
 Use `python3 scripts/local-models/meeting-packs.py` only when maintaining the catalog. It queries upstream metadata and rewrites its managed entries. Review any changes to file lists, licenses and digests. Building or using the app does not require regenerating the manifest.
 
@@ -76,7 +76,7 @@ python3 scripts/local-models/smoke.py --task flex --cached --audio "$audio" --en
 python3 scripts/local-models/smoke.py --task notes --notes-model qwen3.5-2b --download
 ```
 
-The smoke tool checks its own cache in `.build/model-smoke/`. It fetches missing artifacts only with `--download`, then runs the worker under network denial. Results, including raw text, stay in `.build/` and may print to the terminal. Keep them private. To test embedded executables, pass `--runtime-root /path/to/SilkScribe.app/Contents/Resources/resources/local-runtime`.
+The smoke tool checks its own cache in `.build/model-smoke/`. It fetches missing artifacts only with `--download`, then runs the worker under network denial. Results, including raw text, stay in `.build/` and may print to the terminal. Keep them private. Pass `--runtime-root /path/to/SilkScribe.app/Contents/Resources/resources/local-runtime` for the embedded MeetingCore tests. For a separate notes or speech archive, extract into `<test-root>/notes-worker/` or `<test-root>/speech-worker/` respectively and pass `--runtime-root <test-root>`. Use archives verified against the signed catalog.
 
 The Flex smoke test measures raw recognition. Use [paired qualification](QUALIFICATION.md) for translation, speaker attribution and complete notes, [human evaluation](EVALUATION.md) for factual support, and [app timing](APP-TIMING.md) for Stop through the saved notes render.
 
