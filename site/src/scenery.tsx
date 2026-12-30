@@ -1,6 +1,70 @@
 import { useEffect, useRef, useContext } from "react";
 import { Motion } from "./cast";
 
+// Reuse four folds across the dotted flight, the open notebook and the lake.
+// Coordinates are local to a 90 × 70 sheet centered on its path.
+const folds = {
+  plane: [
+    [-39, -26, 40, 0, -26, 2],
+    [-26, 2, 40, 0, -15, 12],
+    [-44, 25, -26, 2, 40, 0],
+    [-28, 25, -26, 2, -15, 12],
+  ],
+  book: [
+    [-39, -25, 0, -18, -39, 21],
+    [0, -18, 0, 28, -39, 21],
+    [0, -18, 37, -25, 0, 28],
+    [37, -25, 37, 21, 0, 28],
+  ],
+  boat: [
+    [-1, -32, -1, 13, -30, 15],
+    [3, -22, 29, 15, 3, 13],
+    [-36, 18, 36, 18, -21, 29],
+    [36, 18, 21, 29, -21, 29],
+  ],
+  letter: [
+    [-35, -20, 35, -20, 0, 6],
+    [-35, -20, 0, 6, -35, 25],
+    [-35, 25, 0, 6, 35, 25],
+    [35, -20, 35, 25, 0, 6],
+  ],
+};
+function Paper({ shape }: { shape: keyof typeof folds }) {
+  return (
+    <g
+      className="paper-fold"
+      stroke="#844523"
+      strokeWidth="1"
+      strokeLinejoin="round"
+    >
+      {folds[shape].map((face, i) => (
+        <polygon
+          key={i}
+          points={face.join(" ")}
+          fill={["#fff3c8", "#ffc376", "#ed9f54", "#ffd695"][i]}
+        />
+      ))}
+    </g>
+  );
+}
+export function foldSheet(
+  sheet: Element,
+  from: keyof typeof folds,
+  to: keyof typeof folds,
+  t: number,
+) {
+  const amount = Math.min(1, Math.max(0, t));
+  const progress = amount * amount * (3 - 2 * amount);
+  Array.from(sheet.children).forEach((face, i) =>
+    face.setAttribute(
+      "points",
+      folds[from][i]
+        .map((v, j) => (v + (folds[to][i][j] - v) * progress).toFixed(1))
+        .join(" "),
+    ),
+  );
+}
+
 // One observer per scene. The breeze starts only while the illustration is visible.
 export function Scenery({
   kind = "valley",
@@ -15,6 +79,7 @@ export function Scenery({
     const scene = ref.current!;
     if (reduced || paused) return;
     let frame = 0;
+    const paper = scene.querySelector(".boat .paper-fold");
     const draw = () => {
       frame = 0;
       const rect = scene.getBoundingClientRect();
@@ -24,6 +89,16 @@ export function Scenery({
         Math.min(1, (innerHeight - rect.top) / (innerHeight + rect.height)),
       );
       scene.style.setProperty("--travel", progress.toFixed(4));
+      if (paper) {
+        const crossing = 1 - rect.bottom / innerHeight;
+        if (crossing < 0.48)
+          foldSheet(paper, "plane", "boat", (crossing + 0.025) / 0.24);
+        else foldSheet(paper, "boat", "letter", (crossing - 0.56) / 0.25);
+        scene.style.setProperty(
+          "--crossing",
+          String(Math.max(0, Math.min(1, crossing))),
+        );
+      }
     };
     const schedule = () => {
       if (!frame) frame = requestAnimationFrame(draw);
@@ -37,9 +112,11 @@ export function Scenery({
       } else window.removeEventListener("scroll", schedule);
     });
     observer.observe(scene);
+    window.addEventListener("resize", schedule);
     return () => {
       cancelAnimationFrame(frame);
       observer.disconnect();
+      window.removeEventListener("resize", schedule);
       window.removeEventListener("scroll", schedule);
     };
   }, [reduced, paused]);
@@ -47,15 +124,47 @@ export function Scenery({
   return (
     <div ref={ref} aria-hidden="true" className={"scenery " + kind}>
       {valley && <img className="hills" src={base + "valley.webp"} alt="" />}
+      {kind === "dusk" && (
+        <div className="lamps">
+          {[
+            [12.83, 42.24],
+            [14.69, 42.24],
+            [11.5, 49.3],
+            [12.9, 49.3],
+            [14.69, 49.3],
+            [17.58, 52.3],
+            [19.53, 52.3],
+          ].map(([left, top], i) => (
+            <i
+              key={i}
+              style={{
+                left: left + "%",
+                top: top + "%",
+                animationDelay: 1.3 + i * 0.32 + "s",
+              }}
+            />
+          ))}
+        </div>
+      )}
+      {valley &&
+        Array.from({ length: 16 }, (_, i) => (
+          <i
+            className="mote"
+            key={i}
+            style={{
+              left: ((i * 37) % 96) + "%",
+              bottom: 7 + ((i * 7) % 39) + "%",
+              animationDelay: -i * 1.7 + "s",
+              animationDuration: 7 + (i % 5) + "s",
+            }}
+          />
+        ))}
       {kind === "night" && (
         <div className="lake">
           <img src={base + "lake.webp"} alt="" loading="lazy" />
           <div className="boat">
-            <svg viewBox="0 0 60 64">
-              <path fill="#ffefc4" d="M31 3L5 48L31 44Z" />
-              <path fill="#e7af69" d="M34 12L53 47L34 44Z" />
-              <path fill="#452f25" d="M2 50H57L48 57H12Z" />
-              <path fill="none" stroke="#ffdfa7" d="M15 59H50M10 62H36" />
+            <svg viewBox="-45 -35 90 70">
+              <Paper shape="boat" />
             </svg>
           </div>
           {Array.from({ length: 9 }, (_, i) => (
@@ -81,19 +190,7 @@ export function Scenery({
             strokeDasharray="5 10"
           />
           <g className="plane">
-            <path
-              d="M-39 -26L40 0L-44 25L-26 2Z"
-              fill="#e59d59"
-              stroke="#753a23"
-              strokeWidth="1.4"
-            />
-            <path d="M-26 2L40 0L-15 12L-28 25Z" fill="#a54622" />
-            <path
-              d="M-39 -26L40 0L-26 2Z"
-              fill="#ffefc1"
-              stroke="#753a23"
-              strokeWidth="1.4"
-            />
+            <Paper shape="plane" />
           </g>
         </svg>
       )}

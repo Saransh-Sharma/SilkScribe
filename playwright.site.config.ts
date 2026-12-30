@@ -8,7 +8,10 @@ export default defineConfig({
     { name: "webkit", use: { browserName: "webkit" } },
   ],
   timeout: 60000,
-  use: { baseURL: "http://127.0.0.1:4299", reducedMotion: "reduce" },
+  use: {
+    baseURL: "http://127.0.0.1:4299",
+    contextOptions: { reducedMotion: "reduce" },
+  },
   webServer: {
     command:
       "node node_modules/vite/bin/vite.js preview --config vite.site.config.ts --host 127.0.0.1 --port 4299 --strictPort",

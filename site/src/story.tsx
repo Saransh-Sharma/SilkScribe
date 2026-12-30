@@ -1,4 +1,5 @@
-import { Scenery } from "./scenery";
+import { DesktopPreview } from "./examples";
+import { Scenery, foldSheet } from "./scenery";
 // Site adaptations of Rare UI Voice Note, Theme Selector, AI Prompt Box and
 // Streaming Response. © 2026 Swami Malode. See src/ui/rare/LICENSE and site/README.md.
 import { useState, useEffect, useContext, useRef } from "react";
@@ -9,7 +10,10 @@ import {
   RotateCcw,
   ChevronRight,
   NotebookPen,
-  Check,
+  CalendarCheck,
+  CircleDashed,
+  ListTodo,
+  Search,
   MessageCircle,
 } from "lucide-react";
 import { passages, conversations, prompts } from "./content";
@@ -18,6 +22,19 @@ import type { useExample } from "./walkthrough";
 
 type Demo = ReturnType<typeof useExample>;
 const titles = ["Launch on Monday", "Budget pending", "Sam’s plan by Thursday"];
+const symbols = [CalendarCheck, CircleDashed, ListTodo];
+function phrase(text: string, part: string, active: boolean) {
+  const start = text.indexOf(part);
+  if (!active || start < 0) return text;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark>{part}</mark>
+      {text.slice(start + part.length)}
+    </>
+  );
+}
+const keyWords = ["Monday", "hasn’t been approved", "by Thursday"];
 function source(demo: Demo, index: number) {
   demo.change("Notes");
   demo.select(index);
@@ -28,7 +45,64 @@ export function Story({ demo }: { demo: Demo }) {
   const { reduced, paused } = useContext(Motion);
   const [turn, setTurn] = useState(0);
   const [replay, setReplay] = useState(0);
+  const navigating = useRef(false);
+  function jump(index: number) {
+    // Anchor scrolling crosses later turns before reaching the notebook.
+    navigating.current = true;
+    source(demo, index);
+  }
+  // Scrolling the cast updates the passive preview only. A selected
+  // citation or an active replay always takes precedence.
+  const { followTurn, step, select } = demo;
+  useEffect(() => {
+    if (!navigating.current && step === null) followTurn(turn);
+  }, [turn, followTurn, step]);
+
+  useEffect(() => {
+    if (paused || reduced) return;
+    const frame = root.current!;
+    const quote = frame.querySelector(".story-speech mark")!;
+    const note = frame.querySelector(".just-written")!;
+    const traveller = frame.querySelector<HTMLElement>(".traveller")!;
+    let flight: Animation | undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || !note.getClientRects().length) return;
+        observer.disconnect();
+        frame.classList.add("started");
+        const start = quote.getBoundingClientRect();
+        const end = note.getBoundingClientRect();
+        const origin = frame.firstElementChild!.getBoundingClientRect();
+        const x = start.left - origin.left,
+          y = start.top - origin.top;
+        const dx = end.left - origin.left + 32,
+          dy = end.top - origin.top + 10;
+        flight = traveller.animate(
+          [
+            { transform: `translate(${x}px,${y}px)`, opacity: 0 },
+            {
+              transform: `translate(${(x + dx) / 2}px,${Math.min(y, dy) - 20}px) rotate(-4deg)`,
+              opacity: 1,
+              offset: 0.52,
+            },
+            { transform: `translate(${dx}px,${dy}px) scale(.85)`, opacity: 0 },
+          ],
+          { duration: 590, delay: 210, easing: "ease-in-out" },
+        );
+      },
+      { threshold: 0.5 },
+    );
+    observer.observe(quote);
+    return () => {
+      observer.disconnect();
+      flight?.cancel();
+    };
+  }, [turn, replay, paused, reduced]);
+
   function choose(i: number) {
+    navigating.current = false;
+    select(null);
+    followTurn(i);
     const track = root.current!,
       stage = track.firstElementChild!;
     const range = track.offsetHeight - stage.clientHeight;
@@ -54,10 +128,23 @@ export function Story({ demo }: { demo: Demo }) {
     const track = root.current!;
     const path = track.querySelector<SVGPathElement>(".airmail>path")!;
     const plane = track.querySelector<SVGGElement>(".plane")!;
+    const sheet = plane.querySelector(".paper-fold")!;
     const length = path.getTotalLength();
     let frame = 0;
     const update = () => {
       frame = 0;
+      const rect = track.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > innerHeight) {
+        navigating.current = false;
+        return;
+      }
+      // Resume automatic handoff only when the visitor returns to the cast.
+      if (
+        !navigating.current &&
+        rect.top < innerHeight * 0.4 &&
+        rect.bottom > innerHeight * 0.7
+      )
+        select(null);
       const range = track.offsetHeight - track.firstElementChild!.clientHeight;
       if (range < 100) {
         if (track.querySelector<HTMLElement>(".mobile-lines")!.offsetHeight) {
@@ -86,13 +173,15 @@ export function Story({ demo }: { demo: Demo }) {
       );
       if (!paused) {
         track.style.setProperty("--story", String(progress));
-        const point = path.getPointAtLength(length * progress);
-        const next = path.getPointAtLength(length * progress + 1);
+        const distance = length * Math.min(0.88, 0.06 + progress * 0.82);
+        const point = path.getPointAtLength(distance);
+        const next = path.getPointAtLength(distance + 1);
         const angle =
           (Math.atan2(next.y - point.y, next.x - point.x) * 180) / Math.PI;
+        foldSheet(sheet, "plane", "book", (progress - 0.69) / 0.22);
         plane.setAttribute(
           "transform",
-          `translate(${point.x} ${point.y}) rotate(${angle})`,
+          `translate(${point.x} ${point.y}) rotate(${angle * Math.min(1, (1 - progress) * 4)})`,
         );
       }
       setTurn(Math.min(2, Math.floor(progress * 3)));
@@ -109,18 +198,21 @@ export function Story({ demo }: { demo: Demo }) {
       window.removeEventListener("scroll", schedule);
       cancelAnimationFrame(frame);
     };
-  }, [reduced, paused]);
+  }, [reduced, paused, select]);
   const line = passages[turn];
   return (
     <div ref={root} className="story-track" id="story">
       <div className="story-frame">
         <Scenery kind="flight" />
+        <span className="traveller" aria-hidden="true">
+          {keyWords[turn]}
+        </span>
         <div className="story-book">
           <div className="story-top">
             <span>
               <NotebookPen size={17} /> Launch review
             </span>
-            <span>Sample meeting</span>
+            <DesktopPreview compact />
           </div>
           <div className="cast-row" role="group" aria-label="Choose a speaker">
             {passages.map(({ who }, i) => (
@@ -133,6 +225,7 @@ export function Story({ demo }: { demo: Demo }) {
                   name={who}
                   gesture={i === 0 ? "spin" : i === 1 ? "nod" : "cheer"}
                   state={i === turn ? "speaking" : "listening"}
+                  watch={line.who}
                   size={108}
                 />
                 <span>{who}</span>
@@ -144,20 +237,27 @@ export function Story({ demo }: { demo: Demo }) {
             aria-live="polite"
             key={line.who + replay}
           >
-            <blockquote>“{line.text}”</blockquote>
-            <a href="#meeting" onClick={() => source(demo, turn)}>
+            <blockquote>“{phrase(line.text, keyWords[turn], true)}”</blockquote>
+            <a href="#meeting" onClick={() => jump(turn)}>
               <time>{line.time}</time>
               {titles[turn]} <ArrowUpRight size={16} />
             </a>
           </div>
           <div className="mobile-lines">
             {passages.map((p, i) => (
-              <div key={p.time} className="scene-line" data-active={i === turn}>
+              <div
+                key={p.time}
+                className="scene-line"
+                data-active={i === turn}
+                data-before={i < turn}
+              >
                 <span>
                   {p.who} · {p.time}
                 </span>
-                <blockquote>“{p.text}”</blockquote>
-                <a href="#meeting" onClick={() => source(demo, i)}>
+                <blockquote>
+                  “{phrase(p.text, keyWords[i], i === turn)}”
+                </blockquote>
+                <a href="#meeting" onClick={() => jump(i)}>
                   {titles[i]} <ArrowUpRight size={16} />
                 </a>
               </div>
@@ -189,21 +289,26 @@ export function Story({ demo }: { demo: Demo }) {
         </div>
         <div className="story-notes">
           <span className="label">Meeting notes</span>
-          {passages.map((p, i) => (
-            <a
-              key={p.who}
-              aria-hidden={i > turn}
-              tabIndex={i > turn ? -1 : 0}
-              className={i > turn ? "upcoming" : ""}
-              href="#meeting"
-              onClick={() => source(demo, i)}
-            >
-              <Check size={16} />
-              {titles[i]}
-              <Face name={p.who} size={28} />
-            </a>
-          ))}
-          <a href="#meeting" className="text-link">
+          {passages.map((p, i) => {
+            const Icon = symbols[i];
+            return (
+              <a
+                key={p.who}
+                aria-hidden={i > turn}
+                tabIndex={i > turn ? -1 : 0}
+                className={
+                  i > turn ? "upcoming" : i === turn ? "just-written" : ""
+                }
+                href="#meeting"
+                onClick={() => jump(i)}
+              >
+                <Icon size={18} />
+                {titles[i]}
+                <Face name={p.who} size={28} />
+              </a>
+            );
+          })}
+          <a href="#meeting" className="text-link" onClick={() => jump(turn)}>
             Explore the notebook <ArrowDown size={15} />
           </a>
         </div>
@@ -216,6 +321,12 @@ export function Languages() {
   const [pair, pick] = useState(0);
   const [shown, show] = useState(false);
   const sample = conversations[pair];
+  const [original, english] = [
+    ["lunes", "Monday"],
+    ["Pas encore", "pending"],
+    ["Abhi nahi", "pending"],
+    ["até quinta-feira", "by Thursday"],
+  ][pair];
   const [active, speak] = useState(0);
   const { paused, reduced } = useContext(Motion);
   const dialogue = useRef<HTMLDivElement>(null);
@@ -291,6 +402,7 @@ export function Languages() {
               >
                 <Face
                   name={l.name}
+                  watch={shown ? undefined : sample.lines[active].name}
                   size={64}
                   gesture={i === 0 ? "wink" : "nod"}
                   state={i === active && !shown ? "speaking" : "listening"}
@@ -299,7 +411,7 @@ export function Languages() {
               <div>
                 <strong>{l.name}</strong>
                 <blockquote>
-                  <span lang={l.lang}>{l.text}</span>
+                  <span lang={l.lang}>{phrase(l.text, original, shown)}</span>
                   {"english" in l && <> {l.english}</>}
                 </blockquote>
               </div>
@@ -315,9 +427,18 @@ export function Languages() {
             {shown ? "Hide English notes" : "Show English notes"}
             <ChevronRight size={16} />
           </button>
-          <div hidden={!shown} id="english">
-            <strong>Example note</strong>
-            <p>{sample.note}</p>
+          <div className="note-slot">
+            <div hidden={!shown} id="english">
+              <strong>Example note</strong>
+              <p>{phrase(sample.note, english, shown)}</p>
+            </div>
+            {!shown && (
+              <div className="note-placeholder" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -326,13 +447,20 @@ export function Languages() {
 }
 export function Questions({ demo }: { demo: Demo }) {
   const [selected, pick] = useState(0);
-  const [pose, setPose] = useState<"happy" | "thinking" | "idle">("idle");
+  const [pose, setPose] = useState<"happy" | "thinking" | "searching" | "idle">(
+    "idle",
+  );
+  const [expanded, expand] = useState(false);
   const { paused, reduced } = useContext(Motion);
   useEffect(() => {
-    if (pose === "idle" || paused || reduced) return;
+    if (paused || reduced) {
+      setPose("idle");
+      return;
+    }
+    if (pose === "idle") return;
     const timer = setTimeout(
-      () => setPose("idle"),
-      pose === "happy" ? 1300 : 700,
+      () => setPose(pose === "thinking" ? "searching" : "idle"),
+      pose === "happy" ? 1300 : 370,
     );
     return () => clearTimeout(timer);
   }, [pose, paused, reduced]);
@@ -369,6 +497,7 @@ export function Questions({ demo }: { demo: Demo }) {
               aria-pressed={i === selected}
               onClick={() => {
                 pick(i);
+                expand(false);
                 setPose(paused || reduced ? "idle" : "thinking");
               }}
             >
@@ -377,15 +506,35 @@ export function Questions({ demo }: { demo: Demo }) {
           ))}
         </div>
         <div className="answer" aria-live="polite">
-          <blockquote key={answer}>{answer}</blockquote>
+          {pose === "thinking" || pose === "searching" ? (
+            <div className="looking">
+              <Search size={20} />
+              {pose === "thinking"
+                ? "Reading the launch review…"
+                : "Finding the passage…"}
+            </div>
+          ) : (
+            <blockquote key={answer}>{answer}</blockquote>
+          )}
+          <button
+            className="inline-source"
+            aria-expanded={expanded}
+            aria-controls="inline-quote"
+            onClick={() => expand(!expanded)}
+          >
+            {expanded ? "Hide quote" : "Read " + p.who + "’s words"}
+          </button>
+          <p hidden={!expanded} id="inline-quote">
+            “{p.text}”
+          </p>
           <a href="#meeting" onClick={() => source(demo, index)}>
             <Face name={p.who} state="reading" size={34} /> {p.who} · {p.time}{" "}
             <ArrowUpRight size={15} />
           </a>
         </div>
         <small>
-          Sample answers from the launch review. Select a speaker to check the
-          transcript.
+          Sample answers from the launch review. Open the timestamp for the full
+          meeting.
         </small>
       </div>
     </section>

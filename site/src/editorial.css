@@ -321,9 +321,11 @@
   .entered .star {
     animation: twinkle 3.1s ease-in-out alternate infinite;
   }
+  .translation {
+    animation: warm 0.26s ease-out both;
+  }
   .story-speech,
   .answer blockquote,
-  .translation,
   #english:not([hidden]) {
     animation: fade-up 0.5s ease-out both;
   }

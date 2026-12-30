@@ -39,8 +39,13 @@ const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
       (i === 1 ? ", Launch review at 10 am" : ", no sample meetings"),
   }),
 );
-export function SampleWeek() {
-  const [day, setDay] = useState("16");
+export function SampleWeek({
+  day,
+  setDay,
+}: {
+  day: string;
+  setDay: (day: string) => void;
+}) {
   return (
     <div className="sample-week">
       <WeekStrip
@@ -63,8 +68,11 @@ export function SampleWeek() {
 }
 
 export function useExample() {
+  const [day, setDay] = useState("16");
   const [mode, setMode] = useState<(typeof modes)[number]>("Notes");
-  const [source, select] = useState(0);
+  const [selectedSource, select] = useState<number | null>(null);
+  const [currentTurn, followTurn] = useState(0);
+  const source = selectedSource ?? currentTurn;
   const [recipe, choose] = useState(recipes[0].title);
   const [step, setStep] = useState<number | null>(null);
   const [reminder, setReminder] = useState("Has the budget been approved?");
@@ -92,6 +100,7 @@ export function useExample() {
   };
   function visit(index: number | null, focus = false) {
     moveFocus.current = focus;
+    setDay("16");
     setStep(index);
     setMode(index === 3 ? "Follow-up" : "Notes");
     setProcessing(0);
@@ -107,9 +116,12 @@ export function useExample() {
     visit(step);
   }
   return {
+    day,
+    setDay,
     meeting,
     mode,
     source,
+    followTurn,
     select,
     recipe,
     choose,
@@ -135,14 +147,21 @@ function Passage({ index, mode }: { index: number; mode: string }) {
     <aside className="evidence" id="sample-source" aria-label="Source passage">
       <div className="metadata">
         <Quote />
-        Source passage
+        {mode === "Transcript" ? "From the notebook" : "Source passage"}
       </div>
       <div className="speaker">
         <Face name={item.who} state="reading" size={36} />
         <strong>{item.who}</strong>
         <time>{item.time}</time>
       </div>
-      <blockquote>“{item.text}”</blockquote>
+      {mode === "Transcript" ? (
+        <>
+          <strong>Linked note</strong>
+          <blockquote>{item.note}</blockquote>
+        </>
+      ) : (
+        <blockquote>“{item.text}”</blockquote>
+      )}
       <p>
         {mode === "Follow-up"
           ? "Your draft stays here until you choose to share it."
@@ -222,13 +241,19 @@ function TourPage({ demo, children }: { demo: Demo; children: ReactNode }) {
   return (
     <div className="tour-page">
       {children}
-      <button
-        className="text-link"
-        onClick={() => demo.visit((demo.step ?? 0) + 1, true)}
-      >
-        {demo.step === 0 ? "Start example recording" : "Review the sample"}{" "}
-        <ArrowRight size={15} />
-      </button>
+      {demo.day !== "16" ? (
+        <button className="text-link" onClick={() => demo.setDay("16")}>
+          Return to June 16 <ArrowRight size={15} />
+        </button>
+      ) : (
+        <button
+          className="text-link"
+          onClick={() => demo.visit((demo.step ?? 0) + 1, true)}
+        >
+          {demo.step === 0 ? "Start example recording" : "Review the sample"}{" "}
+          <ArrowRight size={15} />
+        </button>
+      )}
     </div>
   );
 }
@@ -258,6 +283,8 @@ export function Meeting({ demo }: { demo: Demo }) {
   const replay = step !== null;
   const early = step === 0 || step === 1;
   const preparing = step === 0;
+  const empty = preparing && demo.day !== "16";
+  const processing = step === 2 && demo.processing < 2;
   const currentMode = modes.indexOf(mode);
   const selected = passages[source];
   const replayRef = useRef<HTMLButtonElement>(null);
@@ -289,14 +316,14 @@ export function Meeting({ demo }: { demo: Demo }) {
         </button>
       </div>
       {step !== null && (
-        <div className="tour-head">
+        <fieldset className="tour-head" disabled={empty}>
           <WorkSteps
             steps={stages}
             current={step}
             onSelect={demo.visit}
             label="Example stages"
           />
-        </div>
+        </fieldset>
       )}
       <div className="app-body">
         <div className="document">
@@ -306,10 +333,17 @@ export function Meeting({ demo }: { demo: Demo }) {
             aria-expanded={preparing}
           >
             <CalendarDays />
-            Tuesday, June 16 <span>·</span> 10:00 AM <ChevronRight />
+            {empty ? (
+              "June " + demo.day
+            ) : (
+              <>
+                Tuesday, June 16 <span>·</span> 10:00 AM
+              </>
+            )}{" "}
+            <ChevronRight />
           </button>
-          <h2>Launch review</h2>
-          {!early && (
+          <h2>{empty ? "No scheduled calls" : "Launch review"}</h2>
+          {!early && !processing && (
             <div
               role="group"
               aria-label="Example meeting view"
@@ -338,7 +372,7 @@ export function Meeting({ demo }: { demo: Demo }) {
               <TourPage demo={demo}>
                 {preparing ? (
                   <>
-                    <SampleWeek />
+                    <SampleWeek day={demo.day} setDay={demo.setDay} />
                     <p>
                       Open the June 16 meeting before the call to prepare your
                       questions.
@@ -348,31 +382,41 @@ export function Meeting({ demo }: { demo: Demo }) {
                   <SampleRecording />
                 )}
               </TourPage>
-              <aside className="evidence">
-                <div className="metadata">
-                  {preparing
-                    ? "Private preparation"
-                    : "Separate speech example"}
-                </div>
-                {preparing ? (
-                  <textarea
-                    className="reminder"
-                    aria-label="Private reminder"
-                    value={demo.reminder}
-                    onChange={(e) => demo.setReminder(e.target.value)}
-                  />
-                ) : (
-                  <blockquote>
-                    <Face name="Dev" size={40} state="speaking" /> “Budget abhi
-                    approve nahi hua hai. We’re waiting for the estimate.”
-                  </blockquote>
-                )}
-                <p>
-                  {preparing
-                    ? "Keep personal questions beside the meeting without including them in shared drafts."
-                    : "A Hindi-English example. Check the original English statements in Review."}
-                </p>
-              </aside>
+              {empty ? (
+                <aside className="evidence">
+                  <CalendarDays />
+                  <p>
+                    Your launch review is on Tuesday, June 16. Your private
+                    reminder is saved for that meeting.
+                  </p>
+                </aside>
+              ) : (
+                <aside className="evidence">
+                  <div className="metadata">
+                    {preparing
+                      ? "Private preparation"
+                      : "Live transcript · Dev"}
+                  </div>
+                  {preparing ? (
+                    <textarea
+                      className="reminder"
+                      aria-label="Private reminder"
+                      value={demo.reminder}
+                      onChange={(e) => demo.setReminder(e.target.value)}
+                    />
+                  ) : (
+                    <blockquote>
+                      <Face name="Dev" size={40} state="speaking" /> “
+                      {passages[1].text}”
+                    </blockquote>
+                  )}
+                  <p>
+                    {preparing
+                      ? "Keep personal questions beside the meeting without including them in shared drafts."
+                      : "In Review, see how this becomes a note linked to Dev’s words."}
+                  </p>
+                </aside>
+              )}
             </>
           ) : mode === "Follow-up" ? (
             <>
@@ -437,34 +481,78 @@ export function Meeting({ demo }: { demo: Demo }) {
                   </button>
                 </div>
               )}
-              {passages.map((line, i) => (
-                <Fragment key={line.time}>
+              {processing ? (
+                <aside className="evidence stage-paper" key={demo.processing}>
+                  <div className="metadata">
+                    {demo.processing === 0
+                      ? "Speaker matches"
+                      : "Transcript preview"}
+                  </div>
+                  {passages.map((line) => (
+                    <div className="stage-turn" key={line.who}>
+                      <Face
+                        name={line.who}
+                        size={44}
+                        state={demo.processing ? "speaking" : "listening"}
+                      />
+                      <div>
+                        <strong>
+                          {line.who} · {line.time}
+                        </strong>
+                        {demo.processing ? (
+                          <p>{line.text}</p>
+                        ) : (
+                          <div aria-hidden="true" className="wave">
+                            {Array.from(line.text.slice(0, 24), (letter, i) => (
+                              <i
+                                key={i}
+                                style={{
+                                  height: 5 + (letter.charCodeAt(0) % 18),
+                                }}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                   <button
-                    className="passage"
-                    aria-pressed={i === source}
-                    aria-controls="sample-source"
-                    onClick={() => openSource(i)}
+                    className="text-link"
+                    onClick={() => demo.setProcessing(2)}
                   >
-                    <Face
-                      name={line.who}
-                      gesture="nod"
-                      state={source === i ? "reading" : "idle"}
-                      size={24}
-                    />
-                    <span>
-                      {mode === "Notes" ? (
-                        line.note
-                      ) : (
-                        <>
-                          <strong>{line.who}</strong> {line.text}
-                        </>
-                      )}
-                    </span>
-                    <time>{line.time}</time>
+                    Skip to notes <ArrowRight size={16} />
                   </button>
-                  {i === source && <Passage index={source} mode={mode} />}
-                </Fragment>
-              ))}
+                </aside>
+              ) : (
+                passages.map((line, i) => (
+                  <Fragment key={line.time}>
+                    <button
+                      className="passage"
+                      aria-pressed={i === source}
+                      aria-controls="sample-source"
+                      onClick={() => openSource(i)}
+                    >
+                      <Face
+                        name={line.who}
+                        gesture="nod"
+                        state={source === i ? "reading" : "idle"}
+                        size={24}
+                      />
+                      <span>
+                        {mode === "Notes" ? (
+                          line.note
+                        ) : (
+                          <>
+                            <strong>{line.who}</strong> {line.text}
+                          </>
+                        )}
+                      </span>
+                      <time>{line.time}</time>
+                    </button>
+                    {i === source && <Passage index={source} mode={mode} />}
+                  </Fragment>
+                ))
+              )}
             </>
           )}
         </div>
@@ -485,13 +573,7 @@ export function Meeting({ demo }: { demo: Demo }) {
       </div>
       <span className="site-sr" role="status" aria-atomic="true">
         {step === 2
-          ? statusLabels[demo.processing] +
-            " · " +
-            selected.who +
-            " " +
-            selected.time +
-            " " +
-            selected.text
+          ? statusLabels[demo.processing]
           : step !== null
             ? stages[step]
             : mode === "Follow-up"
@@ -505,6 +587,30 @@ export function Meeting({ demo }: { demo: Demo }) {
 export function Recipes({ demo }: { demo: Demo }) {
   const example =
     recipes.find((recipe) => recipe.title === demo.recipe) ?? recipes[0];
+  const index = recipes.indexOf(example);
+  const quiz = [
+    {
+      question: "When did Sam promise to send the plan?",
+      answer: "Thursday",
+      who: 2,
+    },
+    {
+      question: "What’s holding up budget approval?",
+      answer: "The final estimate",
+      who: 1,
+    },
+    {
+      question: "Whose plan should we check next time?",
+      answer: "Sam’s",
+      who: 2,
+    },
+    {
+      question: "Why did Mira move the launch?",
+      answer: "A weekend for testing",
+      who: 0,
+    },
+  ][index];
+  const evidence = passages[quiz.who];
   return (
     <section className="recipes wrap section" id="recipes">
       <div>
@@ -531,7 +637,56 @@ export function Recipes({ demo }: { demo: Demo }) {
             <NotebookPen /> Example draft
           </div>
           <h3>{example.title}</h3>
-          <p>{example.result}</p>
+          <div className="output" key={example.title + demo.epoch}>
+            {index === 0 ? (
+              <>
+                <small>To · Launch team</small>
+                <strong>Subject · Monday launch and next steps</strong>
+                <textarea
+                  aria-label="Edit the example email"
+                  defaultValue={example.result}
+                />
+              </>
+            ) : index === 1 ? (
+              <>
+                {["Revised plan", "Final estimate"].map((t, i) => (
+                  <label key={t}>
+                    <input type="checkbox" />
+                    <span>
+                      {t}
+                      <small>
+                        {i
+                          ? "Unassigned · No date agreed"
+                          : "Sam · Due Thursday"}
+                      </small>
+                    </span>
+                  </label>
+                ))}
+              </>
+            ) : index === 2 ? (
+              <ol>
+                {[
+                  "Has everyone received Sam’s plan?",
+                  "Who can get the final estimate?",
+                  "When can we expect a budget decision?",
+                ].map((q) => (
+                  <li key={q}>{q}</li>
+                ))}
+              </ol>
+            ) : (
+              <div className="timeline">
+                <span>
+                  Friday <small>Original launch date</small>
+                </span>
+                <span>
+                  Weekend <small>Finish testing</small>
+                </span>
+                <span>
+                  Monday <small>New launch date</small>
+                </span>
+              </div>
+            )}
+          </div>
           <div className="metadata">
             <BookOpen /> {example.scope}
             {passages.map(
@@ -553,19 +708,20 @@ export function Recipes({ demo }: { demo: Demo }) {
           </div>
         </div>
         <RevealCard
-          key={demo.epoch}
-          label="When did Sam promise to send the plan?"
-          answer="Thursday"
+          key={example.title + demo.epoch}
+          label={quiz.question}
+          answer={quiz.answer}
           revealLabel="Show answer"
         >
           <a
             href="#meeting"
             onClick={() => {
-              demo.select(2);
+              demo.select(quiz.who);
               demo.change("Notes");
             }}
           >
-            <Face name="Sam" size={26} /> Sam · 09:05 · “{passages[2].text}”
+            <Face name={evidence.who} size={26} /> {evidence.who} ·{" "}
+            {evidence.time} · “{evidence.text}”
           </a>
         </RevealCard>
       </div>

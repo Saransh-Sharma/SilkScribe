@@ -287,7 +287,7 @@ test("a recipe can be chosen with arrow keys and checked against the sample", as
 
 test.describe("motion and touch", () => {
   test.use({
-    reducedMotion: "no-preference",
+    contextOptions: { reducedMotion: "no-preference" },
     hasTouch: true,
     viewport: { width: 320, height: 740 },
   });
@@ -384,7 +384,7 @@ test("sample answer returns to the correct source and private text stays out of 
 });
 
 test.describe("illustrated story", () => {
-  test.use({ reducedMotion: "no-preference" });
+  test.use({ contextOptions: { reducedMotion: "no-preference" } });
   for (const width of [390, 1440]) {
     test(
       "speaker follows scroll, pause and rewind at " + width,
@@ -434,7 +434,13 @@ test.describe("illustrated story", () => {
           "paused",
         );
         await turn(2);
+        await expect(page.locator("#sample-source .speaker")).toContainText(
+          "Sam",
+        );
         await turn(0);
+        await expect(page.locator("#sample-source .speaker")).toContainText(
+          "Mira",
+        );
         await turn(1);
         await page.getByRole("button", { name: "Resume animations" }).click();
         await expect(speaker).toHaveAttribute("data-moving", "true");
@@ -448,6 +454,8 @@ test.describe("illustrated story", () => {
           "hasn’t been approved",
         );
         await expect(page).toHaveURL(/#meeting$/);
+        await expect(page.locator("#meeting .speaker")).toBeInViewport();
+        await expect(page.locator("#meeting .speaker")).toContainText("Dev");
       },
     );
   }
@@ -500,4 +508,120 @@ test("Botijo responds to speaker selection and keyboard activation", async ({
   await page.keyboard.press("Enter");
   await expect(curious.locator(".face")).toHaveAttribute("data-pose", "happy");
   await expect(curious.locator(".face")).toHaveAttribute("data-pose", "idle");
+});
+
+test("empty dates cannot record and Review reveals one stage at a time", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const meeting = page.locator("#meeting");
+  const click = (name: string) =>
+    meeting.getByRole("button", { name, exact: true }).click();
+  await click("Replay example");
+  await meeting.getByRole("button", { name: /Mon, June 15/ }).click();
+  await expect(
+    meeting.getByRole("button", { name: "Record", exact: true }),
+  ).toBeDisabled();
+  await expect(meeting.getByText("Start example recording")).toHaveCount(0);
+  await click("Return to June 16");
+  await click("Start example recording");
+  await click("Review the sample");
+  await expect(meeting.locator(".stage-turn")).toHaveCount(3);
+  await expect(meeting.locator(".passage")).toHaveCount(0);
+  await click("Next stage");
+  await expect(meeting.locator(".stage-turn").last()).toContainText(
+    "by Thursday",
+  );
+  await click("Skip to notes");
+  await expect(meeting.locator(".passage")).toHaveCount(3);
+});
+
+for (const width of [320, 490, 1280]) {
+  test(
+    "revealing a translation keeps the controls still at " + width,
+    async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.setViewportSize({ width, height: 820 });
+      await page.goto("/");
+      await page.evaluate(() => document.fonts.ready);
+      const toggle = page.locator(".english-toggle");
+      for (const pair of await page.locator(".pairs button").all()) {
+        await pair.click();
+        await toggle.evaluate((el) =>
+          el.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+        await expect(toggle).toBeInViewport({ ratio: 1 });
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            ),
+        );
+        const rect = (await toggle.boundingBox())!;
+        const before = (await pair.boundingBox())!.y;
+        // Use a pointer at the displayed position, avoiding locator auto-scroll.
+        await page.mouse.click(
+          rect.x + rect.width / 2,
+          rect.y + rect.height / 2,
+        );
+        await expect(page.locator("#english mark")).toBeVisible();
+        expect(Math.abs((await pair.boundingBox())!.y - before)).toBeLessThan(
+          2,
+        );
+      }
+    },
+  );
+}
+
+test("examples protect private notes, reveal sources in place and reset the recipe quiz", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const demo = page.locator(".sampler");
+  await demo.getByText("Sharing", { exact: true }).click();
+  await demo.getByText("Preview shared notes").click();
+  await expect(demo).not.toContainText("staffing");
+  await demo.getByText("Screen", { exact: true }).click();
+  await demo.getByText("Read the date").click();
+  await expect(demo).toContainText("Found in the shared presentation");
+  await demo.getByText("Dictation", { exact: true }).click();
+  await demo.getByText("Apply sample replacement").click();
+  await expect(demo.locator("mark")).toHaveText("SilkScribe");
+  await page.getByText("Is the budget approved?").click();
+  await page.getByText("Read Dev’s words").click();
+  await expect(page.locator("#inline-quote")).toContainText(
+    "hasn’t been approved",
+  );
+  await page.getByRole("button", { name: "Show answer" }).click();
+  await page.locator(".choices button").last().click();
+  await expect(page.locator(".ss-reveal [role=status]")).toBeEmpty();
+  await page.getByRole("button", { name: "Show answer" }).click();
+  await expect(page.locator(".ss-reveal [role=status]")).toContainText("04:18");
+  await page.getByRole("button", { name: "Uses the network" }).click();
+  await expect(page.locator(".boundary p")).toContainText("your provider");
+});
+
+test("app viewer opens from both locations and returns focus", async ({
+  page,
+}) => {
+  await page.goto("/");
+  for (const selector of [".peek", ".enlarge"]) {
+    const button = page.locator(selector);
+    await button.focus();
+    await button.press("Enter");
+    const viewer = page.getByRole("dialog");
+    await viewer.getByText("Search", { exact: true }).click();
+    await viewer.getByText("Dark", { exact: true }).click();
+    await expect(viewer.locator("img")).toHaveAttribute(
+      "src",
+      "./find-dark.png",
+    );
+    await viewer.locator("img").evaluate((im: HTMLImageElement) => im.decode());
+    await viewer.getByLabel("Zoom preview").click();
+    await page.keyboard.press("Escape");
+    await expect(viewer).toHaveCount(0);
+    await expect(button).toBeFocused();
+  }
 });

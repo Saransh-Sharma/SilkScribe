@@ -8,3 +8,4 @@ export function mount(app: ReactElement) {
   else createRoot(root).render(app);
 }
 import "./editorial.css";
+import "./journey.css";

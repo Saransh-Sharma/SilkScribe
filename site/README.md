@@ -54,3 +54,11 @@ The four language samples are human-readable scripts in content.ts. They illustr
 | `VITE_SITE_APP_STORE_URL` | `SITE_APP_STORE_URL`      | Optional Apple listing. The link is hidden unless a supported HTTPS listing URL is present.                                   |
 
 Only public values belong in site variables. The [Pages workflow](../.github/workflows/site-pages.yml) uploads `dist-site/` on matching changes to main or master, or on manual dispatch. A local build does not publish a site or release a desktop app. Verify the linked release's capabilities and edition before announcing it.
+
+## Walkthrough checks
+
+The fictional calendar and the replay keep their own selections. During replay, selecting a day without a meeting disables the stage controls and offers a return to June 16. Review separates speaker matching, transcript and notes. The most recent story turn drives the initial source, while explicit citations and manual notebook choices take priority.
+
+The six feature examples, the privacy diagram and the two app viewers are in [examples.tsx](./src/examples.tsx). The Search previews use the same fictional September calendar as Home. Open the calendar fixture in each theme and invoke Search to refresh `find-light.png` and `find-dark.png`. The viewer supports keyboard dismissal and zoom. The launch review in June is a separate example.
+
+The four paper folds share vertex order in [scenery.tsx](./src/scenery.tsx). Check the flight at desktop widths and the plane, boat and envelope on the lake at both phone and desktop widths. Check the lights against the farmhouse if replacing the valley illustration. Pause and reduced motion must keep every source accessible. The [journey styles](./src/journey.css) also reserve the translation's space before reveal.

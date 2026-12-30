@@ -707,10 +707,8 @@ blockquote,
   padding-top: 10px;
   font-size: 12px;
 }
-.privacy {
+section.privacy {
   text-align: center;
-}
-.privacy {
   border-top: 1px solid var(--line);
 }
 .get {

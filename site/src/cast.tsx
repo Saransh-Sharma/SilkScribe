@@ -52,11 +52,13 @@ export function Face({
   size = 36,
   state = "idle",
   gesture,
+  watch,
 }: {
   name: string;
   size?: number;
   state?: State;
   gesture?: Gesture;
+  watch?: string;
 }) {
   const { paused, reduced } = useContext(Motion);
   const ref = useRef<BotijoElement>(null);
@@ -77,6 +79,34 @@ export function Face({
     };
   }, []);
   const moving = visible && !paused && !reduced;
+  // After a listener acknowledges the speaker, return to pointer tracking.
+  useEffect(() => {
+    const face = ref.current!;
+    if (!moving || !watch || watch === name) return;
+    const target = face
+      .closest(".cast-row, .translation")
+      ?.querySelector('[data-person="' + watch + '"]');
+    if (!target) return;
+    face.lookAt(target);
+    const reaction: Gesture =
+      name === "Dev"
+        ? "doubletake"
+        : name === "Sam"
+          ? "nod"
+          : watch === "Sam"
+            ? "cheer"
+            : "nod";
+    const respond = window.setTimeout(
+      () => face.play(reaction),
+      name === "Sam" ? 820 : 490,
+    );
+    const release = window.setTimeout(() => face.lookAt(null), 1850);
+    return () => {
+      clearTimeout(respond);
+      clearTimeout(release);
+      face.lookAt(null);
+    };
+  }, [watch, moving, name]);
   const finish = size >= 54 && name !== "Dev" ? "plush" : "gloss";
   useEffect(() => {
     const face = ref.current!;
