@@ -44,7 +44,7 @@ const sections = [
     id: "network",
     title: "When the app connects",
     paragraphs: [
-      "Installing engines contacts model hosts such as Hugging Face. Direct-download builds can check GitHub for updates. Hosts receive ordinary connection information such as your IP address and the files requested.",
+      "SilkScribe downloads optional meeting engines from GitHub and model files from hosts such as Hugging Face. Direct-download builds can check GitHub for updates. Hosts receive ordinary connection information such as your IP address and the files requested.",
       "AI cleanup for voice typing is optional. A remote provider can receive dictated text, selected text and spoken commands, and nearby context if you allow it. Check the provider and endpoint you chose. Your provider’s policies apply. You can keep cleanup off.",
     ],
   },

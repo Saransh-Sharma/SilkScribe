@@ -2,9 +2,9 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
-**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.1.1/SilkScribe_1.1.1_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.1.1](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.1.1)
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.2.0/SilkScribe_1.2.0_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.2.0](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.2.0)
 
-Open the DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. The installer includes the workers. Download the models you need in the app. Intel support is deferred.
+Open the DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
 
 [Try it locally](docs/product/local-testing.md) · [Explore the features](docs/product/personal-feature-map.md) · [Build from source](BUILD.md) · [Published releases](https://github.com/Saransh-Sharma/SilkScribe/releases)
 
@@ -77,7 +77,7 @@ This identifier gives the app a separate local library. To run meeting AI from a
 - **Inference** — Core ML and isolated workers run speech, speaker and translation stages. Local Qwen models use MLX for notes and questions. Model files remain on disk. The app checks memory headroom, shows loading progress and releases idle workers when memory is tight.
 - **Trust** — Speaker identities belong to each meeting. Repeated visual cues must agree with audio before automatic naming. You can correct names, inspect cited passages, review uncertain wording and choose what to export.
 
-No SilkScribe account is needed. After installation the local meeting tools can run offline. Model downloads, software updates, calendar connections and optional remote dictation cleanup use the network. Meeting packs come directly from Hugging Face with pinned file checks. Only connect trusted clients to the optional read-only MCP server. They can read private notes. See [privacy details](site/src/privacy-page.tsx) and the [export schema](docs/product/transcript-export-schema.md).
+No SilkScribe account is needed. After installation the local meeting tools can run offline. Model downloads, software updates, calendar connections and optional remote dictation cleanup use the network. Optional meeting engines come from GitHub Releases and model weights from Hugging Face. SilkScribe verifies each download. Only connect trusted clients to the optional read-only MCP server. They can read private notes. See [privacy details](site/src/privacy-page.tsx) and the [export schema](docs/product/transcript-export-schema.md).
 
 ## Explore the project
 

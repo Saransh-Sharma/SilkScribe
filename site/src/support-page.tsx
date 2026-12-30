@@ -22,8 +22,8 @@ const sections = [
     id: "models",
     title: "Downloads and memory",
     paragraphs: [
-      "The Mac download includes the meeting tools. Model files download separately so you can choose which languages and features to install.",
-      "Check the models requested in meeting setup. Speech, speaker separation, translation, vision and notes use separate downloads. Allow space for temporary files. Once installed, weights can stay on disk while inactive engines release memory.",
+      "Choose your features in meeting setup. SilkScribe downloads the engines and model files they need. Finish setup online before your first offline call.",
+      "Routine app updates reuse compatible engines and models. If you had a version with built-in engines, open setup to download any missing tools. Allow space for temporary files.",
       "If memory runs low, save the recording and close other heavy apps. Retry the failed stage, or choose a smaller supported notes model. A first run may need extra time to prepare the model.",
     ],
   },

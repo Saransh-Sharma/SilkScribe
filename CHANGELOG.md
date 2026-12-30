@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.0] — Smaller Mac downloads
+
+The Apple silicon installer and routine updates now include only the app and native MeetingCore. Select a feature to download its optional engine and models. The app checks the files before installation and reuses compatible engines across updates. See [release notes](docs/releases/1.2.0.md).
+
 ## [1.1.1] — Apple silicon release
 
 This Mac release brings the meeting notebook to Apple silicon. The installer and updater now target arm64 only. Intel support is deferred. Use macOS 15 or later for the local meeting tools.

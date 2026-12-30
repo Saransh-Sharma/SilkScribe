@@ -97,12 +97,12 @@ export function MarketingPage() {
               Bring your next <em>meeting.</em>
             </h2>
             <p>
-              For Apple silicon Macs running macOS 15 or later. Open the 1.41 GB
-              DMG and drag SilkScribe into Applications.
+              For Apple silicon Macs running macOS 15 or later. Open the DMG
+              and drag SilkScribe into Applications.
             </p>
             <p>
               Start with a private note or paste a transcript. No account
-              needed. Download speech and notes models when you’re ready.
+              needed. Download engines and models for the features you choose.
             </p>
             <div className="actions">
               <MacDownload />
