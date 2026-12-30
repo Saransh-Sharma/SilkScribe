@@ -253,7 +253,7 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
       alt={
         find
           ? "Search the sample calendar and recent meetings"
-          : "SilkScribe Home with a sample standup, a design review and a recent meeting"
+          : "SilkScribe Home with an illustrated valley, participant portraits and sample meetings"
       }
       width="1160"
       height="740"

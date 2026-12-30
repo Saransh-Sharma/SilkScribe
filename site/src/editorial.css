@@ -328,7 +328,7 @@
   .translation {
     animation: warm 0.26s ease-out both;
   }
-  .story-speech,
+  .story-speech blockquote,
   .answer blockquote,
   #english:not([hidden]) {
     animation: fade-up 0.5s ease-out both;
@@ -338,7 +338,13 @@
     animation-play-state: paused !important;
   }
   .site[data-paused="true"]
-    :is(.story-speech, .translation, .answer blockquote, #english, .ss-letter) {
+    :is(
+      .story-speech blockquote,
+      .translation,
+      .answer blockquote,
+      #english,
+      .ss-letter
+    ) {
     animation: none !important;
   }
   .site[data-paused="true"] * {

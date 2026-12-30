@@ -2,6 +2,12 @@
 
 The [tag workflow](../.github/workflows/release-macos.yml) signs and notarizes the Apple silicon app and DMG. The installer and updater each have a 50 MB limit. The unpacked app has a 100 MB limit. Only MeetingCore ships inside the application. See [Mac App Store release](mac-app-store.md) for the separate sandboxed build.
 
+## Published 1.3.0 measurements
+
+The [Field Notes release](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.0) passed the [signing and publication checks](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/52855653578). The public DMG is 30,278,102 bytes, the signed updater is 30,948,032 bytes and the installed app is 65,173,489 bytes. These figures exclude optional engines and models. All four downloads matched GitHub’s SHA-256 digests. The updater signature, notarization tickets and Gatekeeper assessment passed on the downloaded artifacts.
+
+The app reuses the 1.2.0 engine catalog. Keep those release assets available when updating the website.
+
 ## Published 1.2.0 measurements
 
 The [signed release](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.2.0) passed the [release workflow](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/52849746220). Both public downloads were checked against the GitHub digests. The updater signature matched the app's public key. Gatekeeper accepted the arm64 app from each download. File lengths below exclude optional downloads.

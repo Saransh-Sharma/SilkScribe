@@ -17,7 +17,7 @@ This keeps the trial library and downloads in a different application data direc
 
 Choose **Open Home** for a direct start, or **Get started → Skip for now** to review reminders first. On the next launch, check that Home opens with **Coming up** even with microphone and Accessibility permissions off. If you choose **Join a meeting now**, you'll land in a blank note. Return to Home to start the example. No meeting starts recording just because you opened it.
 
-In **Settings → General**, switch Graphite between Light and Dark, then select System to follow the Mac. Open a saved meeting from **Pinned** and confirm that the bookmark and title survive a relaunch. The upload arrow next to **Record** opens **Import audio**.
+In **Settings → General**, switch between Light and Dark, then select System to follow the Mac. Open a saved meeting from **Pinned** and confirm that the bookmark and title survive a relaunch. The upload arrow next to **Record** opens **Import audio**.
 
 ## Walk through Home with a keyboard or mouse
 

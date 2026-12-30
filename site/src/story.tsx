@@ -232,12 +232,10 @@ export function Story({ demo }: { demo: Demo }) {
               </button>
             ))}
           </div>
-          <div
-            className="story-speech"
-            aria-live="polite"
-            key={line.who + replay}
-          >
-            <blockquote>“{phrase(line.text, keyWords[turn], true)}”</blockquote>
+          <div className="story-speech" aria-live="polite">
+            <blockquote key={line.who + replay}>
+              “{phrase(line.text, keyWords[turn], true)}”
+            </blockquote>
             <a href="#meeting" onClick={() => jump(turn)}>
               <time>{line.time}</time>
               {titles[turn]} <ArrowUpRight size={16} />
