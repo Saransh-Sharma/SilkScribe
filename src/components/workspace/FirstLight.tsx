@@ -23,7 +23,7 @@ import { VoiceAccess } from "./voiceAccess";
 import { VoiceEngine } from "./VoiceSetup";
 import "./firstLight.css";
 
-type Cue = { pose: State; gesture: Gesture; dance?: boolean };
+export type Cue = { pose: State; gesture: Gesture; dance?: boolean };
 type Step = {
   id: string;
   label: string;
@@ -36,7 +36,7 @@ type Step = {
 
 // Keep the portrait mounted as the current task changes. Timers belong to a
 // particular interaction so that a late blink never masks an error or a save.
-function Landscape({
+export function Landscape({
   identity = "self",
   mine = true,
   celebrate = false,
@@ -67,7 +67,10 @@ function Landscape({
     } else setEncore(false);
   }, [celebrate]);
   useEffect(() => {
-    if (!celebrate) setCue(signal);
+    if (!celebrate) {
+      setCue(signal);
+      setEncore(!!signal?.dance);
+    }
   }, [signal, celebrate]);
   useEffect(() => {
     if (!cue) return;
@@ -94,7 +97,9 @@ function Landscape({
         const button = (e.target as HTMLElement).closest("button");
         if (
           button &&
-          !(e.relatedTarget instanceof Node && button.contains(e.relatedTarget)) &&
+          !(
+            e.relatedTarget instanceof Node && button.contains(e.relatedTarget)
+          ) &&
           !encore &&
           !cue
         )

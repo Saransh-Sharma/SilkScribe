@@ -13,11 +13,8 @@ import { useSettings } from "@/hooks/useSettings";
 import { getTranslatedModelName } from "@/lib/utils/modelTranslation";
 import { selectOnboardingModel } from "@/lib/utils/onboardingModel";
 import { useModelStore } from "@/stores/modelStore";
-import { RevealCard } from "@/ui/rare/RevealCard";
 import ModelCard from "../onboarding/ModelCard";
-import { PushToTalk } from "../settings/PushToTalk";
 import { ShortcutInput } from "../settings/ShortcutInput";
-import { SettingsGroup } from "../ui/SettingsGroup";
 
 const permissions = {
   microphone: {
@@ -35,11 +32,8 @@ const permissions = {
 interface SetupProps {
   onHome: () => void;
   onClose: () => void;
-  onEnabled?: () => void;
   onRecheck: () => void;
   onEngines: () => void;
-  ready: boolean;
-  shortcut: string;
 }
 
 function PermissionRow({
@@ -232,25 +226,13 @@ export function VoiceEngine({ onEngines }: Pick<SetupProps, "onEngines">) {
 export function VoiceSetup({
   onHome,
   onClose,
-  onEnabled,
   onRecheck,
   onEngines,
-  ready,
-  shortcut,
 }: SetupProps) {
   const { t } = useTranslation();
   const osType = useOsType();
-  const { settings } = useSettings();
   const access = useContext(VoiceAccess);
   const [attempt, setAttempt] = useState(0);
-  const [practice, setPractice] = useState("");
-  const enabled = useRef(false);
-  useEffect(() => {
-    if (ready && !enabled.current) {
-      enabled.current = true;
-      onEnabled?.();
-    }
-  }, [ready, onEnabled]);
   useEffect(() => {
     const escape = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented || event.isComposing)
@@ -271,93 +253,47 @@ export function VoiceSetup({
           <ArrowLeft size={15} aria-hidden />
           {t("voice.back", "Back to meetings")}
         </button>
-        {!ready && (
-          <button
-            className="ws-text-button"
-            onClick={() => {
-              setAttempt((n) => n + 1);
-              onRecheck();
-            }}
-          >
-            <RefreshCw size={14} aria-hidden />
-            {t("onboarding.permissions.shared.checkAgain")}
-          </button>
-        )}
+
+        <button
+          className="ws-text-button"
+          onClick={() => {
+            setAttempt((n) => n + 1);
+            onRecheck();
+          }}
+        >
+          <RefreshCw size={14} aria-hidden />
+          {t("onboarding.permissions.shared.checkAgain")}
+        </button>
       </div>
-      {!ready ? (
-        <>
-          {osType === "macos" && (
-            <div
-              className="voice-access-list"
-              key={attempt + ":" + (access?.status ?? "")}
-            >
-              <PermissionRow kind="microphone" onRecheck={onRecheck} />
-              <PermissionRow kind="accessibility" onRecheck={onRecheck} />
-            </div>
-          )}
-          {access?.status === "shortcut" && (
-            <p className="ws-alert" role="alert">
-              {t(
-                "setupFix.shortcut",
-                "The shortcut could not start. Check Accessibility and other apps using this key, then choose Check again.",
-              )}
-            </p>
-          )}
-          {access?.status === "input" && (
-            <p className="ws-alert" role="alert">
-              {t(
-                "setupFix.input",
-                "Text insertion could not start. Check Accessibility, then choose Check again.",
-              )}
-            </p>
-          )}
-          {access?.status === "shortcut" && (
-            <ShortcutInput shortcutId="transcribe" descriptionMode="inline" />
-          )}
-          <VoiceEngine onEngines={onEngines} />
-        </>
-      ) : (
-        <>
-          <SettingsGroup title={t("onboarding.shortcut.title")}>
-            <ShortcutInput
-              shortcutId="transcribe"
-              grouped
-              descriptionMode="inline"
-            />
-            <PushToTalk grouped />
-          </SettingsGroup>
-          {shortcut && (
-            <div className="voice-practice">
-              <label>
-                <strong>{t("onboarding.practice.title")}</strong>
-                <span>
-                  {t(
-                    settings?.push_to_talk === false
-                      ? "onboarding.practice.descriptionToggle"
-                      : "onboarding.practice.description",
-                    { shortcut },
-                  )}
-                </span>
-                <textarea
-                  rows={3}
-                  value={practice}
-                  onChange={(event) => setPractice(event.target.value)}
-                  placeholder={t("onboarding.practice.placeholder")}
-                />
-              </label>
-              <RevealCard
-                key={shortcut}
-                answer={shortcut}
-                label={t("rare.shortcutQuiz", "Remember your shortcut?")}
-                revealLabel={t("rare.revealShortcut", "Show shortcut")}
-              />
-            </div>
-          )}
-          <button className="ws-primary" onClick={onClose}>
-            {t("workspace.done")}
-          </button>
-        </>
+      {osType === "macos" && (
+        <div
+          className="voice-access-list"
+          key={attempt + ":" + (access?.status ?? "")}
+        >
+          <PermissionRow kind="microphone" onRecheck={onRecheck} />
+          <PermissionRow kind="accessibility" onRecheck={onRecheck} />
+        </div>
       )}
+      {access?.status === "shortcut" && (
+        <p className="ws-alert" role="alert">
+          {t(
+            "setupFix.shortcut",
+            "The shortcut could not start. Check Accessibility and other apps using this key, then choose Check again.",
+          )}
+        </p>
+      )}
+      {access?.status === "input" && (
+        <p className="ws-alert" role="alert">
+          {t(
+            "setupFix.input",
+            "Text insertion could not start. Check Accessibility, then choose Check again.",
+          )}
+        </p>
+      )}
+      {access?.status === "shortcut" && (
+        <ShortcutInput shortcutId="transcribe" descriptionMode="inline" />
+      )}
+      <VoiceEngine onEngines={onEngines} />
     </section>
   );
 }

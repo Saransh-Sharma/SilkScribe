@@ -1,0 +1,255 @@
+.ws-shell .morning .first-light {
+  --fl-paper: var(--ss-bg-surface);
+  color: var(--fl-ink);
+  max-width: 1000px;
+  margin: 0 auto 18px;
+}
+.ws-shell .morning .fl-valley {
+  height: clamp(208px, min(37cqw, 38vh), 368px);
+  padding-top: 45px;
+}
+.morning .fl-valley:before {
+  background-position: center 75%;
+}
+.morning .fl-birds {
+  top: 34%;
+}
+.morning .fl-valley:after {
+  background: linear-gradient(transparent 65%, var(--fl-paper));
+}
+.morning .ml-bar,
+.morning .ml-bar > div,
+.morning :is(.ml-bar, .ml-main) button,
+.ml-hint,
+.ml-hint span,
+.ml-foot,
+.ml-tools,
+.ml-foot span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.morning .ml-bar {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  padding: 20px 26px;
+  justify-content: space-between;
+  color: #493522;
+}
+.morning .ml-bar > div {
+  gap: 22px;
+}
+.morning .ml-bar > button span {
+  font: 32px/1 var(--ss-heading);
+  letter-spacing: -0.02em;
+}
+.morning :is(.ml-bar, .ml-main) button:not(.ws-primary) {
+  font-size: 13px;
+  color: inherit;
+  border: none;
+  background: none;
+  min-height: 30px;
+}
+.morning :is(.ml-bar, .ml-main) button:not(:disabled):hover {
+  color: var(--fl-strong);
+}
+.morning button:disabled {
+  opacity: 0.56;
+}
+:root[data-theme="dark"] .morning .ml-bar {
+  color: var(--fl-ink);
+  background: linear-gradient(#121918bb, transparent);
+}
+.ml-main {
+  margin: -14px auto 0;
+  padding: 0 20px 32px;
+  position: relative;
+}
+.ws-shell .morning h1 {
+  font: 400 clamp(44px, 7.5cqw, 68px) / 1.06 var(--ss-heading);
+  color: var(--fl-ink);
+  letter-spacing: -0.03em;
+  margin: 0;
+  text-align: center;
+}
+.ml-hint,
+.ml-tools {
+  justify-content: center;
+  flex-wrap: wrap;
+  color: var(--fl-muted);
+  font-size: 16px;
+  gap: 14px;
+}
+.ml-hint {
+  cursor: text;
+  min-height: 47px;
+  margin: 16px 0 24px;
+}
+.ml-hint span {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.morning .ml-hint kbd {
+  display: inline-block;
+  color: var(--fl-ink);
+  background: linear-gradient(var(--fl-paper), var(--fl-quiet));
+  padding: 8px 16px;
+  min-width: 54px;
+  border-radius: 9px;
+  border: 1px solid var(--fl-line);
+  box-shadow:
+    0 3px var(--fl-line),
+    0 5px 6px #3825121f;
+  font: 600 15px/1.55 var(--ss-font, sans-serif);
+}
+.morning .first-light[data-mood="listening"]:has(.alert) kbd {
+  background: var(--fl-quiet);
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.morning .voice-practice {
+  border: 1px solid var(--fl-line);
+  border-radius: 15px;
+  width: min(560px, 100%);
+  margin: auto;
+  background: var(--ss-bg-surface);
+  padding: 14px 22px 6px;
+  box-shadow: 0 6px 16px -10px #57370020;
+}
+.morning .voice-practice:focus-within {
+  border-color: color-mix(in srgb, var(--fl-strong) 55%, var(--fl-line));
+}
+.ws-shell .morning textarea {
+  margin: 0;
+  display: block;
+  width: 100%;
+  resize: none;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  border: 0;
+  padding: 0 4px;
+  color: var(--fl-ink);
+  font: 26px/1.25 var(--ss-heading);
+  text-align: center;
+}
+.morning textarea::placeholder {
+  font-style: italic;
+  color: var(--fl-muted);
+}
+.ml-foot {
+  font-size: 12px;
+  color: var(--fl-muted);
+  height: 32px;
+}
+.ml-foot span {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--fl-green);
+}
+.ml-foot .alert {
+  color: var(--fl-strong);
+}
+.ml-foot span:before {
+  content: "";
+  background: currentColor;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.ml-tools {
+  margin: 17px auto 0;
+  gap: 4px 26px;
+}
+.ml-tools button {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.ml-tools svg {
+  flex-shrink: 0;
+}
+.morning .ml-cloud {
+  margin: 6px auto 0;
+  color: var(--fl-muted);
+}
+.ml-edit {
+  max-width: 650px;
+  padding: 10px 20px 24px;
+  text-align: left;
+  margin: auto;
+}
+.morning.editing .fl-valley {
+  height: 178px;
+}
+.ml-edit .ws-primary {
+  margin: 15px 0 0 auto;
+  display: flex;
+}
+@container (max-width:620px) {
+  .morning .ml-bar {
+    padding: 14px;
+  }
+  .morning .ml-bar > div {
+    gap: 12px;
+  }
+  .morning .ml-bar > button span {
+    font-size: 25px;
+  }
+  .morning .ml-bar button:not(.ws-primary) {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .ml-main {
+    padding: 0 14px 15px;
+  }
+  .ml-hint {
+    font-size: 14px;
+    gap: 8px;
+    margin: 10px 0 14px;
+  }
+  .morning .ml-hint kbd {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .morning .voice-practice {
+    padding: 12px 12px 3px;
+  }
+  .ml-tools {
+    gap: 2px 12px;
+    margin-top: 9px;
+  }
+}
+@media (max-height: 710px) {
+  .ws-shell .morning .fl-valley {
+    height: 180px;
+    padding-top: 28px;
+  }
+  .morning .fl-orbit .fn-react {
+    scale: 0.78;
+  }
+  .ws-shell .morning h1 {
+    font-size: 42px;
+  }
+  .ml-main {
+    padding-bottom: 14px;
+  }
+  .ml-hint {
+    margin: 7px 0 13px;
+  }
+  .ml-tools {
+    margin-top: 8px;
+  }
+}
+/* The whole writing area is the focus ring, including its status row. */
+.ws-shell .morning .voice-practice #ml-field:focus-visible {
+  outline: none !important;
+}
+.ws-shell .morning .voice-practice:has(#ml-field:focus-visible) {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fl-strong) 60%, var(--fl-line));
+}
+@media (forced-colors: active) {
+  .morning .voice-practice:focus-within {
+    outline: 2px solid Highlight;
+  }
+}

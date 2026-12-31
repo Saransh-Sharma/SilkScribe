@@ -313,9 +313,11 @@ mod tests {
     use super::*;
     #[test]
     fn native_imports_do_not_require_premium_speech_runtime() {
-        let mut options = JobOptions::default();
-        options.model = "large".into();
-        options.speakers = false;
+        let mut options = JobOptions {
+            model: "large".into(),
+            speakers: false,
+            ..JobOptions::default()
+        };
         assert!(!needs_speech_runtime(&options));
         options.model = "qwen3-asr".into();
         options.language = "Arabic".into();
@@ -328,8 +330,10 @@ mod tests {
     }
     #[test]
     fn fallback_validates_against_the_selected_engines_languages() {
-        let mut options = JobOptions::default();
-        options.language = "Welsh".into();
+        let mut options = JobOptions {
+            language: "Welsh".into(),
+            ..JobOptions::default()
+        };
         let model = transcription_model(&options);
         assert_eq!(model, "large");
         assert_eq!(processing_languages(model, vec!["cy".into()]), vec!["cy"]);
@@ -341,8 +345,10 @@ mod tests {
     }
     #[test]
     fn explicit_language_selects_real_timestamp_capability() {
-        let mut options = JobOptions::default();
-        options.language = "English".into();
+        let mut options = JobOptions {
+            language: "English".into(),
+            ..JobOptions::default()
+        };
         assert_eq!(transcription_model(&options), "qwen3-asr");
         options.language = "Arabic".into();
         assert_eq!(transcription_model(&options), "large");

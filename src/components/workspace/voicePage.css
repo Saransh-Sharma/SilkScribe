@@ -158,8 +158,7 @@
 .voice-totals dt,
 .voice-entry time,
 .voice-empty p,
-.voice-access p,
-.voice-practice label > span {
+.voice-access p {
   color: var(--ss-text-secondary);
   font-size: 12px;
 }
@@ -231,24 +230,6 @@
   padding: 6px 12px;
   min-height: 32px;
 }
-.voice-practice {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(180px, 32%);
-  gap: 18px;
-  align-items: center;
-}
-.voice-practice label {
-  display: grid;
-  gap: 6px;
-}
-.voice-practice textarea {
-  width: 100%;
-  resize: vertical;
-  background: var(--ss-bg-surface);
-  border: 1px solid var(--ss-border-default);
-  border-radius: 12px;
-  padding: 12px;
-}
 @container voice (max-width: 520px) {
   .voice-trigger {
     gap: 10px;
@@ -262,8 +243,5 @@
   }
   .voice-foot {
     padding: 9px 14px;
-  }
-  .voice-practice {
-    grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -1669,3 +1669,53 @@ test("First light follows external authorization and celebrates a confirmed shor
   await guide.getByRole("button", { name: "Try your shortcut" }).click();
   await expect(page.locator(".voice-practice textarea")).toBeVisible();
 });
+
+test("Morning light follows a practice take, keeps typed text and ignores dictation elsewhere", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?dictation=ready&clipboard");
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Voice typing").click();
+  await button("Try your shortcut").click();
+  const pad = page.locator(".morning textarea");
+  await expect(pad).toBeFocused();
+  await expect(page.locator(".ml-hint kbd")).toHaveText(["Option", "Space"]);
+  await pad.fill("First draft.");
+  await button("Shortcut & mic").click();
+  await expect(
+    page.getByRole("switch", { name: "Hold to talk" }),
+  ).toBeVisible();
+  await button("Done").click();
+  await expect(pad).toBeFocused();
+  await expect(pad).toHaveValue("First draft.");
+  const phase = (name: string) =>
+    page.evaluate((detail) => {
+      window.dispatchEvent(new CustomEvent("practice-fixture", { detail }));
+    }, name);
+  const title = page.locator(".morning h1");
+  await phase("recording");
+  await expect(title).toHaveText("Listening…");
+  await phase("transcribing");
+  await expect(title).toHaveText("Typing…");
+  await phase("empty");
+  await expect(title).toHaveText("No speech heard.");
+  await expect(page.locator(".morning .first-light")).not.toHaveClass(
+    /dancing/,
+  );
+  await phase("recording");
+  await phase("locked");
+  await expect(page.locator(".ml-hint")).toContainText("to finish");
+  await phase("success");
+  await expect(title).toHaveText("Dictation finished.");
+  await expect(page.locator(".morning .first-light")).toHaveClass(/dancing/);
+  await button("Clear").click();
+  await expect(pad).toBeFocused();
+  await expect(pad).toHaveValue("");
+  await button("Recent").focus();
+  await phase("recording");
+  await phase("success");
+  await expect(title).toHaveText("Say a few words.");
+  await button("Recent").click();
+  await expect(button("All dictations")).toBeVisible();
+});

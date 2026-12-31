@@ -5,6 +5,7 @@ import { I18nextProvider, initReactI18next } from "react-i18next";
 import arabic from "@/i18n/locales/ar/translation.json";
 import translation from "@/i18n/locales/en/translation.json";
 import App from "@/App";
+import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import Workspace from "@/components/workspace/Workspace";
 import { reviewApi } from "@/components/workspace/reviewApi";
@@ -1054,6 +1055,9 @@ api.retry = async (
 // Exercise the real startup decision, including a downloaded preview engine
 // on a Mac with insertion and microphone access denied.
 if (params.has("clipboard")) {
+  window.addEventListener("practice-fixture", (event) => {
+    void emit("dictation-phase", (event as CustomEvent<string>).detail);
+  });
   mockWindows("main");
   mockIPC(
     (cmd, args) => {

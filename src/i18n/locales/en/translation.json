@@ -1,4 +1,22 @@
 {
+  "morning": {
+    "cancelled": "Cancelled.",
+    "clear": "Clear",
+    "empty": "No speech heard.",
+    "error": "Dictation failed.",
+    "handsFree": "Hold %key% or tap for hands-free",
+    "hold": "Hold %key% to speak",
+    "listening": "Listening…",
+    "press": "Press %key% to start",
+    "ready": "Say a few words.",
+    "recent": "Recent",
+    "release": "Release %key% to type",
+    "retry": "Try again",
+    "settings": "Shortcut & mic",
+    "stop": "Press %key% to finish",
+    "success": "Dictation finished.",
+    "typing": "Typing…"
+  },
   "firstLight": {
     "all": "All voice controls and history",
     "complete": "Try your shortcut in the practice field, or go back to your notebook.",

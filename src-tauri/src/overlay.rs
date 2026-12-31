@@ -415,6 +415,9 @@ fn show_overlay_state(
     detail_code: Option<&str>,
     preview_text: Option<String>,
 ) {
+    // Practice needs the dictation phase even with the floating overlay off.
+    // Keep transcript, selection and destination details out of this event.
+    let _ = app_handle.emit("dictation-phase", state);
     // Check if overlay should be shown based on position setting
     let settings = settings::get_settings(app_handle);
     if settings.overlay_position == OverlayPosition::None {
@@ -448,6 +451,7 @@ pub fn show_processing_overlay_for(
     style_code: &str,
     nearby_text: bool,
 ) {
+    let _ = app_handle.emit("dictation-phase", "processing");
     let settings = settings::get_settings(app_handle);
     if settings.overlay_position == OverlayPosition::None {
         return;
@@ -472,6 +476,9 @@ pub fn show_command_recording_overlay(app_handle: &AppHandle) {
 
 /// Shows that a tap turned the recording hands-free.
 pub fn show_locked_recording_overlay(app_handle: &AppHandle, command: bool) {
+    if !command {
+        let _ = app_handle.emit("dictation-phase", "locked");
+    }
     let settings = settings::get_settings(app_handle);
     if settings.overlay_position == OverlayPosition::None {
         return;

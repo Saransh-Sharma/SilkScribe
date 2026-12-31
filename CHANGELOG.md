@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.3] — Morning light
+
+- Practice with the current shortcut and a focused text field. The portrait follows recording, hands-free, transcription, success and recovery, even when the floating overlay is hidden.
+- Edit the shortcut, mode or microphone under Shortcut & mic. Return to practice with the text intact.
+- Open Recent to review dictation history. Keep cloud cleanup visible when enabled.
+
+[Release notes](docs/releases/1.3.3.md)
+
 ## [1.3.2] — First light
 
 - Set up voice typing one step at a time on Home and Voice typing. Keep working in the notebook while permissions are pending.

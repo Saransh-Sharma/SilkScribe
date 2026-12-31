@@ -1,3 +1,4 @@
+import { MorningLight } from "./MorningLight";
 import { FirstLight, useFirstLight } from "./FirstLight";
 import { Portrait } from "../field/Portrait";
 import { VoiceAccess } from "./voiceAccess";
@@ -331,7 +332,7 @@ export function VoicePage({
     (!access || access.status === "ready");
   const closeSetup = () => {
     setSetup(false);
-    trigger.current?.focus();
+    requestAnimationFrame(() => trigger.current?.focus());
   };
   if (guide.show)
     return (
@@ -348,6 +349,16 @@ export function VoicePage({
           setSetup(true);
           recheck();
         }}
+      />
+    );
+  if (setup && active)
+    return (
+      <MorningLight
+        shortcut={shortcut}
+        onClose={closeSetup}
+        onHome={onHome}
+        onSettings={onSettings}
+        onEnabled={onDictationEnabled}
       />
     );
   return (
@@ -462,11 +473,8 @@ export function VoicePage({
         <VoiceSetup
           onHome={onHome}
           onClose={closeSetup}
-          onEnabled={onDictationEnabled}
           onRecheck={recheck}
           onEngines={() => onSettings("dictation")}
-          ready={!!active}
-          shortcut={shortcut}
         />
       ) : (
         <>
