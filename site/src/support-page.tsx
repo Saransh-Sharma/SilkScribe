@@ -25,6 +25,7 @@ const sections = [
     id: "models",
     title: "Downloads and memory",
     paragraphs: [
+      "Voice typing and meeting transcription use separate models. On Mac, voice setup considers your spoken language and keeps the model you’ve already chosen. If you switch between Hindi and English, choose a multilingual voice model.",
       "Choose your features in meeting setup. SilkScribe downloads the engines and model files they need. Finish setup online before your first offline call.",
       "Hinglish Flex with its cached decoder, speakers and translation downloads about 1.94 GB. Adding 2B notes brings the total to 3.88 GB. Allow extra space for unpacking and recordings. App updates reuse compatible engines and models.",
       "Already using Flex? Add the cached decoder in Settings → Engines. SilkScribe reuses completed files. Keep the app open while a model prepares. For notes, choose an installed model such as 2B in the note’s Engine menu.",
@@ -53,6 +54,7 @@ const sections = [
     paragraphs: [
       "In System Settings → Privacy & Security, check Microphone and Screen & System Audio Recording. The wording varies by macOS version. Restart SilkScribe if prompted.",
       "If you have version 1.3.6, update before your next mic-only recording. Make a ten-second test note, speak and play it back. A No mic signal warning means the microphone has sent only zeros for three seconds. Check that it’s unmuted and that the right input is selected.",
+      "For a soft voice, try a short dictation at your usual distance from the mic. SilkScribe can boost quiet speech for recognition without changing the input meter. If words still drop out, move closer and check which microphone is selected.",
       "If access stays off after you click Allow, use the settings button to open the right privacy pane. Return to SilkScribe to recheck. Mic only lets you record the room while computer audio is off.",
       "If you only hear yourself, check that computer audio is on and the selected app is carrying the call. Speak to test the mic meter, then check the computer meter while someone else speaks. A saved note alone does not confirm audio capture.",
     ],
@@ -91,7 +93,17 @@ const sections = [
       "Follow the shortcut shown above the writing line. With hold mode, speak while holding the key and release to finish. In tap mode, press once to start and again to stop. Edit your words and choose Keep as note to save them.",
       "In another app, place your cursor in a text field. The waveform follows your voice while you hold the shortcut. Release to see an ink stroke during transcription, then a brief preview of the inserted text. With motion paused, a label replaces the ink stroke.",
       "Open Settings → Audio → Refresh devices to rescan. The arrow beside a device restores its default. If you unplugged a microphone, reconnect it or choose another one.",
-      "Keep the destination focused until the result appears. If the shortcut never starts, choose another combination that your system or launcher does not already use.",
+      "Keep the destination focused until the result appears. If you switch fields and see Insertion paused, check Recent in Voice typing. If the shortcut never starts, choose another combination that your system or launcher does not already use.",
+    ],
+  },
+  {
+    id: "dictionary",
+    title: "Names and custom spellings",
+    paragraphs: [
+      "In Settings → Dictionary, add a name or phrase under Saved words. Include the punctuation you want, as in O’Neil, C++ or AT&T. To always change one phrase into another, use Replacements.",
+      "Turn on Suggest spellings from transcript edits to review repeated corrections. Correct the same spelling in two different passages and let each edit save. Open Dictionary to edit, approve or dismiss a suggestion. Approving a word leaves earlier transcripts alone.",
+      "Include edits in other Mac apps is a separate option. It needs Accessibility access and only works in supported empty text areas in TextEdit or Mail. If you don’t see a suggestion, you can still add the word yourself.",
+      "If suggestions pause, unlock your Mac Keychain and try again. Turning suggestions off clears pending corrections. Your saved words stay until you remove them.",
     ],
   },
   {

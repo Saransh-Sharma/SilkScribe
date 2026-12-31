@@ -5,7 +5,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { Examples, LocalDiagram, DesktopPreview } from "./examples";
-import { links, macVersion } from "./content";
+import { installerBytes, links, macVersion } from "./content";
 import { useExample, Meeting, Recipes } from "./walkthrough";
 import { SiteFrame } from "./shared";
 
@@ -69,7 +69,9 @@ export function MarketingPage() {
               needed.
             </p>
             <p className="install-requirements">
-              Apple silicon · macOS 15+ · 31.74 MB
+              Apple silicon · macOS 15+
+              {installerBytes &&
+                ` · ${(installerBytes / 1_000_000).toFixed(2)} MB`}
               <br />
               Add speech models when you need them.
             </p>

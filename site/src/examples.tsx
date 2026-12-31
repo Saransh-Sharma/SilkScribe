@@ -55,7 +55,7 @@ const features = [
     Mic,
     "Dictation",
     "Get the spelling right",
-    "Add a name to your dictionary once. Use it the next time you dictate.",
+    "Add a name yourself or turn on suggestions. After you correct it in two passages, you can approve it for future dictation.",
   ],
 ] as const;
 
@@ -160,13 +160,12 @@ function Miniature({ index }: { index: number }) {
             />
             <blockquote>“Please send the plan to Silk Scribe.”</blockquote>
           </div>
-          <p>Dictionary · Silk Scribe → SilkScribe</p>
-          {active && (
-            <p>
-              Please send the plan to <mark>SilkScribe</mark>.
-            </p>
-          )}
-          {operation("Apply sample replacement", "Reset sentence")}
+          <p>Suggested after 2 corrections · Silk Scribe → SilkScribe</p>
+          <p aria-live="polite">
+            Next dictation · I’ll open{" "}
+            {active ? <mark>SilkScribe</mark> : "Silk Scribe"} for the meeting.
+          </p>
+          {operation("Approve sample spelling", "Reset spelling example")}
         </>
       );
   }

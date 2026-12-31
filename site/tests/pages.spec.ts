@@ -1,4 +1,8 @@
 import { test, expect } from "@playwright/test";
+const installer =
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.0/SilkScribe_1.5.0_aarch64.dmg";
+const releaseNotes =
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.0";
 for (const width of [320, 375, 768, 1024, 1440]) {
   test("Explore a meeting and draft at " + width, async ({ page }) => {
     const errors: string[] = [];
@@ -53,17 +57,14 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     const downloads = page.getByRole("link", { name: "Download for Mac" });
     await expect(downloads).toHaveCount(2);
     for (const link of await downloads.all()) {
-      await expect(link).toHaveAttribute(
-        "href",
-        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.4.0/SilkScribe_1.4.0_aarch64.dmg",
-      );
+      await expect(link).toHaveAttribute("href", installer);
     }
     await expect(page.locator(".hero .release-line")).toContainText(
       "Apple silicon",
     );
     await expect(page.locator(".hero .release-line a")).toHaveAttribute(
       "href",
-      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.4.0",
+      releaseNotes,
     );
     const preview = page.locator(".desktop-preview");
     await preview.scrollIntoViewIfNeeded();
@@ -130,11 +131,21 @@ test("All three pages contain meaningful HTML without JavaScript", async ({
     await expect(page.locator("h1")).toBeVisible();
     await expect(page.locator("main p").first()).toBeVisible();
     if (path === "/") {
-      await expect(page.locator(".hero .button")).toHaveAttribute(
+      const downloads = page.getByRole("link", { name: "Download for Mac" });
+      await expect(downloads).toHaveCount(2);
+      for (const link of await downloads.all())
+        await expect(link).toHaveAttribute("href", installer);
+      await expect(
+        page.getByRole("link", { name: "What’s new in 1.5.0" }),
+      ).toHaveAttribute("href", releaseNotes);
+      await expect(page.locator("#get .release-line a")).toHaveAttribute(
         "href",
-        /_aarch64\.dmg$/,
+        releaseNotes,
       );
     }
+    await expect(
+      page.locator("footer").getByRole("link", { name: "Release notes" }),
+    ).toHaveAttribute("href", releaseNotes);
     await expect(page.locator("footer a").first()).toBeVisible();
   }
   await page.close();
@@ -605,8 +616,15 @@ test("examples protect private notes, reveal sources in place and reset the reci
   await demo.getByText("Read the date").click();
   await expect(demo).toContainText("Found in the shared presentation");
   await demo.getByText("Dictation", { exact: true }).click();
-  await demo.getByText("Apply sample replacement").click();
+  await expect(demo.getByText(/Suggested after 2 corrections/)).toBeVisible();
+  await expect(demo.locator("mark")).toHaveCount(0);
+  await expect(demo.getByText(/Next dictation/)).toContainText("Silk Scribe");
+  await demo.getByText("Approve sample spelling").click();
   await expect(demo.locator("mark")).toHaveText("SilkScribe");
+  await expect(demo.locator("blockquote")).toContainText("Silk Scribe");
+  await demo.getByText("Reset spelling example").click();
+  await expect(demo.locator("mark")).toHaveCount(0);
+  await expect(demo.getByText(/Next dictation/)).toContainText("Silk Scribe");
   await page.getByText("Is the budget approved?").click();
   await page.getByText("Read Dev’s words").click();
   await expect(page.locator("#inline-quote")).toContainText(
@@ -667,4 +685,19 @@ test("mobile navigation is enabled only once the support page can open it", asyn
   await expect(menu).toBeEnabled({ timeout: 15000 });
   await menu.click();
   await expect(page.getByRole("navigation", { name: "Primary" })).toBeVisible();
+});
+
+test("dictionary guides explain consent, review and clearing evidence", async ({
+  page,
+}) => {
+  await page.goto("/support/#dictionary");
+  await expect(page.locator("#dictionary details")).toHaveAttribute("open", "");
+  await expect(page.locator("#dictionary")).toContainText(
+    "two different passages",
+  );
+  await page.goto("/privacy/#dictionary");
+  const explanation = page.locator("#dictionary");
+  await expect(explanation).toContainText("separate opt-in");
+  await expect(explanation).toContainText("up to 30 days");
+  await expect(explanation).toContainText("reset dismissals");
 });
