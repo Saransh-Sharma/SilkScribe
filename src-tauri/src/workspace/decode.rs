@@ -66,7 +66,7 @@ fn stereo_weights(samples: &[f32], channels: usize) -> Option<(f32, f32)> {
         return None;
     }
     let (mut a, mut b, mut dot) = (0f64, 0f64, 0f64);
-    for pair in samples.chunks_exact(2) {
+    for pair in samples.as_chunks::<2>().0 {
         let (x, y) = (f64::from(pair[0]), f64::from(pair[1]));
         a += x * x;
         b += y * y;

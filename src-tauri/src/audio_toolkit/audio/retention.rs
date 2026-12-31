@@ -65,7 +65,7 @@ impl ImpulseCheck {
         let mut blocks = [0f32; 6];
         let mut crossings = 0;
         let mut previous = input[0];
-        for (energy, block) in blocks.iter_mut().zip(input.chunks_exact(80)) {
+        for (energy, block) in blocks.iter_mut().zip(input.as_chunks::<80>().0) {
             for &v in block {
                 *energy += v * v;
                 crossings += usize::from(v.is_sign_positive() != previous.is_sign_positive());
