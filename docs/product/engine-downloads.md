@@ -1,6 +1,6 @@
 # What downloads on your Mac
 
-[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.0/SilkScribe_1.3.0_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
+[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.3/SilkScribe_1.3.3_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
 
 On an Apple silicon Mac with macOS 15 or later, download just the **DMG**. Open it, drag SilkScribe to Applications, eject the image and launch the copy in Applications. The other files on GitHub are for the updater and meeting setup. You can leave them there. No Python installation, developer tools or model hosting account is required.
 
@@ -8,7 +8,7 @@ On an Apple silicon Mac with macOS 15 or later, download just the **DMG**. Open 
 
 - **Private notebook or an existing transcript.** Choose **Open Home**. Create a note or choose **Paste transcript** and import the [sample](examples/launch-review.vtt). You can search, edit and reopen it offline without downloading meeting AI.
 - **Turn an existing transcript into a recap.** Choose the 2B notes model in meeting settings. Download it, then generate notes. This path skips speech recognition. Check that the budget in the sample remains pending.
-- **Transcribe a Hindi–English call.** Under **Record meeting** or **Import audio**, choose **Hinglish · Flex**. Complete the downloads for Flex, Nemotron 3 and Indic translation. Add a notes model only if you want a recap, recipes or questions. Check the selection for recordings and imports independently.
+- **Transcribe a Hindi–English call.** Under **Record meeting** or **Import audio**, choose **Hinglish · Flex**. Complete the downloads for Flex, its cached decoder, Nemotron 3 and Indic translation. Add a notes model only if you want a recap, recipes or questions. Check the selection for recordings and imports independently.
 - **See words while recording.** Configure [voice typing](../voice-typing.md) separately for live preview. The final transcription uses the meeting selection. Sampling a call window and interpreting shared material are optional.
 
 ## First download by feature
@@ -17,8 +17,8 @@ An engine is the program that runs a model. Weights are the files it reads. The 
 
 | Selection | Model files | Extra engine if missing | Transfer |
 | --- | ---: | ---: | ---: |
-| Flex, standard speaker separation and English translation | 1.673 GB | Translation 38.9 MB | **1.71 GB** |
-| Optional cached Flex decoder, after Flex | 224.3 MB | None | 224 MB |
+| Flex including cached decoder, speaker separation and English translation | 1.897 GB | Translation 38.9 MB | **1.94 GB** |
+| Already have standard Flex? Add only the cached decoder | 224.3 MB | None | 224 MB |
 | Notes 2B | 1.749 GB | Notes 195.1 MB | **1.94 GB** |
 | Notes 9B or 27B | 5.977 or 16.081 GB | Same notes engine | 6.17 or 16.28 GB |
 | Maya, after Flex | 1.576 GB | Hinglish 406.9 MB | 1.98 GB |
@@ -28,7 +28,7 @@ An engine is the program that runs a model. Weights are the files it reads. The 
 
 Each row assumes its engine is missing. For example, after installing Maya, adding Trelis downloads about 6.18 GB. Starting with either alternative without Flex also needs the speaker and translation dependencies. The Qwen row excludes optional speaker labels and any Whisper large-v3 model required for your language setting.
 
-**Flex plus 2B notes** downloads 3,655,982,051 bytes in total. That is about 3.42 GB of weights and 234 MB of engine archives. Once unpacked, those files use about **4.11 GB** before filesystem overhead, caches and recordings. Allow extra space during setup. The installer checks for the remaining download, any archive expansion and a 512 MiB reserve at each stage. Actual working memory depends on the selected model, other apps and meeting length.
+**Flex plus 2B notes** downloads 3,880,240,856 bytes in total. That is about 3.65 GB of weights and 234 MB of engine archives. Once unpacked, those files use about **4.33 GB** before filesystem overhead, caches and recordings. Allow extra space during setup. The installer checks for the remaining download, any archive expansion and a 512 MiB reserve at each stage. Actual working memory depends on the selected model, other apps and meeting length.
 
 ## Before going offline
 

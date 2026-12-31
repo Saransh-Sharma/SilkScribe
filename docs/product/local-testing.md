@@ -27,6 +27,14 @@ In **Settings → General**, switch between Light and Dark, then select System t
 - Scroll through recent meetings. Open a row’s **Note options** and press Escape. Open the note, then go back and check that focus and scroll position return. Select two sample meetings to file them together.
 - In a sample with two speakers, add a unique phrase in **Your notes**. Choose **Transcript → Edit transcript**, select one passage and choose **Copy selected passages**. Paste into a local scratch file and check that the speaker and chosen words appear without the private phrase or other turns.
 
+## Test recovery on a disposable profile
+
+- Decline notifications. Verify the reminder controls still work and allow a return to Notifications. With permission, test a fictional Teams meeting, an edited link, a muted calendar and two simultaneous events. Verify hidden titles, no double reminder and no automatic recording.
+- Check First light on Home and Voice typing. Hover a step and activate it from the keyboard. A failed shortcut should elicit a shake. Restore registration and check that the portrait dances once. Repeat with Reduce Motion and Pause ambient motion. Text and controls should remain available.
+- Use a fictional transcript with two speaker labels. Open Speakers, choose a voice and link your portrait. Check the result in playback. Undo the link and verify the other speaker is unchanged.
+- Revoke each voice permission separately. Home and Voice typing should agree after returning. Check the Audio selectors, restore access and test one hold and release in a blank document.
+- With SilkScribe closed, move a test voice model to a backup. Confirm the warning on launch. Restore the folder, focus the window again and check that the warning clears without a download.
+
 ## 1. Find the original words
 
 - [ ] Open [launch-review.vtt](./examples/launch-review.vtt) as plain text. Copy the entire file including `WEBVTT`. Choose **Home → Paste transcript**, paste the text and choose **Import transcript**. Look for **Imported transcript** in your library.

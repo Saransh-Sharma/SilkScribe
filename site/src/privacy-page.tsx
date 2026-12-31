@@ -37,6 +37,7 @@ const sections = [
     title: "Calendar connections",
     paragraphs: [
       "You can skip calendars, use Mac calendars or import an ICS file. Subscribing to a feed contacts its host for updates. Google and Microsoft connections use the provider’s sign-in page and read access to selected calendars when configured.",
+      "Mac meeting notifications are optional. Their content includes the meeting time and provider. Titles are hidden unless you turn them on. The Join Teams meeting action looks up the invitation locally. It never starts recording.",
       "Event information such as the time, title, attendees and join link can be cached locally. Private feed URLs and provider credentials use the Mac Keychain. Joining opens the call provider. Disconnecting a calendar does not erase meeting notes you already made.",
     ],
   },

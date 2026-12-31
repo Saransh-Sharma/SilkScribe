@@ -10,21 +10,21 @@ The full pipeline targets the direct desktop build on Apple silicon with macOS 1
 
 | Use | What runs | Model files only |
 | --- | --- | ---: |
-| Recommended Hindi-English setup | Indic-Transcribe Flex via Core ML, Nemotron 3 fast128 and Indic translation | 1.67 GB together |
-| Test the cached Flex decoder | Additional stateful decoder, used with Flex | 224 MB |
+| Recommended Hindi-English setup | Indic-Transcribe Flex via Core ML with cached decoder, Nemotron 3 fast128 and Indic translation | 1.90 GB together |
+| Add caching to an older installation | Additional stateful decoder, used with Flex | 224 MB |
 | Compare another transcript | Maya or Trelis Whisper Hinglish, reusing the speaker and translation packs | 1.58 or 6.18 GB |
 | Write notes, ask questions, run recipes | Qwen3.5 2B, Qwen3.5 9B or Qwen3.6 27B via MLX | 1.75, 5.98 or 16.08 GB |
 | Interpret shared visuals | SmolVLM 256M, 4-bit | 150 MB |
 | Use the separate Qwen speech path | Qwen3 ASR and aligner | 6.54 GB together |
 
-For a first trial with generated notes, budget **3.66 GB** for Flex, speakers, translation and the 2B notes pack including both engines. Download size measures transfer. Model memory, working buffers, other apps and meeting length all affect whether a job fits. The larger options need substantially more headroom. Flex is the recommended first trial. No comparative accuracy ranking has been established on personal meetings.
+For a first trial with generated notes, budget **3.88 GB** for Flex, speakers, translation and the 2B notes pack including both engines. Download size measures transfer. Model memory, working buffers, other apps and meeting length all affect whether a job fits. The larger options need substantially more headroom. Flex is the recommended first trial. No comparative accuracy ranking has been established on personal meetings.
 
 ## Follow one turn
 
 1. **Prepare audio.** The [capture path](../../src-tauri/swift/meeting_capture.swift) keeps microphone and computer audio on separate tracks. Processing uses a mono 16 kHz mix. A valid managed Float32 mix can be reused, and native 16 kHz material avoids resampling. The optional [live preview](../../src-tauri/src/workspace/live.rs) bounds segments and drops older queued previews if it falls behind. Preview drops do not remove audio from the saved recording.
 2. **Place speakers.** [MeetingCore](../../src-tauri/meeting-core/Sources/MeetingCore/Runner.swift) runs Nemotron before mixed-language recognition. A matching retry can reuse a speaker timeline tied to the input, pack and runtime. Separate overlapping turns remain available for inspection. The recognizer processes disjoint intervals and leaves ambiguous speakers unnamed. Names are editable within a meeting.
 3. **Plan clips.** The [planner](../../src-tauri/src/workspace/hinglish.rs) can join the same speaker across a quiet gap up to 450 ms. Blocks up to 20 ms must stay at or below −45 dBFS. Activity in either isolated track can veto a join. Pauses, redactions and ambiguous speaker boundaries break continuity. Longer intervals split near quiet material toward the end of a window. This Flex conversion accepts **15 seconds** per clip. Maya and Trelis accept up to 30 seconds.
-4. **Recognize mixed speech.** Flex uses a fixed Hindi mixed prompt. The optional [cached decoder](../../src-tauri/meeting-core/Sources/MeetingCore/CachedFlex.swift) creates fresh state for each clip. Startup or first-prediction incompatibility can fall back to standard Flex before accepting output. Strict benchmarks reject fallback. Bounded retries split truncated speech into smaller clips.
+4. **Recognize mixed speech.** Flex uses a fixed Hindi mixed prompt. The default [cached decoder](../../src-tauri/meeting-core/Sources/MeetingCore/CachedFlex.swift) creates fresh state for each clip. Startup or first-prediction incompatibility can fall back to standard Flex before accepting output. Strict benchmarks reject fallback. Bounded retries split truncated speech into smaller clips.
 5. **Translate locally.** Raw recognition passes through local translation in memory. The saved mixed-language transcript targets English. Guards check quantities, negation, conditional language, future commitments and some request-to-assignment errors. If the translation is unclear, play the marked passage and edit it. The pipeline does not preserve an intermediate Hindi-script transcript. Other paths, imported text and your own writing can retain their original language.
 6. **Build the recap.** The notes worker reads eligible excerpts and reduces longer meetings in order. [Source checks](../../src-tauri/src/workspace/grounding.rs) can withhold questionable claims and point to turns for review. Correct a passage or confirm the transcript, then regenerate the affected notes. Listen to dates, ownership, numbers, English-only stretches and crosstalk. A real source can still be misinterpreted.
 

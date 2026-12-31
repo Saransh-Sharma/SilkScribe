@@ -97,12 +97,13 @@ export function MarketingPage() {
               Bring your next <em>meeting.</em>
             </h2>
             <p>
-              For Apple silicon Macs running macOS 15 or later. Open the 30.28 MB DMG
+              For Apple silicon Macs running macOS 15 or later. Open the 30.54 MB DMG
               and drag SilkScribe into Applications.
             </p>
             <p>
-              Start with a private note or paste a transcript. No account
-              needed. Download engines and models for the features you choose.
+              Try a sample meeting without an account. Open Voice typing to
+              practice your shortcut and watch your portrait come to life.
+              Join Teams from a Mac reminder and decide when to record.
             </p>
             <div className="actions">
               <MacDownload />

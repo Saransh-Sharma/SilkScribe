@@ -2,9 +2,14 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
-**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.0/SilkScribe_1.3.0_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.3.0](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.0)
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.3/SilkScribe_1.3.3_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.3.3](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.3)
 
-Open the 30.28 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
+Open the 30.54 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
+
+**New in 1.3.3**
+Open **Voice typing → Try your shortcut** to practice with Morning light. Your cursor is ready, the displayed keys follow your settings, and **Shortcut & mic** keeps the controls close.
+
+Join Teams from a Mac notification, open the matching note and decide when to record. First light guides you through microphone access, voice models and shortcuts. Your portrait reacts as each check passes and dances when voice typing is ready. Open Speakers to match your portrait to a voice in a meeting. [Set up reminders](docs/product/calendar-onboarding.md) · [Check push-to-talk](docs/voice-typing.md)
 
 [Try it locally](docs/product/local-testing.md) · [Explore the features](docs/product/personal-feature-map.md) · [Build from source](BUILD.md) · [Published releases](https://github.com/Saransh-Sharma/SilkScribe/releases)
 
@@ -57,7 +62,7 @@ Choose **Hinglish · Flex** for meetings or imports. The live preview uses the v
 | Record, transcribe Hinglish, analyze shared screens and generate notes | Use the direct desktop build on an Apple silicon Mac with macOS 15 or later. Choose the [downloads you need](docs/product/engine-downloads.md) in meeting setup. |
 | Dictate on another desktop                                             | See the source build instructions for Windows and Linux. Shortcuts and text insertion depend on the platform.                                                           |
 
-The full meeting workflow and Mac App Store edition have different capabilities. Start with a private note for **zero extra downloads**. Flex with speaker separation and English translation downloads **1.71 GB**. Add 2B notes for **3.66 GB total**. These amounts include the optional engines and weights. [Plan disk space and try working offline](docs/product/engine-downloads.md). The [model guide](docs/product/meeting-inference.md) explains the tradeoffs.
+The full meeting workflow and Mac App Store edition have different capabilities. Start with a private note for **zero extra downloads**. Flex with the cached decoder, speaker separation and English translation downloads **1.94 GB**. Add 2B notes for **3.88 GB total**. These amounts include the optional engines and weights. [Plan disk space and try working offline](docs/product/engine-downloads.md). The [model guide](docs/product/meeting-inference.md) explains the tradeoffs.
 
 ### Run the source build
 

@@ -55,7 +55,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     for (const link of await downloads.all()) {
       await expect(link).toHaveAttribute(
         "href",
-        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.0/SilkScribe_1.3.0_aarch64.dmg",
+        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.3/SilkScribe_1.3.3_aarch64.dmg",
       );
     }
     await expect(page.locator(".hero .release-line")).toContainText(
@@ -63,7 +63,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     );
     await expect(page.locator(".hero .release-line a")).toHaveAttribute(
       "href",
-      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.0",
+      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.3",
     );
     const preview = page.locator(".desktop-preview");
     await preview.scrollIntoViewIfNeeded();
@@ -78,6 +78,15 @@ for (const width of [320, 375, 768, 1024, 1440]) {
       );
       await img.evaluate((el: HTMLImageElement) => el.decode());
       await check();
+      await preview.getByRole("button", { name: "Setup" }).click();
+      await expect(img).toHaveAttribute("src", "./setup-" + theme.toLowerCase() + ".png");
+      await img.evaluate((el: HTMLImageElement) => el.decode());
+      await check();
+      await preview.getByRole("button", { name: "Voice" }).click();
+      await expect(img).toHaveAttribute("src", "./voice-" + theme.toLowerCase() + ".png");
+      await img.evaluate((el: HTMLImageElement) => el.decode());
+      await check();
+      await preview.getByRole("button", { name: "Home" }).click();
     }
     const openMenu = async () => {
       if (width <= 800)

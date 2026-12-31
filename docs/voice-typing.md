@@ -4,15 +4,21 @@ Dictate a reply while your cursor is in Mail, turn a spoken shortcut into a save
 
 ## First dictation
 
-1. Choose **Open Home** on the welcome screen. In the sidebar, choose **Voice typing → Finish setup**. You can use **Back to meetings** at any time. Select a speech model for your languages. Download it while online. Try a smaller model first if memory is limited.
+1. Choose **Open Home** on the welcome screen. In the sidebar, choose **Voice typing**. First light shows incomplete steps. Select a step to work on it or choose **All voice controls and history**. Select a speech model for your languages. Download it while online. Try a smaller model first if memory is limited.
 2. Select your input device. Allow microphone access. On macOS, enable **System Settings → Privacy & Security → Accessibility** for the copy you actually launched so SilkScribe can insert text. Reopen the app if prompted.
-3. Choose a shortcut that is free in the apps you use. In hold mode, speak while holding the keys and release to finish. In toggle mode, press once to begin and once to finish.
+3. In **Try your shortcut**, choose **Shortcut & mic** to change your keys or microphone. Choose **Done** to return to the practice field. Choose a shortcut that is free in the apps you use. In hold mode, speak while holding the keys and release to finish. In toggle mode, press once to begin and once to finish.
 4. Put the cursor in a blank document, say “Send the revised launch plan by Thursday” and finish. Check that the words land at the cursor once. Try cancelling a second attempt.
 5. Add an unusual name to your dictionary. Try a replacement for a regularly misheard term and a snippet for a phrase you reuse. Retest in a plain text editor before using it in a form.
 
 Watch the Signal indicator while holding the shortcut. The dots rise with incoming audio and the counter shows elapsed time. Release to transcribe. If the microphone stays quiet, check the input device before trying again. With Reduce Motion on, the listener uses a label and a light.
 
 Speech recognition can run locally. Optional post-processing may send text, selected text or context to the provider you configure. Check the provider and prompt before using it with confidential content. Leave remote cleanup off for a local-only test. Review history and retention settings before using a shared machine.
+
+## Check voice typing at any time
+
+Open Home or Voice typing to see the missing permission, device, shortcut or model. Once the voice checks pass, choose **Try your shortcut** in Voice typing. A folder shortcut on Home is optional. Your portrait celebrates when voice typing is ready, unless motion is paused or reduced. In **Settings → Audio**, choose **Refresh devices** to rescan. The circular arrows beside the individual controls reset them. A microphone is needed for dictation. Computer audio is a separate choice for meetings.
+
+SilkScribe checks again when you return to the window and once a minute while it is visible. It can recreate the app’s missing model directory, reuse a sole installed voice model when none is selected, and restore the shortcut registration. It leaves your explicit choices in place. If model files are missing, select another downloaded model or download the missing files. To create a sidebar folder shortcut, file a note in that folder.
 
 ## When something goes wrong
 

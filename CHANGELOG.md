@@ -16,7 +16,7 @@
 
 [Release notes](docs/releases/1.3.2.md)
 
-## [1.3.1] — Field Notes, ready to talk
+### Included from the unpublished 1.3.1 build
 
 - Join Teams from a Mac calendar notification. SilkScribe checks that the invitation is current, opens the note and leaves recording off. Notification permission is optional.
 - Recover missing voice shortcuts and local model setup on return. Home and the affected screens explain unresolved permissions, devices and folder shortcuts.

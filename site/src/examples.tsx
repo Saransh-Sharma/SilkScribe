@@ -237,23 +237,21 @@ export function LocalDiagram() {
 
 export function DesktopPreview({ compact = false }: { compact?: boolean }) {
   const [dark, setDark] = useState(false);
-  const [find, search] = useState(false);
+  const [screen, setScreen] = useState<"home" | "find" | "setup" | "voice">("home");
   const [zoom, enlarge] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const open = () => dialog.current?.showModal();
   const preview = (
     <img
-      src={
-        "./" +
-        (find ? "find" : "home") +
-        "-" +
-        (dark ? "dark" : "light") +
-        ".png"
-      }
+      src={`./${screen}-${dark ? "dark" : "light"}.png`}
       alt={
-        find
-          ? "Search the sample calendar and recent meetings"
-          : "SilkScribe Home with an illustrated valley, participant portraits and sample meetings"
+        screen === "setup"
+          ? "First light showing which microphone, Accessibility, model and shortcut steps are complete"
+          : screen === "voice"
+            ? "Morning light with the current shortcut above a focused practice field"
+            : screen === "find"
+            ? "Search the sample calendar and recent meetings"
+            : "SilkScribe Home with an illustrated valley, participant portraits and sample meetings"
       }
       width="1160"
       height="740"
@@ -263,10 +261,16 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
   const controls = (
     <div className="preview-choices">
       <div role="group" aria-label="Sample screen">
-        <button aria-pressed={!find} onClick={() => search(false)}>
+        <button aria-pressed={screen === "home"} onClick={() => setScreen("home")}>
           Home
         </button>
-        <button aria-pressed={find} onClick={() => search(true)}>
+        <button aria-pressed={screen === "setup"} onClick={() => setScreen("setup")}>
+          Setup
+        </button>
+        <button aria-pressed={screen === "voice"} onClick={() => setScreen("voice")}>
+          Voice
+        </button>
+        <button aria-pressed={screen === "find"} onClick={() => setScreen("find")}>
           Search
         </button>
       </div>
@@ -309,7 +313,10 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
       >
         <div className="viewer">
           <div className="viewer-bar">
-            <strong>SilkScribe · Sample {find ? "search" : "calendar"}</strong>
+            <strong>
+              SilkScribe · Sample{" "}
+              {{ home: "calendar", find: "search", setup: "setup", voice: "voice practice" }[screen]}
+            </strong>
             <button
               aria-label="Close preview"
               onClick={() => dialog.current?.close()}

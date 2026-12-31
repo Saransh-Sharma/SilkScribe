@@ -13,8 +13,9 @@ const sections = [
     id: "start",
     title: "Try a first meeting",
     paragraphs: [
-      "Open Home and choose New note. Write a private reminder, go back and reopen the note. You can start without a calendar, microphone or AI model.",
+      "Choose Open Home to skip setup for now. On an empty Home, try the sample launch review or start a private note. Write a private reminder, go back and reopen the note. You can start without a calendar, microphone or AI model.",
       "For a recording, let the participants know first. Choose Record meeting, check your input and computer audio, then start. Finish with Stop and transcribe. The live preview may change when SilkScribe processes the recording.",
+      "In a meeting with speaker labels, open Speakers. Listen to a turn or read the transcript, then choose This is me. Your portrait follows that voice in this meeting. Choose Manage speakers to name the others.",
       "To test without recording, choose Paste transcript, paste a short exchange and select Import transcript. Use Import audio if you have a recording. Text alone has no audio to replay.",
     ],
   },
@@ -23,7 +24,8 @@ const sections = [
     title: "Downloads and memory",
     paragraphs: [
       "Choose your features in meeting setup. SilkScribe downloads the engines and model files they need. Finish setup online before your first offline call.",
-      "Hinglish Flex with speakers and translation downloads about 1.71 GB. Adding 2B notes brings the total to 3.66 GB. Allow extra space for unpacking and recordings. App updates reuse compatible engines and models.",
+      "Hinglish Flex with its cached decoder, speakers and translation downloads about 1.94 GB. Adding 2B notes brings the total to 3.88 GB. Allow extra space for unpacking and recordings. App updates reuse compatible engines and models.",
+      "Already using Flex? Add the cached decoder in Settings → Engines. SilkScribe reuses completed files. Keep the app open while a model prepares. For notes, choose an installed model such as 2B in the note’s Engine menu.",
       "If memory runs low, save the recording and close other heavy apps. Retry the failed stage, or choose a smaller supported notes model. A first run may need extra time to prepare the model.",
     ],
   },
@@ -64,6 +66,8 @@ const sections = [
     title: "Calendar setup",
     paragraphs: [
       "Open Calendars from Home. Choose Mac calendar access, import an ICS file for a snapshot, or subscribe to a feed for updates. Treat a private feed link like a password.",
+      "In Settings → Meetings & notes, turn on reminders and choose Allow notifications. Keep SilkScribe open. About a minute before a Teams call, expand the Mac notification and choose Join Teams meeting. Your note opens before the call. Recording stays off. Meeting titles are hidden by default.",
+      "If notifications are off, check System Settings → Notifications → SilkScribe. You can still use the in-app reminder. If a link changes, open the latest invitation on Home.",
       "This release does not include direct Google or Microsoft sign-in. To use those events, sync the account with Apple Calendar first or import an ICS file. Check calendar selection and time zone if an invitation is missing. Joining and recording are separate actions.",
     ],
   },
@@ -79,7 +83,8 @@ const sections = [
     id: "accessibility",
     title: "Voice typing and shortcuts",
     paragraphs: [
-      "Choose Voice typing, install a speech engine and test your shortcut in an empty text field. Check Accessibility in System Settings → Privacy & Security if you can see a transcript but it never reaches the field.",
+      "On Home or Voice typing, First light shows what still needs attention. Choose any unfinished step to work on it. Select a downloaded voice model. Allow Microphone and Accessibility for SilkScribe in System Settings → Privacy & Security. Return to the app and choose Check again. When the voice checks pass, choose Try your shortcut in Voice typing. Hold the displayed keys, speak and release. Open Shortcut & mic to change keys or switch to tap mode. Done returns you to your text.",
+      "Open Settings → Audio → Refresh devices to rescan. The arrow beside a device restores its default. If you unplugged a microphone, reconnect it or choose another one.",
       "Keep the destination focused until the result appears. If the shortcut never starts, choose another combination that your system or launcher does not already use.",
     ],
   },
