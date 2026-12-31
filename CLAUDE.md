@@ -1,6 +1,31 @@
 # SilkScribe development notes
 
-Read [AGENTS.md](AGENTS.md) for the current architecture and [BUILD.md](BUILD.md) for commands. SilkScribe opens on meetings. The persistent personal library, calendar links, speaker corrections, evidence review and draft-only outputs live alongside native dictation.
+Read [AGENTS.md](AGENTS.md) for the current architecture and [BUILD.md](BUILD.md) for commands. First launch opens Welcome. Returning users land on Home. The persistent personal library, calendar links, speaker corrections, evidence review and draft-only outputs live alongside native dictation.
+
+## Designing an interaction
+
+Use [Field Notes](docs/product/field-notes.md) for composition, the [motion and avatar guide](docs/product/motion-and-avatars.md) for behavior and [SilkDesign.md](SilkDesign.md) for tokens. Read the root [design contract](AGENTS.md#field-notes-design-contract). The original public storyboard and historical plans are references. Preserve the current runtime's privacy and input behavior.
+
+Before editing, trace one complete path through the relevant components. Write down the starting screen, triggering event, visible response, evidence of completion, cancellation path and return destination. Resolve these questions in the implementation and tests.
+
+| If the change involves | Ask during review |
+| --- | --- |
+| A new illustrated screen | What can the user do with all movement paused? Which layer supplies an accessible name? Does the illustration reach the pane edges while prose stays readable? |
+| A speaker or guide | Does the same person keep their shape, color and finish? Is the reaction a one-time event? Can keyboard users perform the same action without hover? |
+| A state change | What is the authoritative event? What happens when it arrives late, twice or after Back? Could a timer falsely imply success? |
+| A scrolling scene | Can the visitor reverse direction or jump straight to the ending? Does offscreen work stop? Are the links still available in the static layout? |
+| The recording indicator | Does silence look silent? Do time, status and Stop remain legible while the signal updates? |
+| The first run | Does Welcome paint before any request? Can an offline visitor explore and Finish at Home with no model, calendar, microphone or new document? |
+
+### Implementation defaults
+
+Use the scoped paper tokens, Instrument Serif headings, Manrope controls, painted artwork and stable layout tracks. Keep expressive motion in the subject. The sidebar's print responds by a few pixels. Use the full-width voice pane and the small Home panorama in their own contexts. Avoid surrounding either with a second frame. Reuse the Rare UI adaptations in `src/ui/rare` and retain their license.
+
+On desktop, extend `Portrait` and `useMovement`. On the website, extend `Face` and `Motion`. Keep an actor's identity separate from its pose. Allocate reactions at event boundaries. Clear timers, observers and gaze targets on interruption. Preserve named controls, live status, current focus and a still endpoint. The first successful practice take can dance once. A sample, a settings refresh or returning to the postcard must not retrigger it.
+
+### Evidence to leave for the next agent
+
+Include the exact route and fixture flags, a fictional before and after, the case most likely to regress, automated checks and the native checks still outstanding. Use `tests/field.spec.ts` for portrait persistence, `tests/postcard.spec.ts` for first-run transitions, `tests/workspace.spec.ts` for recovery and geometry, `tests/calendarJoin.spec.ts` for notification handoff and `site/tests/pages.spec.ts` for the public story. Pair screenshots with a timing or state assertion. A still image cannot show that the speaker stopped moving, the timer was cancelled or a finish action restored the user's work.
 
 ## Development commands
 

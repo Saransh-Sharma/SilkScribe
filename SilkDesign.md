@@ -1,9 +1,15 @@
 ---
-version: "alpha"
+version: "1.3.5"
 name: "SilkScribe Product Design"
 description: "A personal meeting notebook for Mac. Warm paper, serif meeting titles, compact controls and a clear path from each decision to its source."
 sources:
   theme: "src/theme.css"
+  field: "src/components/field/paper.css"
+  scenery: "src/components/field/scenery.css"
+  avatar: "src/components/field/Portrait.tsx"
+  practice: "src/components/workspace/morningLight.css"
+  lessons: "src/components/workspace/illustrations.css"
+  site: "site/src/site.css"
   notebook: "src/components/workspace/desktop.css"
   meetingLayout: "src/components/workspace/workspace.css"
   personalLayout: "src/components/workspace/personal.css"
@@ -66,15 +72,38 @@ colors:
   dark-action-primary: "#ffc396"
   dark-action-primary-hover: "#ffd4af"
   dark-action-primary-pressed: "#efad7b"
+fieldNotes:
+  light:
+    canvas: "#faf8f1"
+    sidebar: "#f0ecdf"
+    surface: "#fffdf8"
+    ink: "#302a23"
+    secondary: "#625c52"
+    accent: "#ad4328"
+    rule: "#dfd9cb"
+  dark:
+    canvas: "#22221f"
+    sidebar: "#2b2924"
+    surface: "#2d2b27"
+    ink: "#faf3df"
+    secondary: "#d9cfbe"
+    accent: "#ffac86"
+    rule: "#514a40"
+  firstLight:
+    paper: "#fff6e5"
+    darkPaper: "#272b2c"
+  lesson:
+    paper: "#fff7e6"
+    ink: "#32271a"
 typography:
   agenda-title:
-    fontFamily: "Georgia, ui-serif, serif"
-    fontSize: "26px"
-    fontWeight: 500
-    lineHeight: 1.25
-    letterSpacing: "-0.72px"
+    fontFamily: "'Instrument Serif', Georgia, serif"
+    fontSize: "clamp(32px, 3.8vw, 43px)"
+    fontWeight: 400
+    lineHeight: 1.15
+    letterSpacing: "-0.02em"
   meeting-title:
-    fontFamily: "Georgia, ui-serif, serif"
+    fontFamily: "'Instrument Serif', Georgia, serif"
     fontSize: "31px"
     fontWeight: 500
     lineHeight: 1.2
@@ -225,15 +254,15 @@ components:
     rounded: "19px"
     padding: "18px 25px"
   home:
-    maxWidth: "825px"
+    maxWidth: "914px"
     padding: "4px clamp(22px, 4vw, 52px) 0"
   reading:
     maxWidth: "800px"
   onboarding-shell:
-    backgroundColor: "#ffffff"
-    borderColor: "{colors.border-default}"
-    rounded: "{rounded.onboarding-card}"
-    shadow: "{shadows.lift}"
+    backgroundColor: "{fieldNotes.lesson.paper}"
+    borderColor: "transparent"
+    rounded: "0"
+    shadow: "none"
   recording-overlay:
     textColor: "var(--ov-ink)"
     borderColor: "var(--ov-rim)"
@@ -244,6 +273,19 @@ components:
 ---
 
 # SilkScribe design system
+
+**Field Notes** · [Illustrated screen guide](docs/product/field-notes.md) · [Motion, avatar states and review](docs/product/motion-and-avatars.md) · [Agent instructions](AGENTS.md#field-notes-design-contract)
+
+Use the `fieldNotes` palette above for the workspace. The general `colors` section describes the underlying theme. Resolve styles in the actual component and appearance before changing a shared token. The website has a separate stylesheet and build.
+
+## First run and everyday use
+
+A new installation opens an illustrated Welcome. Voice typing leads to the missing checks, then straight to a writing line. On the first successful insertion, the saved portrait celebrates once and introduces Mira and Devin. Their meeting, cited answers and the remaining lessons are optional. Finish restores Home without creating a note.
+
+![First light with the microphone step and the alternative sample route](site/public/setup-light.png)
+
+First light and Morning light fill the pane beside the sidebar. Constrain the toolbar and text inside the art. Preserve the full landscape through loading, permission repair, listening, insertion, retry and success. The thin, contained panorama belongs on Home. Keep an agenda row, its guests and its time readable while the background changes.
+
 
 A person opens SilkScribe to prepare for a conversation, remember a decision or work out what to do next. Give the words room. Keep the tools that record, explain and share them close at hand.
 
@@ -270,25 +312,25 @@ Keep visible text and underlying scope in sync. A recipe about this week must si
 
 [Workspace CSS](src/components/workspace/workspace.css) sets the base. [Personal layout](src/components/workspace/personal.css) applies the meeting-specific overrides. Use those files and the [theme](src/theme.css) as the implementation reference.
 
-- **Navigation.** The [signature mark](src/assets/silkscribe.svg) sits beside an italic Georgia wordmark. Keep Record and Import audio together. Show up to three saved meetings and four folder shortcuts. The section headings open the full collections. The [desktop layout](src/components/workspace/desktop.css) uses 190–212 px on wide screens, 168 px at 980 px and 140 px at 680 px. Let labels wrap and keep keyboard names meaningful when a control becomes compact.
-- **Home.** The centered column has a 825 px maximum width and up to 52 px side padding on a wide window. Group events by local day. Give the title the flexible track and let time wrap before dropping an action.
+- **Navigation.** The [signature mark](src/assets/silkscribe.svg) sits beside an italic serif wordmark. Keep Record and Import audio together. Show up to three saved meetings and four folder shortcuts. The section headings open the full collections. The [desktop layout](src/components/workspace/desktop.css) uses 190–212 px on wide screens, 168 px at 980 px and 140 px at 680 px. Let labels wrap and keep keyboard names meaningful when a control becomes compact.
+- **Home.** The centered column has a 914 px maximum width and up to 52 px side padding on a wide window. Group events by local day. Give the title the flexible track and let time wrap before dropping an action.
 - **Reading.** Use an 800 px maximum width. Keep the title prominent and filing controls compact. Allow folder names and toolbar controls to wrap. Preserve the cursor and scroll position through saves, evidence review and background processing.
 - **Density.** Use the shared spacing steps of 4, 8, 12, 16, 20, 24, 32 and 40 px. A thin divider separates adjacent rows. Reserve a filled panel for items that share a purpose, such as an agenda or a group of preferences.
 - **Depth.** Keep permanent content flat. Reserve stronger shadows for menus, tooltips and dialogs that sit above the current task.
 
 ## Type and color
 
-Serif headings make a meeting read like a document. Lead with Georgia for the agenda and use a system serif fallback. The rest of the interface uses bundled Manrope and platform fallbacks. Use monospace for paths, shortcuts and diagnostics.
+Serif headings make a meeting read like a document. Use Instrument Serif for the agenda with Georgia and serif fallbacks. The rest of the interface uses bundled Manrope and platform fallbacks. Use monospace for paths, shortcuts and diagnostics.
 
 | Role                      | Reference                               | Reason                                              |
 | ------------------------- | --------------------------------------- | --------------------------------------------------- |
 | Meeting title             | 26–36 px, 500, 1.25 line height         | Keeps the document recognizable during edits        |
-| Agenda heading            | 26 px, 500, 1.25 line height            | Sets the day’s reading rhythm                       |
+| Agenda heading            | 32–43 px, 400, 1.15 line height            | Sets the day’s reading rhythm                       |
 | Workspace body            | 13 px, 1.55 line height at the shell    | Fits a full conversation without crowding labels    |
 | General interface         | 15 px, 500, 1.5 line height at the root | Gives settings and onboarding room for explanations |
 | Secondary time and status | 12 px where the layout calls for it     | Helps a reader scan dates, progress and provenance  |
 
-Use semantic tokens in components. Graphite follows the system by default. Light uses warm paper and copper. Dark uses charcoal and peach. Keep green for success and red for errors. The front matter records the visual vocabulary. CSS resolves appearance, translucency and interaction states.
+Use semantic tokens in components. Field Notes inherits the system appearance by default. Light uses warm paper and copper. Dark uses charcoal and peach. Keep green for success and red for errors. The following table describes the base theme before the scoped paper overrides. CSS resolves appearance, translucency and interaction states.
 
 | Token                  | Light     | Dark      | Use                              |
 | ---------------------- | --------- | --------- | -------------------------------- |
@@ -322,6 +364,11 @@ The active navigation row uses a quiet tinted background and stronger type. Pair
 **Settings.** Group related preferences in rows. A setting’s label names the behavior and its explanation describes the consequence. Keep a clear path back to an unfinished meeting setup after installing a missing engine.
 
 ## Sound and motion
+
+Three kinds of movement share a screen. The user's action gets the shortest feedback. The current speaker or guide takes the eye through a change. The painted scene gives a sense of time over seconds or minutes. Let the first two interrupt the third. On playback, derive the active identity from the transcript clock. On a real microphone, show measured energy. In lessons, label simulated activity and keep it silent.
+
+Use [the timing and gesture tables](docs/product/motion-and-avatars.md) when adding a transition. Keep poses tied to state and gestures tied to individual events. Preserve the saved profile across every surface, including corrections and playback. A gaze, a change in scale and a short reaction can carry a turn without moving the label. Keep any claim of success in text.
+
 
 Use short feedback for a completed gesture. [Meeting cues](src/components/workspace/meetingCues.ts) render Ruido audio locally and delegate playback to the native mixer. Respect the configured output, cancellation and recording state. Keep all important outcomes visible when audio is muted.
 

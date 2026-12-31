@@ -2,6 +2,36 @@
 
 SilkScribe is a local-first personal meeting notebook with voice typing. The desktop shell uses Tauri 2, Rust and React with TypeScript. Home puts upcoming and recent meetings first. A calendar connection, a microphone and a downloaded model are unnecessary for writing a private note.
 
+## Field Notes design contract
+
+Read [the illustrated screen guide](docs/product/field-notes.md) and [the motion and avatar guide](docs/product/motion-and-avatars.md) before changing the desktop or site. [SilkDesign.md](SilkDesign.md) contains the token reference. The current components and tests take precedence over older proposals in `docs/product`. Treat a proposal as an experiment until approved or implemented.
+
+### Start from the journey
+
+- New profiles see Welcome. Let people try voice typing, explore the sample meeting, import or go Home. Returning profiles open Home. Paint the local artwork while settings load. Test a delayed or rejected settings read. Startup, resume and focus may check readiness silently. Opening Privacy settings or a prompt takes a deliberate user action.
+- Protect the distinction between the **Home agenda** and the **voice postcard**. Home has a contained panorama, horizontal week, upcoming events and recent work. First light, practice and the guide fill the available pane. Keep the sidebar usable. No white surround, nested postcard, duplicate setup summary or automatic new note.
+- A saved shortcut is part of the instruction. Show its actual binding and mode. Keep the active document and cursor intact. Only a take that started in the practice field and inserted new text there earns the first-sentence celebration. Preserve the session draft through recovery, the optional guide and Home.
+- The silent lesson uses scripted words, timestamps and examples. Retain all four questions, six source reveals, clear next steps and Finish to Home. Slack is a demo choice. Real reminder actions support validated Teams and Zoom invitations and prepare transcription. Never begin recording from a reminder or lesson.
+
+### Choose the right owner
+
+| Work | Start in | Verify |
+| --- | --- | --- |
+| Paper, art and type | `src/components/field/paper.css`, `scenery.css`, `Scenery.tsx`, `light.ts` | Local time across midnight, narrow crop, unobstructed sidebar, both themes |
+| Identity and expression | `src/components/field/Portrait.tsx`, `speaker.ts`, `movement.ts` | Stable self, rename, reversible speaker assignment, pause, seek, gap and overlap |
+| Permission repair and practice | `src/App.tsx`, `src/components/workspace/{voiceAccess.ts,FirstLight.tsx,MorningLight.tsx,VoicePage.tsx}` | Revoked grants, model missing, conflict, failed insertion, focus outside the app |
+| Lessons | `IllustratedLessons.tsx` and `illustrations.css` in the workspace | Pause, replay, skip, evidence, keyboard focus and exits |
+| Shared controls | `src/ui/rare/`, `src/components/ui/` | Adapt the existing component with its attribution, focus and data contract |
+| Public story | `site/src/{cast,scenery,story,examples}.tsx` | Scroll both ways, deep links, mobile controls, pause, reduce, working download |
+
+### Review before handing off
+
+1. Name the stable composition, the foreground change, what causes it, what interrupts it and the still alternative. Keep the artwork peripheral to dense work. Animate the active subject within a fixed hit area.
+2. Reuse the saved portrait for the owner and stable identities for others. Use the installed Botijo wrapper, a sustained pose and one event-driven gesture. Gate background work by visibility, pause and reduced motion. Use measured audio levels only for real capture.
+3. Verify an interrupted transition as well as its endpoint. Test compact and wide windows, light and dark appearance, the sidebar in both states, keyboard operation and motion disabled. Check for scroll jumps, hidden controls, stale callbacks and clips over text.
+4. Run the relevant tests from the [motion review checklist](docs/product/motion-and-avatars.md#accessibility-performance-and-review). Show a settled frame and a short motion example for visible changes. Use fictional content. State whether results came from a fixture, native automation or physical hardware. A visual demo cannot verify real push to talk.
+5. Keep the guides, screenshots and this routing table current when introducing a new pattern. Never include real notes, credentials or private calendar data as design evidence.
+
 ## Development commands
 
 Install stable Rust, Bun, Node.js and the [platform prerequisites](BUILD.md). Run these commands from the repository root.
