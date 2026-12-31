@@ -11,13 +11,26 @@ use crate::settings::{self, get_settings, ShortcutBinding};
 
 use super::handler::handle_shortcut_event;
 
+pub fn ensure_primary(app: &AppHandle, binding: ShortcutBinding) -> Result<(), String> {
+    let shortcut = binding
+        .current_binding
+        .parse::<Shortcut>()
+        .map_err(|e| e.to_string())?;
+    if app.global_shortcut().is_registered(shortcut) {
+        return Ok(());
+    }
+    register_shortcut(app, binding)
+}
+
 /// Initialize shortcuts using Tauri's global-shortcut plugin
-pub fn init_shortcuts(app: &AppHandle) {
+pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
     let default_bindings = settings::get_default_settings().bindings;
     let user_settings = settings::load_or_create_app_settings(app);
 
     // Register all default shortcuts, applying user customizations
-    for (id, default_binding) in default_bindings {
+    let mut bindings: Vec<_> = default_bindings.into_iter().collect();
+    bindings.sort_by_key(|(id, _)| id != "transcribe");
+    for (id, default_binding) in bindings {
         if id == "cancel" {
             continue; // Skip cancel shortcut, it will be registered dynamically
         }
@@ -32,9 +45,13 @@ pub fn init_shortcuts(app: &AppHandle) {
             .unwrap_or(default_binding);
 
         if let Err(e) = register_shortcut(app, binding) {
+            if id == "transcribe" {
+                return Err(e);
+            }
             error!("Failed to register shortcut {} during init: {}", id, e);
         }
     }
+    Ok(())
 }
 
 /// Validate a shortcut string for the Tauri global-shortcut implementation.

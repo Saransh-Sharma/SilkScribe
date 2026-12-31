@@ -191,6 +191,16 @@ impl NativeKeysState {
         binding_id: &str,
         hotkey_string: &str,
     ) -> Result<(), String> {
+        if let Some(id) = binding_to_hotkey.get(binding_id) {
+            return if hotkey_to_binding
+                .get(id)
+                .is_some_and(|(_, key)| key == hotkey_string)
+            {
+                Ok(())
+            } else {
+                Err("Another key is registered for this action".into())
+            };
+        }
         let hotkey: Hotkey = hotkey_string
             .parse()
             .map_err(|e| format!("Failed to parse hotkey '{}': {}", hotkey_string, e))?;
@@ -239,7 +249,7 @@ impl NativeKeysState {
             })
             .map_err(|_| "Failed to send register command")?;
 
-        rx.recv()
+        rx.recv_timeout(std::time::Duration::from_secs(3))
             .map_err(|_| "Failed to receive register response")?
     }
 
@@ -423,13 +433,37 @@ pub fn validate_shortcut(raw: &str) -> Result<(), String> {
 
 /// Initialize native-keys shortcuts
 pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
-    let state = NativeKeysState::new(app.clone())?;
+    if app.try_state::<NativeKeysState>().is_none() {
+        app.manage(NativeKeysState::new(app.clone())?);
+    }
+    let state = app.state::<NativeKeysState>();
+    // A failed event tap can terminate the worker before the first register.
+    // Keep the key editor available and rebuild only an exited worker.
+    {
+        let mut worker = state
+            .thread_handle
+            .lock()
+            .map_err(|_| "Shortcut thread unavailable")?;
+        if worker.as_ref().is_some_and(JoinHandle::is_finished) {
+            let (tx, rx) = mpsc::channel();
+            *state
+                .command_sender
+                .lock()
+                .map_err(|_| "Shortcut channel unavailable")? = tx;
+            let handle = app.clone();
+            *worker = Some(thread::spawn(move || {
+                NativeKeysState::manager_thread(rx, handle)
+            }));
+        }
+    }
 
     let default_bindings = settings::get_default_settings().bindings;
     let user_settings = settings::load_or_create_app_settings(app);
 
     // Register all bindings except cancel (which is dynamic)
-    for (id, default_binding) in default_bindings {
+    let mut bindings: Vec<_> = default_bindings.into_iter().collect();
+    bindings.sort_by_key(|(id, _)| id != "transcribe");
+    for (id, default_binding) in bindings {
         if id == "cancel" {
             continue;
         }
@@ -445,6 +479,9 @@ pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
             .unwrap_or(default_binding);
 
         if let Err(e) = state.register(&binding) {
+            if id == "transcribe" {
+                return Err(e);
+            }
             error!(
                 "Failed to register native-keys shortcut {} during init: {}",
                 id, e
@@ -452,9 +489,29 @@ pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
         }
     }
 
-    app.manage(state);
     info!("native-keys shortcuts initialized");
     Ok(())
+}
+
+// Ask the owning thread to confirm or restore the binding, without removing
+// a healthy registration (including while the user is holding the key).
+pub fn ensure_primary(app: &AppHandle, binding: &ShortcutBinding) -> Result<(), String> {
+    let Some(state) = app.try_state::<NativeKeysState>() else {
+        return init_shortcuts(app);
+    };
+    if state.is_recording.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    if state
+        .thread_handle
+        .lock()
+        .map_err(|_| "Shortcut thread unavailable")?
+        .as_ref()
+        .is_some_and(JoinHandle::is_finished)
+    {
+        return init_shortcuts(app);
+    }
+    state.register(binding)
 }
 
 /// Register the cancel shortcut (called when recording starts)

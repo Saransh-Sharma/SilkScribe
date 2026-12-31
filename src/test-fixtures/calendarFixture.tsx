@@ -41,6 +41,11 @@ const start = Date.now() / 1000 + 600;
 mockWindows("main");
 mockIPC(
   async (cmd, args) => {
+    if (cmd === "calendar_notifications") {
+      if ((args as { action: string }).action === "request")
+        document.body.dataset.notified = "yes";
+      return document.body.dataset.notified ? "granted" : "ask";
+    }
     if (cmd === "upcoming_meetings")
       return confirmed
         ? [

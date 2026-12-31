@@ -518,6 +518,36 @@ impl ModelManager {
         Ok(manager)
     }
 
+    // Safe during a download. Unlike startup cleanup, this probe never removes
+    // files, clears partial sizes or changes the user's model selection.
+    pub fn refresh_presence(&self) -> Result<()> {
+        fs::create_dir_all(&self.models_dir)?;
+        let mut models = self.available_models.lock().unwrap();
+        for model in models.values_mut().filter(|m| !m.is_downloading) {
+            let path = self.models_dir.join(&model.filename);
+            let partial = self.models_dir.join(format!("{}.partial", model.filename));
+            model.is_downloaded = !partial.exists()
+                && if model.id == "parakeet-tdt-0.6b-v3" {
+                    [
+                        "encoder-model.int8.onnx",
+                        "decoder_joint-model.int8.onnx",
+                        "vocab.txt",
+                    ]
+                    .iter()
+                    .all(|f| {
+                        path.join(f)
+                            .metadata()
+                            .is_ok_and(|m| m.is_file() && m.len() > 0)
+                    })
+                } else if model.is_directory {
+                    path.is_dir() && fs::read_dir(&path)?.next().is_some()
+                } else {
+                    path.metadata().is_ok_and(|m| m.is_file() && m.len() > 0)
+                };
+        }
+        Ok(())
+    }
+
     pub fn get_available_models(&self) -> Vec<ModelInfo> {
         let models = self.available_models.lock().unwrap();
         models.values().cloned().collect()

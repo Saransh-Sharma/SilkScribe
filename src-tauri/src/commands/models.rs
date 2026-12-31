@@ -9,6 +9,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub async fn get_available_models(
     model_manager: State<'_, Arc<ModelManager>>,
 ) -> Result<Vec<ModelInfo>, String> {
+    model_manager
+        .refresh_presence()
+        .map_err(|e| e.to_string())?;
     Ok(model_manager.get_available_models())
 }
 

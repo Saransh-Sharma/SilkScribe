@@ -1,3 +1,15 @@
+import {
+  combineTransfer,
+  hasFlex,
+  localPreset,
+  installPlan,
+  flexible,
+  notesChoice,
+  type Download,
+} from "./setupPlan";
+import sampleMeeting from "../../../docs/product/examples/launch-review.vtt?raw";
+import { NotificationAccess } from "./NotificationAccess";
+import { VoiceHint, FolderHint, AudioHint } from "./SetupHints";
 import { Scenery } from "../field/Scenery";
 import { Portrait } from "../field/Portrait";
 import { QuickFind } from "./QuickFind";
@@ -281,11 +293,25 @@ export default function Workspace({
   }, [documents, movingNotes]);
   // Read only summaries. Coalesce native change bursts and keep this work
   // independent of typing, search, audio levels and transcription progress.
+  const [setupVoice, setSetupVoice] = useState(false);
+  const [folderError, setFolderError] = useState(false);
+  const [foldersKnown, setFoldersKnown] = useState(false);
   const [folders, setFolders] = useState<string[]>([]);
   const [pinned, setPinned] = useState<Pick<DocumentSummary, "id" | "title">[]>(
     [],
   );
   const [sidebarVersion, updateSidebar] = useState(0);
+  const retryFolders = useCallback(() => updateSidebar((v) => v + 1), []);
+  useEffect(() => {
+    window.addEventListener("focus", retryFolders);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) retryFolders();
+    }, 60000);
+    return () => {
+      window.removeEventListener("focus", retryFolders);
+      window.clearInterval(timer);
+    };
+  }, [retryFolders]);
   useEffect(() => {
     let current = true;
     const timer = window.setTimeout(
@@ -293,9 +319,15 @@ export default function Workspace({
         void api
           .folders()
           .then((names) => {
-            if (current) setFolders(names);
+            if (current) {
+              setFolders(names);
+              setFoldersKnown(true);
+              setFolderError(false);
+            }
           })
-          .catch(() => {});
+          .catch(() => {
+            if (current) setFolderError(true);
+          });
         void api
           .list("", "saved")
           .then((items) => {
@@ -371,14 +403,22 @@ export default function Workspace({
   const [returnToSetup, setReturnToSetup] = useState<
     "meeting" | "import" | null
   >(null);
-  const freshPreferences = useRef(
-    !readSetup("workflow-options", null) && !readSetup("options", null),
+  const explicit = useRef(
+    readSetup<Partial<Record<"meeting" | "import", boolean>>>(
+      "explicit-workflows",
+      readSetup("workflow-options", null) || readSetup("options", null)
+        ? { meeting: true, import: true }
+        : {},
+    ),
   );
   const [workflowOptions, setWorkflowOptions] = useState(readWorkflowOptions);
   const workflow = create ?? returnToSetup ?? "import";
   const options = workflowOptions[workflow];
-  const setOptions = (next: JobOptions) =>
+  const setOptions = (next: JobOptions) => {
+    explicit.current[workflow] = true;
+    writeSetup("explicit-workflows", explicit.current);
     setWorkflowOptions((previous) => ({ ...previous, [workflow]: next }));
+  };
   // Which preset the current options match, so it can show as chosen.
   const activePreset =
     options.model === "native" && !options.speakers && !options.notes_model
@@ -387,10 +427,11 @@ export default function Workspace({
           !options.speakers &&
           !options.notes_model
         ? "detailed"
-        : options.model === "qwen3-asr" && options.notes_model === "qwen3.5-9b"
+        : !!options.notes_model && options.model === "qwen3-asr"
           ? "notes"
           : null;
   useEffect(() => {
+    writeSetup("explicit-workflows", explicit.current);
     writeSetup("workflow-options", workflowOptions);
   }, [workflowOptions]);
   const [title, setTitle] = useState(() => readSetup("meeting-title", ""));
@@ -505,12 +546,8 @@ export default function Workspace({
       current = false;
     };
   }, [options, packs, readinessCheck, create]);
-  const [download, setDownload] = useState<{
-    id: string;
-    downloaded: number;
-    total: number;
-    verifying?: boolean;
-  } | null>(null);
+  const [download, setDownload] = useState<Download | null>(null);
+  const transfer = useRef<{ plan: ModelPack[]; primary?: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const request = useRef(0);
   const home = page === "home";
@@ -651,18 +688,16 @@ export default function Workspace({
     try {
       const models = await api.packs();
       setPacks(models);
-      if (
-        freshPreferences.current &&
-        ["indic-flex", "indic-mt", "nemotron-3"].every((id) =>
-          models.some((m) => m.id === id && m.installed),
-        )
-      ) {
+      const ready = models.filter((m) => m.installed).map((m) => m.id);
+      if (hasFlex(ready))
         setWorkflowOptions((previous) => ({
-          ...previous,
-          meeting: selectEngine(previous.meeting, "indic-flex"),
+          meeting: explicit.current.meeting
+            ? previous.meeting
+            : localPreset(previous.meeting, ready),
+          import: explicit.current.import
+            ? previous.import
+            : localPreset(previous.import, ready),
         }));
-      }
-      freshPreferences.current = false;
     } catch (e) {
       setError(String(e));
     }
@@ -747,6 +782,13 @@ export default function Workspace({
       );
       if (disposed) joinOff();
       else cleanups.push(joinOff);
+      const joinErrorOff = await listen<string>(
+        "workspace-join-error",
+        ({ payload }) => toast.error(payload),
+        { target: "main" },
+      );
+      if (disposed) joinErrorOff();
+      else cleanups.push(joinErrorOff);
       // The meeting orb's "Open" button.
       const openOff = await listen<string>(
         "workspace-open-document",
@@ -757,12 +799,16 @@ export default function Workspace({
       );
       if (disposed) openOff();
       else cleanups.push(openOff);
-      const off = await listen<{
-        id: string;
-        downloaded: number;
-        total: number;
-        verifying?: boolean;
-      }>("workspace-download", (event) => setDownload(event.payload));
+      const off = await listen<Download>(
+        "workspace-download",
+        ({ payload }) => {
+          const current = transfer.current;
+          if (current)
+            setDownload(
+              combineTransfer(current.plan, payload, current.primary),
+            );
+        },
+      );
       if (disposed) off();
       else cleanups.push(off);
     };
@@ -837,6 +883,7 @@ export default function Workspace({
     agendaCursor.current = null;
     homeSelection.current = { day: null, event: "" };
     lastList.current = null;
+    setSetupVoice(false);
     setPage(next);
     setSelected(null);
     setCreate(null);
@@ -1102,30 +1149,50 @@ export default function Workspace({
   const remaining = (pack: ModelPack) =>
     Math.max(0, packBytes(pack) - (pack.staged_bytes || 0));
   const displayBytes = useDisplayBytes(meetingI18n.language);
+  const installed = packs
+    .filter((p) => p.installed && verification[p.id] !== false)
+    .map((p) => p.id);
+  const flexReady = hasFlex(installed);
   const missingPacks = packs.filter(
-    (pack) =>
-      [options.model, "nemotron-3", "indic-mt"].includes(pack.id) &&
-      (!pack.installed || verification[pack.id] === false),
+    (p) =>
+      (options.model === "indic-flex"
+        ? flexible
+        : [options.model, "nemotron-3", "indic-mt"]
+      ).includes(p.id) && !installed.includes(p.id),
   );
+  async function installGroup(plan: ModelPack[], primary?: string) {
+    const steps = plan.map((p) => ({ ...p }));
+    transfer.current = { plan: steps, primary };
+    try {
+      for (const pack of steps) {
+        if (!primary) setInstallingBundle(pack.name);
+        setDownload(
+          combineTransfer(
+            steps,
+            {
+              id: pack.id,
+              downloaded: pack.staged_bytes || 0,
+              total: packBytes(pack),
+            },
+            primary,
+          ),
+        );
+        await api.install(pack.id);
+        pack.staged_bytes = packBytes(pack);
+        setVerification((previous) => ({ ...previous, [pack.id]: true }));
+      }
+    } finally {
+      transfer.current = null;
+      setDownload(null);
+      setInstallingBundle("");
+      await loadPacks();
+    }
+  }
   async function installBundle() {
     try {
-      for (const pack of missingPacks) {
-        setInstallingBundle(pack.name);
-        setDownload({
-          id: pack.id,
-          downloaded: pack.staged_bytes || 0,
-          total: packBytes(pack),
-        });
-        await api.install(pack.id);
-        setVerification((current) => ({ ...current, [pack.id]: true }));
-        await loadPacks();
-      }
+      await installGroup(missingPacks);
     } catch (e) {
       toast.error(String(e));
-    } finally {
-      setInstallingBundle("");
-      setDownload(null);
-      await loadPacks();
     }
   }
   const chooseEngine = (model: string) =>
@@ -2039,9 +2106,10 @@ export default function Workspace({
               onRecord={(draft) => void beginMeeting(draft)}
               inTrash={page === "trash"}
               saveBarrier={saveBarrier}
-              onSetupModels={() => {
+              installed={installed}
+              onSetupModels={(notes = false) => {
                 setPage("settings");
-                setSettingsPage("models");
+                setSettingsPage(notes ? "meetings" : "models");
                 setSelected(null);
               }}
               key={`${selected.id}-${busy(selected.stage) ? selected.stage : "editable"}-${openAt ?? ""}`}
@@ -2359,14 +2427,29 @@ export default function Workspace({
                   aria-pressed={activePreset === "notes"}
                   onClick={() =>
                     setOptions({
-                      ...selectEngine(options, "qwen3-asr"),
-                      notes_model: "qwen3.5-9b",
+                      ...selectEngine(
+                        options,
+                        flexReady ? "indic-flex" : "qwen3-asr",
+                      ),
+                      notes_model: notesChoice(installed),
                     })
                   }
                 >
                   {t("workspace.presetNotes")}
                 </button>
               </div>
+              {flexReady && options.model !== "indic-flex" && (
+                <button
+                  type="button"
+                  className="ws-text-button"
+                  onClick={() => chooseEngine("indic-flex")}
+                >
+                  {t(
+                    "setupFix.ready",
+                    "Ready on this Mac · Use Flex for Hindi and English",
+                  )}
+                </button>
+              )}
               {mixed(options.model) && (
                 <section className="mixed-setup">
                   <strong>
@@ -2380,6 +2463,16 @@ export default function Workspace({
                       "workspace.personal.nemotron3SeparatesSpeakersAfterRecordingHindi",
                     )}
                   </p>
+                  {options.model === "indic-flex" && (
+                    <p>
+                      {installed.includes("indic-flex-kv")
+                        ? t("setupFix.cached", "Cached decoder installed")
+                        : t(
+                            "setupFix.cachedHelp",
+                            "Flex setup includes the cached decoder for faster first use. Existing installations can still use the standard decoder.",
+                          )}
+                    </p>
+                  )}
                   {missingPacks.length > 0 && (
                     <>
                       <p>
@@ -2474,7 +2567,14 @@ export default function Workspace({
               )}
               {assessment && !assessment.can_process && (
                 <div className="ws-alert" role="status">
-                  <p>{t("workspace.setupNeeded")}</p>
+                  <p>
+                    {create === "import"
+                      ? t(
+                          "setupFix.import",
+                          "Choose an installed engine or download the missing files to transcribe this audio.",
+                        )
+                      : t("workspace.setupNeeded")}
+                  </p>
                   <ul>
                     {assessment.issues.map((issue, i) => (
                       <li key={i}>
@@ -2772,7 +2872,10 @@ export default function Workspace({
                                           "Screen understanding",
                                         )
                                       : pack.purpose === "decoder"
-                                        ? "Requires Flex · Used automatically when installed"
+                                        ? t(
+                                            "setupFix.decoder",
+                                            "Included in Flex setup. Used automatically when available.",
+                                          )
                                         : t(
                                             `workspace.purpose.${pack.purpose}`,
                                           )}{" "}
@@ -2798,7 +2901,12 @@ export default function Workspace({
                                   download?.id !== pack.id && (
                                     <p>
                                       {t("workspace.download")} ·{" "}
-                                      {displayBytes(remaining(pack))}
+                                      {displayBytes(
+                                        installPlan(pack, packs).reduce(
+                                          (n, p) => n + remaining(p),
+                                          0,
+                                        ),
+                                      )}
                                     </p>
                                   )}
                                 {download?.id === pack.id && (
@@ -2819,28 +2927,16 @@ export default function Workspace({
                                   !pack.artifacts.length
                                 }
                                 onClick={async () => {
-                                  setDownload({
-                                    id: pack.id,
-                                    downloaded: pack.staged_bytes || 0,
-                                    total: pack.artifacts.reduce(
-                                      (n, a) => n + a.bytes,
-                                      0,
-                                    ),
-                                  });
                                   try {
-                                    await api.install(pack.id);
-                                    setVerification((current) => ({
-                                      ...current,
-                                      [pack.id]: true,
-                                    }));
+                                    await installGroup(
+                                      installPlan(pack, packs),
+                                      pack.id,
+                                    );
                                   } catch (e) {
                                     toastError(
                                       t("workspace.errors.installEngine"),
                                       e,
                                     );
-                                  } finally {
-                                    setDownload(null);
-                                    await loadPacks();
                                   }
                                 }}
                               >
@@ -2954,7 +3050,12 @@ export default function Workspace({
                           ))}
                         </div>
                       )}
-                      <Preferences page={settingsPage} />
+                      <Preferences
+                        page={settingsPage}
+                        onVoice={() =>
+                          void navigate("voice").then(() => setSetupVoice(true))
+                        }
+                      />
                       {settingsPage === "history" && settings?.debug_mode && (
                         <details>
                           <summary>{t("workspace.debug")}</summary>
@@ -2978,16 +3079,28 @@ export default function Workspace({
                   onSetupEngine={onSetupEngine}
                 />
               ) : page in categories ? (
-                <Directory
-                  key={page}
-                  kind={page as keyof typeof categories}
-                  onChoose={(name) => {
-                    setFilter(name);
-                    setPage("library");
-                  }}
-                />
+                <>
+                  {page === "folder" &&
+                    (folderError || (foldersKnown && !folders.length)) && (
+                      <FolderHint
+                        error={folderError}
+                        retry={retryFolders}
+                        home={false}
+                        onOpen={() => void openNote("new", "", null, true)}
+                      />
+                    )}
+                  <Directory
+                    key={page}
+                    kind={page as keyof typeof categories}
+                    onChoose={(name) => {
+                      setFilter(name);
+                      setPage("library");
+                    }}
+                  />
+                </>
               ) : page === "voice" ? (
                 <VoicePage
+                  startSetup={setupVoice}
                   onDictationEnabled={onDictationEnabled}
                   onHome={() => void navigate("home")}
                   onHistory={() => void navigate("library", true, "dictation")}
@@ -3013,6 +3126,34 @@ export default function Workspace({
                         onFile={(e) => void openNote(e.id, e.title, null, true)}
                         onOpen={(e) => void openNote(e.id, e.title)}
                       />
+                      <div className="fn-hints">
+                        {calendar?.connected &&
+                          settings?.calendar_reminders &&
+                          upcoming.some((e) =>
+                            e.join_url?.includes("teams."),
+                          ) && <NotificationAccess home />}
+                        <AudioHint
+                          onOpen={() => {
+                            setSettingsPage("audio");
+                            void navigate("settings");
+                          }}
+                        />
+                        <VoiceHint
+                          onOpen={() =>
+                            void navigate("voice").then(() =>
+                              setSetupVoice(true),
+                            )
+                          }
+                        />
+                        {(folderError || (foldersKnown && !folders.length)) && (
+                          <FolderHint
+                            error={folderError}
+                            retry={retryFolders}
+                            home
+                            onOpen={() => void navigate("folder")}
+                          />
+                        )}
+                      </div>
                       {active.length > 0 && (
                         <section className="ws-active-jobs">
                           <h2>{t("workspace.inProgress")}</h2>
@@ -3191,6 +3332,51 @@ export default function Workspace({
                     </div>
                   ) : documents.length ? (
                     renderRows(home ? recent : documents, inLibrary, home)
+                  ) : home ? (
+                    <div className="ws-empty">
+                      <h2>{t("setupFix.start", "Start with a few words")}</h2>
+                      <p>
+                        {t(
+                          "setupFix.empty",
+                          "Write privately, paste a transcript or explore a fictional launch review. No recording or calendar needed.",
+                        )}
+                      </p>
+                      <div className="fn-get-started">
+                        <button
+                          className="ws-primary"
+                          onClick={() => void openNote()}
+                        >
+                          {t("setupFix.private", "Start a private note")}
+                        </button>
+                        <button
+                          className="ws-secondary"
+                          onClick={() => {
+                            setShowPaste(true);
+                            pasteToggle.current?.focus();
+                          }}
+                        >
+                          {t("setupFix.paste", "Paste a transcript")}
+                        </button>
+                        <button
+                          className="ws-secondary"
+                          onClick={() =>
+                            void openNote(
+                              "new",
+                              t("setupFix.demoTitle", "Sample · Launch review"),
+                              sampleMeeting,
+                            )
+                          }
+                        >
+                          {t("setupFix.demo", "Create sample meeting")}
+                        </button>
+                        <button
+                          className="ws-text-button"
+                          onClick={() => void chooseFiles()}
+                        >
+                          {t("workspace.importAudio")}
+                        </button>
+                      </div>
+                    </div>
                   ) : (
                     <div className="ws-empty">
                       <Library size={30} />

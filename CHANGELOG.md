@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.1] — Field Notes, ready to talk
+
+- Join Teams from a Mac calendar notification. SilkScribe checks that the invitation is current, opens the note and leaves recording off. Notification permission is optional.
+- Recover missing voice shortcuts and local model setup on return. Home and the affected screens explain unresolved permissions, devices and folder shortcuts.
+- List audio devices independently of dictation permissions, with a refresh action and a timeout.
+- Include the cached decoder in Flex setup, prefer installed engines, and show preparation time and combined transfer progress.
+- Try a fictional meeting on empty Home and preview your portrait when linking a speaker.
+
+[Release notes](docs/releases/1.3.1.md)
+
 ## [1.3.0] — Field Notes
 
 - Home now follows the time of day with eight local paintings, a week strip and a meeting preview. The Mac app has a new illustrated notebook icon.

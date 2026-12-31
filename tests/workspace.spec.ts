@@ -86,7 +86,7 @@ test("empty state and narrow RTL layout remain usable", async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 800 });
   await page.goto(fixture + "?empty=1&dir=rtl&theme=dark");
   await expect(
-    page.getByRole("heading", { name: "Nothing here yet" }),
+    page.getByRole("heading", { name: "Start with a few words" }),
   ).toBeVisible();
   const overflow = await page.evaluate(
     () =>
@@ -1547,4 +1547,49 @@ test("voice practice and recent history stay reachable in a compact window", asy
   await expect(
     page.getByRole("button", { name: "Dictations", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Home recovers from lost grants, registration errors and missing voice files", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?dictation=ready&startup=returning");
+  const warning = page
+    .locator(".fn-hint")
+    .filter({ hasText: "Finish voice typing setup" });
+  await expect(warning).toContainText("Accessibility");
+  async function probe(
+    granted: boolean,
+    failKeys = false,
+    missingModel = false,
+  ) {
+    await page.evaluate(
+      ({ granted, failKeys, missingModel }) => {
+        Object.assign(document.body.dataset, {
+          granted: granted ? "yes" : "",
+          failKeys: failKeys ? "yes" : "",
+          missingModel: missingModel ? "yes" : "",
+        });
+        window.dispatchEvent(new Event("focus"));
+      },
+      { granted, failKeys, missingModel },
+    );
+  }
+  await probe(true, true);
+  await expect(warning).toContainText("Shortcut registration failed");
+  await probe(true);
+  await expect(warning).toHaveCount(0);
+  await probe(true, false, true);
+  await expect(warning).toContainText("Choose a downloaded voice model");
+  await probe(true);
+  await expect(warning).toHaveCount(0);
+  await probe(false);
+  await expect(warning).toContainText("Accessibility");
+  await warning.getByRole("button", { name: "Review setup" }).click();
+  await expect(
+    page.getByRole("region", { name: "Voice typing setup" }),
+  ).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-requested",
+    "yes",
+  );
 });

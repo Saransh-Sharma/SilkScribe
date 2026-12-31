@@ -1,3 +1,4 @@
+import { NotificationAccess } from "./NotificationAccess";
 import { Scenery } from "../field/Scenery";
 import { Portrait } from "../field/Portrait";
 import { useEffect, useRef, useState } from "react";
@@ -369,13 +370,14 @@ export function CalendarFlow({ onFinish }: Props) {
   const summary = panel?.stats;
   const buttons = (
     <div className="cal-stack">
-      {(["google", "microsoft", "mac"] as const).map((kind) => {
+      {(["mac", "google", "microsoft"] as const).map((kind) => {
         const supported =
           kind === "mac" ? panel?.access !== "unavailable" : panel?.[kind];
         const disabled = !panel || !supported || (kind === "mac" && blocked);
         return (
           <button
             className="cal-method"
+            style={{ order: disabled ? 2 : 0 }}
             disabled={busy || disabled}
             key={kind}
             onClick={() => void connect(kind)}
@@ -419,6 +421,7 @@ export function CalendarFlow({ onFinish }: Props) {
       })}
       <button
         className="cal-method"
+        style={{ order: 1 }}
         disabled={busy}
         onClick={() => {
           setReconnect("");
@@ -475,6 +478,7 @@ export function CalendarFlow({ onFinish }: Props) {
           void updateSetting("calendar_reminders", enabled)
         }
       />
+      {(getSetting("calendar_reminders") ?? true) && <NotificationAccess />}
       {onboarding && (
         <WsToggle
           checked={getSetting("suggest_meeting_notes") ?? true}
@@ -728,7 +732,7 @@ export function CalendarFlow({ onFinish }: Props) {
               {t("calendarFlow.started", "Get started")}
             </button>
             <button onClick={() => void finish("new")}>
-              {t("calendarFlow.urgent", "Join a meeting now")}
+              {t("setupFix.private", "Start a private note")}
             </button>
           </div>
           <button className="cal-link" onClick={() => void finish()}>
@@ -1035,6 +1039,14 @@ export function CalendarFlow({ onFinish }: Props) {
       )}
       {step === "reminders" && (
         <>
+          {reminderOnly && (
+            <p>
+              {t(
+                "setupFix.reminders",
+                "Calendar reminders start once you connect a calendar. You can do this later in Meetings & notes.",
+              )}
+            </p>
+          )}
           <p>
             {t(
               "calendarFlow.noRecord",

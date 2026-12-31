@@ -28,29 +28,55 @@ use crate::tray;
 
 // Note: Commands are accessed via shortcut::native_keys:: in lib.rs
 
+// UI shortcut capture deliberately suspends the binding. A focus event or
+// periodic check must never re-enable it while the user is choosing keys.
+static EDITING_PRIMARY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+use std::sync::atomic::Ordering;
+
+pub fn repair_empty_binding(app: &AppHandle) -> Result<(), String> {
+    let mut settings = get_settings(app);
+    if settings
+        .bindings
+        .get("transcribe")
+        .is_none_or(|b| b.current_binding.trim().is_empty())
+    {
+        let mut binding = settings::get_default_settings()
+            .bindings
+            .remove("transcribe")
+            .ok_or("No default dictation shortcut")?;
+        binding.current_binding = get_compatible_default_binding(
+            "transcribe",
+            &binding.default_binding,
+            settings.keyboard_implementation,
+        );
+        settings.bindings.insert(binding.id.clone(), binding);
+        settings::write_settings(app, settings);
+    }
+    Ok(())
+}
+
+pub fn ensure_primary(app: &AppHandle) -> Result<(), String> {
+    if EDITING_PRIMARY.load(Ordering::Acquire) {
+        return Ok(());
+    }
+    let mut settings = get_settings(app);
+    let binding = settings
+        .bindings
+        .remove("transcribe")
+        .ok_or("Missing dictation shortcut")?;
+    match settings.keyboard_implementation {
+        KeyboardImplementation::NativeKeys => native_keys::ensure_primary(app, &binding),
+        KeyboardImplementation::Tauri => tauri_impl::ensure_primary(app, binding),
+    }
+}
+
 /// Initialize shortcuts using the configured implementation
-pub fn init_shortcuts(app: &AppHandle) {
-    let user_settings = settings::load_or_create_app_settings(app);
-
-    // Check which implementation to use
-    match user_settings.keyboard_implementation {
-        KeyboardImplementation::Tauri => {
-            tauri_impl::init_shortcuts(app);
-        }
-        KeyboardImplementation::NativeKeys => {
-            if let Err(e) = native_keys::init_shortcuts(app) {
-                error!("Failed to initialize native-keys shortcuts: {}", e);
-                // Fall back to Tauri implementation and persist this fallback
-                warn!("Falling back to Tauri global shortcut implementation and saving fallback to settings");
-
-                // Update settings to persist the fallback so we don't retry NativeKeys on next launch
-                let mut settings = settings::get_settings(app);
-                settings.keyboard_implementation = KeyboardImplementation::Tauri;
-                settings::write_settings(app, settings);
-
-                tauri_impl::init_shortcuts(app);
-            }
-        }
+pub fn init_shortcuts(app: &AppHandle) -> Result<(), String> {
+    // A modifier-only binding (notably fn) cannot be moved to Tauri.
+    // Preserve the chosen backend and allow a retry after a permission change.
+    match settings::load_or_create_app_settings(app).keyboard_implementation {
+        KeyboardImplementation::Tauri => tauri_impl::init_shortcuts(app),
+        KeyboardImplementation::NativeKeys => native_keys::init_shortcuts(app),
     }
 }
 
@@ -157,12 +183,6 @@ pub fn change_binding(
         }
     }
 
-    // Unregister the existing binding
-    if let Err(e) = unregister_shortcut(&app, binding_to_modify.clone()) {
-        let error_msg = format!("Failed to unregister shortcut: {}", e);
-        error!("change_binding error: {}", error_msg);
-    }
-
     // Validate the new shortcut for the current keyboard implementation
     if let Err(e) = validate_shortcut_for_implementation(&binding, settings.keyboard_implementation)
     {
@@ -171,12 +191,18 @@ pub fn change_binding(
     }
 
     // Create an updated binding
-    let mut updated_binding = binding_to_modify;
+    if !EDITING_PRIMARY.load(Ordering::Acquire) || id != "transcribe" {
+        unregister_shortcut(&app, binding_to_modify.clone())?;
+    }
+    let mut updated_binding = binding_to_modify.clone();
     updated_binding.current_binding = binding;
 
     // Register the new binding
     if let Err(e) = register_shortcut(&app, updated_binding.clone()) {
         error!("change_binding error: Failed to register shortcut: {}", e);
+        if id != "transcribe" || !EDITING_PRIMARY.load(Ordering::Acquire) {
+            let _ = register_shortcut(&app, binding_to_modify);
+        }
         // The UI already says "Couldn't save shortcut", so pass on only the reason.
         return Ok(BindingResponse {
             success: false,
@@ -191,6 +217,9 @@ pub fn change_binding(
     // Save the settings
     settings::write_settings(&app, settings);
 
+    if updated_binding.id == "transcribe" {
+        EDITING_PRIMARY.store(false, Ordering::Release);
+    }
     // Return the updated binding
     Ok(BindingResponse {
         success: true,
@@ -220,6 +249,9 @@ pub fn suspend_binding(app: AppHandle, id: String) -> Result<(), String> {
             return Err(e);
         }
     }
+    if id == "transcribe" {
+        EDITING_PRIMARY.store(true, Ordering::Release);
+    }
     Ok(())
 }
 
@@ -227,6 +259,9 @@ pub fn suspend_binding(app: AppHandle, id: String) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub fn resume_binding(app: AppHandle, id: String) -> Result<(), String> {
+    if id == "transcribe" {
+        EDITING_PRIMARY.store(false, Ordering::Release);
+    }
     if let Some(b) = settings::get_bindings(&app).get(&id).cloned() {
         if let Err(e) = register_shortcut(&app, b) {
             error!("resume_binding error for id '{}': {}", id, e);
@@ -484,7 +519,7 @@ fn initialize_native_keys_with_rollback(app: &AppHandle) -> Result<bool, String>
         let mut settings = settings::get_settings(app);
         settings.keyboard_implementation = KeyboardImplementation::Tauri;
         settings::write_settings(app, settings);
-        tauri_impl::init_shortcuts(app);
+        tauri_impl::init_shortcuts(app)?;
         return Err(format!(
             "Native Keys couldn't start, so we switched back to the default. ({})",
             e

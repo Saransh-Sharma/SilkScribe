@@ -659,6 +659,7 @@ fn command_builder() -> Builder<tauri::Wry> {
             dictionary::import_dictionary,
             dictionary::export_dictionary,
             calendar::calendar_status,
+            calendar::calendar_notifications,
             calendar::calendar_manage,
             calendar::calendar_agenda,
             calendar::calendar_prompt,

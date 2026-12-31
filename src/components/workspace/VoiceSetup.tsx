@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { VoiceAccess } from "./voiceAccess";
+import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, Keyboard, Mic, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -240,6 +241,7 @@ export function VoiceSetup({
   const { t } = useTranslation();
   const osType = useOsType();
   const { settings } = useSettings();
+  const access = useContext(VoiceAccess);
   const [attempt, setAttempt] = useState(0);
   const [practice, setPractice] = useState("");
   const enabled = useRef(false);
@@ -285,10 +287,32 @@ export function VoiceSetup({
       {!ready ? (
         <>
           {osType === "macos" && (
-            <div className="voice-access-list" key={attempt}>
+            <div
+              className="voice-access-list"
+              key={attempt + ":" + (access?.status ?? "")}
+            >
               <PermissionRow kind="microphone" onRecheck={onRecheck} />
               <PermissionRow kind="accessibility" onRecheck={onRecheck} />
             </div>
+          )}
+          {access?.status === "shortcut" && (
+            <p className="ws-alert" role="alert">
+              {t(
+                "setupFix.shortcut",
+                "The shortcut could not start. Check Accessibility and other apps using this key, then choose Check again.",
+              )}
+            </p>
+          )}
+          {access?.status === "input" && (
+            <p className="ws-alert" role="alert">
+              {t(
+                "setupFix.input",
+                "Text insertion could not start. Check Accessibility, then choose Check again.",
+              )}
+            </p>
+          )}
+          {access?.status === "shortcut" && (
+            <ShortcutInput shortcutId="transcribe" descriptionMode="inline" />
           )}
           <VoiceEngine onEngines={onEngines} />
         </>

@@ -94,6 +94,7 @@ export const ClamshellMicrophoneSelector: React.FC<ClamshellMicrophoneSelectorPr
             onRefresh={refreshAudioDevices}
           />
           <ResetButton
+            ariaLabel={t("setupFix.reset", "Reset to system default")}
             onClick={handleReset}
             disabled={isUpdating("clamshell_microphone") || isLoading}
           />

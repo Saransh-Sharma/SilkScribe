@@ -11,7 +11,10 @@ import { commands } from "@/bindings";
 /** The five feedback cues a sound theme can provide. */
 export type SoundCue = "start" | "transcribing" | "done" | "error" | "cancel";
 
+type Discovery = "idle" | "loading" | "ready" | "error";
 interface SettingsStore {
+  inputStatus: Discovery;
+  outputStatus: Discovery;
   settings: Settings | null;
   defaultSettings: Settings | null;
   isLoading: boolean;
@@ -188,14 +191,34 @@ const settingUpdaters: {
     commands.changeWhisperGpuDevice(value as number),
 };
 
+async function discover(list: typeof commands.getAvailableMicrophones) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const result = await Promise.race([
+      list(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("device timeout")), 8000);
+      }),
+    ]);
+    if (result.status !== "ok") throw new Error(result.error);
+    return [
+      DEFAULT_AUDIO_DEVICE,
+      ...result.data.filter((d) => d.name.toLowerCase() !== "default"),
+    ];
+  } finally {
+    clearTimeout(timer);
+  }
+}
 export const useSettingsStore = create<SettingsStore>()(
   subscribeWithSelector((set, get) => ({
     settings: null,
     defaultSettings: null,
     isLoading: true,
     isUpdating: {},
-    audioDevices: [],
-    outputDevices: [],
+    inputStatus: "idle",
+    outputStatus: "idle",
+    audioDevices: [DEFAULT_AUDIO_DEVICE],
+    outputDevices: [DEFAULT_AUDIO_DEVICE],
     customSounds: { start: false, stop: false },
     postProcessModelOptions: {},
 
@@ -241,48 +264,30 @@ export const useSettingsStore = create<SettingsStore>()(
       }
     },
 
-    // Load audio devices
     refreshAudioDevices: async () => {
+      if (get().inputStatus === "loading") return;
+      set({ inputStatus: "loading" });
       try {
-        const result = await commands.getAvailableMicrophones();
-        if (result.status === "ok") {
-          const devicesWithDefault = [
-            DEFAULT_AUDIO_DEVICE,
-            ...result.data.filter(
-              (d) => d.name !== "Default" && d.name !== "default",
-            ),
-          ];
-          set({ audioDevices: devicesWithDefault });
-        } else {
-          set({ audioDevices: [DEFAULT_AUDIO_DEVICE] });
-        }
-      } catch (error) {
-        console.error("Failed to load audio devices:", error);
-        set({ audioDevices: [DEFAULT_AUDIO_DEVICE] });
+        set({
+          audioDevices: await discover(commands.getAvailableMicrophones),
+          inputStatus: "ready",
+        });
+      } catch {
+        set({ inputStatus: "error" });
       }
     },
-
-    // Load output devices
     refreshOutputDevices: async () => {
+      if (get().outputStatus === "loading") return;
+      set({ outputStatus: "loading" });
       try {
-        const result = await commands.getAvailableOutputDevices();
-        if (result.status === "ok") {
-          const devicesWithDefault = [
-            DEFAULT_AUDIO_DEVICE,
-            ...result.data.filter(
-              (d) => d.name !== "Default" && d.name !== "default",
-            ),
-          ];
-          set({ outputDevices: devicesWithDefault });
-        } else {
-          set({ outputDevices: [DEFAULT_AUDIO_DEVICE] });
-        }
-      } catch (error) {
-        console.error("Failed to load output devices:", error);
-        set({ outputDevices: [DEFAULT_AUDIO_DEVICE] });
+        set({
+          outputDevices: await discover(commands.getAvailableOutputDevices),
+          outputStatus: "ready",
+        });
+      } catch {
+        set({ outputStatus: "error" });
       }
     },
-
     // Play a test sound
     playTestSound: async (soundType: SoundCue) => {
       try {
@@ -642,10 +647,7 @@ export const useSettingsStore = create<SettingsStore>()(
     initialize: async () => {
       const { refreshSettings, checkCustomSounds, loadDefaultSettings } = get();
 
-      // Note: Audio devices are NOT refreshed here. The frontend (App.tsx)
-      // is responsible for calling refreshAudioDevices/refreshOutputDevices
-      // after onboarding completes. This avoids triggering permission dialogs
-      // on macOS before the user is ready.
+      // Open Audio to discover devices without starting a capture.
       await Promise.all([
         loadDefaultSettings(),
         refreshSettings(),

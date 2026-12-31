@@ -158,9 +158,9 @@ pub(super) async fn install(
     app: &tauri::AppHandle,
     pack: &ModelPack,
     cancelled: &AtomicBool,
-) -> Result<bool> {
+) -> Result<u64> {
     let Some((kind, engine)) = missing(app, pack) else {
-        return Ok(false);
+        return Ok(0);
     };
     let root = root(app)?;
     fs::create_dir_all(&root)?;
@@ -172,7 +172,15 @@ pub(super) async fn install(
         &pack.id,
         &temp,
         std::slice::from_ref(&engine.archive),
-        engine.unpacked,
+        packs::TransferStage::Engine {
+            reserve: engine.unpacked,
+            model: if pack.installed && pack.staged_bytes == 0 {
+                0
+            } else {
+                pack.artifacts.iter().map(|a| a.bytes).sum()
+            },
+            staged: pack.staged_bytes,
+        },
         cancelled,
     )
     .await?;
@@ -188,7 +196,7 @@ pub(super) async fn install(
     if let Err(e) = fs::remove_dir_all(temp) {
         log::warn!("Failed to clear staged engine: {e}");
     }
-    Ok(true)
+    Ok(engine.archive.bytes)
 }
 
 #[cfg(test)]

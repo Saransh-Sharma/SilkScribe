@@ -387,7 +387,7 @@ fn build_calendar_bridge() {
     assert!(status.success());
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=calendar");
-    for framework in ["EventKit", "Foundation"] {
+    for framework in ["EventKit", "Foundation", "UserNotifications"] {
         println!("cargo:rustc-link-lib=framework={framework}");
     }
 }

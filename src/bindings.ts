@@ -323,6 +323,14 @@ async exportDictionary(path: string) : Promise<Result<null, string>> {
 async calendarStatus() : Promise<CalendarStatus> {
     return await TAURI_INVOKE("calendar_status");
 },
+async calendarNotifications(action: string) : Promise<Result<string, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("calendar_notifications", { action }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async calendarManage(request: CalendarAction) : Promise<Result<CalendarPanel, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("calendar_manage", { request }) };

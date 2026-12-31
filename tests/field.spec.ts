@@ -16,9 +16,16 @@ test("Field Notes uses a persistent portrait, paused motion and reversible speak
   await click("Pinned note · Product design review");
   await page.getByRole("tab", { name: /Speakers/ }).click();
   await page.getByRole("button", { name: "This is me" }).first().click();
-  await expect(page.locator(".ws-speaker-row " + look)).toHaveCount(1);
+  await expect(
+    page.locator(".ws-speaker-row .ws-speaker-avatar " + look),
+  ).toHaveCount(1);
   await click("Unlink me");
-  await expect(page.locator(".ws-speaker-row " + look)).toHaveCount(0);
+  await expect(
+    page.locator(".ws-speaker-row .ws-speaker-avatar " + look),
+  ).toHaveCount(0);
+  await expect(
+    page.locator(".ws-speaker-row .fn-me " + look).first(),
+  ).toBeVisible();
 });
 test("The calendar previews real guests and never covers navigation", async ({
   page,

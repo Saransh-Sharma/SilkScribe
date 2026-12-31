@@ -73,6 +73,7 @@ export const OutputDeviceSelector: React.FC<OutputDeviceSelectorProps> =
               onRefresh={refreshOutputDevices}
             />
             <ResetButton
+              ariaLabel={t("setupFix.reset", "Reset to system default")}
               onClick={handleReset}
               disabled={
                 disabled || isUpdating("selected_output_device") || isLoading

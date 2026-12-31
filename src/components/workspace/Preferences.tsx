@@ -1,6 +1,8 @@
 import { ProfileEditor } from "../field/Portrait";
 import rareNotice from "../../ui/rare/LICENSE?raw";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { VoiceHint, AudioHint } from "./SetupHints";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { useEffect, useState } from "react";
 import { getVersion } from "@tauri-apps/api/app";
 import { type } from "@tauri-apps/plugin-os";
@@ -37,7 +39,27 @@ export type PreferencesPage =
   | "audio"
   | "history";
 
-export function Preferences({ page }: { page: PreferencesPage }) {
+export function Preferences({
+  page,
+  onVoice,
+}: {
+  page: PreferencesPage;
+  onVoice?: () => void;
+}) {
+  const {
+    refreshAudioDevices,
+    refreshOutputDevices,
+    inputStatus,
+    outputStatus,
+  } = useSettingsStore();
+  const refresh = () =>
+    void Promise.all([refreshAudioDevices(), refreshOutputDevices()]);
+  useEffect(() => {
+    if (page === "audio") {
+      void refreshAudioDevices();
+      void refreshOutputDevices();
+    }
+  }, [page, refreshAudioDevices, refreshOutputDevices]);
   const { t } = useTranslation();
   const { settings, getSetting } = useSettings();
   const isLinux = (() => {
@@ -58,6 +80,29 @@ export function Preferences({ page }: { page: PreferencesPage }) {
 
   return (
     <div className="space-y-5">
+      {(page === "dictation" || page === "audio") && (
+        <>
+          <VoiceHint onOpen={onVoice} />
+          <AudioHint />
+        </>
+      )}
+      {page === "audio" && (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            className="ws-secondary"
+            onClick={refresh}
+            disabled={inputStatus === "loading" || outputStatus === "loading"}
+          >
+            {t("setupFix.refresh", "Refresh devices")}
+          </button>
+          <span role="status">
+            {inputStatus === "loading" || outputStatus === "loading"
+              ? t("settings.sound.microphone.loading")
+              : null}
+          </span>
+        </div>
+      )}
       {page === "general" && (
         <>
           <ProfileEditor />

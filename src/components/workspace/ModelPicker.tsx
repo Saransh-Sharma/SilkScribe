@@ -7,12 +7,7 @@ import { WsSelect, WsMeter } from "./controls";
 import { mixed } from "./meetingModels";
 import "./ModelPicker.css";
 
-type Download = {
-  id: string;
-  downloaded: number;
-  total: number;
-  verifying?: boolean;
-};
+import type { Download } from "./setupPlan";
 type Props = ComponentProps<typeof WsSelect> & {
   packs: ModelPack[];
   download: Download | null;
@@ -106,14 +101,21 @@ export function TransferStatus({
   const { downloaded, total, verifying } = download;
   const label = verifying
     ? t("workspace.verifyingFiles", "Verifying files…")
-    : t("workspace.downloading");
+    : download.phase === "engine"
+      ? t("setupFix.engine", "Downloading engine")
+      : t("setupFix.weights", "Downloading model");
   return (
     <div className="ss-transfer">
       <small>
         <span role="status">{label}</span> · {displayBytes(downloaded)}
         {total > 0 && " / " + displayBytes(total)}
       </small>
-      <small className="fn-install-hint">{t("field.transfer")}</small>
+      <small className="fn-install-hint">
+        {t(
+          "setupFix.reuse",
+          "One total includes the required files. Completed downloads are reused.",
+        )}
+      </small>
       {total > 0 && (
         <WsMeter
           variant="progress"

@@ -223,7 +223,7 @@ pub fn model_path(app: &tauri::AppHandle, id: &str) -> Result<PathBuf> {
         .context("Unknown engine.")?;
     if !pack.installed {
         bail!(
-            "Download {} in Settings → Engines & language first.",
+            "Download {} in Settings under Engines or Meetings & notes first.",
             pack.name
         );
     }
@@ -267,14 +267,24 @@ pub async fn install(
         bail!("This engine isn't available for download yet.");
     }
     let added_engine = super::engines::install(&app, &pack, cancelled).await?;
-    if added_engine && pack.installed && pack.staged_bytes == 0 {
+    if added_engine > 0 && pack.installed && pack.staged_bytes == 0 {
         return Ok(());
     }
     let root = crate::portable::app_data_dir(&app)?.join("local-models");
     std::fs::create_dir_all(&root)?;
     let temp = checked_child(&root, &format!(".{}.download", pack.id))?;
     std::fs::create_dir_all(&temp)?;
-    download(&app, &id, &temp, &pack.artifacts, 0, cancelled).await?;
+    download(
+        &app,
+        &id,
+        &temp,
+        &pack.artifacts,
+        TransferStage::Model {
+            engine: added_engine,
+        },
+        cancelled,
+    )
+    .await?;
     // The committed metadata must not vary with the number of download attempts.
     let mut pack = pack;
     pack.staged_bytes = 0;
@@ -286,12 +296,48 @@ pub async fn install(
     activate(&root, &pack.id, &temp)
 }
 
+pub(super) enum TransferStage {
+    Engine {
+        reserve: u64,
+        model: u64,
+        staged: u64,
+    },
+    Model {
+        engine: u64,
+    },
+}
+
+impl TransferStage {
+    // The model may already be partially staged when a shared engine changes.
+    fn combined(&self, downloaded: u64, total: u64) -> (u64, u64, &'static str) {
+        match self {
+            Self::Engine { model, staged, .. } => {
+                (downloaded + staged.min(model), total + model, "engine")
+            }
+            Self::Model { engine } => (downloaded + engine, total + engine, "model"),
+        }
+    }
+}
+
+#[test]
+fn transfer_carries_engine_and_resumed_model_bytes_across_phases() {
+    let engine = TransferStage::Engine {
+        reserve: 100,
+        model: 775,
+        staged: 147,
+    };
+    let model = TransferStage::Model { engine: 39 };
+    assert_eq!(engine.combined(39, 39), (186, 814, "engine"));
+    assert_eq!(model.combined(147, 775), (186, 814, "model"));
+    assert_eq!(model.combined(775, 775), (814, 814, "model"));
+}
+
 pub(super) async fn download(
     app: &tauri::AppHandle,
     id: &str,
     temp: &Path,
     files: &[Artifact],
-    extra_space: u64,
+    stage: TransferStage,
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<()> {
     let client = reqwest::Client::builder()
@@ -299,6 +345,10 @@ pub(super) async fn download(
         .build()?;
     let total = files.iter().map(|a| a.bytes).sum::<u64>();
     let existing = prepare_staging(temp, files)?;
+    let extra_space = match &stage {
+        TransferStage::Engine { reserve, .. } => *reserve,
+        TransferStage::Model { .. } => 0,
+    };
     if fs4::available_space(temp)?
         < total.saturating_sub(existing) + extra_space + 512 * 1024 * 1024
     {
@@ -311,11 +361,13 @@ pub(super) async fn download(
     let mut downloaded = existing;
     let mut last_progress: Option<std::time::Instant> = None;
     let report = |downloaded: u64, verifying: bool| {
+        let (downloaded, total, phase) = stage.combined(downloaded, total);
         let _ = app.emit(
             "workspace-download",
-            serde_json::json!({"id":id,"downloaded":downloaded,"total":total,"verifying":verifying}),
+            serde_json::json!({"id":id,"downloaded":downloaded,"total":total,"verifying":verifying,"phase":phase}),
         );
     };
+    report(existing, false);
     for (index, artifact) in files.iter().enumerate() {
         if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
             bail!("Download paused. Resume anytime.");

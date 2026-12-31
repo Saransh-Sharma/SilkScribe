@@ -68,6 +68,7 @@ export const MicrophoneSelector: React.FC<MicrophoneSelectorProps> = React.memo(
             onRefresh={refreshAudioDevices}
           />
           <ResetButton
+            ariaLabel={t("setupFix.reset", "Reset to system default")}
             onClick={handleReset}
             disabled={isUpdating("selected_microphone") || isLoading}
           />

@@ -2,6 +2,8 @@
 //! Provider reads are bounded and only publish complete, still-current results.
 mod import;
 mod mac;
+#[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+mod notifications;
 mod providers;
 mod store;
 use reqwest::Url;
@@ -233,6 +235,32 @@ pub fn open_calendar_privacy(app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+#[specta::specta]
+pub async fn calendar_notifications(app: AppHandle, action: String) -> Result<String, String> {
+    #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+    {
+        if action == "settings" {
+            use tauri_plugin_opener::OpenerExt;
+            app.opener().open_url("x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.silkscribe.app",None::<&str>).map_err(|e|e.to_string())?;
+            return Ok("denied".into());
+        }
+        if !matches!(action.as_str(), "check" | "request") {
+            return Err("Invalid notification action".into());
+        }
+        tauri::async_runtime::spawn_blocking(move || {
+            notifications::access(action == "request").to_owned()
+        })
+        .await
+        .map_err(|_| "Could not check notifications".into())
+    }
+    #[cfg(not(all(target_os = "macos", not(feature = "mac-app-store"))))]
+    {
+        let _ = (app, action);
+        Ok("unavailable".into())
+    }
+}
+
 /// Remind from this long before a meeting starts…
 const REMIND_BEFORE: f64 = 70.0;
 /// …until this long after.
@@ -272,6 +300,21 @@ fn identity(uid: &str, original: Option<i64>) -> String {
     ))
 }
 
+fn is_teams(url: &Url) -> bool {
+    url.domain().is_some_and(|host| {
+        [
+            "teams.microsoft.com",
+            "teams.live.com",
+            "teams.cloud.microsoft",
+        ]
+        .iter()
+        .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
+    }) && ["/l/meetup-join/", "/meet/"].iter().any(|prefix| {
+        url.path()
+            .strip_prefix(prefix)
+            .is_some_and(|rest| !rest.trim_matches('/').is_empty())
+    })
+}
 fn find_link(text: &str) -> Option<String> {
     static URL: once_cell::sync::Lazy<regex::Regex> =
         once_cell::sync::Lazy::new(|| regex::Regex::new(r#"https://[^\s<>"']+"#).unwrap());
@@ -305,11 +348,8 @@ fn find_link(text: &str) -> Option<String> {
                     });
                 MEET.is_match(path)
             }
-        } else if domain("teams.microsoft.com")
-            || domain("teams.live.com")
-            || domain("teams.cloud.microsoft")
-        {
-            path.starts_with("/l/meetup-join/") || path.starts_with("/meet/")
+        } else if is_teams(&url) {
+            true
         } else {
             (domain("webex.com") || domain("whereby.com") || domain("around.co")) && path.len() > 1
         };
@@ -1016,9 +1056,21 @@ async fn join_meeting(
     app: &AppHandle,
     id: &str,
     reminder_start: Option<f64>,
+    notification: Option<&str>,
 ) -> Result<(), String> {
     use tauri_plugin_opener::OpenerExt;
-    let resolve = || join_target(&lock(app).db, id, reminder_start, now());
+    let resolve = || {
+        let db = &lock(app).db;
+        let target = join_target(db, id, reminder_start, now())?;
+        #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+        if let Some(token) = notification {
+            if notifications::key(&target.0).as_deref() != Some(token) {
+                return Err("The invitation changed. Check Home before joining.".into());
+            }
+        }
+        let _ = notification;
+        Ok::<_, String>(target)
+    };
     let (event, url) = resolve()?;
     // Preparing is idempotent on the occurrence ID, including moved meetings.
     // Never start capture from Join, even when the alert detected a call app.
@@ -1058,7 +1110,7 @@ async fn join_meeting(
 pub async fn calendar_prompt(app: AppHandle, action: String, id: String) -> Result<(), String> {
     use crate::meeting_orb;
     if action == "join-home" {
-        return join_meeting(&app, &id, None).await;
+        return join_meeting(&app, &id, None, None).await;
     }
     let mut prompt = meeting_orb::meeting_orb_snapshot(app.clone())
         .prompt
@@ -1068,7 +1120,7 @@ pub async fn calendar_prompt(app: AppHandle, action: String, id: String) -> Resu
         let selected = choice
             .filter(|c| c.join)
             .ok_or("Choose a meeting with a call link.")?;
-        return join_meeting(&app, &id, Some(selected.start)).await;
+        return join_meeting(&app, &id, Some(selected.start), None).await;
     }
     let event = if id == "new" {
         None
@@ -1118,6 +1170,8 @@ pub async fn calendar_prompt(app: AppHandle, action: String, id: String) -> Resu
 
 pub fn start(app: AppHandle) {
     app.manage(State(std::sync::Mutex::new(Runtime::load(&app))));
+    #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+    notifications::start(&app);
     let handle = app.clone();
     std::thread::spawn(move || refresh_loop(handle));
     #[cfg(target_os = "macos")]
@@ -1131,6 +1185,8 @@ pub fn start(app: AppHandle) {
             expire_prompt(&app);
             continue;
         }
+        #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+        notifications::offer_teams(&app);
         offer(&app, None)
     });
 }
@@ -1348,6 +1404,28 @@ mod agenda_tests {
             join_target(&db, &id, Some(100.), 150.).unwrap().1,
             "https://zoom.us/j/1"
         );
+    }
+
+    #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+    #[test]
+    fn teams_action_is_bound_to_one_current_unmuted_invitation() {
+        let mut db = Store::default();
+        let mut calendar = source("file");
+        let event = &mut calendar.rows[0];
+        event.join_url = Some("https://teams.microsoft.com/meet/123".into());
+        let token = notifications::key(event).unwrap();
+        db.prompted.insert(event.id.clone(), event.start);
+        db.sources.insert("file".into(), calendar);
+        assert!(notifications::target(&db, &token, 150.).is_some());
+        assert!(notifications::target(&db, &token, 201.).is_none());
+        db.sources.get_mut("file").unwrap().account.calendars[0].muted = true;
+        assert!(notifications::target(&db, &token, 150.).is_none());
+        let src = db.sources.get_mut("file").unwrap();
+        src.account.calendars[0].muted = false;
+        src.rows[0].join_url = Some("https://teams.microsoft.com/meet/456".into());
+        assert!(notifications::target(&db, &token, 150.).is_none());
+        db.sources.clear();
+        assert!(notifications::target(&db, &token, 150.).is_none());
     }
 
     #[test]

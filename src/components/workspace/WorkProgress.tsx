@@ -50,7 +50,7 @@ function useSeconds() {
   }, [language]);
 }
 
-function Loading() {
+function Loading({ detailed }: { detailed?: boolean }) {
   const { t } = useTranslation();
   const seconds = useSeconds();
   const [start] = useState(Date.now);
@@ -74,8 +74,18 @@ function Loading() {
   }, [start]);
   return (
     <span>
-      <span role="status">{t("workspace.personal.loadingModel")}</span>
+      <span role="status">
+        {t("setupFix.preparing", "Preparing the model on this Mac…")}
+      </span>
       {elapsed > 1 && <span aria-hidden="true"> · {seconds(elapsed)}</span>}
+      {detailed && elapsed >= 60 && (
+        <small className="block">
+          {t(
+            "setupFix.wait",
+            "First use can take several minutes. If progress stops, cancel from Home and retry from the meeting. For Flex, check the cached decoder under Engines.",
+          )}
+        </small>
+      )}
     </span>
   );
 }
@@ -90,6 +100,7 @@ function AudioTime({ done, total }: WorkDetail) {
 }
 
 export function WorkProgress({
+  detailed,
   work,
   progress,
   fallback,
@@ -97,6 +108,7 @@ export function WorkProgress({
   work?: WorkDetail;
   progress: number;
   fallback?: string | null;
+  detailed?: boolean;
 }) {
   const { t } = useTranslation();
   const name =
@@ -110,7 +122,7 @@ export function WorkProgress({
       {name && <span>{name} · </span>}
       {work ? (
         work.done === 0 ? (
-          <Loading key={work.task} />
+          <Loading detailed={detailed} key={work.task} />
         ) : work.task === "nemotron" ? (
           <AudioTime {...work} />
         ) : (
@@ -121,7 +133,7 @@ export function WorkProgress({
       ) : progress > 0 ? (
         <span>{Math.round(progress * 100)}%</span>
       ) : (
-        <Loading key={fallback} />
+        <Loading detailed={detailed} key={fallback} />
       )}
     </span>
   );

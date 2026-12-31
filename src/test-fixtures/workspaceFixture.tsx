@@ -1076,13 +1076,28 @@ if (startup) {
         };
       if (cmd === "complete_onboarding")
         localStorage.setItem("welcome", "complete");
+      if (
+        cmd === "get_available_microphones" ||
+        cmd === "get_available_output_devices"
+      )
+        return [{ name: "Fictional device", index: "1", is_default: true }];
+      if (cmd === "get_available_models")
+        return [
+          {
+            id: "parakeet-tdt-0.6b-v3",
+            is_downloaded: !document.body.dataset.missingModel,
+          },
+        ];
+      if (cmd === "initialize_shortcuts" && document.body.dataset.failKeys)
+        throw "Registration failed";
       if (cmd === "get_model_info") {
         document.body.dataset.modelProbe = "yes";
         return { is_downloaded: true };
       }
       if (cmd.startsWith("plugin:macos-permissions|request_"))
         document.body.dataset.requested = "yes";
-      if (cmd.startsWith("plugin:macos-permissions|check_")) return false;
+      if (cmd.startsWith("plugin:macos-permissions|check_"))
+        return !!document.body.dataset.granted;
       return null;
     },
     { shouldMockEvents: true },

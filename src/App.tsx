@@ -1,19 +1,19 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { useTranslation } from "react-i18next";
 import { listen } from "@tauri-apps/api/event";
-import { platform } from "@tauri-apps/plugin-os";
+
 import {
-  checkAccessibilityPermission,
-  checkMicrophonePermission,
-} from "tauri-plugin-macos-permissions-api";
+  VoiceAccess,
+  useVoiceAccess,
+} from "./components/workspace/voiceAccess";
 import "./App.css";
 import Workspace from "./components/workspace/Workspace";
 import { CalendarFlow } from "./components/workspace/CalendarFlow";
 import { SETTINGS_SECTIONS } from "./components/settings/sections";
 import { ErrorBoundary } from "./components/ui";
 import { useSettings } from "./hooks/useSettings";
-import { useSettingsStore } from "./stores/settingsStore";
+
 import { commands } from "@/bindings";
 import {
   enterOnboardingWindowMode,
@@ -22,11 +22,6 @@ import {
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
 type OnboardingStep = "welcome" | "done";
-
-interface PermissionSnapshot {
-  accessibility: boolean;
-  microphone: boolean;
-}
 
 interface PasteFailedPayload {
   code?: "copied" | "copy_failed";
@@ -51,46 +46,13 @@ function App() {
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(
     null,
   );
-  const [permissions, setPermissions] = useState<PermissionSnapshot>({
-    accessibility: false,
-    microphone: false,
-  });
+  const access = useVoiceAccess(onboardingStep === "done");
   const { settings, updateSetting } = useSettings();
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);
   const direction = getLanguageDirection(i18n.language);
-  const refreshAudioDevices = useSettingsStore(
-    (state) => state.refreshAudioDevices,
-  );
-  const refreshOutputDevices = useSettingsStore(
-    (state) => state.refreshOutputDevices,
-  );
-  const hasCompletedPostOnboardingInit = useRef(false);
   const themePreference = settings?.theme ?? "system";
   const resolvedTheme: ResolvedTheme =
     themePreference === "system" ? systemTheme : themePreference;
-
-  const loadPermissionSnapshot = async (): Promise<PermissionSnapshot> => {
-    if (platform() !== "macos") {
-      return {
-        accessibility: true,
-        microphone: true,
-      };
-    }
-
-    try {
-      const [accessibility, microphone] = await Promise.all([
-        checkAccessibilityPermission(),
-        checkMicrophonePermission(),
-      ]);
-      return { accessibility, microphone };
-    } catch (e) {
-      console.warn("Failed to check permissions:", e);
-      return {
-        accessibility: false,
-        microphone: false,
-      };
-    }
-  };
 
   const toaster = (
     <Toaster
@@ -204,51 +166,6 @@ function App() {
     void syncWindowMode();
   }, [onboardingStep]);
 
-  // Initialize shortcuts and input handling once onboarding reaches an interactive step.
-  useEffect(() => {
-    if (
-      onboardingStep === "done" &&
-      permissions.microphone &&
-      permissions.accessibility &&
-      !hasCompletedPostOnboardingInit.current
-    ) {
-      hasCompletedPostOnboardingInit.current = true;
-      Promise.all([
-        commands.initializeEnigo(),
-        commands.initializeShortcuts(),
-      ]).catch((e) => {
-        console.warn("Failed to initialize:", e);
-      });
-      refreshAudioDevices();
-      refreshOutputDevices();
-    }
-  }, [onboardingStep, permissions, refreshAudioDevices, refreshOutputDevices]);
-
-  // Read access in the background. Requests belong to the task a person
-  // explicitly starts. System Settings can change these while we are away.
-  useEffect(() => {
-    if (onboardingStep !== "done") return;
-    let request = 0;
-    const recheck = () => {
-      const ticket = ++request;
-      void loadPermissionSnapshot().then((snapshot) => {
-        if (ticket !== request) return;
-        setPermissions((current) =>
-          current.microphone === snapshot.microphone &&
-          current.accessibility === snapshot.accessibility
-            ? current
-            : snapshot,
-        );
-      });
-    };
-    recheck();
-    window.addEventListener("focus", recheck);
-    return () => {
-      request++;
-      window.removeEventListener("focus", recheck);
-    };
-  }, [onboardingStep]);
-
   // Handle keyboard shortcuts for debug mode toggle
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -303,15 +220,14 @@ function App() {
       {toaster}
       <div dir={direction} data-theme={resolvedTheme}>
         <ErrorBoundary>
-          <Workspace
-            renderSettings={(section) => {
-              const Section = SETTINGS_SECTIONS[section];
-              return <Section />;
-            }}
-            onDictationEnabled={() =>
-              setPermissions({ microphone: true, accessibility: true })
-            }
-          />
+          <VoiceAccess.Provider value={access}>
+            <Workspace
+              renderSettings={(section) => {
+                const Section = SETTINGS_SECTIONS[section];
+                return <Section />;
+              }}
+            />
+          </VoiceAccess.Provider>
         </ErrorBoundary>
       </div>
     </>

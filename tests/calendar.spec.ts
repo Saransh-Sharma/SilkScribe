@@ -4,7 +4,7 @@ test("the urgent path opens a note without requesting calendar access", async ({
   page,
 }) => {
   await page.goto(fixture);
-  await page.getByRole("button", { name: "Join a meeting now" }).click();
+  await page.getByRole("button", { name: "Start a private note" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-open", "new");
 });
 test("a cancelled sign-in cannot advance the wizard and skip survives a restart", async ({
@@ -25,6 +25,12 @@ test("a cancelled sign-in cannot advance the wizard and skip survives a restart"
   await expect(
     page.getByRole("switch", { name: "Show meeting titles in reminders" }),
   ).not.toBeChecked();
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-notified",
+    "yes",
+  );
+  await page.getByRole("button", { name: "Allow notifications" }).click();
+  await expect(page.getByText("Teams notifications are on")).toBeVisible();
   await page.getByRole("button", { name: "Open Home" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-open", "home");
 });
@@ -75,6 +81,10 @@ test("the first screen can go straight to meetings without voice setup", async (
 }) => {
   await page.goto(fixture);
   await expect(page.getByText("Set up voice typing")).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-notified",
+    "yes",
+  );
   await page.getByRole("button", { name: "Open Home" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-open", "home");
 });

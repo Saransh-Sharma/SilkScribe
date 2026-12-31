@@ -1,3 +1,5 @@
+import { notesChoice } from "./setupPlan";
+import { Portrait } from "../field/Portrait";
 import { selfKey, forgetLink, speakerAt } from "../field/speaker";
 import { Scenery } from "../field/Scenery";
 import {
@@ -133,6 +135,7 @@ let focusedOpen = 0;
 
 export function Transcript({
   document: initial,
+  installed = [],
   onScene,
   progress,
   progressDetail,
@@ -150,6 +153,7 @@ export function Transcript({
   openToken = 0,
 }: {
   document: Document;
+  installed?: string[];
   onScene: (scene: number) => void;
   progress: number;
   progressDetail?: WorkDetail;
@@ -168,7 +172,7 @@ export function Transcript({
   openSegment?: string | null;
   onBack: () => void;
   onUpdated: () => void;
-  onSetupModels: () => void;
+  onSetupModels: (notes?: boolean) => void;
   saveBarrier: React.MutableRefObject<(() => Promise<boolean>) | null>;
 }) {
   const { t } = useTranslation();
@@ -231,9 +235,12 @@ export function Transcript({
   const [resolving, setResolving] = useState(false);
   const locked = busy(doc.stage) || resolving;
   const [jobOptions, setJobOptions] = useState(initial.options);
-  const [notesModel, setNotesModel] = useState(
-    initial.options.notes_model || "qwen3.5-9b",
+  const [override, setNotesModel] = useState<string | null>(null);
+  const notesModel = notesChoice(
+    installed,
+    override || initial.options.notes_model,
   );
+  const [generateError, setGenerateError] = useState(false);
   const [notesTemplate, setNotesTemplate] = useState<NoteTemplate>(
     (initial.options.notes_template as NoteTemplate | null) ?? "general",
   );
@@ -640,6 +647,7 @@ export function Transcript({
     }
   };
   const generateNotes = async (section: NotesSection | null = null) => {
+    setGenerateError(false);
     if (!(await flush())) return;
     try {
       // A template shapes all of the notes, so only full runs change it.
@@ -654,6 +662,7 @@ export function Transcript({
       onUpdated();
       onBack();
     } catch (error) {
+      setGenerateError(true);
       toastError(t("workspace.errors.generateNotes"), error);
     }
   };
@@ -1366,6 +1375,7 @@ export function Transcript({
             {["diarizing", "transcribing", "notes"].includes(doc.stage) && (
               <div>
                 <WorkProgress
+                  detailed
                   key={doc.attempt_id}
                   work={progressDetail}
                   progress={progress}
@@ -1389,6 +1399,12 @@ export function Transcript({
                         : doc.options.model
                   }
                 />
+                <p className="ws-capability-note">
+                  {t(
+                    "setupFix.leave",
+                    "You can leave this screen. Keep SilkScribe open while it works on your Mac.",
+                  )}
+                </p>
                 <progress
                   aria-label={meetingI18n.t(
                     "workspace.personal.localProcessing",
@@ -2026,6 +2042,12 @@ export function Transcript({
               <Plus size={15} aria-hidden />
               {t("workspace.newSpeaker")}
             </button>
+            <p className="ws-capability-note">
+              {t(
+                "setupFix.speakers",
+                "Choose your voice for this meeting. Playback follows speaker labels. Agenda portraits show guest counts only.",
+              )}
+            </p>
             {doc.speakers.map((s) => (
               <div className="ws-speaker-row" key={s.id}>
                 <span className="ws-speaker-avatar">
@@ -2043,6 +2065,11 @@ export function Transcript({
                   aria-pressed={self === s.id}
                   onClick={() => identify(s.id)}
                 >
+                  {self !== s.id && (
+                    <span aria-hidden="true">
+                      <Portrait mine identity="self" size={22} />
+                    </span>
+                  )}
                   {t(self === s.id ? "field.unset" : "field.set")}
                 </button>
                 <input
@@ -2264,6 +2291,40 @@ export function Transcript({
             )}
             {!locked && doc.segments.length > 0 && (
               <div className="ws-actions ws-notes-actions">
+                {(generateError ||
+                  (!installed.includes(notesModel) &&
+                    installed.length > 0)) && (
+                  <div className="fn-start-note" role="status">
+                    <span>
+                      {installed.includes(notesModel)
+                        ? t("workspace.errors.generateNotes")
+                        : t(
+                            "setupFix.notesMissing",
+                            "This notes model isn’t installed.",
+                          )}
+                    </span>
+                    {installed.includes("qwen3.5-2b") &&
+                      notesModel !== "qwen3.5-2b" && (
+                        <button
+                          className="ws-secondary"
+                          onClick={() => {
+                            setNotesModel("qwen3.5-2b");
+                            setGenerateError(false);
+                          }}
+                        >
+                          {t("setupFix.useSmall", "Use 2B")}
+                        </button>
+                      )}
+                    <button
+                      className="ws-text-button"
+                      onClick={async () => {
+                        if (await flush()) onSetupModels(true);
+                      }}
+                    >
+                      {t("setupFix.notesSetup", "Settings → Meetings & notes")}
+                    </button>
+                  </div>
+                )}
                 {/* Writing or enhancing notes is the main thing to do here;
                     regenerating notes you already have is secondary. */}
                 {(() => {

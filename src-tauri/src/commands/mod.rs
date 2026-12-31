@@ -179,14 +179,13 @@ pub struct ShortcutsInitialized;
 #[specta::specta]
 #[tauri::command]
 pub fn initialize_shortcuts(app: AppHandle) -> Result<(), String> {
-    // Check if already initialized
+    crate::shortcut::repair_empty_binding(&app)?;
     if app.try_state::<ShortcutsInitialized>().is_some() {
-        log::debug!("Shortcuts already initialized");
-        return Ok(());
+        return crate::shortcut::ensure_primary(&app);
     }
 
     // Initialize shortcuts
-    crate::shortcut::init_shortcuts(&app);
+    crate::shortcut::init_shortcuts(&app)?;
 
     // Mark as initialized
     app.manage(ShortcutsInitialized);

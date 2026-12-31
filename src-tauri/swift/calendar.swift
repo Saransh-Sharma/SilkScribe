@@ -56,7 +56,7 @@ private func response(_ object: Any) -> UnsafeMutablePointer<CChar>? {
 
 /// A video-call link in the event, if it has one.
 private func joinURL(_ event: EKEvent) -> String? {
-    let hosts = ["zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "webex.com", "whereby.com", "around.co"]
+    let hosts = ["zoom.us", "meet.google.com", "teams.microsoft.com", "teams.live.com", "teams.cloud.microsoft", "webex.com", "whereby.com", "around.co"]
     var candidates: [String] = []
     if let url = event.url?.absoluteString { candidates.append(url) }
     if let location = event.location { candidates.append(location) }
@@ -66,6 +66,8 @@ private func joinURL(_ event: EKEvent) -> String? {
         let range = NSRange(text.startIndex..., in: text)
         for match in detector.matches(in: text, options: [], range: range) {
             guard let url = match.url, let host = url.host?.lowercased() else { continue }
+            guard url.scheme?.lowercased() == "https", url.user == nil, url.password == nil else { continue }
+            if host.hasPrefix("teams.") && !(url.path.hasPrefix("/meet/") || url.path.hasPrefix("/l/meetup-join/")) { continue }
             if hosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
                 return url.absoluteString
             }
@@ -126,4 +128,87 @@ private func joinURL(_ event: EKEvent) -> String? {
         }
         return response(events)
     }
+}
+
+// Meeting actions carry an opaque occurrence fingerprint. The live calendar
+// and the main editor must both confirm Join before opening a link.
+import UserNotifications
+
+private let teamsCategory = "silkscribe.teams"
+private let teamsJoinAction = "silkscribe.join-teams"
+public typealias ReminderCallback = @convention(c) (UnsafePointer<CChar>?, Int32) -> Void
+
+private final class ReminderDelegate: NSObject, UNUserNotificationCenterDelegate {
+    var reply: ReminderCallback?
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list])
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        defer { completionHandler() }
+        let request = response.notification.request
+        guard request.content.categoryIdentifier == teamsCategory,
+              response.actionIdentifier == teamsJoinAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        request.identifier.withCString { reply?($0, response.actionIdentifier == teamsJoinAction ? 1 : 0) }
+    }
+}
+private let reminders = ReminderDelegate()
+
+@_cdecl("ss_reminders_start") public func ssRemindersStart(_ callback: ReminderCallback) {
+    guard Bundle.main.bundleURL.pathExtension == "app" else { return }
+    let center = UNUserNotificationCenter.current()
+    reminders.reply = callback
+    center.delegate = reminders
+    let join = UNNotificationAction(identifier: teamsJoinAction, title: "Join Teams meeting",
+                                    options: [.foreground, .authenticationRequired])
+    let category = UNNotificationCategory(identifier: teamsCategory, actions: [join],
+                                          intentIdentifiers: [], options: [])
+    center.setNotificationCategories([category])
+}
+
+// These synchronous bridge calls only run on background threads.
+@_cdecl("ss_reminders_access") public func ssRemindersAccess(_ request: Int32) -> Int32 {
+    guard Bundle.main.bundleURL.pathExtension == "app", !Thread.isMainThread else { return -1 }
+    let center = UNUserNotificationCenter.current()
+    let done = DispatchSemaphore(value: 0)
+    var result: Int32 = -1
+    center.getNotificationSettings { settings in
+        if settings.authorizationStatus == .notDetermined && request != 0 {
+            center.requestAuthorization(options: [.alert]) { ok, error in
+                result = error == nil ? (ok ? 2 : 1) : -1
+                done.signal()
+            }
+            return
+        }
+        switch settings.authorizationStatus {
+        case .notDetermined: result = 0
+        case .authorized: result = settings.alertSetting == .enabled ? 2 : 1
+        default: result = 1
+        }
+        done.signal()
+    }
+    return done.wait(timeout: .now() + (request == 0 ? 2 : 120)) == .success ? result : -1
+}
+
+@_cdecl("ss_teams_alert") public func ssTeamsAlert(_ key: UnsafePointer<CChar>, _ title: UnsafePointer<CChar>,
+                                                  _ start: Double, _ end: Double) -> Int32 {
+    guard Bundle.main.bundleURL.pathExtension == "app", !Thread.isMainThread else { return 0 }
+    let content = UNMutableNotificationContent()
+    content.title = String(cString: title)
+    let clock = DateFormatter()
+    clock.timeStyle = .short
+    content.body = clock.string(from: Date(timeIntervalSince1970: start)) + " – " +
+        clock.string(from: Date(timeIntervalSince1970: end)) + " · Microsoft Teams"
+    content.categoryIdentifier = teamsCategory
+    let request = UNNotificationRequest(identifier: String(cString: key), content: content, trigger: nil)
+    let done = DispatchSemaphore(value: 0)
+    var accepted = false
+    UNUserNotificationCenter.current().add(request) { error in
+        accepted = error == nil
+        done.signal()
+    }
+    return done.wait(timeout: .now() + 2) == .success && accepted ? 1 : 0
 }

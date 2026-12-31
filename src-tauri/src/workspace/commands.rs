@@ -304,9 +304,12 @@ pub async fn workspace_retry(
     )
     .map_err(|e| e.to_string())?;
     if !assessment.can_process {
-        return Err(
-            "Set up these engines in Settings → Engines & language, then try again.".into(),
-        );
+        return Err(if notes_only {
+            "Choose an installed notes model or download one in Settings → Meetings & notes.".into()
+        } else {
+            "Check Settings → Engines for speech and Settings → Meetings & notes for AI notes."
+                .into()
+        });
     }
     ws.retry(
         &id,

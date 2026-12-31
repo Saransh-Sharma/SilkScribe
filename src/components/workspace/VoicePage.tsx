@@ -1,5 +1,6 @@
 import { Portrait } from "../field/Portrait";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { VoiceAccess } from "./voiceAccess";
+import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import {
@@ -26,12 +27,14 @@ import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { toastError } from "@/lib/utils/toastError";
 import { useModelStore } from "@/stores/modelStore";
 import { api } from "./api";
+import { VoiceHint } from "./SetupHints";
 import { VoiceSetup } from "./VoiceSetup";
 import "./voicePage.css";
 
 type VoiceTab = "dictation" | "dictionary" | "audio" | "ai" | "history";
 
 interface VoicePageProps {
+  startSetup?: boolean;
   onDictationEnabled?: () => void;
   onHome: () => void;
   onOpen: (id: string) => void;
@@ -271,6 +274,7 @@ function RecentDictation({
 }
 
 export function VoicePage({
+  startSetup = false,
   onDictationEnabled,
   onHome,
   onSettings,
@@ -287,9 +291,17 @@ export function VoicePage({
     (state) => state.models.find((item) => item.id === model)?.is_downloaded,
   );
   const [ready, setReady] = useState<boolean | null>(null);
-  const [setup, setSetup] = useState(false);
+  const [setup, setSetup] = useState(startSetup);
+  useEffect(() => {
+    if (startSetup) setSetup(true);
+  }, [startSetup]);
   const [revision, setRevision] = useState(0);
-  const recheck = useCallback(() => setRevision((n) => n + 1), []);
+  const access = useContext(VoiceAccess);
+  const retryAccess = access?.retry;
+  const recheck = useCallback(() => {
+    setRevision((n) => n + 1);
+    retryAccess?.();
+  }, [retryAccess]);
   const trigger = useRef<HTMLButtonElement>(null);
   const binding = settings?.bindings?.transcribe?.current_binding?.trim();
   const shortcut = binding ? formatKeyCombination(binding, osType) : "";
@@ -307,9 +319,14 @@ export function VoicePage({
       ticket++;
       window.removeEventListener("focus", check);
     };
-  }, [model, downloaded, revision]);
+  }, [model, downloaded, revision, access?.status, access?.modelError]);
 
-  const active = ready && !!shortcut;
+  const active =
+    ready &&
+    downloaded !== false &&
+    !access?.modelError &&
+    !!shortcut &&
+    (!access || access.status === "ready");
   const closeSetup = () => {
     setSetup(false);
     trigger.current?.focus();
@@ -338,6 +355,7 @@ export function VoicePage({
       <p className="voice-intro">
         {t("voice.intro", "Speak in any app and insert text at your cursor.")}
       </p>
+      <VoiceHint onOpen={setup ? undefined : () => setSetup(true)} />
       <div className="voice-panel">
         <button
           className="voice-trigger"
@@ -419,7 +437,7 @@ export function VoicePage({
           onEnabled={onDictationEnabled}
           onRecheck={recheck}
           onEngines={() => onSettings("dictation")}
-          ready={!!ready}
+          ready={!!active}
           shortcut={shortcut}
         />
       ) : (

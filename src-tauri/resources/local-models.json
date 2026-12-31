@@ -480,7 +480,7 @@
   },
   {
     "id": "indic-flex-kv",
-    "name": "Indic-Transcribe Flex · Optional cached decoder",
+    "name": "Indic-Transcribe Flex · Cached decoder",
     "purpose": "decoder",
     "revision": "9fd3d003b999fad572aeb1d54c5f954118d9c63d",
     "license": "Indic Open Model License v1",
