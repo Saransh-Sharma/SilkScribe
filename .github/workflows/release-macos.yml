@@ -136,7 +136,7 @@ jobs:
           set -euo pipefail
           test "$(uname -m)" = arm64
           command -v uv || brew install uv
-          # Workers and Swift code are unchanged since the last notarized app.
+          # Keep the compatible pinned worker protocol and unchanged MeetingCore.
           # Use its exact signed bytes so compatible app updates keep the same pins.
           gh release download v1.1.1 --repo "$GITHUB_REPOSITORY" --pattern '*.dmg' --dir "$RUNNER_TEMP/base"
           cd "$RUNNER_TEMP/base"
@@ -251,7 +251,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == v1.2.0 ]]; then
             assets+=("$RUNNER_TEMP/engines"/*.tar.gz)
           fi
-          if [[ "$GITHUB_REF_NAME" == v1.4.0 ]]; then RELEASE_SUFFIX=" · From a first line to a follow-up"; fi
+          if [[ "$GITHUB_REF_NAME" == v1.5.0 ]]; then RELEASE_SUFFIX=" · Quiet speech and your dictionary"; fi
           notes=(--generate-notes)
           if [[ -f "docs/releases/${GITHUB_REF_NAME#v}.md" ]]; then
             notes=(--notes-file "docs/releases/${GITHUB_REF_NAME#v}.md")
@@ -278,7 +278,7 @@ jobs:
             --downloaded "$RUNNER_TEMP/downloaded" --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
 
       - name: Publish only when explicitly requested by the annotated release tag
-        if: github.ref_name == 'v1.4.0'
+        if: github.ref_name == 'v1.5.0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

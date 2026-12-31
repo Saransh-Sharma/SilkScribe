@@ -1,4 +1,5 @@
 //! Incremental decoder: bounded buffers, never load an entire imported file into RAM.
+use crate::audio_toolkit::audio::SpeechGain;
 use anyhow::{bail, Result};
 use std::{
     fs::File,
@@ -56,6 +57,201 @@ pub fn inspect(input: &Path) -> Result<(u64, Option<f64>)> {
         .filter(|(_, rate)| *rate > 0)
         .map(|(frames, rate)| frames as f64 / rate as f64);
     Ok((metadata.len(), duration))
+}
+
+/// A plain average can cancel an inverted stereo pair entirely or halve
+/// speech on a single populated channel. Preserve ordinary stereo downmix.
+fn stereo_weights(samples: &[f32], channels: usize) -> Option<(f32, f32)> {
+    if channels != 2 {
+        return None;
+    }
+    let (mut a, mut b, mut dot) = (0f64, 0f64, 0f64);
+    for pair in samples.chunks_exact(2) {
+        let (x, y) = (f64::from(pair[0]), f64::from(pair[1]));
+        a += x * x;
+        b += y * y;
+        dot += x * y;
+    }
+    if a == 0. {
+        return Some((0., 1.));
+    }
+    if b == 0. {
+        return Some((1., 0.));
+    }
+    if dot < -0.95 * (a * b).sqrt() {
+        return Some((0.5, -0.5));
+    }
+    Some((0.5, 0.5))
+}
+
+pub(super) enum SpeechCopy {
+    Source(PathBuf),
+    Processed(tempfile::TempPath),
+}
+
+impl SpeechCopy {
+    pub(super) fn path(&self) -> &Path {
+        match self {
+            Self::Source(p) => p,
+            Self::Processed(p) => p,
+        }
+    }
+}
+
+fn limited_mix(a: f32, b: f32) -> f32 {
+    let sum = a + b;
+    let excess = sum.abs() - 0.75;
+    if excess <= 0. {
+        sum
+    } else {
+        (0.75 + excess / (1. + 4. * excess)).copysign(sum)
+    }
+}
+
+/// Avoid amplifying a strongly correlated, attenuated copy of recent call
+/// audio on the mic. This only vetoes extra gain, never drops samples or
+/// deduplicates words. Unrelated quiet speech remains eligible during crosstalk.
+#[derive(Default)]
+struct EchoReference {
+    recent: std::collections::VecDeque<Vec<f32>>,
+}
+
+impl EchoReference {
+    fn observe(&mut self, microphone: &[f32], system: &[f32]) -> bool {
+        if self.recent.len() >= 7 {
+            self.recent.pop_front();
+        }
+        self.recent.push_back(system.to_vec());
+        if microphone.len() < 160 {
+            return false;
+        }
+        let power = microphone.iter().map(|v| v * v).sum::<f32>();
+        if power <= 1e-8 || power >= 0.024 * 0.024 * microphone.len() as f32 {
+            return false;
+        }
+        self.recent.iter().any(|src| {
+            if src.len() != microphone.len() {
+                return false;
+            }
+            let reference = src.iter().map(|v| v * v).sum::<f32>();
+            if reference < power * 4. {
+                return false;
+            }
+            let dot = microphone.iter().zip(src).map(|(a, b)| a * b).sum::<f32>();
+            dot * dot > 0.96 * power * reference
+        })
+    }
+}
+
+/// Never replace the playable recording. Use the authorized mix if a sidecar
+/// cannot be verified, if storage is constrained, or if no frame changed.
+pub(super) fn speech_copy(
+    mix: &Path,
+    isolated_tracks_allowed: bool,
+    breaks: Option<&[f64]>,
+    cancelled: &AtomicBool,
+) -> Result<SpeechCopy> {
+    let mut reader = hound::WavReader::open(mix)?;
+    let spec = reader.spec();
+    let dir = mix.parent().unwrap_or_else(|| Path::new("."));
+    if spec.channels != 1
+        || spec.sample_rate != 16000
+        || spec.sample_format != hound::SampleFormat::Float
+        || fs4::available_space(dir).unwrap_or_default()
+            < reader.duration() as u64 * 4 + 64 * 1024 * 1024
+    {
+        return Ok(SpeechCopy::Source(mix.to_owned()));
+    }
+    let track = |suffix| {
+        let path = mix.with_extension(suffix);
+        if !isolated_tracks_allowed || path.is_symlink() || !path.is_file() {
+            return None;
+        }
+        let side = hound::WavReader::open(path).ok()?;
+        (side.spec() == spec && side.duration() <= reader.duration())
+            .then(|| side.into_samples::<f32>())
+    };
+    let mut tracks = track("wav.mic.wav").zip(track("wav.system.wav"));
+    let prefix = format!(
+        "{}.speech-",
+        mix.file_name().unwrap_or_default().to_string_lossy()
+    );
+    let tmp = tempfile::Builder::new()
+        .prefix(&prefix)
+        .suffix(".partial.wav")
+        .tempfile_in(dir)?;
+    let (file, path) = tmp.into_parts();
+    let mut output = hound::WavWriter::new(std::io::BufWriter::new(file), spec)?;
+    let mut gains = [SpeechGain::default(), SpeechGain::default()];
+    let mut echo = EchoReference::default();
+    let mut positions = breaks
+        .unwrap_or_default()
+        .iter()
+        .map(|t| (t * 16000.).round() as usize)
+        .peekable();
+    let (mut input, mut left, mut right) = ([0f32; 480], [0f32; 480], [0f32; 480]);
+    let (mut changed, mut cursor) = (false, 0);
+    let len = reader.duration() as usize;
+    let mut stream = reader.samples::<f32>();
+    while cursor < len {
+        if cancelled.load(Ordering::Relaxed) {
+            bail!("Cancelled");
+        }
+        while positions.peek().is_some_and(|&at| at <= cursor) {
+            positions.next();
+            echo = EchoReference::default();
+            gains = [SpeechGain::default(), SpeechGain::default()];
+        }
+        let n = 480.min(positions.peek().copied().unwrap_or(len).min(len) - cursor);
+        for value in &mut input[..n] {
+            *value = stream
+                .next()
+                .ok_or_else(|| anyhow::anyhow!("Incomplete recording"))??;
+            if !value.is_finite() {
+                bail!("Invalid audio samples");
+            }
+        }
+        if let Some((a, b)) = &mut tracks {
+            let mut valid = true;
+            for i in 0..n {
+                left[i] = a.next().unwrap_or(Ok(0.)).unwrap_or(f32::NAN);
+                right[i] = b.next().unwrap_or(Ok(0.)).unwrap_or(f32::NAN);
+                // Fail closed if an old track disagrees with the current mix.
+                valid &= limited_mix(left[i], right[i]) == input[i];
+            }
+            if !valid {
+                tracks = None;
+                gains = [SpeechGain::default(), SpeechGain::default()];
+            }
+        }
+        if tracks.is_none() {
+            left[..n].copy_from_slice(&input[..n]);
+        }
+        if tracks.is_some() && echo.observe(&left[..n], &right[..n]) {
+            gains[0] = SpeechGain::default();
+        } else {
+            gains[0].process(&mut left[..n]);
+        }
+        if tracks.is_some() {
+            gains[1].process(&mut right[..n]);
+        }
+        for i in 0..n {
+            let y = if tracks.is_some() {
+                limited_mix(left[i], right[i])
+            } else {
+                left[i]
+            };
+            changed |= y != input[i];
+            output.write_sample(y)?;
+        }
+        cursor += n;
+    }
+    output.finalize()?;
+    Ok(if changed {
+        SpeechCopy::Processed(path)
+    } else {
+        SpeechCopy::Source(mix.to_owned())
+    })
 }
 
 pub fn decode(input: &Path, output: &Path, cancelled: &AtomicBool) -> Result<f64> {
@@ -154,8 +350,12 @@ pub fn decode(input: &Path, output: &Path, cancelled: &AtomicBool) -> Result<f64
         let mut samples = SampleBuffer::<f32>::new(decoded.capacity() as u64, spec);
         samples.copy_interleaved_ref(decoded);
         input_frames += (samples.samples().len() / spec.channels.count()) as u64;
+        let weights = stereo_weights(samples.samples(), spec.channels.count());
         for frame in samples.samples().chunks(spec.channels.count()) {
-            let mono = frame.iter().copied().sum::<f32>() / frame.len() as f32;
+            let mono = match (frame, weights) {
+                ([left, right], Some((l, r))) => l * left + r * right,
+                _ => frame.iter().copied().sum::<f32>() / frame.len() as f32,
+            };
             if !mono.is_finite() {
                 bail!("Invalid audio samples");
             }
@@ -265,6 +465,87 @@ pub(super) fn speaker_audio(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imported_stereo_preserves_single_sided_and_inverted_channels() {
+        assert_eq!(stereo_weights(&[0., 0.001, 0., -0.001], 2), Some((0., 1.)));
+        assert_eq!(stereo_weights(&[0.001, 0., -0.001, 0.], 2), Some((1., 0.)));
+        assert_eq!(
+            stereo_weights(&[0.1, -0.1, -0.2, 0.2], 2),
+            Some((0.5, -0.5))
+        );
+        assert_eq!(stereo_weights(&[0.2, 0.2, -0.2, -0.2], 2), Some((0.5, 0.5)));
+        assert_eq!(stereo_weights(&[0.1], 1), None);
+    }
+
+    #[test]
+    fn suppress_only_extra_gain_on_delayed_call_bleed_not_double_talk() {
+        let mut echo = EchoReference::default();
+        let remote: Vec<_> = (0..480)
+            .map(|i| if i % 7 == 0 { 0.2 } else { -0.04 })
+            .collect();
+        let delayed: Vec<_> = remote.iter().map(|s| s * 0.02).collect();
+        let quiet: Vec<_> = (0..480)
+            .map(|i| if i % 5 == 0 { 0.005 } else { -0.001 })
+            .collect();
+        assert!(!echo.observe(&quiet, &remote));
+        assert!(echo.observe(&delayed, &[0.; 480]));
+        for _ in 0..7 {
+            assert!(!echo.observe(&quiet, &[0.; 480]));
+        }
+        assert!(!echo.observe(&delayed, &[0.; 480]));
+    }
+
+    #[test]
+    fn independent_gain_preserves_mix_and_never_reopens_muted_audio() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mix = dir.path().join("pair.wav");
+        let write = |path: &Path, base: f32, level: f32| -> Result<()> {
+            let mut file = hound::WavWriter::create(
+                path,
+                hound::WavSpec {
+                    sample_rate: 16000,
+                    channels: 1,
+                    bits_per_sample: 32,
+                    sample_format: hound::SampleFormat::Float,
+                },
+            )?;
+            for i in 0..4801 {
+                file.write_sample(
+                    base + match i % 8 {
+                        0 => level,
+                        1 => -level,
+                        _ => 0.,
+                    },
+                )?;
+            }
+            file.finalize()?;
+            Ok(())
+        };
+        write(&mix, 0.2, 0.004)?;
+        write(&mix.with_extension("wav.mic.wav"), 0., 0.004)?;
+        write(&mix.with_extension("wav.system.wav"), 0.2, 0.)?;
+        let bytes = std::fs::read(&mix)?;
+        let cancel = AtomicBool::new(false);
+        let temp;
+        {
+            let balanced = speech_copy(&mix, true, Some(&[0.12]), &cancel)?;
+            temp = balanced.path().to_owned();
+            assert_ne!(temp, mix);
+            let mut reader = hound::WavReader::open(&temp)?;
+            assert_eq!(reader.duration(), 4801);
+            assert!(reader.samples::<f32>().nth(960).unwrap()? > 0.204);
+            assert_eq!(std::fs::read(&mix)?, bytes);
+        }
+        assert!(!temp.exists());
+        assert_eq!(speech_copy(&mix, false, None, &cancel)?.path(), mix);
+        write(&mix, 0., 0.)?;
+        assert_eq!(speech_copy(&mix, true, None, &cancel)?.path(), mix);
+        cancel.store(true, Ordering::Relaxed);
+        assert!(speech_copy(&mix, true, None, &cancel).is_err());
+        assert_eq!(std::fs::read_dir(dir.path())?.count(), 3);
+        Ok(())
+    }
     #[test]
     fn speaker_retry_uses_current_mix_after_cleanup_and_never_revives_redacted_audio() -> Result<()>
     {

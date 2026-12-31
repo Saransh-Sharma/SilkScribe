@@ -63,6 +63,9 @@ pub(super) fn start(app: &AppHandle, ws: &Arc<Workspace>) {
         if ws.active.lock().unwrap().is_some() {
             continue;
         }
+        if crate::learning::expire(&app, &ws.store).is_err() {
+            log::warn!("Pending spelling cleanup will retry.");
+        }
         match maintain(&ws.store) {
             Ok(true) => ws.emit(&app),
             Ok(false) => {}

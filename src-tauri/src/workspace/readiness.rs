@@ -106,20 +106,24 @@ pub fn verify_runtimes(
 ) -> anyhow::Result<()> {
     if super::hinglish::supported(&options.model) {
         super::hinglish::verify_runtime(app, &options.model)?;
+        worker::health_cancellable(app, "translation", cancelled)?;
+        if options.model != "indic-flex" {
+            worker::health_cancellable(app, "hinglish", cancelled)?;
+        }
     } else if needs_speech_runtime(options) {
         if options.speakers {
             worker::named_binary(app, "MeetingCore")?;
         }
         if transcription_model(options) != "qwen3-asr" {
             if options.notes_model.is_some() {
-                worker::health_cancellable(app, true, cancelled)?;
+                worker::health_cancellable(app, "notes", cancelled)?;
             }
             return Ok(());
         }
-        worker::health_cancellable(app, false, cancelled)?;
+        worker::health_cancellable(app, "speech", cancelled)?;
     }
     if options.notes_model.is_some() {
-        worker::health_cancellable(app, true, cancelled)?;
+        worker::health_cancellable(app, "notes", cancelled)?;
     }
     Ok(())
 }
@@ -188,7 +192,7 @@ pub fn assess_steps(
     if transcription
         && !hinglish
         && selected != "qwen3-asr"
-        && !native_info.as_ref().is_some_and(|m| m.is_downloaded)
+        && models.get_model_path(&selected).is_err()
     {
         issues.push(ReadinessIssue {
             capability: "transcription".into(),
@@ -201,9 +205,7 @@ pub fn assess_steps(
     if transcription
         && selected == "qwen3-asr"
         && options.language == "auto"
-        && !models
-            .get_model_info("large")
-            .is_some_and(|m| m.is_downloaded)
+        && models.get_model_path("large").is_err()
     {
         issues.push(ReadinessIssue {
             capability: "transcription".into(),
@@ -213,11 +215,16 @@ pub fn assess_steps(
     }
     if transcription
         && options.language != "auto"
-        && !languages.is_empty()
-        && !languages.contains(&options.language)
-        && !languages
-            .iter()
-            .any(|l| super::language_code(l) == super::language_code(&options.language))
+        && ((!languages.is_empty()
+            && !languages.contains(&options.language)
+            && !languages
+                .iter()
+                .any(|l| super::language_code(l) == super::language_code(&options.language)))
+            || (!hinglish
+                && super::language_code(&options.language) == "hi"
+                && native_info
+                    .as_ref()
+                    .is_some_and(|m| !m.supports_translation)))
     {
         issues.push(ReadinessIssue {
             capability: "transcription".into(),
@@ -250,27 +257,52 @@ pub fn assess_steps(
         });
     }
     let available_memory_bytes = super::memory::available();
-    if transcription && matches!(speech_model, "maya" | "trelis") {
-        let estimate = packs::model_path(app, speech_model)
-            .ok()
-            .and_then(|path| super::memory::cold_estimate(&path));
+    let pack = |id: &str| packs::path_from_catalog(app, &catalog, id).ok();
+    let root = crate::portable::app_data_dir(app)?;
+    let mut budget = |id: &str, worker: &str, companion: Option<&str>, capability: &str| {
+        let (Some(model), Ok(runtime)) = (pack(id), worker::named_binary(app, worker)) else {
+            return;
+        };
+        let other = companion.and_then(pack);
+        let estimate = super::memory::estimate(&root, &model, &runtime, other.as_deref());
         if super::memory::admit(estimate.as_ref(), available_memory_bytes).is_err() {
             issues.push(ReadinessIssue {
-                capability: "transcription".into(),
-                model: speech_model.into(),
+                capability: capability.into(),
+                model: id.into(),
                 code: "memory".into(),
             });
         }
+    };
+    if speakers || (transcription && hinglish) {
+        budget("nemotron-3", "MeetingCore", None, "speakers");
     }
-    let notes_paths = options.notes_model.as_ref().and_then(|id| {
-        Some((
-            packs::model_path(app, id).ok()?,
-            worker::binary(app, true).ok()?,
-        ))
-    });
-    let notes_observation = notes_paths.as_ref().and_then(|(model, runtime)| {
-        super::memory::observation(&crate::portable::app_data_dir(app).ok()?, model, runtime)
-    });
+    if transcription && hinglish {
+        if speech_model == "indic-flex" {
+            budget(
+                "indic-flex",
+                "MeetingCore",
+                Some("indic-flex-kv"),
+                "transcription",
+            );
+        } else {
+            budget(speech_model, "hinglish-worker", None, "transcription");
+        }
+        budget("indic-mt", "translation-worker", None, "transcription");
+    } else if transcription && speech_model == "qwen3-asr" {
+        budget(
+            speech_model,
+            "speech-worker",
+            Some("qwen3-aligner"),
+            "transcription",
+        );
+    }
+    let notes_paths = options
+        .notes_model
+        .as_ref()
+        .and_then(|id| Some((pack(id)?, worker::binary(app, true).ok()?)));
+    let notes_observation = notes_paths
+        .as_ref()
+        .and_then(|(model, runtime)| super::memory::observation(&root, model, runtime));
     let estimate = notes_observation.clone().or_else(|| {
         notes_paths
             .as_ref()

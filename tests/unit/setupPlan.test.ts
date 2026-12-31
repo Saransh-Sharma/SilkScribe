@@ -3,6 +3,7 @@ import {
   installPlan,
   notesChoice,
   hasFlex,
+  localPreset,
   combineTransfer,
 } from "../../src/components/workspace/setupPlan";
 import type { ModelPack } from "../../src/bindings";
@@ -35,4 +36,29 @@ test("notes favor installed models and respect explicit overrides", () => {
   expect(notesChoice(["qwen3.5-2b"])).toBe("qwen3.5-2b");
   expect(notesChoice(["qwen3.5-9b"])).toBe("qwen3.5-9b");
   expect(notesChoice(["qwen3.5-2b"], "qwen3.5-9b")).toBe("qwen3.5-9b");
+});
+
+test("fresh Mac recommendations use installed bilingual paths before setup", () => {
+  const previous = {
+    model: "qwen3-asr",
+    language: "auto",
+    speakers: false,
+    notes_model: null,
+  };
+  const mac = { bilingualDictation: true, offersFlex: true };
+  expect(localPreset(previous, [], mac).model).toBe("native");
+  expect(
+    localPreset(previous, ["indic-flex", "indic-mt", "nemotron-3"], mac),
+  ).toMatchObject({
+    model: "indic-flex",
+    speakers: true,
+    language: "hi",
+  });
+  expect(
+    localPreset(previous, [], { ...mac, bilingualDictation: false }).model,
+  ).toBe("indic-flex");
+  expect(
+    localPreset(previous, [], { bilingualDictation: false, offersFlex: false }),
+  ).toBe(previous);
+  expect(localPreset(previous, [])).toBe(previous);
 });

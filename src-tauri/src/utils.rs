@@ -21,6 +21,8 @@ pub fn cancel_current_operation(app: &AppHandle) {
     shortcut::unregister_cancel_shortcut(app);
 
     // Cancel any ongoing recording
+    crate::actions::cancel_take();
+    crate::learning::cancel_external();
     crate::live_preview::stop();
     let audio_manager = app.state::<Arc<AudioRecordingManager>>();
     let recording_was_active = audio_manager.is_recording();

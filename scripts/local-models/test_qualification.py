@@ -6,11 +6,23 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import score_qualification
-from qualification import RATE, STAGES, clips_for, save, select_turns
+from qualification import RATE, STAGES, clips_for, save, select_turns, note_segments, read, reviewed_lines
 from score_qualification import by_half, distance, words
 
 
 class PairedFixtureTests(unittest.TestCase):
+    def test_evidence_matches_rust_and_withheld_lines_count_as_misses(self):
+        cases = read(Path(__file__).with_name("evidence-fixture.json"))
+        clips = [dict(c, speaker="a") for c in cases]
+        lines = [c["text"] for c in cases]
+        eligible = [f"turn-{i}" for i, c in enumerate(cases) if c["eligible"]]
+        self.assertEqual([s["id"] for s in note_segments(clips, lines)], eligible)
+        self.assertEqual(reviewed_lines(clips, {"lines": lines}), [lines[0]] + [""] * 7)
+        for flag in ("unclear_indices", "truncated_indices"):
+            self.assertFalse(any(reviewed_lines(clips, {"lines": lines}, {flag: [0]})))
+            with self.assertRaises(ValueError):
+                reviewed_lines(clips, {"lines": lines, flag: [-1]})
+
     def test_overlapping_and_long_turns_are_never_counted_twice(self):
         clips = clips_for(
             [{"start": 0, "end": 32, "speaker": "a"}, {"start": 31, "end": 40, "speaker": "b"}]

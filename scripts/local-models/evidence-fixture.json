@@ -1,0 +1,10 @@
+[
+  {"text":"Mira owns the plan.","eligible":true},
+  {"text":"[Translation unclear. Check audio.]","eligible":false},
+  {"text":"Mira owns it. [Translation unclear. Check audio.]","eligible":false},
+  {"text":"[Translation unclear. Check audio.] Send it.","eligible":false},
+  {"text":"   ","eligible":false},
+  {"text":"The budget was approved.","disputed":true,"eligible":false},
+  {"text":"[Redacted]","eligible":false},
+  {"text":"Restored text","original_text":"[Redacted]","eligible":false}
+]

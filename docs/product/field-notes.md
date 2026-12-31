@@ -49,6 +49,16 @@ The Mac frames and clips use React browser fixtures with fictional data, simulat
 | Recording | Whether capture is live, its duration and how to stop | A measured input signal and a legible state. Minimize decorative movement near the timer. | Stop, pause, save and recovery must remain reachable. |
 | Public website | See how the app works, then download the verified build | Let scroll reveal a sequence of scenes. Use the real product previews and silent fictional examples. | Normal scroll, readable copy, direct navigation, a working download and a motion control. |
 
+### Review a spelling
+
+![Dictionary settings showing a suggested spelling after two fictional corrections](field-notes/dictionary-review.png)
+
+[Watch the review](field-notes/dictionary-review.mp4) in the Chromium fixture. **Settings → Dictionary** keeps saved words separate from suggestions. A person can add a name directly, including punctuation. Suggestions start off. With them on, correcting the same spelling in two different saved passages opens a choice here. Edit adjusts the proposal. Approve adds it to future dictation. Dismiss hides the pair until dismissals are reset. **Always replace this phrase** requires a separate choice when adding a term from a dictation.
+
+The first correction stores a keyed fingerprint, passage reference, revision and expiry. The second matching passage lets the reviewer see the two spellings. Removing or reverting evidence withdraws its vote. Pending data expires after 30 days or sooner when cleared. Turning suggestions off preserves saved words. The Mac Keychain holds the local key. A locked or missing key pauses learning and leaves manual entry available.
+
+Edits in other apps require a second opt-in in the direct Mac build. Only an empty, supported native text area in TextEdit or Mail can qualify. Verify the focused window, field, UTF-16 range and exact insertion before considering a local change for up to ten seconds. Skip uncertain edits. The fixture uses fictional entries and simulated commands. It does not exercise Accessibility, real editor behavior or the Keychain.
+
 ### The public Welcome
 
 ![A golden guide, meeting and voice samples, and the Mac download above the morning valley](field-notes/website-welcome.jpg)

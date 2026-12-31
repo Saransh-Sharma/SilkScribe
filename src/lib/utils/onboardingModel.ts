@@ -13,6 +13,10 @@ const EAST_ASIAN_LANGUAGE_MODEL_MAP = new Set(["zh", "yue", "ja", "ko"]);
 export interface OnboardingRuntimeContext {
   osType?: OSType | null;
   arch?: string | null;
+  /** Speech input preference. UI locale alone cannot identify mixed speech. */
+  inputLanguage?: string | null;
+  /** Native Mac inventory already checked the local inference budget. */
+  memoryScreened?: boolean;
 }
 
 const normalizeLocale = (locale: string | null | undefined): string | null => {
@@ -133,16 +137,47 @@ export const selectOnboardingModel = (
 ): ModelInfo | null => {
   if (models.length === 0) return null;
 
-  if (isMacOs(runtimeContext)) {
-    const parakeetV3 = findModelById(models, "parakeet-tdt-0.6b-v3");
-    if (parakeetV3) {
-      return parakeetV3;
-    }
+  const currentModel = findModelById(models, currentModelId);
+  // A selection is a user choice, even if they need to repair its files.
+  if (currentModel && (currentModel.is_downloaded || isMacOs(runtimeContext))) {
+    return currentModel;
   }
 
-  const currentModel = findModelById(models, currentModelId);
-  if (currentModel?.is_downloaded) {
-    return currentModel;
+  if (isMacOs(runtimeContext)) {
+    const language = getLocalePrefix(
+      normalizeLocale(runtimeContext?.inputLanguage || locale),
+    );
+    if (!language || language === "auto" || language === "hi") {
+      // Unknown or mixed input needs local speech-to-English support. Only
+      // recommend known multilingual builds. Never infer support from size.
+      const candidates = ["small", "medium", "large"]
+        .map((id) => findModelById(models, id))
+        .filter(
+          (m): m is ModelInfo =>
+            !!m?.supports_translation &&
+            !m.is_custom &&
+            modelSupportsLocale(m, "hi") &&
+            modelSupportsLocale(m, "en"),
+        );
+      const recommended = candidates.find((m) => m.is_recommended);
+      if (runtimeContext?.memoryScreened) return recommended ?? null;
+      return (
+        recommended ??
+        candidates.find((m) => m.is_downloaded) ??
+        candidates[0] ??
+        null
+      );
+    }
+    const parakeet = findModelById(models, "parakeet-tdt-0.6b-v3");
+    if (parakeet && modelSupportsLocale(parakeet, language)) {
+      return (
+        (parakeet.is_downloaded && parakeet) ||
+        models.find(
+          (m) => m.is_downloaded && modelSupportsLocale(m, language),
+        ) ||
+        parakeet
+      );
+    }
   }
 
   const targetModelId = getLocaleTargetModelId(locale, models);

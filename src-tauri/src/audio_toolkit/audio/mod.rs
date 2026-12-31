@@ -1,6 +1,10 @@
 // Re-export all audio components
+mod gain;
+pub use gain::SpeechGain;
 mod device;
 mod recorder;
+mod retention;
+pub use retention::RecordedTake;
 mod resampler;
 mod utils;
 mod visualizer;

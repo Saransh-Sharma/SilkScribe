@@ -30,6 +30,34 @@ class BoundedSpeechTests(unittest.TestCase):
 
 
 class EnglishSafetyTests(unittest.TestCase):
+    def test_no_session_for_clear_english_and_bounded_per_meeting_reuse(self):
+        with patch.object(meeting, 'load_translation') as load:
+            translate = meeting.translate_engine('offline')
+            for line in ("Budget review is on Friday.", "No.", "Mira will send ₹300."):
+                self.assertEqual(translate(line), line)
+            load.assert_not_called()
+            load.return_value.return_value = 'Plan'
+            for _ in range(3):
+                self.assertEqual(translate('योजना'), 'Plan')
+            self.assertEqual(load.return_value.call_count, 1)
+            meeting.translate_engine('offline')('योजना')
+            self.assertEqual(load.return_value.call_count, 2)
+
+    def test_swapped_amounts_names_late_negation_and_condition(self):
+        source = 'Mira को ₹300 और Dev को ₹100'
+        self.assertEqual(checked_sentence(source, 'Mira gets ₹300 and Dev gets ₹100'),
+                         'Mira gets ₹300 and Dev gets ₹100')
+        for original, candidate in [
+            (source, 'Mira gets ₹100 and Dev gets ₹300'),
+            (source, 'Dev gets ₹300 and Mira gets ₹100'),
+            ('Approval मिला', 'Approval was not received'),
+            ('Approved hai', 'Approved nahi hua'),
+            ('Agar approved, bhejunga', 'I will send it.'),
+            ('Launch सोमवार को नहीं', 'Launch on Monday'),
+            ('कल भेजेंगे', ''),
+        ]:
+            self.assertEqual(checked_sentence(original, candidate), REVIEW)
+
     def test_modal_scope_survives_english_speech_and_phonetic_subjects(self):
         self.assertEqual(english_clause('वी cannot launch without security approval'),
                          'We cannot launch without security approval')

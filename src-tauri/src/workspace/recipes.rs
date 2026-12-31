@@ -185,11 +185,7 @@ pub fn visit(
         Ok(())
     };
     for (i, segment) in doc.segments.iter().enumerate() {
-        if segment.text.trim().is_empty()
-            || doc.review_sources.contains(&segment.id)
-            || segment.original_text == "[Redacted]"
-            || segment.text.contains(super::hinglish::REVIEW)
-        {
+        if !super::eligible_evidence(doc, segment) {
             continue;
         }
         if text.len() >= 600 {

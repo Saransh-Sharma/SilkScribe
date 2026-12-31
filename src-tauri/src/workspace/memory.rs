@@ -73,9 +73,9 @@ pub fn optional_allowed() -> bool {
         .lock()
         .is_ok_and(|mut window| window.permits(std::time::Instant::now(), swap))
 }
-fn key(model: &Path, runtime: &Path) -> Result<String> {
+fn key(model: &Path, runtime: &Path, companion: Option<&Path>) -> Result<String> {
     let metadata = std::fs::metadata(runtime)?;
-    let signature = serde_json::json!({
+    let mut signature = serde_json::json!({
         "model": std::fs::read_to_string(model.join("installed.json"))?,
         "runtime_bytes": metadata.len(), "runtime_modified": format!("{:?}", metadata.modified()?),
         // Produced after signing from every shipped runtime file. Older development
@@ -84,15 +84,27 @@ fn key(model: &Path, runtime: &Path) -> Result<String> {
             std::fs::read_to_string(dir.join("runtime-manifest.json")).ok()),
         "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
     });
+    if let Some(other) = companion {
+        signature["companion"] = std::fs::read_to_string(other.join("installed.json"))?.into();
+    }
     Ok(format!(
         "{:x}",
         Sha256::digest(serde_json::to_vec(&signature)?)
     ))
 }
 pub fn observation(root: &Path, model: &Path, runtime: &Path) -> Option<MemoryObservation> {
+    observed_peak(root, model, runtime, None)
+}
+
+fn observed_peak(
+    root: &Path,
+    model: &Path,
+    runtime: &Path,
+    companion: Option<&Path>,
+) -> Option<MemoryObservation> {
     let path = root
         .join("workspace-metrics")
-        .join(format!("{}.json", key(model, runtime).ok()?));
+        .join(format!("{}.json", key(model, runtime, companion).ok()?));
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 /// Before the first local measurement the pinned weight files are a lower
@@ -114,6 +126,25 @@ pub fn cold_estimate(model: &Path) -> Option<MemoryObservation> {
         samples: 0,
     })
 }
+/// A decoder or aligner loads alongside its recognizer. In contrast, separation,
+/// recognition and translation run sequentially and need independent budgets.
+pub fn estimate(
+    root: &Path,
+    model: &Path,
+    runtime: &Path,
+    companion: Option<&Path>,
+) -> Option<MemoryObservation> {
+    observed_peak(root, model, runtime, companion).or_else(|| {
+        let mut estimate = cold_estimate(model)?;
+        if let Some(path) = companion {
+            estimate.peak_bytes = estimate
+                .peak_bytes
+                .saturating_add(cold_estimate(path)?.peak_bytes);
+        }
+        Some(estimate)
+    })
+}
+
 pub fn admit(observed: Option<&MemoryObservation>, headroom: u64) -> Result<()> {
     if let Some(observed) = observed {
         // Keep a 20% allowance above the largest observed worker allocation.
@@ -129,6 +160,7 @@ pub fn record(
     root: &Path,
     model: &Path,
     runtime: &Path,
+    companion: Option<&Path>,
     metrics: &serde_json::Value,
 ) -> Result<()> {
     let peak = metrics["peak_rss_bytes"]
@@ -138,15 +170,16 @@ pub fn record(
     if peak == 0 {
         return Ok(());
     }
-    let mut observed = observation(root, model, runtime).unwrap_or(MemoryObservation {
-        peak_bytes: 0,
-        samples: 0,
-    });
+    let mut observed =
+        observed_peak(root, model, runtime, companion).unwrap_or(MemoryObservation {
+            peak_bytes: 0,
+            samples: 0,
+        });
     observed.peak_bytes = observed.peak_bytes.max(peak);
     observed.samples = observed.samples.saturating_add(1);
     let dir = root.join("workspace-metrics");
     std::fs::create_dir_all(&dir)?;
-    let path = dir.join(format!("{}.json", key(model, runtime)?));
+    let path = dir.join(format!("{}.json", key(model, runtime, companion)?));
     let temp = path.with_extension("partial");
     let file = std::fs::File::create(&temp)?;
     serde_json::to_writer(&file, &observed)?;
@@ -226,6 +259,7 @@ mod tests {
             dir.path(),
             &model,
             &runtime,
+            None,
             &serde_json::json!({"peak_rss_bytes":1000,"peak_device_bytes":2000}),
         )
         .unwrap();
@@ -235,6 +269,28 @@ mod tests {
                 .peak_bytes,
             2000
         );
+        let decoder = dir.path().join("decoder");
+        std::fs::create_dir(&decoder).unwrap();
+        std::fs::write(decoder.join("installed.json"), "cached-v1").unwrap();
+        let cached = || estimate(dir.path(), &model, &runtime, Some(&decoder));
+        assert!(cached().is_none());
+        record(
+            dir.path(),
+            &model,
+            &runtime,
+            Some(&decoder),
+            &serde_json::json!({"peak_rss_bytes":3000}),
+        )
+        .unwrap();
+        assert_eq!(cached().unwrap().peak_bytes, 3000);
+        assert_eq!(
+            observation(dir.path(), &model, &runtime)
+                .unwrap()
+                .peak_bytes,
+            2000
+        );
+        std::fs::write(decoder.join("installed.json"), "cached-v2").unwrap();
+        assert!(cached().is_none());
         std::fs::write(dir.path().join("runtime-manifest.json"), "dependencies-v2").unwrap();
         assert!(observation(dir.path(), &model, &runtime).is_none());
         std::fs::remove_file(dir.path().join("runtime-manifest.json")).unwrap();

@@ -9,7 +9,7 @@ import { emit } from "@tauri-apps/api/event";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import Workspace from "@/components/workspace/Workspace";
 import { reviewApi } from "@/components/workspace/reviewApi";
-import type { TranscriptVersion } from "@/bindings";
+import type { TranscriptVersion, DictionaryReview } from "@/bindings";
 import { api, type Document } from "@/components/workspace/api";
 import { Toaster } from "sonner";
 import { drafts, draftStorage } from "@/components/workspace/drafts";
@@ -946,7 +946,94 @@ api.runRecipe = async (recipe, documentIds) => {
 };
 api.addToDictionary = async (heard, write) =>
   heard && heard !== write ? "replacement" : "word";
-// Dictionary edits save without a backend.
+// The fixture simulates a native review revision. Only fictional edits are
+// exposed to Playwright. No permissions, Keychain items or AX queries.
+const review: DictionaryReview = {
+  revision: 0,
+  enabled: params.has("wordReview"),
+  locked: params.has("wordLocked"),
+  aliases: [],
+  external: false,
+  external_supported: true,
+  pending: params.has("wordReview"),
+  dismissed: false,
+  words: [],
+  suggestions: params.has("wordReview")
+    ? [{ id: "first", heard: "Silk Scribe", spelling: "SilkScribe", count: 2 }]
+    : [],
+};
+commands.dictionaryReview = async (expected, action) => {
+  if (action.kind !== "read") {
+    if (expected !== review.revision)
+      return { status: "error", error: "Dictionary changed" };
+    switch (action.kind) {
+      case "enable":
+        review.enabled = action.enabled;
+        review.external = false;
+        if (!action.enabled) review.suggestions = [];
+        break;
+      case "external":
+        review.external = action.enabled;
+        break;
+      case "edit":
+        review.suggestions.find((s) => s.id === action.id)!.spelling =
+          action.spelling;
+        break;
+      case "approve":
+      case "dismiss":
+        if (action.kind === "approve") {
+          const { heard, spelling } = review.suggestions.find(
+            (s) => s.id === action.id,
+          )!;
+          review.words.push(spelling);
+          review.aliases.push([heard, spelling]);
+        } else review.dismissed = true;
+        review.suggestions = review.suggestions.filter(
+          (s) => s.id !== action.id,
+        );
+        break;
+      case "reset_dismissals":
+        review.dismissed = false;
+        break;
+      case "clear_pending":
+        review.suggestions = [];
+        break;
+      case "save_word":
+        if (
+          review.words.some(
+            (w) =>
+              w !== action.previous &&
+              w.toLowerCase() === action.word.toLowerCase(),
+          )
+        )
+          return {
+            status: "error",
+            error: "This spelling is already in Saved words.",
+          };
+        review.words = review.words
+          .filter((w) => w !== action.previous)
+          .concat(action.word.trim());
+        break;
+      case "remove_word":
+        review.words = review.words.filter((w) => w !== action.word);
+        review.aliases = review.aliases.filter(
+          ([, word]) => word !== action.word,
+        );
+        break;
+    }
+    review.revision++;
+    review.pending = review.suggestions.length > 0;
+  }
+  return { status: "ok", data: structuredClone(review) };
+};
+commands.beginDictionaryEdit = async (_id, _segment, revision) =>
+  review.enabled ? { epoch: 0, revision, proof: [] } : null;
+commands.settleDictionaryEdit = async (id, segment, revision, before) => {
+  const current = docs.find((d) => d.id === id && d.revision === revision);
+  if (current?.segments.some((s) => s.id === segment && s.text !== before))
+    document.body.dataset.spellingSettled = String(revision);
+};
+
 commands.updateCustomWords = async () => ({ status: "ok", data: null });
 commands.updateReplacements = async () => ({ status: "ok", data: null });
 commands.updateSnippets = async () => ({ status: "ok", data: null });

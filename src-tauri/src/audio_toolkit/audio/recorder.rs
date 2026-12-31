@@ -1,36 +1,49 @@
-use std::{
-    io::Error,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        mpsc, Arc, Mutex,
-    },
-    time::Duration,
-};
-
 use cpal::{
     traits::{DeviceTrait, HostTrait, StreamTrait},
     Device, Sample, SizedSample,
 };
-
-use crate::audio_toolkit::{
-    audio::{AudioVisualiser, FrameResampler},
-    constants,
-    vad::{self, VadFrame},
-    VoiceActivityDetector,
+use crossbeam_channel::{bounded, Receiver, Sender};
+use std::{
+    io::Error,
+    sync::{
+        atomic::{AtomicBool, AtomicU64, Ordering},
+        mpsc, Arc, Mutex,
+    },
+    time::{Duration, Instant},
 };
 
+use super::retention::{Detector, Retention};
+use crate::audio_toolkit::{
+    audio::{AudioVisualiser, FrameResampler, RecordedTake},
+    constants, VoiceActivityDetector,
+};
+
+const START_TIMEOUT: Duration = Duration::from_millis(1500);
+const STOP_TIMEOUT: Duration = Duration::from_millis(1450);
+const DRAIN_TIMEOUT: Duration = Duration::from_millis(400);
+const MAX_CALLBACK_FRAMES: usize = 16_384;
+const AUDIO_QUEUE: usize = 64;
+
 enum Cmd {
-    Start,
-    Stop(mpsc::Sender<Vec<f32>>),
-    /// The last `n` samples recorded so far, and how many there are in all,
-    /// without stopping.
-    Snapshot(usize, mpsc::Sender<(usize, Vec<f32>)>),
-    Shutdown,
+    Start(Instant, Sender<Result<(), String>>),
+    Stop(Instant, Sender<Result<RecordedTake, String>>),
+    Snapshot(usize, Sender<(usize, Vec<f32>)>),
+    Cancel,
+    Shutdown(Sender<()>),
 }
 
-enum AudioChunk {
-    Samples(Vec<f32>),
-    EndOfStream,
+struct AudioChunk {
+    generation: u64,
+    offset: u64,
+    first: Instant,
+    samples: Vec<f32>,
+}
+
+#[derive(Default)]
+struct CaptureClock {
+    generation: AtomicU64,
+    failed: AtomicBool,
+    overflow: AtomicU64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,9 +121,10 @@ fn resolve_supported_sample_format_name(format_name: &str) -> Result<ResolvedSam
 
 pub struct AudioRecorder {
     device: Option<Device>,
-    cmd_tx: Option<mpsc::Sender<Cmd>>,
+    cmd_tx: Option<Sender<Cmd>>,
     worker_handle: Option<std::thread::JoinHandle<()>>,
-    vad: Option<Arc<Mutex<Box<dyn vad::VoiceActivityDetector>>>>,
+    vad: Option<Detector>,
+    rescue: Option<Detector>,
     level_cb: Option<Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>>,
 }
 
@@ -121,12 +135,18 @@ impl AudioRecorder {
             cmd_tx: None,
             worker_handle: None,
             vad: None,
+            rescue: None,
             level_cb: None,
         })
     }
 
     pub fn with_vad(mut self, vad: Box<dyn VoiceActivityDetector>) -> Self {
         self.vad = Some(Arc::new(Mutex::new(vad)));
+        self
+    }
+
+    pub fn with_recovery_vad(mut self, vad: Box<dyn VoiceActivityDetector>) -> Self {
+        self.rescue = Some(Arc::new(Mutex::new(vad)));
         self
     }
 
@@ -143,8 +163,8 @@ impl AudioRecorder {
             return Ok(()); // already open
         }
 
-        let (sample_tx, sample_rx) = mpsc::channel::<AudioChunk>();
-        let (cmd_tx, cmd_rx) = mpsc::channel::<Cmd>();
+        let (sample_tx, sample_rx) = bounded::<AudioChunk>(AUDIO_QUEUE);
+        let (cmd_tx, cmd_rx) = bounded::<Cmd>(8);
         let (init_tx, init_rx) = mpsc::channel::<Result<(), String>>();
 
         let host = crate::audio_toolkit::get_cpal_host();
@@ -161,11 +181,12 @@ impl AudioRecorder {
             .unwrap_or_else(|_| "<unavailable>".to_string());
         let thread_device = device.clone();
         let vad = self.vad.clone();
+        let rescue = self.rescue.clone();
         let level_cb = self.level_cb.clone();
 
         let worker = std::thread::spawn(move || {
-            let stop_flag = Arc::new(AtomicBool::new(false));
-            let stop_flag_for_stream = stop_flag.clone();
+            let clock = Arc::new(CaptureClock::default());
+            let callback_clock = clock.clone();
             let init_result = (|| -> Result<(cpal::Stream, u32), String> {
                 let config = AudioRecorder::get_preferred_config(&thread_device).map_err(|e| {
                     format!(
@@ -198,7 +219,7 @@ impl AudioRecorder {
                     sample_tx,
                     channels,
                     sample_format,
-                    stop_flag_for_stream,
+                    callback_clock,
                 )
                 .map_err(|e| {
                     format!(
@@ -220,7 +241,14 @@ impl AudioRecorder {
             match init_result {
                 Ok((stream, sample_rate)) => {
                     let _ = init_tx.send(Ok(()));
-                    run_consumer(sample_rate, vad, sample_rx, cmd_rx, level_cb, stop_flag);
+                    run_consumer(
+                        sample_rate,
+                        (vad, rescue),
+                        sample_rx,
+                        cmd_rx,
+                        level_cb,
+                        clock,
+                    );
                     drop(stream);
                 }
                 Err(error) => {
@@ -243,99 +271,125 @@ impl AudioRecorder {
         Ok(())
     }
 
-    pub fn start(&self) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some(tx) = &self.cmd_tx {
-            tx.send(Cmd::Start)?;
-        }
-        Ok(())
+    fn control(&self, cmd: Cmd) -> Result<(), String> {
+        self.cmd_tx
+            .as_ref()
+            .ok_or("Microphone is not open")?
+            .try_send(cmd)
+            .map_err(|_| "Microphone controller unavailable".to_owned())
+    }
+
+    pub fn start(&self) -> Result<(), String> {
+        let (tx, rx) = bounded(1);
+        self.control(Cmd::Start(Instant::now(), tx))?;
+        rx.recv_timeout(START_TIMEOUT).map_err(|_| {
+            self.cancel();
+            "No microphone input arrived. Reconnect the microphone and try again.".to_owned()
+        })?
+    }
+
+    pub fn stop_take(&self) -> Result<RecordedTake, String> {
+        let (tx, rx) = bounded(1);
+        self.control(Cmd::Stop(Instant::now(), tx))?;
+        rx.recv_timeout(STOP_TIMEOUT).map_err(|_| {
+            self.cancel();
+            "The microphone did not finish. Reconnect it and try again.".to_owned()
+        })?
     }
 
     pub fn stop(&self) -> Result<Vec<f32>, Box<dyn std::error::Error>> {
-        let (resp_tx, resp_rx) = mpsc::channel();
-        if let Some(tx) = &self.cmd_tx {
-            tx.send(Cmd::Stop(resp_tx))?;
-        }
-        Ok(resp_rx.recv()?) // wait for the samples
+        Ok(self.stop_take()?.samples)
     }
 
-    /// The last `max_samples` of the current recording (16 kHz, speech only)
-    /// and the recording's length so far. For live previews; recording goes on.
+    pub fn cancel(&self) {
+        let _ = self.control(Cmd::Cancel);
+    }
+
     pub fn snapshot(&self, max_samples: usize) -> Option<(usize, Vec<f32>)> {
-        let (reply_tx, reply_rx) = mpsc::channel();
-        self.cmd_tx
-            .as_ref()?
-            .send(Cmd::Snapshot(max_samples, reply_tx))
-            .ok()?;
-        reply_rx.recv_timeout(Duration::from_millis(500)).ok()
+        let (tx, rx) = bounded(1);
+        self.control(Cmd::Snapshot(max_samples, tx)).ok()?;
+        rx.recv_timeout(Duration::from_millis(40)).ok()
     }
 
     pub fn close(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some(tx) = self.cmd_tx.take() {
-            let _ = tx.send(Cmd::Shutdown);
-        }
-        if let Some(h) = self.worker_handle.take() {
-            let _ = h.join();
-        }
+        let (done, ack) = bounded(1);
+        let requested = self.control(Cmd::Shutdown(done)).is_ok();
+        self.cmd_tx = None;
         self.device = None;
+        // Do not wait on a driver in drop after unplug. Before reusing the VAD
+        // require an acknowledgement that the former worker relinquished it.
+        if let Some(handle) = self.worker_handle.take() {
+            if handle.is_finished() {
+                let _ = handle.join();
+            } else if !requested || ack.recv_timeout(Duration::from_millis(100)).is_err() {
+                return Err("Could not confirm microphone shutdown".into());
+            }
+        }
         Ok(())
     }
 
     fn build_stream<T>(
         device: &cpal::Device,
         config: &cpal::SupportedStreamConfig,
-        sample_tx: mpsc::Sender<AudioChunk>,
+        sample_tx: Sender<AudioChunk>,
         channels: usize,
-        stop_flag: Arc<AtomicBool>,
+        clock: Arc<CaptureClock>,
     ) -> Result<cpal::Stream, cpal::BuildStreamError>
     where
         T: Sample + SizedSample + Send + 'static,
         f32: cpal::FromSample<T>,
     {
-        let mut output_buffer = Vec::new();
-        let mut eos_sent = false;
-
-        let stream_cb = move |data: &[T], _: &cpal::InputCallbackInfo| {
-            if stop_flag.load(Ordering::Relaxed) {
-                if !eos_sent {
-                    let _ = sample_tx.send(AudioChunk::EndOfStream);
-                    eos_sent = true;
-                }
+        let mut offset = 0u64;
+        let rate = config.sample_rate().0 as f64;
+        let fail = clock.clone();
+        let stream_cb = move |data: &[T], info: &cpal::InputCallbackInfo| {
+            let generation = clock.generation.load(Ordering::Acquire);
+            if generation == 0 {
                 return;
             }
-            eos_sent = false;
-
-            output_buffer.clear();
-
-            if channels == 1 {
-                // Direct conversion without intermediate Vec
-                output_buffer.extend(data.iter().map(|&sample| sample.to_sample::<f32>()));
-            } else {
-                // Convert to mono directly
-                let frame_count = data.len() / channels;
-                output_buffer.reserve(frame_count);
-
-                for frame in data.chunks_exact(channels) {
-                    let mono_sample = frame
-                        .iter()
-                        .map(|&sample| sample.to_sample::<f32>())
-                        .sum::<f32>()
-                        / channels as f32;
-                    output_buffer.push(mono_sample);
-                }
+            let frames = data.len() / channels;
+            if frames == 0 {
+                return;
             }
-
+            let start = offset;
+            offset += frames as u64;
+            if frames > MAX_CALLBACK_FRAMES
+                || data.len() != frames * channels
+                || sample_tx.is_full()
+            {
+                clock.overflow.store(generation, Ordering::Release);
+                return;
+            }
+            let now = Instant::now();
+            let ts = info.timestamp();
+            let latency = ts
+                .callback
+                .duration_since(&ts.capture)
+                .unwrap_or_default()
+                .max(Duration::from_secs_f64(frames as f64 / rate));
+            let first = now.checked_sub(latency).unwrap_or(now);
+            let samples = data
+                .chunks_exact(channels)
+                .map(|frame| {
+                    frame.iter().map(|&v| v.to_sample::<f32>()).sum::<f32>() / channels as f32
+                })
+                .collect();
             if sample_tx
-                .send(AudioChunk::Samples(output_buffer.clone()))
+                .try_send(AudioChunk {
+                    generation,
+                    offset: start,
+                    first,
+                    samples,
+                })
                 .is_err()
             {
-                log::error!("Failed to send samples");
+                clock.overflow.store(generation, Ordering::Release);
             }
         };
-
         device.build_input_stream(
             &config.clone().into(),
             stream_cb,
-            |err| log::error!("Stream error: {}", err),
+            move |_| fail.failed.store(true, Ordering::Release),
             None,
         )
     }
@@ -343,44 +397,44 @@ impl AudioRecorder {
     fn build_stream_for_format(
         device: &cpal::Device,
         config: &cpal::SupportedStreamConfig,
-        sample_tx: mpsc::Sender<AudioChunk>,
+        sample_tx: Sender<AudioChunk>,
         channels: usize,
         sample_format: ResolvedSampleFormat,
-        stop_flag: Arc<AtomicBool>,
+        clock: Arc<CaptureClock>,
     ) -> Result<cpal::Stream, String> {
         match sample_format {
             ResolvedSampleFormat::I8 => {
-                Self::build_stream::<i8>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<i8>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::I16 => {
-                Self::build_stream::<i16>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<i16>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::I24 => {
-                Self::build_stream::<cpal::I24>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<cpal::I24>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::I32 => {
-                Self::build_stream::<i32>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<i32>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::I64 => {
-                Self::build_stream::<i64>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<i64>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::U8 => {
-                Self::build_stream::<u8>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<u8>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::U16 => {
-                Self::build_stream::<u16>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<u16>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::U32 => {
-                Self::build_stream::<u32>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<u32>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::U64 => {
-                Self::build_stream::<u64>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<u64>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::F32 => {
-                Self::build_stream::<f32>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<f32>(device, config, sample_tx, channels, clock)
             }
             ResolvedSampleFormat::F64 => {
-                Self::build_stream::<f64>(device, config, sample_tx, channels, stop_flag)
+                Self::build_stream::<f64>(device, config, sample_tx, channels, clock)
             }
         }
         .map_err(|e| e.to_string())
@@ -451,148 +505,273 @@ impl AudioRecorder {
         init_rx: mpsc::Receiver<Result<(), String>>,
         worker: std::thread::JoinHandle<()>,
     ) -> Result<std::thread::JoinHandle<()>, String> {
-        match init_rx.recv() {
+        match init_rx.recv_timeout(Duration::from_secs(2)) {
             Ok(Ok(())) => Ok(worker),
             Ok(Err(error)) => {
                 let _ = worker.join();
                 Err(error)
             }
-            Err(_) => {
-                let _ = worker.join();
-                Err("Recorder initialization thread exited before reporting status".into())
-            }
+            Err(_) => Err("Microphone initialization timed out or failed.".into()),
         }
     }
 }
 
-fn run_consumer(
-    in_sample_rate: u32,
-    vad: Option<Arc<Mutex<Box<dyn vad::VoiceActivityDetector>>>>,
-    sample_rx: mpsc::Receiver<AudioChunk>,
-    cmd_rx: mpsc::Receiver<Cmd>,
-    level_cb: Option<Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>>,
-    stop_flag: Arc<AtomicBool>,
-) {
-    let mut frame_resampler = FrameResampler::new(
-        in_sample_rate as usize,
-        constants::WHISPER_SAMPLE_RATE as usize,
-        Duration::from_millis(30),
-    );
+struct Session {
+    generation: u64,
+    start: Instant,
+    ack: Option<Sender<Result<(), String>>>,
+    expected: Option<u64>,
+    capture: Retention,
+    fault: Option<&'static str>,
+}
 
-    let mut processed_samples = Vec::<f32>::new();
-    let mut recording = false;
-
-    // ---------- spectrum visualisation setup ---------------------------- //
-    const BUCKETS: usize = 16;
-    const WINDOW_SIZE: usize = 512;
-    let mut visualizer = AudioVisualiser::new(
-        in_sample_rate,
-        WINDOW_SIZE,
-        BUCKETS,
-        400.0,  // vocal_min_hz
-        4000.0, // vocal_max_hz
-    );
-
-    fn handle_frame(
-        samples: &[f32],
-        recording: bool,
-        vad: &Option<Arc<Mutex<Box<dyn vad::VoiceActivityDetector>>>>,
-        out_buf: &mut Vec<f32>,
-    ) {
-        if !recording {
-            return;
+impl Session {
+    fn consume(
+        &mut self,
+        chunk: AudioChunk,
+        rate: u32,
+        end: Option<Instant>,
+        converter: &mut FrameResampler,
+        visualizer: &mut AudioVisualiser,
+        level_cb: &Option<LevelCallback>,
+    ) -> bool {
+        if chunk.generation != self.generation {
+            return false;
         }
-
-        if let Some(vad_arc) = vad {
-            let mut det = vad_arc.lock().unwrap();
-            match det.push_frame(samples).unwrap_or(VadFrame::Speech(samples)) {
-                VadFrame::Speech(buf) => out_buf.extend_from_slice(buf),
-                VadFrame::Noise => {}
-            }
-        } else {
-            out_buf.extend_from_slice(samples);
+        if self.expected.is_some_and(|pos| chunk.offset != pos)
+            || !chunk.samples.iter().all(|v| v.is_finite())
+        {
+            self.fault = Some("Microphone input was interrupted. Try again.");
+            return true;
         }
-    }
-
-    loop {
-        let raw = match sample_rx.recv() {
-            Ok(AudioChunk::Samples(s)) => s,
-            Ok(AudioChunk::EndOfStream) => continue,
-            Err(_) => break, // stream closed
+        self.expected = Some(chunk.offset + chunk.samples.len() as u64);
+        let position = |at: Instant| {
+            (at.saturating_duration_since(chunk.first).as_secs_f64() * rate as f64).ceil() as usize
         };
-
-        // ---------- spectrum processing ---------------------------------- //
-        if let Some(buckets) = visualizer.feed(&raw) {
-            if let Some(cb) = &level_cb {
-                cb(buckets);
+        let from = position(self.start);
+        let limit = end.map(position).unwrap_or(usize::MAX);
+        let to = limit.min(chunk.samples.len());
+        if from < to {
+            let eligible = &chunk.samples[from..to];
+            if let Some(ack) = self.ack.take() {
+                self.capture.take.first_frame = Instant::now();
+                let _ = ack.send(Ok(()));
+            }
+            if let Some(cb) = level_cb {
+                if let Some(buckets) = visualizer.feed(eligible) {
+                    cb(buckets);
+                }
+            }
+            if converter
+                .push(eligible, |frame| self.capture.feed(frame))
+                .is_err()
+            {
+                self.fault = Some("Microphone sample conversion failed.");
+                return true;
             }
         }
+        limit <= chunk.samples.len()
+    }
+}
 
-        // ---------- existing pipeline ------------------------------------ //
-        frame_resampler.push(&raw, &mut |frame: &[f32]| {
-            handle_frame(frame, recording, &vad, &mut processed_samples)
-        });
+type LevelCallback = Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>;
 
-        // non-blocking check for a command
-        while let Ok(cmd) = cmd_rx.try_recv() {
-            match cmd {
-                Cmd::Start => {
-                    stop_flag.store(false, Ordering::Relaxed);
-                    processed_samples.clear();
-                    recording = true;
-                    visualizer.reset(); // Reset visualization buffer
-                    if let Some(v) = &vad {
-                        v.lock().unwrap().reset();
+fn run_consumer(
+    rate: u32,
+    detectors: (Option<Detector>, Option<Detector>),
+    samples: Receiver<AudioChunk>,
+    controls: Receiver<Cmd>,
+    level_cb: Option<LevelCallback>,
+    clock: Arc<CaptureClock>,
+) {
+    let mut converter = FrameResampler::new(rate as usize, 16000, Duration::from_millis(30));
+    let mut visualizer = AudioVisualiser::new(rate, 512, 16, 400., 4000.);
+    let mut generation = 0;
+    let mut session: Option<Session> = None;
+    loop {
+        // A stalled callback can never prevent a control message from waking us.
+        let cmd = crossbeam_channel::select_biased! {
+            recv(controls) -> cmd => match cmd { Ok(c) => c, Err(_) => break },
+            recv(samples) -> sample => {
+                let Ok(chunk) = sample else { break; };
+                if let Some(s) = session.as_mut() {
+                    if s.fault.is_none() {
+                        s.consume(chunk,rate,None,&mut converter,&mut visualizer,&level_cb);
+                    }
+                    if s.fault.is_some() {
+                        clock.generation.store(0,Ordering::Release);
+                        if let Some(ack) = s.ack.take() { let _ = ack.send(Err("Invalid microphone data".into())); }
                     }
                 }
-                Cmd::Stop(reply_tx) => {
-                    recording = false;
-                    stop_flag.store(true, Ordering::Relaxed);
-
-                    loop {
-                        match sample_rx.recv_timeout(Duration::from_secs(2)) {
-                            Ok(AudioChunk::Samples(remaining)) => {
-                                frame_resampler.push(&remaining, &mut |frame: &[f32]| {
-                                    handle_frame(frame, true, &vad, &mut processed_samples)
-                                });
-                            }
-                            Ok(AudioChunk::EndOfStream) => break,
-                            Err(_) => {
-                                log::warn!("Timed out waiting for EndOfStream from audio callback");
-                                break;
-                            }
-                        }
-                    }
-
-                    frame_resampler.finish(&mut |frame: &[f32]| {
-                        handle_frame(frame, true, &vad, &mut processed_samples)
-                    });
-
-                    let _ = reply_tx.send(std::mem::take(&mut processed_samples));
-                    stop_flag.store(false, Ordering::Relaxed);
+                continue;
+            }
+        };
+        match cmd {
+            Cmd::Start(start, ack) => {
+                if session.is_some() || clock.failed.load(Ordering::Acquire) {
+                    let _ = ack.send(Err("The microphone is busy or disconnected.".into()));
+                    continue;
                 }
-                Cmd::Snapshot(max_samples, reply_tx) => {
-                    let total = if recording {
-                        processed_samples.len()
-                    } else {
-                        0
+                generation += 1;
+                converter.reset();
+                visualizer.reset();
+                session = Some(Session {
+                    generation,
+                    start,
+                    ack: Some(ack),
+                    expected: None,
+                    fault: None,
+                    capture: Retention::new(start, detectors.0.clone(), detectors.1.clone()),
+                });
+                clock.generation.store(generation, Ordering::Release);
+            }
+            Cmd::Cancel => {
+                clock.generation.store(0, Ordering::Release);
+                session = None;
+                converter.reset();
+            }
+            Cmd::Stop(end, reply) => {
+                let Some(mut s) = session.take() else {
+                    let _ = reply.send(Err("No recording is active.".into()));
+                    continue;
+                };
+                let deadline = end + DRAIN_TIMEOUT;
+                while s.fault.is_none()
+                    && !clock.failed.load(Ordering::Acquire)
+                    && clock.overflow.load(Ordering::Acquire) != s.generation
+                {
+                    let Ok(chunk) = samples.recv_deadline(deadline) else {
+                        s.fault =
+                            Some("Microphone stopped sending audio. Reconnect it and try again.");
+                        break;
                     };
-                    let tail = &processed_samples[total.saturating_sub(max_samples)..total];
-                    let _ = reply_tx.send((total, tail.to_vec()));
+                    if s.consume(
+                        chunk,
+                        rate,
+                        Some(end),
+                        &mut converter,
+                        &mut visualizer,
+                        &level_cb,
+                    ) {
+                        break;
+                    }
                 }
-                Cmd::Shutdown => {
-                    stop_flag.store(true, Ordering::Relaxed);
-                    return;
-                }
+                clock.generation.store(0, Ordering::Release);
+                let result = if let Some(message) = s.fault {
+                    Err(message.to_owned())
+                } else if clock.failed.load(Ordering::Acquire)
+                    || clock.overflow.load(Ordering::Acquire) == s.generation
+                {
+                    Err(
+                        "Audio capture was interrupted. Reconnect the microphone or try again."
+                            .to_owned(),
+                    )
+                } else {
+                    converter
+                        .finish(|frame| s.capture.feed(frame))
+                        .map(|()| s.capture.finish())
+                        .map_err(|e| e.to_string())
+                };
+                let _ = reply.send(result);
+            }
+            Cmd::Snapshot(max, reply) => {
+                let data = session
+                    .as_ref()
+                    .filter(|s| s.fault.is_none())
+                    .map(|s| s.capture.take.samples.as_slice())
+                    .unwrap_or_default();
+                let _ = reply.send((data.len(), data[data.len().saturating_sub(max)..].to_vec()));
+            }
+            Cmd::Shutdown(done) => {
+                clock.generation.store(0, Ordering::Release);
+                drop(session.take());
+                let _ = done.send(());
+                break;
             }
         }
     }
+    clock.generation.store(0, Ordering::Release);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    #[test]
+    fn control_wakes_without_audio_and_rejects_stalled_or_overflowed_takes() {
+        let (tx, rx) = bounded(AUDIO_QUEUE);
+        let (control, commands) = bounded(8);
+        let clock = Arc::new(CaptureClock::default());
+        let stream = clock.clone();
+        let handle = std::thread::spawn(move || {
+            run_consumer(16000, (None, None), rx, commands, None, stream);
+        });
+        for overflow in [true, false] {
+            let (ack, ready) = bounded(1);
+            let start = Instant::now();
+            control.send(Cmd::Start(start, ack)).unwrap();
+            while clock.generation.load(Ordering::Acquire) == 0 {
+                assert!(start.elapsed() < Duration::from_secs(1));
+                std::thread::yield_now();
+            }
+            let generation = clock.generation.load(Ordering::Acquire);
+            assert!(ready.try_recv().is_err());
+            tx.send(AudioChunk {
+                generation,
+                offset: 0,
+                first: start,
+                samples: vec![0.1; 480],
+            })
+            .unwrap();
+            ready.recv_timeout(Duration::from_secs(1)).unwrap().unwrap();
+            if overflow {
+                clock.overflow.store(generation, Ordering::Release);
+            }
+            let (reply, wait) = bounded(1);
+            let stop = Instant::now();
+            control.send(Cmd::Stop(stop, reply)).unwrap();
+            assert!(wait.recv_timeout(Duration::from_secs(2)).unwrap().is_err());
+            assert!(stop.elapsed() < Duration::from_secs(2));
+        }
+        control.send(Cmd::Shutdown(bounded(1).0)).unwrap();
+        handle.join().unwrap();
+    }
+
+    #[test]
+    fn generation_and_half_open_interval_exclude_unrelated_audio() {
+        let now = Instant::now();
+        let mut s = Session {
+            generation: 2,
+            start: now + Duration::from_millis(10),
+            ack: None,
+            expected: None,
+            fault: None,
+            capture: Retention::new(now, None, None),
+        };
+        let mut converter = FrameResampler::new(16000, 16000, Duration::from_millis(30));
+        let mut viz = AudioVisualiser::new(16000, 512, 16, 400., 4000.);
+        let mut feed = |generation, value| {
+            s.consume(
+                AudioChunk {
+                    generation,
+                    offset: 0,
+                    first: now,
+                    samples: vec![value; 480],
+                },
+                16000,
+                Some(now + Duration::from_millis(20)),
+                &mut converter,
+                &mut viz,
+                &None,
+            )
+        };
+        assert!(!feed(1, 0.75));
+        assert!(feed(2, 0.25));
+        converter.finish(|frame| s.capture.feed(frame)).unwrap();
+        let out = s.capture.finish();
+        assert_eq!(out.source_samples, 160);
+        assert_eq!(out.samples, vec![0.25; 160]);
+    }
     #[test]
     fn resolves_extended_sample_formats() {
         assert_eq!(

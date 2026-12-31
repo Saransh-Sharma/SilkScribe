@@ -21,8 +21,17 @@ export function hasFlex(installed: string[]) {
     (id) => id === "indic-flex-kv" || installed.includes(id),
   );
 }
-export function localPreset(previous: JobOptions, installed: string[]) {
-  return hasFlex(installed) ? selectEngine(previous, "indic-flex") : previous;
+export function localPreset(
+  previous: JobOptions,
+  installed: string[],
+  mac?: { bilingualDictation: boolean; offersFlex: boolean },
+) {
+  if (hasFlex(installed)) return selectEngine(previous, "indic-flex");
+  if (mac?.bilingualDictation) return selectEngine(previous, "native");
+  // A recommendation only. The existing setup button shows remaining bytes
+  // and is the only action that starts a download.
+  if (mac?.offersFlex) return selectEngine(previous, "indic-flex");
+  return previous;
 }
 export function installPlan(pack: ModelPack, packs: ModelPack[]) {
   const decoder = packs.find((p) => p.id === "indic-flex-kv");

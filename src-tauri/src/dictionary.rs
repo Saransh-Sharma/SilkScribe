@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::AppHandle;
+use unicode_normalization::UnicodeNormalization;
 
 use crate::audio_toolkit::normalize_phrase;
 use crate::settings::{self, Replacement, Snippet};
@@ -21,6 +22,35 @@ fn too_long(text: &str, limit: usize) -> bool {
     text.chars().count() > limit
 }
 
+/// Preserve meaningful punctuation and spacing boundaries in the stored key.
+pub(crate) fn word_key(s: &str) -> String {
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .nfc()
+        .flat_map(char::to_lowercase)
+        .map(|c| if c == '’' { char::from(39) } else { c })
+        .collect()
+}
+
+pub(crate) fn validate_word(s: &str) -> Result<String, String> {
+    let s = s.trim();
+    if !s.chars().any(char::is_alphanumeric) || s.chars().any(char::is_control) {
+        return Err("Use a word or phrase on one line.".into());
+    }
+    if too_long(s, MAX_PHRASE_CHARS) {
+        return Err("Use at most 100 characters.".into());
+    }
+    Ok(s.to_owned())
+}
+
+pub(crate) fn validated_words(words: Vec<String>) -> Result<Vec<String>, String> {
+    for word in &words {
+        validate_word(word)?;
+    }
+    Ok(clean_words(words))
+}
+
 /// Trimmed, non-empty words, each once (ignoring case), first spelling kept.
 fn clean_words(words: Vec<String>) -> Vec<String> {
     let mut seen = std::collections::HashSet::new();
@@ -28,7 +58,7 @@ fn clean_words(words: Vec<String>) -> Vec<String> {
         .into_iter()
         .map(|word| word.trim().to_string())
         .filter(|word| !word.is_empty() && !too_long(word, MAX_PHRASE_CHARS))
-        .filter(|word| seen.insert(word.to_lowercase()))
+        .filter(|word| seen.insert(word_key(word)))
         .collect()
 }
 
@@ -36,11 +66,13 @@ fn clean_words(words: Vec<String>) -> Vec<String> {
 /// later entry replaces an earlier one, so an edit or import wins.
 fn dedupe_by<T>(items: Vec<T>, key: impl Fn(&T) -> String) -> Vec<T> {
     let mut kept: Vec<T> = Vec::new();
+    let mut positions = std::collections::HashMap::new();
     for item in items {
         let item_key = key(&item);
-        if let Some(position) = kept.iter().position(|kept| key(kept) == item_key) {
+        if let Some(&position) = positions.get(&item_key) {
             kept[position] = item;
         } else {
+            positions.insert(item_key, kept.len());
             kept.push(item);
         }
     }
@@ -138,7 +170,7 @@ fn add_entry(
         }
         _ => {
             let mut words = settings.custom_words.clone();
-            words.push(write.to_string());
+            words.push(validate_word(write)?);
             settings.custom_words = clean_words(words);
             Ok(DictionaryEntry::Word)
         }
@@ -153,7 +185,11 @@ pub fn add_to_dictionary(
     write: String,
 ) -> Result<DictionaryEntry, String> {
     let mut settings = settings::get_settings(&app);
+    let previous = settings.custom_words.clone();
     let entry = add_entry(&mut settings, heard.as_deref(), &write)?;
+    if previous != settings.custom_words {
+        crate::learning::replace_words(&app, &previous, &settings.custom_words)?;
+    }
     settings::write_settings(&app, settings);
     Ok(entry)
 }
@@ -252,7 +288,14 @@ pub fn import_dictionary(app: AppHandle, path: String) -> Result<ImportSummary, 
         std::fs::read_to_string(&path).map_err(|e| format!("Couldn't read the file: {e}"))?;
     let file = parse_import(&text)?;
     let mut settings = settings::get_settings(&app);
+    for word in &file.words {
+        validate_word(word)?;
+    }
+    let previous = settings.custom_words.clone();
     let summary = merge(&mut settings, file);
+    if previous != settings.custom_words {
+        crate::learning::replace_words(&app, &previous, &settings.custom_words)?;
+    }
     settings::write_settings(&app, settings);
     Ok(summary)
 }

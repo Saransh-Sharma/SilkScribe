@@ -20,6 +20,7 @@ const createModel = (
   accuracy_score: 0.5,
   speed_score: 0.5,
   supports_translation: false,
+  supports_language_selection: false,
   is_recommended: false,
   supported_languages: [],
   is_custom: false,
@@ -27,72 +28,72 @@ const createModel = (
 });
 
 describe("selectOnboardingModel", () => {
-  test("defaults to Parakeet V3 on macOS even when small is already selected", () => {
-    const small = createModel("small", {
-      is_downloaded: true,
-      supported_languages: ["en"],
-    });
-    const parakeetV3 = createModel("parakeet-tdt-0.6b-v3", {
-      engine_type: "Parakeet",
-      supported_languages: ["en", "fr"],
-    });
-
-    const model = selectOnboardingModel([small, parakeetV3], "small", "en-US", {
-      osType: "macos",
-      arch: "arm64",
-    });
-
-    expect(model?.id).toBe("parakeet-tdt-0.6b-v3");
+  const mac = { osType: "macos", arch: "arm64" } as const;
+  const small = createModel("small", {
+    supported_languages: ["hi", "en"],
+    supports_translation: true,
+  });
+  const parakeet = createModel("parakeet-tdt-0.6b-v3", {
+    engine_type: "Parakeet",
+    supported_languages: ["en", "fr"],
+    is_downloaded: true,
   });
 
-  test("defaults to Parakeet V3 on macOS for unsupported locales", () => {
-    const small = createModel("small", {
-      is_downloaded: true,
-      supported_languages: ["hi", "en"],
-    });
-    const parakeetV3 = createModel("parakeet-tdt-0.6b-v3", {
-      engine_type: "Parakeet",
-      supported_languages: ["en", "fr"],
-    });
-
-    const model = selectOnboardingModel([small, parakeetV3], "small", "hi-IN", {
-      osType: "macos",
-      arch: "x86_64",
-    });
-
-    expect(model?.id).toBe("parakeet-tdt-0.6b-v3");
+  test("preserves a manual selection including a model awaiting repair", () => {
+    for (const selected of [parakeet, small]) {
+      expect(
+        selectOnboardingModel([small, parakeet], selected.id, "hi-IN", mac),
+      ).toBe(selected);
+    }
   });
 
-  test("returns Parakeet V3 on macOS even when it still needs downloading", () => {
-    const small = createModel("small", {
-      is_downloaded: true,
-      supported_languages: ["en"],
-    });
-    const parakeetV3 = createModel("parakeet-tdt-0.6b-v3", {
-      engine_type: "Parakeet",
-      is_directory: true,
-      is_downloaded: false,
-      supported_languages: ["en", "fr"],
-    });
-
-    const model = selectOnboardingModel([small, parakeetV3], "small", "en-US", {
-      osType: "macos",
-    });
-
-    expect(model?.id).toBe("parakeet-tdt-0.6b-v3");
+  test("chooses a bilingual English-output recommendation for Hindi and auto", () => {
+    const candidates = [
+      parakeet,
+      small,
+      {
+        ...small,
+        id: "turbo",
+        supports_translation: false,
+        is_downloaded: true,
+      },
+    ];
+    expect(selectOnboardingModel(candidates, "", "hi-IN", mac)).toBe(small);
+    expect(
+      selectOnboardingModel(candidates, "", "en-US", {
+        ...mac,
+        inputLanguage: "auto",
+      }),
+    ).toBe(small);
+    expect(selectOnboardingModel([parakeet], "", "hi-IN", mac)).toBeNull();
   });
 
-  test("keeps the defensive fallback when Parakeet V3 is unavailable on macOS", () => {
-    const small = createModel("small", {
-      is_downloaded: true,
-      supported_languages: ["en"],
-    });
+  test("ranks compatible local options before downloads regardless of catalog order", () => {
+    const medium = { ...small, id: "medium", is_downloaded: true };
+    const large = { ...medium, id: "large" };
+    const models = [large, parakeet, medium, small];
+    for (const order of [models, [...models].reverse()]) {
+      expect(selectOnboardingModel(order, "", "hi-IN", mac)).toBe(medium);
+    }
+    expect(
+      selectOnboardingModel(models, "", "hi-IN", {
+        ...mac,
+        inputLanguage: "en",
+      }),
+    ).toBe(parakeet);
+  });
 
-    const model = selectOnboardingModel([small], "small", "en-US", {
-      osType: "macos",
-    });
-
-    expect(model?.id).toBe("small");
+  test("honors native memory limits without bypassing them with a smaller ID", () => {
+    const context = { ...mac, inputLanguage: "auto", memoryScreened: true };
+    const compact = { ...small, is_downloaded: true };
+    const medium = { ...compact, id: "medium", is_recommended: true };
+    expect(selectOnboardingModel([compact, medium], "", "en-US", context)).toBe(
+      medium,
+    );
+    expect(selectOnboardingModel([compact], "", "en-US", context)).toBeNull();
+    expect(selectOnboardingModel([compact], "small", "en-US", context)).toBe(
+      compact,
+    );
   });
 
   test("preserves existing English behavior on non-macOS", () => {

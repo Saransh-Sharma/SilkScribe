@@ -320,6 +320,7 @@ fn build_meeting_bridge() {
 fn build_text_context_bridge() {
     use std::{env, path::PathBuf, process::Command};
     println!("cargo:rerun-if-changed=swift/text_context.swift");
+    println!("cargo:rerun-if-changed=swift/edit_observation.swift");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let arch = "arm64";
     let object = out.join("text_context.o");
@@ -333,7 +334,9 @@ fn build_text_context_bridge() {
             &format!("{arch}-apple-macosx11.0"),
             "-O",
             "-c",
+            "-whole-module-optimization",
             "swift/text_context.swift",
+            "swift/edit_observation.swift",
             "-o",
         ])
         .arg(&object)
@@ -349,7 +352,7 @@ fn build_text_context_bridge() {
     assert!(status.success());
     println!("cargo:rustc-link-search=native={}", out.display());
     println!("cargo:rustc-link-lib=static=text_context");
-    for framework in ["ApplicationServices", "Foundation"] {
+    for framework in ["ApplicationServices", "Foundation", "Carbon"] {
         println!("cargo:rustc-link-lib=framework={framework}");
     }
 }

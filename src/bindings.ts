@@ -320,6 +320,24 @@ async exportDictionary(path: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async dictionaryReview(expected: number | null, action: DictionaryAction) : Promise<Result<DictionaryReview, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("dictionary_review", { expected, action }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
+ * Sign the current displayed revision. A client cannot submit the recognizer's
+ * raw output, an unsaved draft, or some private text as the prior wording.
+ */
+async beginDictionaryEdit(id: string, segment: string, revision: number) : Promise<PassageTicket | null> {
+    return await TAURI_INVOKE("begin_dictionary_edit", { id, segment, revision });
+},
+async settleDictionaryEdit(id: string, segment: string, revision: number, before: string, receipt: PassageTicket) : Promise<void> {
+    await TAURI_INVOKE("settle_dictionary_edit", { id, segment, revision, before, receipt });
+},
 async calendarStatus() : Promise<CalendarStatus> {
     return await TAURI_INVOKE("calendar_status");
 },
@@ -1919,6 +1937,7 @@ export type DictationSummary = { words_today: number; dictations_today: number; 
  * The most recent dictations, newest first.
  */
 recent: HistoryEntry[] }
+export type DictionaryAction = { kind: "read" } | { kind: "enable"; enabled: boolean } | { kind: "external"; enabled: boolean } | { kind: "clear_pending" } | { kind: "reset_dismissals" } | { kind: "edit"; id: string; spelling: string } | { kind: "approve"; id: string } | { kind: "dismiss"; id: string } | { kind: "save_word"; previous: string | null; word: string } | { kind: "remove_word"; word: string }
 /**
  * What "Add to dictionary" saved.
  */
@@ -1931,6 +1950,7 @@ export type DictionaryEntry =
  * Written as `write` whenever `heard` is said.
  */
 "replacement"
+export type DictionaryReview = { revision: number; enabled: boolean; external: boolean; external_supported: boolean; pending: boolean; dismissed: boolean; locked: boolean; aliases: ([string, string])[]; suggestions: SpellingSuggestion[]; words: string[] }
 export type Document = { 
 /**
  * Private source references only. No rejected model prose.
@@ -2111,6 +2131,7 @@ export type OverlayAppearance = "auto" | "light" | "dark"
 export type OverlayPosition = "none" | "top" | "bottom"
 export type PackVerification = { valid: boolean; damaged: string[] }
 export type PaginatedHistory = { entries: HistoryEntry[]; has_more: boolean }
+export type PassageTicket = { epoch: number; revision: number; proof: number[] }
 export type PasteMethod = "ctrl_v" | "direct" | "none" | "shift_insert" | "ctrl_shift_v" | "external_script"
 export type PermissionAccess = "allowed" | "denied" | "unknown"
 export type PostProcessProvider = { id: string; label: string; base_url: string; allow_base_url_edit?: boolean; models_endpoint?: string | null; supports_structured_output?: boolean }
@@ -2162,6 +2183,7 @@ export type SoundTheme = "silk" | "marimba" | "pop" | "custom"
 export type Source = "dictation" | "meeting" | "file"
 export type Speaker = { id: string; name: string }
 export type SpeakerTurn = { start: number; end: number; speaker: string }
+export type SpellingSuggestion = { id: string; heard: string; spelling: string; count: number }
 export type Stage = "recording" | "paused" | "queued" | "preparing" | "transcribing" | "diarizing" | "notes" | "complete" | "failed" | "cancelled" | "interrupted"
 export type StageError = { stage: Stage; message: string }
 export type Stats = { count: number; skipped: number; duplicates: number; first: number | null; last: number | null }

@@ -1,197 +1,331 @@
-use natural::phonetics::soundex;
+use crate::dictionary::word_key;
 use once_cell::sync::Lazy;
 use regex::Regex;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
 use strsim::levenshtein;
 
-/// Builds an n-gram string by cleaning and concatenating words
-///
-/// Strips punctuation from each word, lowercases, and joins without spaces.
-/// This allows matching "Charge B" against "ChargeBee".
-fn build_ngram(words: &[&str]) -> String {
-    words
-        .iter()
-        .map(|w| {
-            w.trim_matches(|c: char| !c.is_alphanumeric())
-                .to_lowercase()
-        })
-        .collect::<Vec<_>>()
-        .concat()
+// Match by UTF-8 byte ranges. Whitespace between spans can be part of a
+// phrase, but punctuation between sentences can never join two phrases.
+static TOKEN: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"[#@]?[\w]+(?:['’.&/-][\w]+)*(?:\+\+|#|\+)?").unwrap());
+
+fn spans(text: &str) -> Vec<regex::Match<'_>> {
+    TOKEN.find_iter(text).collect()
 }
 
-/// Finds the best matching custom word for a candidate string
-///
-/// Uses Levenshtein distance and Soundex phonetic matching to find
-/// the best match above the given threshold.
-///
-/// # Arguments
-/// * `candidate` - The cleaned/lowercased candidate string to match
-/// * `custom_words` - Original custom words (for returning the replacement)
-/// * `custom_words_nospace` - Custom words with spaces removed, lowercased (for comparison)
-/// * `threshold` - Maximum similarity score to accept
-///
-/// # Returns
-/// The best matching custom word and its score, if any match was found
-fn find_best_match<'a>(
-    candidate: &str,
-    custom_words: &'a [String],
-    custom_words_nospace: &[String],
-    threshold: f64,
-) -> Option<(&'a String, f64)> {
-    if candidate.is_empty() || candidate.len() > 50 {
-        return None;
-    }
-
-    let mut best_match: Option<&String> = None;
-    let mut best_score = f64::MAX;
-
-    for (i, custom_word_nospace) in custom_words_nospace.iter().enumerate() {
-        // Skip if lengths are too different (optimization + prevents over-matching)
-        // Use percentage-based check: max 25% length difference (prevents n-grams from
-        // matching significantly shorter custom words, e.g., "openaigpt" vs "openai")
-        let len_diff = (candidate.len() as i32 - custom_word_nospace.len() as i32).abs() as f64;
-        let max_len = candidate.len().max(custom_word_nospace.len()) as f64;
-        let max_allowed_diff = (max_len * 0.25).max(2.0); // At least 2 chars difference allowed
-        if len_diff > max_allowed_diff {
-            continue;
-        }
-
-        // Calculate Levenshtein distance (normalized by length)
-        let levenshtein_dist = levenshtein(candidate, custom_word_nospace);
-        let max_len = candidate.len().max(custom_word_nospace.len()) as f64;
-        let levenshtein_score = if max_len > 0.0 {
-            levenshtein_dist as f64 / max_len
-        } else {
-            1.0
-        };
-
-        // Calculate phonetic similarity using Soundex
-        let phonetic_match = soundex(candidate, custom_word_nospace);
-
-        // Combine scores: favor phonetic matches, but also consider string similarity
-        let combined_score = if phonetic_match {
-            levenshtein_score * 0.3 // Give significant boost to phonetic matches
-        } else {
-            levenshtein_score
-        };
-
-        // Accept if the score is good enough (configurable threshold)
-        if combined_score < threshold && combined_score < best_score {
-            best_match = Some(&custom_words[i]);
-            best_score = combined_score;
-        }
-    }
-
-    best_match.map(|m| (m, best_score))
+fn can_join(text: &str, from: usize, to: usize) -> bool {
+    text[from..to].chars().all(|c| c == ' ' || c == '\t')
 }
 
-/// Applies custom word corrections to transcribed text using fuzzy matching
-///
-/// This function corrects words in the input text by finding the best matches
-/// from a list of custom words using a combination of:
-/// - Levenshtein distance for string similarity
-/// - Soundex phonetic matching for pronunciation similarity
-/// - N-gram matching for multi-word speech artifacts (e.g., "Charge B" -> "ChargeBee")
-///
-/// # Arguments
-/// * `text` - The input text to correct
-/// * `custom_words` - List of custom words to match against
-/// * `threshold` - Maximum similarity score to accept (0.0 = exact match, 1.0 = any match)
-///
-/// # Returns
-/// The corrected text with custom words applied
-pub fn apply_custom_words(text: &str, custom_words: &[String], threshold: f64) -> String {
-    if custom_words.is_empty() {
-        return text.to_string();
-    }
+#[derive(Default)]
+struct Vocabulary {
+    words: Vec<String>,
+    aliases: Vec<(String, String)>,
+    heard: HashMap<String, Option<usize>>,
+    // None marks a collision. There is no safe spelling to guess.
+    compact: HashMap<String, Option<usize>>,
+    exact: HashMap<String, usize>,
+    near: HashMap<(u8, usize), Vec<usize>>,
+    keys: Vec<String>,
+    longest: usize,
+}
 
-    // Pre-compute lowercase versions to avoid repeated allocations
-    let custom_words_lower: Vec<String> = custom_words.iter().map(|w| w.to_lowercase()).collect();
+fn reserved(word: &str) -> bool {
+    matches!(
+        word,
+        "no" | "not"
+            | "never"
+            | "without"
+            | "unless"
+            | "until"
+            | "don't"
+            | "cannot"
+            | "nahi"
+            | "nahin"
+            | "monday"
+            | "tuesday"
+            | "wednesday"
+            | "thursday"
+            | "friday"
+            | "saturday"
+            | "sunday"
+            | "january"
+            | "february"
+            | "march"
+            | "april"
+            | "may"
+            | "june"
+            | "july"
+            | "august"
+            | "september"
+            | "october"
+            | "november"
+            | "december"
+    )
+}
 
-    // Pre-compute versions with spaces removed for n-gram comparison
-    let custom_words_nospace: Vec<String> = custom_words_lower
-        .iter()
-        .map(|w| w.replace(' ', ""))
-        .collect();
-
-    let words: Vec<&str> = text.split_whitespace().collect();
-    let mut result = Vec::new();
-    let mut i = 0;
-
-    while i < words.len() {
-        let mut matched = false;
-
-        // Try n-grams from longest (3) to shortest (1) - greedy matching
-        for n in (1..=3).rev() {
-            if i + n > words.len() {
+impl Vocabulary {
+    fn new(words: &[String], aliases: &[(String, String)]) -> Self {
+        let mut vocab = Self {
+            words: words.to_vec(),
+            aliases: aliases.to_vec(),
+            ..Default::default()
+        };
+        for (id, word) in words.iter().enumerate() {
+            let key = word_key(word);
+            let compact = key.replace(' ', "");
+            vocab.longest = vocab.longest.max(compact.len());
+            vocab.exact.entry(key).or_insert(id);
+            vocab
+                .compact
+                .entry(compact.clone())
+                .and_modify(|v| *v = None)
+                .or_insert(Some(id));
+            if compact.len() >= 4
+                && compact.bytes().all(|c| c.is_ascii_alphabetic())
+                && !reserved(&compact)
+            {
+                vocab
+                    .near
+                    .entry((compact.as_bytes()[0], compact.len()))
+                    .or_default()
+                    .push(id);
+            }
+            vocab.keys.push(compact);
+        }
+        for (heard, written) in aliases {
+            let key = word_key(heard);
+            let target = word_key(written);
+            let Some(&id) = vocab.exact.get(&target) else {
+                continue;
+            };
+            // A confirmed spelling cannot override an exact active word.
+            if vocab.exact.contains_key(&key)
+                || target.split_whitespace().any(reserved)
+                || (key != "may" && key.split_whitespace().any(reserved))
+                || !key
+                    .chars()
+                    .chain(target.chars())
+                    .all(|c| c.is_alphabetic() || c == ' ')
+            {
                 continue;
             }
+            let source = key.replace(' ', "");
+            let dest = target.replace(' ', "");
+            let min = source.chars().count().min(dest.chars().count());
+            if min < 3 || levenshtein(&source, &dest) > (min / 4).clamp(1, 2) {
+                continue;
+            }
+            vocab.longest = vocab.longest.max(source.len());
+            vocab
+                .heard
+                .entry(key)
+                .and_modify(|v| *v = None)
+                .or_insert(Some(id));
+        }
+        vocab
+    }
 
-            let ngram_words = &words[i..i + n];
-            let ngram = build_ngram(ngram_words);
-
-            if let Some((replacement, _score)) =
-                find_best_match(&ngram, custom_words, &custom_words_nospace, threshold)
-            {
-                // Extract punctuation from first and last words of the n-gram
-                let (prefix, _) = extract_punctuation(ngram_words[0]);
-                let (_, suffix) = extract_punctuation(ngram_words[n - 1]);
-
-                // Preserve case from first word
-                let corrected = preserve_case_pattern(ngram_words[0], replacement);
-
-                result.push(format!("{}{}{}", prefix, corrected, suffix));
-                i += n;
-                matched = true;
-                break;
+    // A small bounded shortlist keeps fuzzy work independent of the number
+    // of imported words. Never guess on a common prefix with too many hits.
+    fn approximate(&self, key: &str, threshold: f64) -> Option<usize> {
+        if !(4..=48).contains(&key.len())
+            || !key.bytes().all(|c| c.is_ascii_alphabetic())
+            || !threshold.is_finite()
+            || threshold <= 0.0
+            || reserved(key)
+            || (threshold <= 0.25 && key.len() < 6)
+        {
+            return None;
+        }
+        let mut winner = None;
+        let mut best = threshold.min(0.5);
+        let mut next = f64::INFINITY;
+        let mut candidates = 0;
+        for n in key.len() - 2..=key.len() + 2 {
+            let Some(list) = self.near.get(&(key.as_bytes()[0], n)) else {
+                continue;
+            };
+            candidates += list.len();
+            if candidates > 64 {
+                return None;
+            }
+            for &id in list {
+                let target = &self.keys[id];
+                let distance = levenshtein(key, target);
+                if distance > 2 {
+                    continue;
+                }
+                let score = distance as f64 / n.max(key.len()) as f64;
+                if score < best {
+                    if winner.is_some() {
+                        next = best;
+                    }
+                    winner = Some(id);
+                    best = score;
+                } else {
+                    next = next.min(score);
+                }
             }
         }
-
-        if !matched {
-            result.push(words[i].to_string());
-            i += 1;
+        if next - best < 0.06 {
+            None
+        } else {
+            winner
         }
     }
 
-    result.join(" ")
-}
-
-/// Preserves the case pattern of the original word when applying a replacement
-fn preserve_case_pattern(original: &str, replacement: &str) -> String {
-    if original.chars().all(|c| c.is_uppercase()) {
-        replacement.to_uppercase()
-    } else if original.chars().next().is_some_and(|c| c.is_uppercase()) {
-        let mut chars: Vec<char> = replacement.chars().collect();
-        if let Some(first_char) = chars.get_mut(0) {
-            *first_char = first_char.to_uppercase().next().unwrap_or(*first_char);
+    fn apply(&self, text: &str, threshold: f64, aliases: bool) -> String {
+        let parts = spans(text);
+        let keys: Vec<_> = parts.iter().map(|p| word_key(p.as_str())).collect();
+        let mut out = String::with_capacity(text.len());
+        let (mut pos, mut i) = (0, 0);
+        while i < parts.len() {
+            let mut exact = None;
+            let mut approx = None;
+            let mut compact = String::new();
+            let mut phrase = String::new();
+            for j in i..parts.len() {
+                if j > i {
+                    if !can_join(text, parts[j - 1].end(), parts[j].start())
+                        || reserved(&keys[j])
+                        || reserved(&keys[i])
+                    {
+                        break;
+                    }
+                    phrase.push(' ');
+                }
+                phrase.push_str(&keys[j]);
+                compact.push_str(&keys[j]);
+                if compact.len() > self.longest + 2 {
+                    break;
+                }
+                if let Some(id) = self
+                    .exact
+                    .get(&phrase)
+                    .copied()
+                    .or_else(|| self.compact.get(&compact).copied().flatten())
+                    .or_else(|| {
+                        if !aliases || self.heard.is_empty() {
+                            return None;
+                        }
+                        let id = self.heard.get(&phrase).copied().flatten()?;
+                        // Short names and month homophones need a person cue,
+                        // e.g. “email May”, never a date or a modal verb.
+                        if compact.chars().count() < 5
+                            && (i == 0
+                                || !can_join(text, parts[i - 1].end(), parts[i].start())
+                                || !matches!(
+                                    keys[i - 1].as_str(),
+                                    "email"
+                                        | "call"
+                                        | "ask"
+                                        | "tell"
+                                        | "contact"
+                                        | "message"
+                                        | "notify"
+                                        | "cc"
+                                )
+                                || text[parts[j].end()..]
+                                    .trim_start()
+                                    .starts_with(char::is_numeric))
+                        {
+                            return None;
+                        }
+                        Some(id)
+                    })
+                {
+                    exact = Some((j, id));
+                } else if exact.is_none() && j - i < 3 && (j == i || keys[j].len() == 1) {
+                    // Only allow a fuzzy join for a spelled letter (Charge B).
+                    if let Some(id) = self.approximate(&compact, threshold) {
+                        approx = Some((j, id));
+                    }
+                }
+            }
+            if let Some((j, id)) = exact.or(approx) {
+                out.push_str(&text[pos..parts[i].start()]);
+                let output = &self.words[id];
+                // Preserve an explicitly spelled, all-caps multiword acronym.
+                if exact.is_none() && j > i && parts[i].as_str().chars().all(char::is_uppercase) {
+                    out.push_str(&output.to_uppercase());
+                } else {
+                    out.push_str(output);
+                }
+                pos = parts[j].end();
+                i = j + 1;
+            } else {
+                i += 1;
+            }
         }
-        chars.into_iter().collect()
-    } else {
-        replacement.to_string()
+        out.push_str(&text[pos..]);
+        out
     }
 }
 
-/// Extracts punctuation prefix and suffix from a word
-fn extract_punctuation(word: &str) -> (&str, &str) {
-    let prefix_end = word.chars().take_while(|c| !c.is_alphanumeric()).count();
-    let suffix_start = word
-        .char_indices()
-        .rev()
-        .take_while(|(_, c)| !c.is_alphanumeric())
-        .count();
+static VOCABULARY: Lazy<Mutex<Option<Arc<Vocabulary>>>> = Lazy::new(|| Mutex::new(None));
 
-    let prefix = if prefix_end > 0 {
-        &word[..prefix_end]
-    } else {
-        ""
-    };
+/// The cache is immutable while a take uses it. Build outside the lock and
+/// compare the actual snapshot to avoid ever applying stale words.
+pub(crate) fn prepare_vocabulary(words: &[String], aliases: &[(String, String)]) {
+    if !words.is_empty() {
+        let _ = vocabulary(words, Some(aliases));
+    }
+}
+fn vocabulary(words: &[String], aliases: Option<&[(String, String)]>) -> Arc<Vocabulary> {
+    if let Some(v) = VOCABULARY
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_ref()
+        .filter(|v| v.words == words && aliases.is_none_or(|a| v.aliases == a))
+    {
+        return Arc::clone(v);
+    }
+    let index = Arc::new(Vocabulary::new(words, aliases.unwrap_or_default()));
+    *VOCABULARY.lock().unwrap_or_else(|e| e.into_inner()) = Some(index.clone());
+    index
+}
 
-    let suffix = if suffix_start > 0 {
-        &word[word.len() - suffix_start..]
-    } else {
-        ""
-    };
+pub fn apply_custom_words(text: &str, words: &[String], threshold: f64) -> String {
+    if words.is_empty() || text.is_empty() {
+        return text.to_owned();
+    }
+    vocabulary(words, None).apply(text, threshold, false)
+}
 
-    (prefix, suffix)
+/// The same immutable index handles preferred spellings and approved
+/// variants. Replacements are based only on the original input spans.
+pub fn apply_spellings(text: &str, settings: &crate::settings::AppSettings) -> String {
+    let words = &settings.custom_words;
+    if words.is_empty() || text.is_empty() {
+        return text.to_owned();
+    }
+    vocabulary(words, Some(&settings.word_aliases)).apply(
+        text,
+        settings.word_correction_threshold,
+        true,
+    )
+}
+
+pub fn needs_english_review(text: &str) -> bool {
+    if text.contains("[Translation unclear. Check audio.]")
+        || text
+            .chars()
+            .any(|c| ('\u{0900}'..='\u{097F}').contains(&c) && c.is_alphabetic())
+    {
+        return true;
+    }
+    let mut cues = 0;
+    for part in spans(text) {
+        match part.as_str().to_ascii_lowercase().as_str() {
+            "nahi" | "nahin" => return true,
+            "ka" | "ki" | "ko" | "aaj" | "kal" | "hai" | "hua" | "karna" | "karo" | "bhejo"
+            | "bhejna" | "mat" | "hain" | "tha" | "hoga" | "kya" | "hum" | "mujhe" => cues += 1,
+            _ => {}
+        }
+    }
+    cues >= 2
 }
 
 /// Returns filler words appropriate for the given language code.
@@ -204,8 +338,7 @@ fn get_filler_words_for_language(lang: &str) -> &'static [&'static str] {
 
     match base_lang {
         "en" => &[
-            "uh", "um", "uhm", "umm", "uhh", "uhhh", "ah", "hmm", "hm", "mmm", "mm", "mh", "eh",
-            "ehh", "ha",
+            "uh", "um", "uhm", "umm", "uhh", "uhhh", "hmm", "hm", "mmm", "ehh",
         ],
         "es" => &["ehm", "mmm", "hmm", "hm"],
         "pt" => &["ahm", "hmm", "mmm", "hm"],
@@ -229,7 +362,46 @@ fn get_filler_words_for_language(lang: &str) -> &'static [&'static str] {
     }
 }
 
-static MULTI_SPACE_PATTERN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\s{2,}").unwrap());
+/// Apostrophes inside contractions and names do not start a quotation.
+pub(crate) fn has_quotation(text: &str) -> bool {
+    text.char_indices().any(|(i, c)| match c {
+        '"' | '“' | '”' | '‘' | '`' => true,
+        '\'' | '’' => {
+            !(text[..i].ends_with(char::is_alphabetic)
+                && text[i + c.len_utf8()..].starts_with(char::is_alphabetic))
+        }
+        _ => false,
+    })
+}
+
+fn filler_pattern(lang: &str, custom: Option<&[String]>) -> Option<Regex> {
+    fn compile<'a>(terms: impl Iterator<Item = &'a str>) -> Option<Regex> {
+        let alternatives = terms
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(regex::escape)
+            .collect::<Vec<_>>()
+            .join("|");
+        if alternatives.is_empty() {
+            return None;
+        }
+        Regex::new(&format!(r"(?i)\b(?:{alternatives})\b[,.]?")).ok()
+    }
+    if let Some(words) = custom {
+        return compile(words.iter().map(String::as_str));
+    }
+    // The key comes from the static, finite set above. Never cache typed text.
+    type Defaults = HashMap<&'static [&'static str], Regex>;
+    static PATTERNS: Lazy<Mutex<Defaults>> = Lazy::new(Default::default);
+    let words = get_filler_words_for_language(lang);
+    let mut map = PATTERNS.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(found) = map.get(words) {
+        return Some(found.clone());
+    }
+    let pattern = compile(words.iter().copied())?;
+    map.insert(words, pattern.clone());
+    Some(pattern)
+}
 
 /// Collapses repeated words (3+ repetitions) to a single instance.
 /// E.g., "wh wh wh wh" -> "wh", "I I I I" -> "I"
@@ -290,132 +462,131 @@ pub fn filter_transcription_output(
     lang: &str,
     custom_filler_words: &Option<Vec<String>>,
 ) -> String {
-    let mut filtered = text.to_string();
-
-    // Build filler patterns from custom list or language defaults
-    let patterns: Vec<Regex> = match custom_filler_words {
-        Some(words) => words
-            .iter()
-            .filter_map(|word| Regex::new(&format!(r"(?i)\b{}\b[,.]?", regex::escape(word))).ok())
-            .collect(),
-        None => get_filler_words_for_language(lang)
-            .iter()
-            .filter_map(|word| Regex::new(&format!(r"(?i)\b{}\b[,.]?", regex::escape(word))).ok())
-            .collect(),
-    };
-
-    // Remove filler words
-    for pattern in &patterns {
-        filtered = pattern.replace_all(&filtered, "").to_string();
+    if has_quotation(text) {
+        return text.trim().to_owned();
     }
-
-    // Collapse repeated 1-2 letter words (stutter artifacts like "wh wh wh wh")
-    filtered = collapse_stutters(&filtered);
-
-    // Clean up multiple spaces to single space
-    filtered = MULTI_SPACE_PATTERN.replace_all(&filtered, " ").to_string();
-
-    // Trim leading/trailing whitespace
-    filtered.trim().to_string()
-}
-
-/// Rewrites whole words and phrases, ignoring case. Unlike
-/// [`apply_custom_words`], nothing is fuzzy: "ai" matches "AI" or "Ai" but
-/// never the "ai" inside "said". Longer phrases win over shorter ones, and
-/// one pass means a replacement is never replaced again.
-pub struct PhraseMatcher {
-    regex: Option<Regex>,
-    outputs: Vec<String>,
-}
-
-fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
-}
-
-impl PhraseMatcher {
-    /// `pairs` are (what's said, what to write). Blank phrases are ignored.
-    pub fn new<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
-        let mut pairs: Vec<(&str, &str)> = pairs
-            .into_iter()
-            .map(|(from, to)| (from.trim(), to))
-            .filter(|(from, _)| !from.is_empty())
-            .collect();
-        // The regex takes the first alternative that matches at a position.
-        pairs.sort_by_key(|(from, _)| std::cmp::Reverse(from.chars().count()));
-        if pairs.is_empty() {
-            return Self {
-                regex: None,
-                outputs: Vec::new(),
+    let pattern = filler_pattern(lang, custom_filler_words.as_deref());
+    let mut filtered = text
+        .lines()
+        .map(|line| {
+            let Some(pattern) = &pattern else {
+                return collapse_stutters(line);
             };
-        }
-        let alternatives: Vec<String> = pairs
-            .iter()
-            .map(|(from, _)| {
-                let body = from
-                    .split_whitespace()
-                    .map(regex::escape)
-                    .collect::<Vec<_>>()
-                    .join(r"\s+");
-                // A boundary only makes sense next to a letter or digit, so
-                // "c++" and "#team" still match.
-                let start = if from.starts_with(is_word_char) {
-                    r"\b"
-                } else {
-                    ""
-                };
-                let end = if from.ends_with(is_word_char) {
-                    r"\b"
-                } else {
-                    ""
-                };
-                format!("({start}{body}{end})")
-            })
-            .collect();
-        let regex = Regex::new(&format!("(?i){}", alternatives.join("|"))).ok();
-        Self {
-            regex,
-            outputs: pairs.iter().map(|(_, to)| to.to_string()).collect(),
+            collapse_stutters(&pattern.replace_all(line, ""))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim()
+        .to_owned();
+    if custom_filler_words.is_none()
+        && lang.starts_with("en")
+        && text.trim_start().starts_with("Um, ")
+        && filtered
+            .split_whitespace()
+            .next()
+            .is_some_and(|s| s.chars().all(|c| !c.is_uppercase()))
+    {
+        if let Some(first) = filtered.get_mut(..1) {
+            first.make_ascii_uppercase();
         }
     }
+    filtered
+}
 
+/// Compiled once per list. No giant regex or per-rule capturing groups.
+#[derive(Default)]
+pub struct PhraseMatcher {
+    outputs: HashMap<String, String>,
+    longest: usize,
+}
+impl PhraseMatcher {
+    pub fn new<'a>(pairs: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        let mut matcher = Self::default();
+        for (from, to) in pairs {
+            let key = word_key(from);
+            if !key.is_empty() {
+                matcher.longest = matcher.longest.max(key.len());
+                matcher.outputs.insert(key, to.to_string());
+            }
+        }
+        matcher
+    }
     pub fn is_empty(&self) -> bool {
-        self.regex.is_none()
+        self.outputs.is_empty()
+    }
+
+    fn matches(&self, text: &str) -> Vec<(usize, usize, &str)> {
+        if self.is_empty() {
+            return vec![];
+        }
+        let parts = spans(text);
+        let mut found = Vec::new();
+        let mut i = 0;
+        while i < parts.len() {
+            let mut longest = None;
+            let mut key = String::new();
+            for j in i..parts.len() {
+                if j > i {
+                    if !can_join(text, parts[j - 1].end(), parts[j].start()) {
+                        break;
+                    }
+                    key.push(' ');
+                }
+                key.push_str(&word_key(parts[j].as_str()));
+                if key.len() > self.longest {
+                    break;
+                }
+                if let Some(to) = self.outputs.get(&key) {
+                    longest = Some((j, to));
+                }
+            }
+            if let Some((j, to)) = longest {
+                found.push((parts[i].start(), parts[j].end(), to.as_str()));
+                i = j + 1;
+            } else {
+                i += 1;
+            }
+        }
+        found
+    }
+
+    pub fn same_triggers(&self, source: &str, result: &str) -> bool {
+        let triggers = |s: &str| {
+            self.matches(s)
+                .into_iter()
+                .map(|(from, to, _)| word_key(&s[from..to]))
+                .collect::<Vec<_>>()
+        };
+        triggers(source) == triggers(result)
     }
 
     pub fn replace(&self, text: &str) -> String {
-        let Some(regex) = &self.regex else {
-            return text.to_string();
-        };
-        regex
-            .replace_all(text, |captures: &regex::Captures| {
-                let (index, matched) = captures
-                    .iter()
-                    .skip(1)
-                    .enumerate()
-                    .find_map(|(index, group)| group.map(|group| (index, group.as_str())))
-                    .unwrap_or((0, ""));
-                let output = &self.outputs[index];
-                // "Gonna go" -> "Going to go": keep a capital the speaker's
-                // sentence started with.
-                let mut chars = output.chars();
-                match (matched.chars().next(), chars.next()) {
-                    (Some(said), Some(first)) if said.is_uppercase() && first.is_lowercase() => {
-                        first.to_uppercase().chain(chars).collect()
-                    }
-                    _ => output.clone(),
+        let mut output = String::with_capacity(text.len());
+        let mut pos = 0;
+        for (start, end, to) in self.matches(text) {
+            output.push_str(&text[pos..start]);
+            let mut chars = to.chars();
+            match (text[start..end].chars().next(), chars.next()) {
+                (Some(said), Some(first))
+                    if said.is_uppercase()
+                        && first.is_lowercase()
+                        && !chars.clone().any(char::is_uppercase) =>
+                {
+                    output.extend(first.to_uppercase().chain(chars))
                 }
-            })
-            .into_owned()
+                _ => output.push_str(to),
+            }
+            pos = end;
+        }
+        output.push_str(&text[pos..]);
+        output
     }
 }
 
-/// A phrase reduced to lowercase words, for comparing what was said with a
-/// snippet's trigger regardless of punctuation and capitals.
 pub fn normalize_phrase(text: &str) -> String {
-    text.split(|c: char| !is_word_char(c) && c != '\'' && c != '\u{2019}')
-        .map(|word| word.trim_matches(|c| c == '\'' || c == '\u{2019}'))
-        .filter(|word| !word.is_empty())
-        .map(str::to_lowercase)
+    spans(text)
+        .iter()
+        .map(|m| m.as_str().to_lowercase().replace('-', " "))
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -481,17 +652,65 @@ mod tests {
     }
 
     #[test]
-    fn test_preserve_case_pattern() {
-        assert_eq!(preserve_case_pattern("HELLO", "world"), "WORLD");
-        assert_eq!(preserve_case_pattern("Hello", "world"), "World");
-        assert_eq!(preserve_case_pattern("hello", "WORLD"), "WORLD");
+    fn vocabulary_keeps_unicode_technical_terms_and_context() {
+        let entries = [
+            "OpenFGA",
+            "SilkScribe",
+            "Mae",
+            "C",
+            "C++",
+            "C#",
+            "iPhone",
+            "O’Neil",
+            "Café",
+        ]
+        .map(String::from);
+        let original = "“silk scribe”  in May, open fga!\nc c++ c# Iphone O'Neil cafe\u{301}";
+        assert_eq!(
+            apply_custom_words(original, &entries, 0.18),
+            "“SilkScribe”  in May, OpenFGA!\nC C++ C# iPhone O’Neil Café"
+        );
+        assert_eq!(
+            apply_custom_words("Silk. Scribe!", &entries, 0.18),
+            "Silk. Scribe!"
+        );
+        assert_eq!(
+            apply_custom_words("ChargeBe", &["ChargeBee".into(), "ChargeBen".into()], 0.18),
+            "ChargeBe"
+        );
+        assert!(needs_english_review("budget approve nahi hua"));
+        assert!(needs_english_review("आज"));
+        assert!(!needs_english_review("Send it to Mae in May."));
     }
 
     #[test]
-    fn test_extract_punctuation() {
-        assert_eq!(extract_punctuation("hello"), ("", ""));
-        assert_eq!(extract_punctuation("!hello?"), ("!", "?"));
-        assert_eq!(extract_punctuation("...hello..."), ("...", "..."));
+    fn explicit_rules_preserve_technical_words() {
+        let rules = PhraseMatcher::new([
+            ("C", "cee"),
+            ("team", "Crew"),
+            ("silk scribe", "SilkScribe"),
+        ]);
+        assert_eq!(
+            rules.replace("C++ C# #team team silk scribe"),
+            "C++ C# #team Crew SilkScribe"
+        );
+        assert_ne!(normalize_phrase("c#"), normalize_phrase("c++"));
+        assert!(!rules.same_triggers("team", "team team"));
+    }
+
+    #[test]
+    fn a_saved_short_alias_requires_context_and_cannot_survive_deletion() {
+        let mut settings = crate::settings::get_default_settings();
+        settings.custom_words = vec!["Mae".into()];
+        settings.word_aliases = vec![("May".into(), "Mae".into())];
+        let text = "Call May in May. Call May 15. May I ask?";
+        assert_eq!(
+            apply_spellings(text, &settings),
+            "Call Mae in May. Call May 15. May I ask?"
+        );
+        assert_eq!(apply_custom_words(text, &settings.custom_words, 0.), text);
+        settings.word_aliases.clear();
+        assert_eq!(apply_spellings(text, &settings), text);
     }
 
     #[test]

@@ -475,6 +475,10 @@ pub struct AppSettings {
     pub log_level: LogLevel,
     #[serde(default)]
     pub custom_words: Vec<String>,
+    /// Never expose learned source variants through the preferences snapshot.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub(crate) word_aliases: Vec<(String, String)>,
     /// The person connected their calendar (macOS access is checked too).
     #[serde(default)]
     pub calendar_connected: bool,
@@ -654,7 +658,7 @@ fn default_always_on_microphone() -> bool {
 }
 
 fn default_translate_to_english() -> bool {
-    false
+    cfg!(target_os = "macos")
 }
 
 fn default_start_hidden() -> bool {
@@ -1153,13 +1157,14 @@ pub fn get_default_settings() -> AppSettings {
         selected_microphone: None,
         clamshell_microphone: None,
         selected_output_device: None,
-        translate_to_english: false,
+        translate_to_english: default_translate_to_english(),
         selected_language: "auto".to_string(),
         overlay_position: default_overlay_position(),
         overlay_appearance: default_overlay_appearance(),
         debug_mode: false,
         log_level: default_log_level(),
         custom_words: Vec::new(),
+        word_aliases: Vec::new(),
         calendar_connected: false,
         calendar_reminders: true,
         replacements: Vec::new(),
@@ -1279,7 +1284,6 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
         // Parse the entire settings object
         match serde_json::from_value::<AppSettings>(settings_value.clone()) {
             Ok(mut settings) => {
-                debug!("Found existing settings: {:?}", settings);
                 let default_settings = get_default_settings();
                 let mut updated = false;
 
@@ -1300,8 +1304,8 @@ pub fn load_or_create_app_settings(app: &AppHandle) -> AppSettings {
 
                 settings
             }
-            Err(e) => {
-                warn!("Failed to parse settings: {}", e);
+            Err(_) => {
+                warn!("Failed to parse settings");
                 // Fall back to default settings if parsing fails
                 let default_settings = get_default_settings();
                 store.set("settings", serde_json::to_value(&default_settings).unwrap());
@@ -1342,6 +1346,8 @@ pub fn get_settings(app: &AppHandle) -> AppSettings {
         store.set("settings", serde_json::to_value(&settings).unwrap());
     }
 
+    (settings.custom_words, settings.word_aliases) =
+        crate::learning::active_dictionary(app, &settings.custom_words);
     settings
 }
 

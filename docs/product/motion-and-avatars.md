@@ -131,6 +131,12 @@ Reserve the portrait for onboarding, practice and the notebook. The [voice typin
 - **Insertion.** Show the delivered words without a heading or checkmark. Preserve punctuation, direction and line breaks. Keep up to three lines on screen for 1.5–3.6 seconds, depending on length. A skipped cleanup retains the words plus a short notice. Never silently turn on a provider to populate the preview.
 - **Interruptions.** Starting another take cancels the prior dismissal. Test stale input, failure, a new press during the result, long unbroken text and both themes at 400 × 116. The fixture uses sample data. Check real Fn insertion separately on a Mac.
 
+## Reviewing spellings
+
+Keep the [dictionary](field-notes/dictionary-review.png) in the Settings column. Editing replaces the controls in that row. Escape cancels an edit, and approval or removal moves keyboard focus to the next row or the add field. New suggestions stay in Settings without changing the voice overlay or interrupting writing. The [fictional recording](field-notes/dictionary-review.mp4) shows the normal button feedback. Reduced motion keeps the same controls and immediate text changes.
+
+Use [the review fixture](http://localhost:1420/playwright/workspace-fixture.html?dictation=ready&wordReview=1) and open Settings → Dictionary. Check a failed duplicate edit, Escape, removal of the last word, both appearance modes and a narrow window. The [synthetic range tests](../../tests/native/spelling_ranges.swift) exercise UTF-16 boundaries without reading a real editor. Confirm TextEdit, Mail, secure input, blur, paste, undo and revoked access separately on a Mac before claiming native compatibility.
+
 ## On the website
 
 [Welcome](../../site/src/Welcome.tsx) holds the title and actions still while the guide cheers and the evening valley fades in over 520 ms. Selecting morning removes that layer immediately. The meeting sheet opens over the current light. Escape restores focus. Following the note moves directly to Sam’s line, skipping the scroll-driven speaker changes.
@@ -156,7 +162,7 @@ Run the following from the repository root. A running Vite instance can serve th
 ```sh
 bun run dev
 # In another terminal
-bunx playwright test tests/a1Home.spec.ts tests/a1Integration.spec.ts tests/a1Review.spec.ts tests/field.spec.ts tests/postcard.spec.ts tests/workspace.spec.ts tests/calendarJoin.spec.ts --workers=1
+bunx playwright test tests/a1Home.spec.ts tests/a1Integration.spec.ts tests/a1Review.spec.ts tests/field.spec.ts tests/postcard.spec.ts tests/workspace.spec.ts tests/dictionaryReview.spec.ts tests/calendarJoin.spec.ts --workers=1
 bun run lint
 bun run build
 bun run check:translations

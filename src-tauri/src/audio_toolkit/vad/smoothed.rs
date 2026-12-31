@@ -39,14 +39,15 @@ impl SmoothedVad {
 
 impl VoiceActivityDetector for SmoothedVad {
     fn push_frame<'a>(&'a mut self, frame: &'a [f32]) -> Result<VadFrame<'a>> {
-        // 1. Buffer every incoming frame for possible pre-roll
-        self.frame_buffer.push_back(frame.to_vec());
-        while self.frame_buffer.len() > self.prefill_frames + 1 {
-            self.frame_buffer.pop_front();
-        }
-
-        // 2. Delegate to the wrapped boolean VAD
+        // Only unpublished frames may become pre-roll. Keeping frames that
+        // were already emitted as hangover would replay the end of a phrase.
         let is_voice = self.inner_vad.is_voice(frame)?;
+        if !self.in_speech || (!is_voice && self.hangover_counter == 0) {
+            self.frame_buffer.push_back(frame.to_vec());
+            while self.frame_buffer.len() > self.prefill_frames + 1 {
+                self.frame_buffer.pop_front();
+            }
+        }
 
         match (self.in_speech, is_voice) {
             // Potential start of speech - need to accumulate onset frames
@@ -60,7 +61,7 @@ impl VoiceActivityDetector for SmoothedVad {
 
                     // Collect prefill + current frame
                     self.temp_out.clear();
-                    for buf in &self.frame_buffer {
+                    for buf in self.frame_buffer.drain(..) {
                         self.temp_out.extend(buf);
                     }
                     Ok(VadFrame::Speech(&self.temp_out))
@@ -96,10 +97,46 @@ impl VoiceActivityDetector for SmoothedVad {
     }
 
     fn reset(&mut self) {
+        self.inner_vad.reset();
         self.frame_buffer.clear();
         self.hangover_counter = 0;
         self.onset_counter = 0;
         self.in_speech = false;
         self.temp_out.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    struct Tagged(usize);
+    impl VoiceActivityDetector for Tagged {
+        fn push_frame<'a>(&'a mut self, f: &'a [f32]) -> Result<VadFrame<'a>> {
+            self.0 += 1;
+            Ok(if matches!(self.0, 1 | 2 | 19 | 20) {
+                VadFrame::Speech(f)
+            } else {
+                VadFrame::Noise
+            })
+        }
+        fn reset(&mut self) {
+            self.0 = 0;
+        }
+    }
+
+    #[test]
+    fn prefill_does_not_replay_hangover_and_reset_reaches_inner_detector() {
+        let mut detector = SmoothedVad::new(Box::new(Tagged(0)), 15, 15, 2);
+        for _ in 0..2 {
+            let tags: Vec<_> = (1..=20).map(|v| v as f32).collect();
+            let mut out = Vec::new();
+            for tag in tags.chunks(1) {
+                if let VadFrame::Speech(s) = detector.push_frame(tag).unwrap() {
+                    out.extend_from_slice(s);
+                }
+            }
+            assert_eq!(out, tags);
+            detector.reset();
+        }
     }
 }

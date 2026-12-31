@@ -82,3 +82,33 @@ The [development run](IMPLEMENTATION-STATUS.md) also compared two Nemotron confi
 | offline, CPU and GPU   |  26.17 s | 392.1 MiB | 6.66% | 35.78 s |      0.41 s |           0 s |
 
 The alternate pack remains benchmark-only. These durations cover diarization alone. The translation check retained a budget negation and a future commitment and withheld an incorrect Finance assignment for review. Another passage still got “support team” and “three customers” wrong without a flag. That failure matters for factual acceptance even when a transcript reads fluently.
+
+## Compare speech paths before changing the Mac recommendation
+
+Use [the 12 invented prompts](speech-fixture.tsv) for a first pass. Record each normally and quietly. The pause instruction is silent. Keep genuine whispers, distant speech, headset, loud and quiet participants, overlap, silence, fan, typing, and ordinary room noise separate. An attenuated copy is a diagnostic of one recording. Keep its speaker, case and repeat unchanged. Test independent voices and wording before ranking models.
+
+Use a separate profile and fresh jobs with no reused checkpoints. Compare one device, build pair, workload and configuration pair per file. Keep build, engine versions, flags, memory pressure and energy in a separate test record. Randomize paired order. Have two bilingual reviewers check who did what, the amount and unit, time, condition, and any late negation. Resolve disagreements before scoring. A correct outcome requires verified English delivery to the intended destination. A successful paste dispatch alone is unverified. See [the timing protocol](APP-TIMING.md) for Stop and import.
+
+Use one JSON object per attempt in a local JSON Lines file. Omit audio paths, text and personal identifiers. Use integer indices for speaker, case and repeat. Match those indices across arms. The example represents a fictional successful trial.
+
+```json
+{"arm":"baseline","workflow":"dictation","temperature":"warm","language":"mixed","scenario":"quiet","outcome":"correct","case":5,"speaker":1,"repeat":1,"duration_ms":3800,"elapsed_ms":820,"expected_facts":2,"preserved_facts":2}
+```
+
+```sh
+python3 scripts/local-models/score_speech.py .build/qualification/attempts.jsonl
+python3 -m unittest discover -s scripts/local-models -p test_score_speech.py
+```
+
+- Pair `baseline` and `candidate`. Use `cold` and `warm` separately. Keep 2–5 second dictation and long takes in separate files. Use `english`, `hindi`, `mixed`, or `none` for a noise control. The [scorer](score_speech.py) lists scenario and outcome values.
+- Measure `elapsed_ms` from shortcut release to a correct insertion, clause end to correct live English, or Stop/import submission to rendered complete cited notes. Report verified completion within 1, 2 or 60 seconds respectively. Rejections, failures, timeouts, missed speech and withheld results remain in the denominator. Report intentional cancellations and privacy exclusions separately. The median and nearest-rank p95 use correct results only.
+- Include every expected term or fact even on missed takes. Include unspoken challenge terms and false replacements. Record opening or closing word loss only for nonempty incorrect outputs. For ordinary English, record reference words and word errors including deletions. Use fact preservation and omissions for translation. Metrics require reviewer counts. Missing denominators yield null.
+- Collect at least 100 short timing trials per finalist and language, rotating recordings. For each finalist run five cold and five warm 600-second meetings from Stop and from import. Inspect every outcome and unmatched pair. A paired latency difference covers only pairs with two correct results. Check regressions and independent speakers separately. This report grants no release approval.
+
+### Check translation in the packaged app
+
+The Python runner times workers directly. Measure the app separately with the pinned translation worker. The Rust host skips clearly English turns and sends each other distinct turn once per job. Compare an all-English fixture with a mixed meeting containing repeated lines. Verify that duplicates keep their individual times and speaker labels. A translation flag should follow every matching turn. A recognition flag should stay with the affected clip. Count a review marker as withheld.
+
+### Compare Qwen worker reuse
+
+For a debug build with the candidate speech worker built from [worker.py](../../src-tauri/workers/worker.py), compare the same job with `SILKSCRIBE_EXPERIMENTAL_SPEECH_REUSE` unset and set to `1`. Both variants submit the same 120-second cores with two seconds of overlap and checkpoint each completed core. Compare timestamps and words at every join. Cancel during the second core, resume and check for duplicates. Test renewed memory pressure, a different aligner revision, a new job, Hindi fallback and worker termination. The worker targets a three-second idle timeout, checked every two seconds. The pinned release worker predates the in-process weight cache. Its results cannot demonstrate that weights were reused. This trial is disabled in release builds.

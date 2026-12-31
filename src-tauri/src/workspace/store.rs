@@ -14,7 +14,7 @@ pub struct Store {
 
 /// The passage index's schema; bump it to rebuild the index on next launch.
 /// 2: rowids encode the document and segment (see `create_passage_index`).
-/// 3: Unresolved translation markers must never enter the AI passage index.
+/// 3: Exclude unclear translations and disputed sources from AI retrieval.
 const PASSAGE_SCHEMA: i64 = 3;
 /// Low rowid bits that number a document's passages: up to about a million
 /// segments each.
@@ -48,12 +48,12 @@ impl Store {
         for entry in std::fs::read_dir(&media)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with(".import-")
-                && name.ends_with(".partial")
+            if ((name.starts_with(".import-") && name.ends_with(".partial"))
+                || (name.contains(".wav.speech-") && name.ends_with(".partial.wav")))
                 && entry.file_type()?.is_file()
             {
                 if let Err(error) = std::fs::remove_file(entry.path()) {
-                    log::warn!("Couldn't remove the unfinished import copy {name}: {error}");
+                    log::warn!("Couldn't remove the unfinished audio copy: {error}");
                 }
             }
         }
@@ -125,7 +125,8 @@ impl Store {
             CREATE TRIGGER IF NOT EXISTS workspace_search_delete AFTER DELETE ON workspace_documents BEGIN
               DELETE FROM workspace_search WHERE rowid=old.rowid; END;
             CREATE TRIGGER IF NOT EXISTS workspace_search_update AFTER UPDATE OF body ON workspace_documents
-              WHEN json_extract(old.body,'$.title') IS NOT json_extract(new.body,'$.title') OR json_extract(old.body,'$.segments') IS NOT json_extract(new.body,'$.segments') BEGIN
+              WHEN json_extract(old.body,'$.title') IS NOT json_extract(new.body,'$.title') OR json_extract(old.body,'$.segments') IS NOT json_extract(new.body,'$.segments')
+                OR json_extract(old.body,'$.review_sources') IS NOT json_extract(new.body,'$.review_sources') BEGIN
               DELETE FROM workspace_search WHERE rowid=old.rowid;
               INSERT INTO workspace_search(rowid,title,transcript) VALUES(new.rowid,json_extract(new.body,'$.title'),coalesce((SELECT group_concat(json_extract(value,'$.text'),char(10)) FROM json_each(new.body,'$.segments')),'')); END;")?;
         if !exists {
@@ -174,7 +175,10 @@ impl Store {
         let notes_slot = |row: &str| format!("({} + {NOTES_SLOT})", base(row));
         let segments = |doc: &str, value: &str| {
             format!(
-                "SELECT {} + CAST({value}.key AS INTEGER), {doc}.id, json_extract({value}.value,'$.id'), json_extract({value}.value,'$.start'), json_extract({doc}.body,'$.title'), json_extract({value}.value,'$.text') FROM json_each({doc}.body,'$.segments') {value} WHERE CAST({value}.key AS INTEGER) < {NOTES_SLOT} AND instr(json_extract({value}.value,'$.text'),'[Translation unclear. Check audio.]')=0 AND json_extract({value}.value,'$.text')!='[Redacted]'",
+                "SELECT {} + CAST({value}.key AS INTEGER), {doc}.id, json_extract({value}.value,'$.id'), json_extract({value}.value,'$.start'), json_extract({doc}.body,'$.title'), json_extract({value}.value,'$.text') FROM json_each({doc}.body,'$.segments') {value} WHERE CAST({value}.key AS INTEGER) < {NOTES_SLOT} AND instr(json_extract({value}.value,'$.text'),'[Translation unclear. Check audio.]')=0 AND json_extract({value}.value,'$.text')!='[Redacted]'
+                AND coalesce(json_extract({value}.value,'$.original_text'),'')!='[Redacted]'
+                AND NOT EXISTS (SELECT 1 FROM json_each({doc}.body,'$.review_sources') pending
+                   WHERE pending.value=json_extract({value}.value,'$.id'))",
                 base(doc)
             )
         };
@@ -208,7 +212,8 @@ impl Store {
             CREATE TRIGGER workspace_passages_delete AFTER DELETE ON workspace_documents BEGIN
               DELETE FROM workspace_passages WHERE {all_old}; END;
             CREATE TRIGGER workspace_passages_update AFTER UPDATE OF body ON workspace_documents
-              WHEN json_extract(old.body,'$.title') IS NOT json_extract(new.body,'$.title') OR json_extract(old.body,'$.segments') IS NOT json_extract(new.body,'$.segments') BEGIN
+              WHEN json_extract(old.body,'$.title') IS NOT json_extract(new.body,'$.title') OR json_extract(old.body,'$.segments') IS NOT json_extract(new.body,'$.segments')
+                OR json_extract(old.body,'$.review_sources') IS NOT json_extract(new.body,'$.review_sources') BEGIN
               DELETE FROM workspace_passages WHERE {segments_old};
               INSERT INTO workspace_passages({COLUMNS}) {seg_new};
               UPDATE workspace_passages SET title=json_extract(new.body,'$.title') WHERE rowid={notes_new}; END;
@@ -865,6 +870,7 @@ impl Store {
             capture_note_evidence(notes, &doc.segments, revision, doc.history_id.is_none());
         }
         let mut transcript_changed = false;
+        let mut must_review = Vec::new();
         for (old, new) in doc.segments.iter_mut().zip(&edit.segments) {
             super::privacy::check_edit(old, new)?;
             if old.id != new.id {
@@ -875,8 +881,13 @@ impl Store {
                     bail!("Unknown speaker.");
                 }
             }
-            if old.text != new.text || old.speaker != new.speaker {
-                doc.review_sources.remove(&old.id);
+            // Removing a marker is only a draft fix. Require a separate,
+            // explicit confirmation before this passage can inform answers.
+            if old.text.contains(super::hinglish::REVIEW)
+                || new.text.contains(super::hinglish::REVIEW)
+                || (old.text != new.text && doc.review_sources.contains(&old.id))
+            {
+                must_review.push(old.id.clone());
             }
             transcript_changed |= old.text != new.text || old.speaker != new.speaker;
             old.text = new.text.clone();
@@ -902,6 +913,7 @@ impl Store {
             let keep: std::collections::HashSet<_> = pending.into_iter().collect();
             doc.review_sources.retain(|id| keep.contains(id));
         }
+        doc.review_sources.extend(must_review);
         doc.automatic_names.retain(|id, name| {
             edit.speakers
                 .iter()
@@ -939,9 +951,10 @@ impl Store {
         )?;
         tx.execute("DELETE FROM workspace_drafts WHERE document_id=?1 AND json_extract(body,'$.revision')<=?2", params![doc.id, edit.expected_revision])?;
         if let Some(id) = doc.history_id {
+            let visible = doc.segments.first().map(|s| s.text.as_str());
             tx.execute(
-                "UPDATE transcription_history SET saved=?2 WHERE id=?1",
-                params![id, doc.saved],
+                "UPDATE transcription_history SET saved=?2,post_processed_text=CASE WHEN ?3 THEN ?4 ELSE post_processed_text END WHERE id=?1",
+                params![id, doc.saved, transcript_changed,visible],
             )?;
         }
         tx.commit()?;
@@ -2025,6 +2038,64 @@ mod tests {
         edit.title = "Stale edit".into();
         assert!(reopened.edit(edit).is_err());
         assert_eq!(reopened.get(&doc.id).unwrap().title, saved.title);
+    }
+
+    #[test]
+    fn editing_a_disputed_line_requires_separate_confirmation() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path()).unwrap();
+        let mut doc = document();
+        doc.review_sources.insert(doc.segments[0].id.clone());
+        store.put(&doc).unwrap();
+        let mut edit = DocumentEdit {
+            id: doc.id.clone(),
+            expected_revision: doc.revision,
+            title: doc.title.clone(),
+            pending_review: None,
+            turns: None,
+            segments: doc.segments,
+            speakers: doc.speakers,
+            notes: doc.notes,
+            saved: doc.saved,
+        };
+        assert!(store.search_passages("Friday", 10).unwrap().is_empty());
+        edit.segments[0].text.push('.');
+        let changed = store.edit(edit.clone()).unwrap();
+        assert_eq!(changed.review_sources.len(), 1);
+        edit.expected_revision = changed.revision;
+        edit.pending_review = Some(vec![]);
+        assert!(store.edit(edit).unwrap().review_sources.is_empty());
+        assert_eq!(store.search_passages("Friday", 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn a_new_transcription_of_an_unclear_turn_needs_confirmation_before_retrieval() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store::new(dir.path()).unwrap();
+        let mut doc = document();
+        let marker = super::super::hinglish::REVIEW;
+        doc.segments[0].text = marker.into();
+        doc.segments[0].original_text = marker.into();
+        store.put(&doc).unwrap();
+        assert!(store.search_passages("unclear", 10).unwrap().is_empty());
+        let mut edit = DocumentEdit {
+            id: doc.id,
+            expected_revision: doc.revision,
+            title: doc.title,
+            pending_review: Some(vec![]),
+            turns: None,
+            segments: doc.segments,
+            speakers: doc.speakers,
+            notes: doc.notes,
+            saved: doc.saved,
+        };
+        edit.segments[0].text = "The budget was not approved".into();
+        let corrected = store.edit(edit.clone()).unwrap();
+        assert!(corrected.review_sources.contains("s0"));
+        assert!(store.search_passages("budget", 10).unwrap().is_empty());
+        edit.expected_revision = corrected.revision;
+        assert!(store.edit(edit).unwrap().review_sources.is_empty());
+        assert_eq!(store.search_passages("budget", 10).unwrap().len(), 1);
     }
 
     #[test]

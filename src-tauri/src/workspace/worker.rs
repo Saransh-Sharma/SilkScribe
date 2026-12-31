@@ -27,12 +27,12 @@ fn cancellable_lock<'a, T>(
 }
 pub fn health_cancellable(
     app: &tauri::AppHandle,
-    notes: bool,
+    kind: &str,
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<()> {
     static CHECKED: std::sync::OnceLock<Mutex<std::collections::HashSet<String>>> =
         std::sync::OnceLock::new();
-    let runtime = binary(app, notes)?;
+    let runtime = health_binary(app, kind)?;
     let key = fingerprint(&runtime)?;
     let mut checked = cancellable_lock(CHECKED.get_or_init(Default::default), cancelled)?;
     if checked.contains(&key) {
@@ -40,7 +40,7 @@ pub fn health_cancellable(
     }
     let response = run(
         app,
-        serde_json::json!({"protocol":1,"task":"health","kind":if notes {"notes"} else {"speech"}}),
+        serde_json::json!({"protocol":1,"task":"health","kind":kind}),
         &Arc::new(Mutex::new(None)),
         cancelled,
     )?;
@@ -49,6 +49,14 @@ pub fn health_cancellable(
     }
     checked.insert(key);
     Ok(())
+}
+fn health_binary(app: &tauri::AppHandle, kind: &str) -> Result<std::path::PathBuf> {
+    match kind {
+        "notes" | "speech" => binary(app, kind == "notes"),
+        "translation" => named_binary(app, "translation-worker"),
+        "hinglish" => named_binary(app, "hinglish-worker"),
+        _ => bail!("Unknown local worker"),
+    }
 }
 /// Runtime identity used by resumable work and successful dependency checks.
 /// A packaged manifest covers worker code and every bundled dependency.
@@ -128,7 +136,7 @@ fn should_evict(task: Option<&str>, uses_notes_model: bool, available: u64) -> b
 /// legitimately takes as long as it takes.
 fn time_limit(task: Option<&str>) -> Option<Duration> {
     match task {
-        Some("nemotron" | "flex" | "maya" | "trelis" | "translate") => {
+        Some("nemotron" | "flex" | "maya" | "trelis" | "translate" | "transcribe") => {
             Some(Duration::from_secs(4 * 3600))
         }
         Some("health") => Some(Duration::from_secs(240)),
@@ -166,6 +174,8 @@ pub fn release_idle() {
 fn ttl(task: &str, available: u64) -> u64 {
     if available < 3 * 1024 * 1024 * 1024 {
         0
+    } else if task == "transcribe" {
+        3 // Only retain across adjacent windows in the same job.
     } else if available < 6 * 1024 * 1024 * 1024 {
         8
     } else if task == "notes" {
@@ -228,7 +238,7 @@ pub fn resident(runtime: &std::path::Path, model: &std::path::Path) -> bool {
         .is_some_and(|w| w.key == key && matches!(w.child.try_wait(), Ok(None)))
 }
 
-fn run_notes(
+fn run_reusable(
     app: &tauri::AppHandle,
     runtime: &std::path::Path,
     model: &std::path::Path,
@@ -239,7 +249,16 @@ fn run_notes(
 ) -> Result<Value> {
     use std::io::{BufRead, BufReader};
     use std::sync::atomic::Ordering;
-    let key = warm_key(runtime, model)?;
+    let companion = request["aligner_path"].as_str().map(std::path::Path::new);
+    let mut key = warm_key(runtime, model)?;
+    if let Some(aligner) = companion {
+        key.push_str(&warm_key(runtime, aligner)?);
+        key.push_str(
+            request["attempt"]
+                .as_str()
+                .context("Missing speech attempt")?,
+        );
+    }
     let mut idle = IDLE.lock().unwrap().take();
     let reusable = idle.as_mut().is_some_and(|w| {
         w.key == key
@@ -256,12 +275,13 @@ fn run_notes(
                 bail!("ask:headroom");
             }
             super::memory::admit(
-                super::memory::observation(root, model, runtime)
-                    .or_else(|| super::memory::cold_estimate(model))
-                    .as_ref(),
+                super::memory::estimate(root, model, runtime, companion).as_ref(),
                 super::memory::available(),
             )?;
             Command::new(runtime)
+                .env("HF_HUB_OFFLINE", "1")
+                .env("TRANSFORMERS_OFFLINE", "1")
+                .env("HF_HUB_DISABLE_TELEMETRY", "1")
                 .env("SILKSCRIBE_KEEP_WARM", "1")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
@@ -287,7 +307,7 @@ fn run_notes(
                 .take(64 * 1024 * 1024)
                 .read_line(&mut line)?;
             if !line.ends_with('\n') {
-                bail!("The notes engine stopped before completing the request.")
+                bail!("The local engine stopped before completing the request.")
             }
             let response = serde_json::from_str::<Value>(&line)?;
             if report && response["protocol"] == 1 && response["chat_progress"].is_array() {
@@ -347,6 +367,9 @@ fn run_notes(
             if pressure || stopped {
                 bail!("ask:busy");
             }
+            if companion.is_some() {
+                bail!("Transcription timed out. Retry from the saved recording.");
+            }
             bail!("ask:timeout")
         }
         thread::sleep(Duration::from_millis(50));
@@ -379,8 +402,14 @@ fn run_notes(
     }
     child.stdin = Some(stdin);
     child.stdout = Some(stdout);
-    let _ = super::memory::record(root, model, runtime, &response["metrics"]);
-    retain(child, key, request["task"].as_str().unwrap_or_default());
+    let _ = super::memory::record(root, model, runtime, companion, &response["metrics"]);
+    if companion.is_some()
+        && (request["last"] == true || response["result"].get("fallback").is_some())
+    {
+        terminate(child);
+    } else {
+        retain(child, key, request["task"].as_str().unwrap_or_default());
+    }
     Ok(response["result"].take())
 }
 
@@ -430,30 +459,46 @@ pub fn run(
         Some("nemotron" | "flex") => named_binary(app, "MeetingCore")?,
         Some("translate") => named_binary(app, "translation-worker")?,
         Some("maya" | "trelis") => named_binary(app, "hinglish-worker")?,
-        _ => binary(
-            app,
-            uses_notes_model || (request["task"] == "health" && request["kind"] == "notes"),
-        )?,
+        Some("health") => health_binary(app, request["kind"].as_str().unwrap_or_default())?,
+        _ => binary(app, uses_notes_model)?,
     };
     let root = crate::portable::app_data_dir(app)?;
     if let Some(model) = note_model {
-        return run_notes(app, &runtime, model, &root, &request, child_slot, cancelled);
+        return run_reusable(app, &runtime, model, &root, &request, child_slot, cancelled);
     }
     let task = request["task"].as_str().unwrap_or_default();
+    // Opt-in comparison only. Retain exact 120-second requests, progress and
+    // checkpoint writes. Drop the child on pressure, fallback, or a new attempt.
+    if cfg!(debug_assertions)
+        && task == "transcribe"
+        && std::env::var("SILKSCRIBE_EXPERIMENTAL_SPEECH_REUSE").as_deref() == Ok("1")
+        && headroom >= 4 * 1024 * 1024 * 1024
+        && super::memory::optional_allowed()
+    {
+        let model = request["model_path"]
+            .as_str()
+            .map(std::path::Path::new)
+            .context("Missing speech model")?;
+        return run_reusable(app, &runtime, model, &root, &request, child_slot, cancelled);
+    }
     if task != "health" {
         release_idle();
     }
-    if matches!(task, "maya" | "trelis" | "nemotron" | "flex" | "translate") {
-        if let Some(model) = request["model_path"].as_str().map(std::path::Path::new) {
-            super::memory::admit(
-                super::memory::observation(&root, model, &runtime)
-                    .or_else(|| super::memory::cold_estimate(model))
-                    .as_ref(),
-                super::memory::available(),
-            )?;
+    let worker_model = request["model_path"].as_str().map(std::path::PathBuf::from);
+    let companion = request["decoder_path"]
+        .as_str()
+        .or_else(|| request["aligner_path"].as_str())
+        .map(std::path::PathBuf::from);
+    let meeting_stage = matches!(
+        task,
+        "nemotron" | "flex" | "translate" | "maya" | "trelis" | "transcribe"
+    );
+    if meeting_stage {
+        if let Some(model) = worker_model.as_deref() {
+            let estimate = super::memory::estimate(&root, model, &runtime, companion.as_deref());
+            super::memory::admit(estimate.as_ref(), super::memory::available())?;
         }
     }
-    let worker_model = request["model_path"].as_str().map(std::path::PathBuf::from);
     let mut event = request["progress_event"].clone();
     if !event.is_null() {
         use tauri::Emitter;
@@ -532,7 +577,6 @@ pub fn run(
     let mut timed_out = false;
     let mut pressure_check = started;
     let mut low_samples = 0;
-    let meeting_stage = matches!(task, "nemotron" | "flex" | "translate" | "maya" | "trelis");
     let timeout = time_limit(Some(task));
     let question = matches!(task, "ask" | "recipe");
     // Loading a model can stall before the first read. Large meetings exceed
@@ -599,7 +643,13 @@ pub fn run(
         bail!("Local worker exited unexpectedly");
     }
     if let Some(model) = worker_model {
-        let _ = super::memory::record(&root, &model, &runtime, &response["metrics"]);
+        let _ = super::memory::record(
+            &root,
+            &model,
+            &runtime,
+            companion.as_deref(),
+            &response["metrics"],
+        );
     }
     Ok(response["result"].take())
 }

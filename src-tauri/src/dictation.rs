@@ -13,8 +13,7 @@ use std::future::Future;
 use std::time::Duration;
 
 /// How long AI cleanup may take before the raw text is delivered instead.
-/// Shortcut presses queue behind a dictation that's still processing, so a
-/// provider that never answers must not hold up the next one.
+/// This longer deadline is reserved for explicit cleanup and history retry.
 pub(crate) const CLEANUP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Field name for structured output JSON schema
@@ -71,17 +70,152 @@ pub(crate) async fn finish_dictation(
     cleanup_requested: bool,
     style: Option<&str>,
 ) -> Finished {
-    let style = style.map(str::to_string);
+    finish_interactive(settings, raw, cleanup_requested, true, style).await
+}
+
+/// Routine polishing has a short incremental budget after speech recognition.
+/// A deliberately invoked AI shortcut retains its normal response budget.
+pub(crate) async fn finish_interactive(
+    settings: &AppSettings,
+    raw: &str,
+    requested: bool,
+    explicit: bool,
+    style: Option<&str>,
+) -> Finished {
+    let style = style.map(str::to_owned);
+    let deadline = if explicit {
+        CLEANUP_TIMEOUT
+    } else {
+        Duration::from_millis(300)
+    };
     finish_with(
         settings,
         raw,
-        cleanup_requested,
-        CLEANUP_TIMEOUT,
+        requested,
+        deadline,
         |settings, text| async move {
             post_process_transcription(&settings, &text, style.as_deref()).await
         },
     )
     .await
+}
+
+/// Collapse a replacement only when both alternatives have the same known
+/// role. A correction to an amount, date or time must not cross a quote or
+/// change units. Leave open choices and uncertain repairs for the writer.
+fn clear_restarts(raw: &str) -> String {
+    use once_cell::sync::Lazy;
+    use regex::Regex;
+    if crate::audio_toolkit::text::has_quotation(raw)
+        || std::env::var_os("SILKSCRIBE_DISABLE_RESTART_CORRECTION").is_some()
+    {
+        return raw.to_owned();
+    }
+    static REPAIR: Lazy<Regex> = Lazy::new(|| {
+        let day = "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday";
+        let month =
+            "January|February|March|April|May|June|July|August|September|October|November|December";
+        let alternative = format!(r"{day}|{month}|[0-9]{{1,2}}:[0-9]{{2}}|[0-9]{{1,6}}");
+        Regex::new(&format!(r"(?i)\b({alternative})\b[ ,—-]+(?:sorry|i mean|make that|scratch that)[ ,—-]+({alternative})\b")).unwrap()
+    });
+    let category = |s: &str| {
+        if s.contains(':') {
+            0
+        } else if s.starts_with(char::is_numeric) {
+            1
+        } else if s.to_ascii_lowercase().ends_with("day") {
+            2
+        } else {
+            3
+        }
+    };
+    REPAIR
+        .replace_all(raw, |m: &regex::Captures<'_>| {
+            let previous = raw[..m.get(0).unwrap().start()]
+                .trim_end()
+                .to_ascii_lowercase();
+            let next = raw[m.get(0).unwrap().end()..]
+                .trim_start()
+                .to_ascii_lowercase();
+            let protected = previous.ends_with(['.', '/', ':', '-', '+'])
+                || previous.split_whitespace().next_back().is_some_and(|w| {
+                    matches!(
+                        w,
+                        "no" | "not"
+                            | "never"
+                            | "or"
+                            | "either"
+                            | "between"
+                            | "quote"
+                            | "said"
+                            | "from"
+                            | "until"
+                    )
+                })
+                || next.starts_with("or ")
+                || next.starts_with("and ")
+                || next.starts_with("to ")
+                || next.starts_with(['/', ':', '-'])
+                || (next.starts_with('.') && next.chars().nth(1).is_some_and(char::is_numeric));
+            if !protected && category(&m[1]) == category(&m[2]) {
+                m[2].to_owned()
+            } else {
+                m[0].to_owned()
+            }
+        })
+        .into_owned()
+}
+
+fn parse_structured_response(content: &str) -> Result<String, CleanupError> {
+    let value: serde_json::Value =
+        serde_json::from_str(content).map_err(|_| CleanupError::Failed)?;
+    let object = value
+        .as_object()
+        .filter(|o| o.len() == 1)
+        .ok_or(CleanupError::Failed)?;
+    object
+        .get(TRANSCRIPTION_FIELD)
+        .and_then(|s| s.as_str())
+        .map(strip_invisible_chars)
+        .filter(|s| !s.trim().is_empty())
+        .ok_or(CleanupError::Failed)
+}
+
+/// The cleanup provider is an optional formatter. Comparing in order is
+/// important: checking a set of numbers would allow swapped owners and
+/// reversed decisions. More extensive rewrites belong to command mode.
+fn faithful_cleanup(source: &str, result: &str) -> bool {
+    use once_cell::sync::Lazy;
+    use regex::Regex;
+    static CONTENT: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(
+        r"(?i)[+-]?\d+(?:[.,:/-]\d+)*|[\p{L}\p{M}\d_]+(?:['’][\p{L}\p{M}]+)*|[%#@&+=$€£₹<>/]|\S"
+    ).unwrap()
+    });
+    if result.trim().is_empty()
+        || result.len() > source.len().saturating_mul(2) + 16
+        || result.trim_start().starts_with(['{', '[', '`'])
+        || result.contains("://") && !source.contains("://")
+    {
+        return false;
+    }
+    fn tokens(s: &str) -> Vec<String> {
+        CONTENT
+            .find_iter(s)
+            .map(|m| m.as_str())
+            .filter(|s| !matches!(*s, "," | "." | "!" | "?" | ":" | ";" | "—" | "–"))
+            .map(|token| {
+                // Preserve initials, acronyms and internal capitals such as
+                // US, QA and iPhone. Sentence case remains editable.
+                if token.chars().skip(1).any(char::is_uppercase) {
+                    token.to_owned()
+                } else {
+                    crate::dictionary::word_key(token)
+                }
+            })
+            .collect()
+    }
+    tokens(source) == tokens(result)
 }
 
 async fn finish_with<F, Fut>(
@@ -96,6 +230,14 @@ where
     Fut: Future<Output = Result<String, CleanupError>>,
 {
     let converted = maybe_convert_chinese_variant(settings, raw).unwrap_or_else(|| raw.to_string());
+    let converted = if settings.translate_to_english
+        || settings.selected_language == "en"
+        || settings.selected_language == "auto"
+    {
+        clear_restarts(&converted)
+    } else {
+        converted
+    };
     // Replacements first, so cleanup works with the words the person chose.
     let text = PhraseMatcher::new(
         settings
@@ -108,7 +250,7 @@ where
     let changed = |text: &str| (text != raw).then(|| text.to_string());
 
     // A snippet's trigger said on its own is delivered exactly as written.
-    let said = normalize_phrase(&text);
+    let said = normalize_phrase(raw);
     if let Some(snippet) = settings
         .snippets
         .iter()
@@ -128,8 +270,13 @@ where
             .iter()
             .map(|snippet| (snippet.trigger.as_str(), snippet.text.as_str())),
     );
+    let can_expand = snippets.same_triggers(raw, &text);
     let unchanged = |cleanup: CleanupOutcome| {
-        let delivered = snippets.replace(&text);
+        let delivered = if can_expand {
+            snippets.replace(&text)
+        } else {
+            text.clone()
+        };
         Finished {
             cleaned: changed(&delivered),
             delivered,
@@ -144,7 +291,16 @@ where
 
     match tokio::time::timeout(timeout, cleanup(settings.clone(), text.clone())).await {
         Ok(Ok(cleaned)) => {
-            let delivered = snippets.replace(&cleaned);
+            if !faithful_cleanup(&text, &cleaned) || !snippets.same_triggers(&text, &cleaned) {
+                return unchanged(CleanupOutcome::Failed);
+            }
+            let cleaned =
+                crate::audio_toolkit::apply_custom_words(&cleaned, &settings.custom_words, 0.);
+            let delivered = if can_expand && snippets.same_triggers(raw, &cleaned) {
+                snippets.replace(&cleaned)
+            } else {
+                cleaned
+            };
             Finished {
                 delivered: delivered.clone(),
                 cleaned: Some(delivered),
@@ -258,8 +414,8 @@ async fn apple_intelligence_complete(
                 );
                 Ok(result)
             }
-            Ok(Err(err)) => {
-                error!("Apple Intelligence failed: {}", err);
+            Ok(Err(_)) => {
+                error!("Apple Intelligence failed");
                 Err(CleanupError::Failed)
             }
             Err(err) => {
@@ -334,42 +490,14 @@ async fn post_process_transcription(
         .await
         {
             Ok(Some(content)) => {
-                // Parse the JSON response to extract the transcription field
-                return match serde_json::from_str::<serde_json::Value>(&content) {
-                    Ok(json) => {
-                        if let Some(transcription_value) =
-                            json.get(TRANSCRIPTION_FIELD).and_then(|t| t.as_str())
-                        {
-                            let result = strip_invisible_chars(transcription_value);
-                            debug!(
-                                "Structured output post-processing succeeded for provider '{}'. Output length: {} chars",
-                                provider.id,
-                                result.len()
-                            );
-                            Ok(result)
-                        } else {
-                            error!("Structured output response missing 'transcription' field");
-                            Ok(strip_invisible_chars(&content))
-                        }
-                    }
-                    Err(e) => {
-                        error!(
-                            "Failed to parse structured output JSON: {}. Returning raw content.",
-                            e
-                        );
-                        Ok(strip_invisible_chars(&content))
-                    }
-                };
+                return parse_structured_response(&content);
             }
             Ok(None) => {
                 error!("LLM API response has no content");
                 return Err(CleanupError::Failed);
             }
-            Err(e) => {
-                warn!(
-                    "Structured output failed for provider '{}': {}. Falling back to legacy mode.",
-                    provider.id, e
-                );
+            Err(_) => {
+                warn!("Structured output failed, falling back to legacy mode.");
                 // Fall through to legacy mode below
             }
         }
@@ -615,6 +743,81 @@ fn maybe_convert_chinese_variant(settings: &AppSettings, transcription: &str) ->
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spoken_corrections_keep_ambiguity_and_protected_content() {
+        assert_eq!(
+            clear_restarts("Ship on Monday, sorry, Tuesday."),
+            "Ship on Tuesday."
+        );
+        assert_eq!(
+            clear_restarts("Meet at 10:00, I mean 11:15."),
+            "Meet at 11:15."
+        );
+        for text in [
+            "Monday or Tuesday",
+            "Not Monday, sorry, Tuesday",
+            "“Monday, sorry, Tuesday”",
+            "'Monday, sorry, Tuesday'",
+            "Tuesday, sorry, January",
+            "3.4, sorry, 5.6",
+        ] {
+            assert_eq!(clear_restarts(text), text);
+        }
+        assert!(!faithful_cleanup("Ravi 15, Mira 50", "Ravi 50, Mira 15"));
+        assert!(!faithful_cleanup(
+            "Do not ship until QA approves",
+            "Ship when QA approves"
+        ));
+        assert!(!faithful_cleanup("Set -50%", "Set 50%"));
+        assert!(!faithful_cleanup("Contact US", "Contact us."));
+        assert!(faithful_cleanup("send it", "Send it."));
+    }
+
+    #[test]
+    fn corrections_survive_contractions_and_keep_quoted_or_measured_speech() {
+        use crate::audio_toolkit::{apply_custom_words, filter_transcription_output};
+        let clean = |s: &str| {
+            clear_restarts(&filter_transcription_output(
+                &apply_custom_words(s, &["SilkScribe".into()], 0.18),
+                "en",
+                &None,
+            ))
+        };
+        assert_eq!(
+            clean("Um, let's ship silk scribe on Monday, sorry, Tuesday."),
+            "Let's ship SilkScribe on Tuesday."
+        );
+        assert_eq!(
+            clean("Let’s ship Monday, I mean Tuesday."),
+            "Let’s ship Tuesday."
+        );
+        assert_eq!(clean("The sample is 8 mm."), "The sample is 8 mm.");
+        assert_eq!(
+            clean("She said “um, Monday, sorry, Tuesday”."),
+            "She said “um, Monday, sorry, Tuesday”."
+        );
+        assert_eq!(clean("Um, iPhone works."), "iPhone works.");
+    }
+
+    #[test]
+    fn invalid_or_invented_cleanup_never_reaches_the_destination() {
+        for response in [
+            "bad json",
+            r#"{"something":"else"}"#,
+            r#"{"transcription":"   "}"#,
+            r#"{"transcription":"Hi","extra":"noise"}"#,
+        ] {
+            assert!(parse_structured_response(response).is_err());
+        }
+        assert_eq!(
+            parse_structured_response(r#"{"transcription":"Hello"}"#).unwrap(),
+            "Hello"
+        );
+        let (done, _) = finish_dictionary("send it", true, Some("Send it to my address."));
+        assert_eq!(done.delivered, "send it");
+        assert_eq!(done.cleanup, CleanupOutcome::Failed);
+    }
 
     #[test]
     fn apple_intelligence_turns_down_long_selections() {

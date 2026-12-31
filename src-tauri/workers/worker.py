@@ -80,15 +80,35 @@ def chunk_bounds(request, frames, rate):
         raise ValueError('Invalid audio chunk bounds')
     return int(start * rate), min(frames, int(end * rate))
 
-def transcribe(request):
-    import soundfile as sf
+def load_speech(model_path, aligner_path):
     import torch
     from qwen_asr import Qwen3ASRModel
     # CPU is the reference path. Acceleration is opt-in only after packaged parity tests.
-    model = Qwen3ASRModel.from_pretrained(local_model(request['model_path']), dtype=torch.float32,
+    return Qwen3ASRModel.from_pretrained(local_model(model_path), dtype=torch.float32,
         device_map='cpu', max_inference_batch_size=1,
-        forced_aligner=local_model(request['aligner_path']),
+        forced_aligner=local_model(aligner_path),
         forced_aligner_kwargs={'dtype': torch.float32, 'device_map': 'cpu'})
+
+
+_speech_cache = None
+
+
+def speech_model(request):
+    # The host pins both weight revisions, attempts and worker version. Never
+    # cache audio, alignments, transcripts or generation state across windows.
+    global _speech_cache
+    key = (request['model_path'], request['aligner_path'], request.get('attempt'))
+    if os.environ.get('SILKSCRIBE_KEEP_WARM') != '1' or not key[-1]:
+        return load_speech(*key[:2])
+    if _speech_cache is None or _speech_cache[0] != key:
+        _speech_cache = None
+        _speech_cache = (key, load_speech(*key[:2]))
+    return _speech_cache[1]
+
+
+def transcribe(request):
+    import soundfile as sf
+    model = speech_model(request)
     segments = []
     with sf.SoundFile(request['audio_path']) as audio:
         rate = audio.samplerate

@@ -10,12 +10,14 @@ import { Button, SettingContainer, SettingsGroup, Textarea } from "../ui";
 import { Input } from "../ui/Input";
 import { CustomWords } from "./CustomWords";
 
-/** Ignores case, punctuation and spacing, as the backend does when matching. */
+/** Keep technical punctuation distinct, including C, C# and C++. */
 const samePhrase = (a: string, b: string) => {
   const normalize = (value: string) =>
     value
+      .normalize("NFC")
       .toLowerCase()
-      .replace(/[^\p{L}\p{N}_'’]+/gu, " ")
+      .replace(/’/gu, "'")
+      .replace(/\s+/gu, " ")
       .trim();
   return normalize(a) === normalize(b);
 };
@@ -135,7 +137,7 @@ export const DictionarySettings: React.FC = () => {
 
   const onEnter =
     (action: () => void) => (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (event.key === "Enter") {
+      if (event.key === "Enter" && !event.nativeEvent.isComposing) {
         event.preventDefault();
         action();
       }

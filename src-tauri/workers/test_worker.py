@@ -290,3 +290,22 @@ class NotesPlanningTests(unittest.TestCase):
                       {'segments':[{'id':'0','text':'changed'}]}]:
             with self.assertRaises(ValueError):
                 worker.plan_chunks({**request, **delta}, tokenizer)
+
+class SpeechSessionTests(unittest.TestCase):
+    def test_one_model_load_per_attempt_and_aligner_only_with_explicit_reuse(self):
+        import os
+        import worker
+        from unittest.mock import patch
+        request = {"model_path": "qwen", "aligner_path": "aligner", "attempt": "a"}
+        with patch.object(worker, "_speech_cache", None), patch.object(worker, "load_speech") as load:
+            with patch.dict(os.environ, SILKSCRIBE_KEEP_WARM="1"):
+                worker.speech_model(request)
+                worker.speech_model(dict(request, start_seconds=120))
+                self.assertEqual(load.call_count, 1)
+                worker.speech_model(dict(request, attempt="b"))
+                worker.speech_model(dict(request, attempt="b", aligner_path="new"))
+                self.assertEqual(load.call_count, 3)
+            with patch.dict(os.environ, SILKSCRIBE_KEEP_WARM="0"):
+                worker.speech_model(request)
+                worker.speech_model(request)
+                self.assertEqual(load.call_count, 5)

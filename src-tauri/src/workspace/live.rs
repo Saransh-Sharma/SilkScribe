@@ -9,6 +9,8 @@
 use super::capture;
 use super::types::{LiveSegment, LiveSource, LiveTranscript};
 use super::Workspace;
+use crate::audio_toolkit::audio::SpeechGain;
+use crate::audio_toolkit::text::needs_english_review;
 use crate::audio_toolkit::vad::{SileroVad, SmoothedVad, VadFrame, VoiceActivityDetector};
 use crate::managers::model::ModelManager;
 use crate::managers::transcription::TranscriptionManager;
@@ -29,7 +31,7 @@ const MAX_UTTERANCE: usize = 16_000 * 12;
 /// Shorter blips (a cough, a click) aren't worth an inference.
 const MIN_UTTERANCE: usize = 16_000 / 4;
 /// When transcription falls this far behind, the oldest utterances are dropped.
-const QUEUE_LIMIT: usize = 20;
+const QUEUE_LIMIT: usize = 4;
 const TICK: Duration = Duration::from_millis(200);
 const STATUS_EVERY: Duration = Duration::from_secs(1);
 
@@ -43,6 +45,7 @@ pub(crate) struct Utterance {
 /// Splits one source's audio into utterances.
 pub(crate) struct Segmenter {
     source: LiveSource,
+    gain: SpeechGain,
     vad: Box<dyn VoiceActivityDetector>,
     /// Samples not yet making up a whole frame, starting at `pending_start`.
     pending: Vec<f32>,
@@ -55,6 +58,7 @@ impl Segmenter {
     pub(crate) fn new(source: LiveSource, vad: Box<dyn VoiceActivityDetector>) -> Self {
         Self {
             source,
+            gain: SpeechGain::default(),
             vad,
             pending: Vec::new(),
             pending_start: 0,
@@ -71,6 +75,7 @@ impl Segmenter {
                 // Samples were dropped upstream; don't join audio across the gap.
                 self.flush(out);
                 self.vad.reset();
+                self.gain = SpeechGain::default();
             }
             self.pending.clear();
             self.pending_start = start_frame;
@@ -80,7 +85,9 @@ impl Segmenter {
         let mut offset = 0;
         while self.pending.len() - offset >= FRAME {
             let frame_end = self.pending_start + (offset + FRAME) as i64;
-            let frame = &self.pending[offset..offset + FRAME];
+            // Work on our private copy. Leave recorded audio and meters untouched.
+            let frame = &mut self.pending[offset..offset + FRAME];
+            self.gain.process(frame);
             let close = match self.vad.push_frame(frame) {
                 Ok(VadFrame::Speech(voiced)) => {
                     // The first voiced frame carries the pre-roll, so it may be
@@ -92,8 +99,8 @@ impl Segmenter {
                     self.speech.len() >= MAX_UTTERANCE
                 }
                 Ok(VadFrame::Noise) => !self.speech.is_empty(),
-                Err(e) => {
-                    debug!("Live VAD failed on a frame: {e}");
+                Err(_) => {
+                    debug!("Live VAD failed on a frame");
                     !self.speech.is_empty()
                 }
             };
@@ -167,6 +174,9 @@ struct Shared {
 
 impl Shared {
     fn emit_state(&self, app: &AppHandle) {
+        if self.cancelled.load(Ordering::SeqCst) || self.stop.load(Ordering::SeqCst) {
+            return;
+        }
         let _ = app.emit(
             "meeting-live-state",
             LiveStateEvent {
@@ -265,7 +275,9 @@ impl LiveSession {
         }
         shared.cancelled.store(true, Ordering::SeqCst);
         shared.wake.notify_all();
-        if let Some(handle) = self.transcriber.take() {
+        // Native decoders may not be interruptible in mid-call. Do not hold the
+        // capture lock beyond the flush budget or publish an obsolete result.
+        if let Some(handle) = self.transcriber.take().filter(|h| h.is_finished()) {
             let _ = handle.join();
         }
         let mut segments = shared.segments.lock().unwrap().clone();
@@ -358,11 +370,21 @@ fn supervise(app: AppHandle, ws: Arc<Workspace>, shared: Arc<Shared>) {
     shared.wake.notify_all();
 }
 
-fn dictation_engine_ready(app: &AppHandle) -> bool {
+fn preview_engine(app: &AppHandle, language: &str) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    if !super::memory::optional_allowed() {
+        return None;
+    }
     let selected = crate::settings::get_settings(app).selected_model;
     app.try_state::<Arc<ModelManager>>()
         .and_then(|models| models.get_model_info(&selected))
-        .is_some_and(|model| model.is_downloaded)
+        .filter(|model| model.is_downloaded && !model.is_downloading)
+        .filter(|model| {
+            language != "hi"
+                || (model.supports_translation
+                    && model.supported_languages.iter().any(|l| l == "hi"))
+        })
+        .map(|model| model.id)
 }
 
 fn transcribe(app: AppHandle, shared: Arc<Shared>) {
@@ -397,22 +419,26 @@ fn transcribe(app: AppHandle, shared: Arc<Shared>) {
         };
 
         // Checked per utterance so downloading an engine mid-meeting turns it on.
-        let ready = dictation_engine_ready(&app);
+        let selected = preview_engine(&app, &shared.language);
+        let ready = selected.is_some();
         if shared.unavailable.swap(!ready, Ordering::SeqCst) == ready {
             shared.emit_state(&app);
         }
-        if ready {
+        if let Some(selected) = selected {
             let start = utterance.start_frame as f64 / SAMPLE_RATE as f64;
             let end = start + utterance.samples.len() as f64 / SAMPLE_RATE as f64;
             match manager.transcribe_background(
                 utterance.samples,
-                None,
+                Some(&selected),
                 language,
                 &shared.cancelled,
             ) {
                 Ok(Some(result)) => {
                     let text = result.text.trim();
-                    if !text.is_empty() {
+                    if !text.is_empty()
+                        && !needs_english_review(text)
+                        && !shared.cancelled.load(Ordering::SeqCst)
+                    {
                         let segment = LiveSegment {
                             id: format!("{:?}-{}", utterance.source, utterance.start_frame)
                                 .to_lowercase(),
@@ -421,19 +447,21 @@ fn transcribe(app: AppHandle, shared: Arc<Shared>) {
                             end,
                             text: text.to_string(),
                         };
-                        let _ = app.emit(
-                            "meeting-live-segment",
-                            LiveSegmentEvent {
-                                document_id: &shared.document_id,
-                                segment: &segment,
-                            },
-                        );
+                        if !shared.stop.load(Ordering::SeqCst) {
+                            let _ = app.emit(
+                                "meeting-live-segment",
+                                LiveSegmentEvent {
+                                    document_id: &shared.document_id,
+                                    segment: &segment,
+                                },
+                            );
+                        }
                         shared.segments.lock().unwrap().push(segment);
                     }
                 }
                 // A memory-heavy background job has the engine unloaded; skip.
                 Ok(None) => debug!("Live transcript skipped an utterance during a heavy job"),
-                Err(e) => debug!("Live transcript couldn't transcribe an utterance: {e}"),
+                Err(_) => debug!("Live transcript couldn't transcribe an utterance"),
             }
         }
 

@@ -123,7 +123,7 @@ pub async fn send_chat_completion_with_schema(
     let base_url = provider.base_url.trim_end_matches('/');
     let url = format!("{}/chat/completions", base_url);
 
-    debug!("Sending chat completion request to: {}", url);
+    debug!("Sending chat completion request");
 
     let client = create_client(provider, &api_key)?;
 
@@ -165,24 +165,17 @@ pub async fn send_chat_completion_with_schema(
         .json(&request_body)
         .send()
         .await
-        .map_err(|e| format!("HTTP request failed: {}", e))?;
+        .map_err(|_| "HTTP request failed".to_owned())?;
 
     let status = response.status();
     if !status.is_success() {
-        let error_text = response
-            .text()
-            .await
-            .unwrap_or_else(|_| "Failed to read error response".to_string());
-        return Err(format!(
-            "API request failed with status {}: {}",
-            status, error_text
-        ));
+        return Err(format!("Provider request failed with status {status}"));
     }
 
     let completion: ChatCompletionResponse = response
         .json()
         .await
-        .map_err(|e| format!("Failed to parse API response: {}", e))?;
+        .map_err(|_| "Failed to parse API response".to_owned())?;
 
     Ok(completion
         .choices
@@ -199,7 +192,7 @@ pub async fn fetch_models(
     let base_url = provider.base_url.trim_end_matches('/');
     let url = format!("{}/models", base_url);
 
-    debug!("Fetching models from: {}", url);
+    debug!("Fetching models");
 
     let client = create_client(provider, &api_key)?;
 
@@ -207,24 +200,17 @@ pub async fn fetch_models(
         .get(&url)
         .send()
         .await
-        .map_err(|e| format!("Failed to fetch models: {}", e))?;
+        .map_err(|_| "Failed to fetch models".to_owned())?;
 
     let status = response.status();
     if !status.is_success() {
-        let error_text = response
-            .text()
-            .await
-            .unwrap_or_else(|_| "Unknown error".to_string());
-        return Err(format!(
-            "Model list request failed ({}): {}",
-            status, error_text
-        ));
+        return Err(format!("Provider request failed with status {status}"));
     }
 
     let parsed: serde_json::Value = response
         .json()
         .await
-        .map_err(|e| format!("Failed to parse response: {}", e))?;
+        .map_err(|_| "Failed to parse response".to_owned())?;
 
     let mut models = Vec::new();
 

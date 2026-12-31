@@ -45,7 +45,13 @@ import {
   FileText,
 } from "lucide-react";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import type { NoteItem, NoteSection, NotesSection } from "@/bindings";
+import {
+  commands,
+  type NoteItem,
+  type NoteSection,
+  type NotesSection,
+  type PassageTicket,
+} from "@/bindings";
 import { toast } from "sonner";
 import {
   api,
@@ -476,14 +482,16 @@ export function Transcript({
   const [correction, setCorrection] = useState<{
     heard: string;
     write: string;
+    replace: boolean;
   } | null>(null);
   const addCorrection = async () => {
     if (!correction) return;
     try {
       const entry = await api.addToDictionary(
-        correction.heard.trim() || null,
+        correction.replace ? correction.heard.trim() || null : null,
         correction.write.trim(),
       );
+      void useSettingsStore.getState().refreshSettings();
       toast.success(t(`workspace.dictionary.added.${entry}`));
       setCorrection(null);
     } catch (error) {
@@ -518,6 +526,15 @@ export function Transcript({
   const [remove, setRemove] = useState<"audio" | "all" | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
   const latest = useRef(initial);
+  // A focus session represents one human edit. Autosaves can commit many
+  // intermediate strings, but only a successful final save may teach a word.
+  const spellingEdit = useRef<{
+    id: string;
+    before: string;
+    receipt: Promise<PassageTicket | null>;
+    changed: boolean;
+    composing: boolean;
+  }>();
   const saveTimer = useRef<ReturnType<typeof setTimeout>>();
   const mounted = useRef(true);
   const queue = useRef<SaveQueue<Document>>();
@@ -1332,7 +1349,11 @@ export function Transcript({
                 if (correction) return setCorrection(null);
                 // Start from the words the person selected, if any.
                 const selected = window.getSelection()?.toString().trim() ?? "";
-                setCorrection({ heard: selected, write: selected });
+                setCorrection({
+                  heard: selected,
+                  write: selected,
+                  replace: false,
+                });
               }}
             >
               {t("workspace.dictionary.add")}
@@ -1380,6 +1401,22 @@ export function Transcript({
                   }
                 />
               </label>
+              {correction.heard.trim() &&
+                correction.heard.trim() !== correction.write.trim() && (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={correction.replace}
+                      onChange={(event) =>
+                        setCorrection({
+                          ...correction,
+                          replace: event.target.checked,
+                        })
+                      }
+                    />
+                    {t("workspace.dictionary.replace")}
+                  </label>
+                )}
               <div className="ws-review-controls">
                 <button
                   type="submit"
@@ -2131,7 +2168,57 @@ export function Transcript({
                       readOnly={segment.original_text === "[Redacted]"}
                       disabled={locked}
                       rows={Math.max(2, Math.ceil(segment.text.length / 95))}
-                      onChange={(e) =>
+                      onFocus={() => {
+                        spellingEdit.current = undefined;
+                        if (
+                          segment.original_text === "[Redacted]" ||
+                          doc.stage !== "complete" ||
+                          doc.review_sources?.includes(segment.id)
+                        )
+                          return;
+                        spellingEdit.current = {
+                          id: segment.id,
+                          before: segment.text,
+                          composing: false,
+                          changed: false,
+                          receipt: commands
+                            .beginDictionaryEdit(
+                              doc.id,
+                              segment.id,
+                              latest.current.revision,
+                            )
+                            .catch(() => null),
+                        };
+                      }}
+                      onCompositionStart={() => {
+                        if (spellingEdit.current)
+                          spellingEdit.current.composing = true;
+                      }}
+                      onCompositionEnd={() => {
+                        if (spellingEdit.current)
+                          spellingEdit.current.composing = false;
+                      }}
+                      onChange={(e) => {
+                        const edit = spellingEdit.current;
+                        const kind = (e.nativeEvent as InputEvent).inputType;
+                        if (edit && edit.id === segment.id) {
+                          if (
+                            [
+                              "insertText",
+                              "insertCompositionText",
+                              "insertFromComposition",
+                              "deleteCompositionText",
+                              "deleteContentBackward",
+                              "deleteContentForward",
+                            ].includes(kind)
+                          ) {
+                            edit.changed = true;
+                          } else {
+                            // Paste, drop, programmatic edits, history undo and redo
+                            // must not provide a new observation.
+                            spellingEdit.current = undefined;
+                          }
+                        }
                         change({
                           ...doc,
                           segments: doc.segments.map((s) =>
@@ -2139,8 +2226,42 @@ export function Transcript({
                               ? { ...s, text: e.target.value }
                               : s,
                           ),
-                        })
-                      }
+                        });
+                      }}
+                      onBlur={(event) => {
+                        const edit = spellingEdit.current;
+                        spellingEdit.current = undefined;
+                        const finalText = event.currentTarget.value;
+                        if (
+                          !edit?.changed ||
+                          edit.composing ||
+                          edit.id !== segment.id ||
+                          edit.before === finalText ||
+                          segment.original_text === finalText
+                        )
+                          return;
+                        void edit.receipt
+                          .then(async (receipt) => {
+                            if (!receipt || !(await flushRef.current())) return;
+                            const saved = latest.current;
+                            if (
+                              saved.id !== doc.id ||
+                              saved.segments.find((s) => s.id === edit.id)
+                                ?.text !== finalText
+                            )
+                              return;
+                            await commands.settleDictionaryEdit(
+                              saved.id,
+                              edit.id,
+                              saved.revision,
+                              edit.before,
+                              receipt,
+                            );
+                          })
+                          .catch(() => {
+                            /* Dictionary availability never blocks writing. */
+                          });
+                      }}
                     />
                   )}
                   {editing &&
@@ -2148,6 +2269,9 @@ export function Transcript({
                     segment.text !== segment.original_text && (
                       <button
                         className="ws-text-button ws-restore"
+                        onPointerDown={() => {
+                          spellingEdit.current = undefined;
+                        }}
                         onClick={() =>
                           change({
                             ...doc,

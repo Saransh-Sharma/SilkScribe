@@ -1,4 +1,5 @@
 """One process per inference stage, one model load for all turns, no network."""
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -21,8 +22,8 @@ NEGATED_STATE = re.compile(r"\b(?:not|\w+n't)(?: been| yet| been yet)? (?:unfini
 # Keep signs, separators and units distinct. Do not parse a code, time or
 # date as a floating-point amount. Withhold a mismatch instead of guessing.
 QUANTITY = re.compile(r"[-+]?[$₹€£]?[-+]?[0-9]+(?:[.,:/-][0-9]+)*(?:%|\s*(?:lakhs?|crores?|million|billion|thousand|inr|usd|pm|am|kg|km|hours?|minutes?)\b)?", re.I)
-FUTURE = re.compile(r"\b(?:will|shall)\b|['’]ll\b|(?:करेंगे|करूंगा|करूँगा|भेजेंगे|भेजूंगा|भेजूँगा|भेजूँगी|भेजूंगी|करूँगी|करूंगी|विल)(?:\s|$)", re.I)
-CONDITION = re.compile(r"\b(?:if|unless|subject to|provided that|only after|depends on)\b|(?:अगर|यदि|तभी|बशर्ते)(?:\s|$)", re.I)
+FUTURE = re.compile(r"\b(?:will|shall|bhejunga|bhejungi|bhejenge|karunga|karungi|karenge)\b|['’]ll\b|(?:करेंगे|करूंगा|करूँगा|भेजेंगे|भेजूंगा|भेजूँगा|भेजूँगी|भेजूंगी|करूँगी|करूंगी|विल)(?:\s|$)", re.I)
+CONDITION = re.compile(r"\b(?:if|unless|subject to|provided that|only after|depends on|agar|tabhi)\b|(?:अगर|यदि|तभी|बशर्ते)(?:\s|$)", re.I)
 # "X ko Y chahiye" names the party that needs Y. Do not convert
 # the recipient of a deliverable into the person assigned to produce it.
 RECIPIENT = re.compile(r"(?:^|\s)(?:को|मुझे|हमें|उन्हें|उसे)\s+(?:[\w\u0900-\u097f-]+\s+){1,6}चाहिए(?=\s|$|[।.?!])")
@@ -34,18 +35,63 @@ BOUNDARY = re.compile(r"(?<=[.!?।])\s+|(?<= है) {2,}|(?<= हैं) {2,}|
 
 def quantities(text):
     numbers = text.translate(str.maketrans("०१२३४५६७८९−","0123456789-"))
-    return sorted(re.sub(r'\s+', '', v.lower()) for v in QUANTITY.findall(numbers))
+    return [re.sub(r'\s+', '', v.lower()) for v in QUANTITY.findall(numbers)]
+
+
+ROMAN_HINDI = re.compile(
+    r"\b(?:hai|hain|nahi|nahin|kya|aur|lekin|kar|karo|kal|karenge|hum|woh|ko|ka|ke|ki|se|par"
+    r"|bina|karna|hoga|tha|thi|mat|abhi|tak|bhi|agar|tabhi|bhejna|bhejo|bhejunga|bhejungi"
+    r"|mujhe|chahiye|hua|hogi|theek|aaj|humein|karunga|karungi|ji)\b", re.I)
+# Keep an English clause unchanged only when the grammar is recognizable.
+ENGLISH = re.compile(
+    r"^(?:yes|no|okay|thanks|thank you|agreed)[.?!]?$"
+    r"|^(?:[a-z][a-z0-9'’.-]* +){1,7}(?:can(?:not|['’]t)?|will|won['’]t|must|should|have|has|are|was"
+    r"|were|is|do|did|don['’]t|would|needs?) +[a-z0-9$₹]", re.I)
+
+
+def clear_english(text):
+    return not (re.search(r'[\u0900-\u097f]', text)
+                or re.search(r'\b(?:nahi|nahin)\b', text, re.I)
+                or len(ROMAN_HINDI.findall(text)) >= 2)
+
+
+def same_assignments(source, target):
+    # Multiple amounts need stronger evidence than a matching bag of numbers.
+    # Check the order of preserved Latin name anchors and their associated
+    # quantities. Defer multi-owner ambiguity to human review.
+    amounts = quantities(source)
+    if amounts != quantities(target):
+        return False
+    if len(amounts) < 2:
+        return True
+    anchors = re.compile(r"\b[A-Z][a-zA-Z'-]+\b")
+    names = {w.lower() for w in anchors.findall(source)
+             if w.lower() not in {'the', 'inr', 'usd', 'on', 'to', 'and', 'at', 'for'}}
+    if len(names) < 2:
+        return True
+
+    def sequence(text):
+        return [(amount, tuple(word.lower() for word in re.findall(r"\b[A-Za-z'-]+\b", prefix)
+                               if word.lower() in names))
+                for amount, prefix in zip(quantities(text), QUANTITY.split(text.translate(
+                    str.maketrans("०१२३४५६७८९−", "0123456789-"))))]
+    return sequence(source) == sequence(target)
+
 
 def checked_sentence(source, translated):
     source = source.replace('’', "'")
     target = translated.replace('’', "'")
     if RECIPIENT.search(source) and ASSIGNMENT.search(target) and not NEED.search(target):
         return REVIEW
-    if quantities(source) != quantities(target):
+    if not target.strip() or not clear_english(target) or not same_assignments(source, target):
         return REVIEW
     if FUTURE.search(source) and not (FUTURE.search(target) or re.search(r"\bgoing to\b", target, re.I)):
         return REVIEW
     if CONDITION.search(source) and not (CONDITION.search(target) or re.search(r"\b(?:conditional|requires?|contingent)\b", target, re.I)):
+        return REVIEW
+    if NEGATIVE.search(target) and not (NEGATIVE.search(source) or NEGATIVE_STATE.search(source)):
+        return REVIEW
+    if len(NEGATIVE.findall(source)) > 1 and len(NEGATIVE.findall(source)) != len(NEGATIVE.findall(target)):
         return REVIEW
     if NEGATIVE.search(source):
         if NEGATED_STATE.search(target) or not (NEGATIVE.search(target) or NEGATIVE_STATE.search(target)):
@@ -58,20 +104,25 @@ def english_clause(line):
     # when the rest is English. Keep the actual modal and its scope intact.
     text = re.sub(r"^वी +(?=can(?:not|'t)? |will |won't |must |should |have |are )", "We ", line)
     text = re.sub(r"^आई विल +", "I will ", text)
-    if (not re.fullmatch(r"[A-Za-z0-9'’,.?!:()$% -]+", text)
-            or re.search(r"\b(?:hai|hain|nahi|nahin|kya|aur|lekin|kar|karo|kal|karenge|hum|woh|ko|ka|ke|ki|se|par|bina|karna|hoga|tha|thi|mat|abhi|tak|bhi)\b", text, re.I)):
+    if not re.fullmatch(r"[A-Za-z0-9'’,.?!:()$₹%/+& -]+", text) or ROMAN_HINDI.search(text):
         return None
-    if re.match(r"^(?:I|we|they|he|she|it|you) (?:can(?:not|['’]t)?|will|won['’]t|must|should|have|are|do|did|don['’]t|would|need) [a-z]", text, re.I):
-        return text
-    return None
+    return text if ENGLISH.match(text) else None
 
 
 def translate_engine(root):
     # Pay for the ONNX sessions only on the first clause that needs them.
     engine = None
 
-    def process(line):
+    # Per request, never shared across meetings. Bound repeats such as
+    # recurring status updates without caching an entire transcript.
+    @lru_cache(maxsize=128)
+    def translate_once(sentence):
         nonlocal engine
+        if engine is None:
+            engine = load_translation(root)
+        return engine(sentence)
+
+    def process(line):
         parts = []
         for sentence in BOUNDARY.split(line.strip()):
             if not sentence:
@@ -80,9 +131,7 @@ def translate_engine(root):
             if english:
                 parts.append(english)
                 continue
-            if engine is None:
-                engine = load_translation(root)
-            parts.append(engine(sentence))
+            parts.append(translate_once(sentence))
         return ' '.join(s + '.' if i + 1 < len(parts) and s and s != REVIEW and s[-1] not in '.!?' else s
                         for i, s in enumerate(parts))
     return process
@@ -222,7 +271,7 @@ def run(request):
     unclear = []
     for index,item in enumerate(items):
         value = process(item)
-        if task == 'translate' and (re.search(r'[\u0900-\u097f]', value) or (item.strip() and not value)):
+        if task == 'translate' and (not clear_english(value) or (item.strip() and not value.strip())):
             value = REVIEW
         if not value.strip() or REVIEW in value:
             unclear.append(index)

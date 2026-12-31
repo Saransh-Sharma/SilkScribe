@@ -7,6 +7,7 @@ import {
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useModelStore } from "@/stores/modelStore";
 import { commands } from "@/bindings";
+import { selectOnboardingModel } from "@/lib/utils/onboardingModel";
 
 type VoiceStatus =
   | "checking"
@@ -68,6 +69,7 @@ async function checkModels(current: () => boolean) {
         !store.models.some(
           (p) =>
             m.id === p.id &&
+            m.is_recommended === p.is_recommended &&
             p.is_downloaded === m.is_downloaded &&
             p.is_downloading === m.is_downloading,
         ),
@@ -89,8 +91,19 @@ async function checkModels(current: () => boolean) {
     )
       return;
     if (saved.data) store.setCurrentModel(saved.data);
-    else if (!(await store.selectModel(available[0].id)))
-      throw Error("Could not activate voice model");
+    else {
+      if (
+        platform() === "macos" &&
+        !selectOnboardingModel(available, "", navigator.language, {
+          osType: "macos",
+          inputLanguage: settings.settings.selected_language || "auto",
+          memoryScreened: true,
+        })
+      )
+        return;
+      if (!(await store.selectModel(available[0].id)))
+        throw Error("Could not activate voice model");
+    }
     await settings.refreshSettings();
   }
 }

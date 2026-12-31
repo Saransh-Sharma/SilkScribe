@@ -10,6 +10,8 @@ mod hinglish;
 pub mod live;
 mod memory;
 #[cfg(target_os = "macos")]
+pub(crate) use memory::available as inference_headroom;
+#[cfg(target_os = "macos")]
 pub(crate) use memory::optional_allowed as allow_optional_inference;
 pub mod packs;
 pub mod personal;
@@ -21,10 +23,12 @@ pub mod screen;
 pub(crate) mod snapshot;
 pub(crate) mod store;
 pub mod templates;
+mod translation;
 pub mod types;
 pub mod versions;
 mod worker;
 
+use crate::audio_toolkit::text::{apply_spellings, needs_english_review};
 use anyhow::{bail, Context, Result};
 use std::{
     path::{Path, PathBuf},
@@ -534,10 +538,18 @@ impl Workspace {
             && !doc.segments.is_empty();
         let speakers_only = doc.retry_stage == Some(Stage::Diarizing);
         if doc.segments.is_empty() {
+            use sha2::{Digest, Sha256};
+            let settings = crate::settings::get_settings(app);
+            let vocabulary = Sha256::digest(serde_json::to_vec(&(
+                &settings.custom_words,
+                &settings.word_aliases,
+                settings.word_correction_threshold,
+                settings.translate_to_english,
+            ))?);
             // Freeze the explicitly chosen "current dictation model" for this job.
             // A settings change must not mix different models across resumed chunks.
             if doc.options.model == "native" {
-                doc.options.model = crate::settings::get_settings(app).selected_model;
+                doc.options.model = settings.selected_model.clone();
                 if doc.options.model.is_empty() {
                     bail!("Choose an engine in Settings first.");
                 }
@@ -578,17 +590,35 @@ impl Workspace {
                 let r = hound::WavReader::open(&normalized)?;
                 doc.duration = r.duration() as f64 / r.spec().sample_rate as f64;
             }
+            // Process a separate leveled stream. The saved recording remains the
+            // source for playback, redaction and recovery. Only a capture's own
+            // mix may refer to its isolated microphone and system tracks.
+            let isolated = matches!(doc.source, Source::Meeting)
+                && normalized == self.store.media.join(format!("{}.wav", doc.id));
+            let speech = decode::speech_copy(
+                &normalized,
+                isolated,
+                doc.audio_breaks.as_deref(),
+                &self.cancelled,
+            )?;
+            let audio = speech.path();
             if !hinglish::supported(&doc.options.model) {
                 self.stage(app, &mut doc, Stage::Transcribing, 0.)?;
             }
             if hinglish::supported(&doc.options.model) {
-                self.finish_hinglish(app, &mut doc, &normalized)?;
+                self.finish_hinglish(
+                    app,
+                    &mut doc,
+                    audio,
+                    isolated.then_some(normalized.as_path()),
+                )?;
             } else if doc.options.model == "qwen3-asr" {
-                let model_path = packs::model_path(app, "qwen3-asr")?;
-                let aligner_path = packs::model_path(app, "qwen3-aligner")?;
+                let catalog = packs::catalog(app)?;
+                let model_path = packs::path_from_catalog(app, &catalog, "qwen3-asr")?;
+                let aligner_path = packs::path_from_catalog(app, &catalog, "qwen3-aligner")?;
                 let checkpoint_path = self.store.media.join(format!("{}.qwen-checkpoint", doc.id));
                 let key = format!(
-                    "{}:{}:{}:{}:{}",
+                    "qwen-leveled-v2:{vocabulary:x}:{}:{}:{}:{}:{}",
                     worker::fingerprint(&worker::binary(app, false)?)?,
                     doc.options.language,
                     doc.duration,
@@ -606,7 +636,7 @@ impl Workspace {
                     let end = (start + 120.0).min(doc.duration);
                     let result = worker::run(
                         app,
-                        serde_json::json!({"protocol":1,"task":"transcribe","audio_path":normalized,"model_path":model_path,"aligner_path":aligner_path,"language":readiness::qwen_language(&doc.options.language),"start_seconds":start,"end_seconds":end}),
+                        serde_json::json!({"protocol":1,"task":"transcribe","attempt":doc.attempt_id,"last":end >= doc.duration,"audio_path":audio,"model_path":model_path,"aligner_path":aligner_path,"language":readiness::qwen_language(&doc.options.language),"start_seconds":start,"end_seconds":end}),
                         &self.child,
                         &self.cancelled,
                     )?;
@@ -617,8 +647,25 @@ impl Workspace {
                         break;
                     }
                     let chunk: Vec<Segment> = serde_json::from_value(result["segments"].clone())?;
+                    if needs_english_review(
+                        &chunk
+                            .iter()
+                            .map(|s| s.text.as_str())
+                            .collect::<Vec<_>>()
+                            .join(" "),
+                    ) {
+                        // Mixed speech can still be tagged "English". Never write
+                        // that source text into a checkpoint or a saved transcript.
+                        if doc.options.language != "auto" {
+                            bail!("Choose a bilingual engine to translate this recording.");
+                        }
+                        doc.options.model = "large".into();
+                        doc.segments.clear();
+                        break;
+                    }
                     for mut segment in chunk {
                         segment.id = format!("s{}", doc.segments.len());
+                        apply_approved_spelling(&mut segment, &settings, false);
                         doc.segments.push(segment);
                     }
                     start = end;
@@ -639,7 +686,7 @@ impl Workspace {
             if needs_native_pass(&doc.options.model) {
                 let manager =
                     app.state::<Arc<crate::managers::transcription::TranscriptionManager>>();
-                let mut reader = hound::WavReader::open(&normalized)?;
+                let mut reader = hound::WavReader::open(audio)?;
                 let total = reader.duration() as usize;
                 let models = app.state::<Arc<crate::managers::model::ModelManager>>();
                 let info = models
@@ -652,7 +699,7 @@ impl Workspace {
                     .media
                     .join(format!("{}.native-checkpoint", doc.id));
                 let key = format!(
-                    "native-v1:{}:{}:{:?}:{:?}:{:?}:{}:{}",
+                    "native-leveled-v2:{vocabulary:x}:{}:{}:{:?}:{:?}:{:?}:{}:{}",
                     info.id,
                     doc.options.language,
                     info.sha256,
@@ -699,11 +746,12 @@ impl Workspace {
                     let language = language_code(&doc.options.language);
                     // Background priority: dictation always goes first.
                     let result = loop {
-                        match manager.transcribe_background(
+                        match manager.transcribe_background_pinned(
                             chunk.clone(),
                             selected,
                             Some(language),
                             &self.cancelled,
+                            Some(&settings),
                         )? {
                             Some(result) => break result,
                             None => std::thread::sleep(Duration::from_millis(250)),
@@ -714,12 +762,13 @@ impl Workspace {
                         bail!("This engine doesn't give timestamps. Pick Whisper or Parakeet in Settings.");
                     }
                     for s in segments {
+                        let text = checked_english(&s.text);
                         doc.segments.push(Segment {
                             id: format!("s{}", doc.segments.len()),
                             start: s.start as f64 + offset as f64 / 16000.0,
                             end: s.end as f64 + offset as f64 / 16000.0,
-                            text: s.text.clone(),
-                            original_text: s.text,
+                            original_text: text.clone(),
+                            text,
                             speaker: None,
                         });
                     }
@@ -735,6 +784,10 @@ impl Workspace {
                         "workspace-progress",
                         serde_json::json!({"version":2,"id":doc.id,"attempt_id":doc.attempt_id,"stage":doc.stage,"revision":doc.revision,"progress":doc.progress}),
                     );
+                }
+            } else if hinglish::supported(&doc.options.model) {
+                for line in &mut doc.segments {
+                    apply_approved_spelling(line, &settings, doc.review_sources.contains(&line.id));
                 }
             }
             for s in &doc.segments {
@@ -775,9 +828,17 @@ impl Workspace {
                     doc.audio_path.as_deref().map(Path::new),
                     &self.cancelled,
                 )?;
+                let isolated = matches!(doc.source, Source::Meeting)
+                    && audio == self.store.media.join(format!("{}.wav", doc.id));
+                let speech = decode::speech_copy(
+                    &audio,
+                    isolated,
+                    doc.audio_breaks.as_deref(),
+                    &self.cancelled,
+                )?;
                 let result = worker::run(
                     app,
-                    serde_json::json!({"protocol":1,"task":"nemotron","audio_path":audio,"model_path":packs::model_path(app,"nemotron-3")?,
+                    serde_json::json!({"protocol":1,"task":"nemotron","audio_path":speech.path(),"model_path":packs::model_path(app,"nemotron-3")?,
                         "progress_event":hinglish::progress(&doc,0.,1.)}),
                     &self.child,
                     &self.cancelled,
@@ -841,7 +902,7 @@ impl Workspace {
                             .as_ref()
                             .and_then(|id| doc.speakers.iter().find(|speaker| &speaker.id == id))
                             .map(|speaker| speaker.name.as_str());
-                        if segment.original_text == "[Redacted]" {
+                        if !eligible_evidence(&doc, segment) {
                             return serde_json::json!({"id":segment.id,"text":""});
                         }
                         serde_json::json!({"id":segment.id,"text":segment.text,"speaker":speaker})
@@ -849,13 +910,8 @@ impl Workspace {
                     .collect();
                     screen::annotate(&screen_evidence, &doc.segments, &mut note_segments);
                     // Annotate before filtering to keep the original segment indices.
-                    note_segments.retain(|line| {
-                        line["text"].as_str().is_some_and(|s| {
-                            !s.trim().is_empty()
-                                && s != "[Redacted]"
-                                && !s.contains(hinglish::REVIEW)
-                        })
-                    });
+                    note_segments
+                        .retain(|line| line["text"].as_str().is_some_and(|s| !s.is_empty()));
                     if note_segments.is_empty() {
                         bail!("Review the flagged translation against the audio before generating notes.");
                     }
@@ -920,9 +976,7 @@ impl Workspace {
                     }
                     store::validate_notes(&notes, &doc.segments)?;
                     let review = grounding::screen(&doc, &mut notes, &user_notes);
-                    if doc.notes_section.is_none() {
-                        doc.review_sources.clear();
-                    }
+                    // A regeneration is not a user confirmation of disputed evidence.
                     doc.review_sources.extend(review);
                     store::capture_note_evidence(
                         &mut notes,
@@ -1058,11 +1112,54 @@ fn language_code(language: &str) -> &str {
     }
 }
 
+// Version review and Revert treat the first automatic English transcript as
+// the baseline. An approved spelling must not look like a manual edit.
+fn apply_approved_spelling(
+    line: &mut Segment,
+    settings: &crate::settings::AppSettings,
+    disputed: bool,
+) {
+    if line.text != line.original_text || !usable_text(&line.text, &line.original_text, disputed) {
+        return;
+    }
+    let corrected = apply_spellings(&line.text, settings);
+    if !needs_english_review(&corrected) {
+        line.original_text.clone_from(&corrected);
+        line.text = corrected;
+    }
+}
+
+fn usable_text(text: &str, original: &str, disputed: bool) -> bool {
+    !disputed
+        && !text.trim().is_empty()
+        && original.trim() != "[Redacted]"
+        && text.trim() != "[Redacted]"
+        && !text.contains(hinglish::REVIEW)
+}
+
+fn eligible_evidence(doc: &Document, line: &Segment) -> bool {
+    usable_text(
+        &line.text,
+        &line.original_text,
+        doc.review_sources.contains(&line.id),
+    )
+}
+
+fn checked_english(text: &str) -> String {
+    if needs_english_review(text) {
+        hinglish::REVIEW.into()
+    } else {
+        text.to_owned()
+    }
+}
+
 fn coalesce_segments(segments: &mut Vec<Segment>) {
     let mut grouped: Vec<Segment> = Vec::new();
     for segment in std::mem::take(segments) {
         if let Some(previous) = grouped.last_mut() {
             if previous.speaker == segment.speaker
+                && usable_text(&previous.text, &previous.original_text, false)
+                && usable_text(&segment.text, &segment.original_text, false)
                 && segment.start - previous.end < 1.0
                 && segment.end - previous.start <= 12.0
             {
@@ -1110,11 +1207,7 @@ fn assemble_passages(
             taken.extend(window.clone().map(|i| (doc.id.clone(), i)));
             let segments = doc.segments[window]
                 .iter()
-                .filter(|s| {
-                    !s.text.contains(hinglish::REVIEW)
-                        && !doc.review_sources.contains(&s.id)
-                        && s.original_text != "[Redacted]"
-                })
+                .filter(|s| eligible_evidence(doc, s))
                 .collect::<Vec<_>>();
             if segments.is_empty() {
                 continue;
@@ -1467,6 +1560,51 @@ fn passage_date(created_at: i64) -> String {
 #[cfg(test)]
 mod ask_tests {
     use super::*;
+
+    #[test]
+    fn synthetic_evidence_matches_worker_qualification() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!(
+            "../../../scripts/local-models/evidence-fixture.json"
+        ))
+        .unwrap();
+        for case in cases {
+            let text = case["text"].as_str().unwrap();
+            let original = case["original_text"].as_str().unwrap_or(text);
+            assert_eq!(
+                usable_text(text, original, case["disputed"] == true),
+                case["eligible"] == true,
+                "{case}",
+            );
+        }
+    }
+
+    #[test]
+    fn approved_english_spelling_is_the_automatic_version_baseline() {
+        let mut settings = crate::settings::get_default_settings();
+        settings.custom_words = vec!["SilkScribe".into()];
+        let mut line = segment("s0", 0., "Silk Scribe on Monday.");
+        apply_approved_spelling(&mut line, &settings, true);
+        assert_eq!(line.text, "Silk Scribe on Monday.");
+        apply_approved_spelling(&mut line, &settings, false);
+        assert_eq!(line.text, "SilkScribe on Monday.");
+        assert_eq!(line.text, line.original_text);
+        line.text = "Silk Scribe on Tuesday.".into();
+        apply_approved_spelling(&mut line, &settings, false);
+        assert_eq!(line.text, "Silk Scribe on Tuesday.");
+        assert_eq!(line.original_text, "SilkScribe on Monday.");
+    }
+
+    #[test]
+    fn unclear_and_verified_lines_stay_separately_seekable() {
+        let mut lines = vec![
+            segment("s0", 0., "Send the plan."),
+            segment("s1", 1., hinglish::REVIEW),
+            segment("s2", 2., "I agree."),
+        ];
+        coalesce_segments(&mut lines);
+        assert_eq!(lines.len(), 3);
+        assert_eq!(checked_english("योजना"), hinglish::REVIEW);
+    }
 
     fn segment(id: &str, start: f64, text: &str) -> Segment {
         Segment {

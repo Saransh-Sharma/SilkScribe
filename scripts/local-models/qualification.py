@@ -407,11 +407,38 @@ def packs_for(options):
 REVIEW = "[Translation unclear. Check audio.]"
 
 
+def eligible_line(clip, text):
+    return (
+        not clip.get("disputed")
+        and bool(text.strip())
+        and text.strip() != "[Redacted]"
+        and clip.get("original_text", "").strip() != "[Redacted]"
+        and REVIEW not in text
+    )
+
+
+def reviewed_lines(clips, result, *upstream):
+    lines = result["lines"]
+    if len(lines) != len(clips):
+        raise ValueError("Incomplete transcript")
+    flagged = {
+        i for stage in (result, *upstream)
+        for key in ("unclear_indices", "truncated_indices")
+        for i in stage.get(key, [])
+    }
+    if any(type(i) is not int or not 0 <= i < len(lines) for i in flagged):
+        raise ValueError("Invalid worker review flags")
+    return [s if i not in flagged and eligible_line(clips[i], s) else ""
+            for i, s in enumerate(lines)]
+
+
 def note_segments(clips, texts):
+    if len(clips) != len(texts):
+        raise ValueError("Incomplete transcript")
     return [
         {"id": f"turn-{i}", "text": text, "speaker": clips[i]["speaker"]}
         for i, text in enumerate(texts)
-        if text.strip() and text.strip() != REVIEW
+        if eligible_line(clips[i], text)
     ]
 
 
@@ -522,9 +549,12 @@ def run_all(options):
     errors = {}
     for model in options.models:
         try:
-            lines = stage(model, model, "nemotron", audio_path=str(audio), clips=clips)["lines"]
-            texts = stage(model + "-mt", "translate", model, lines=lines)["lines"]
+            decoded = stage(model, model, "nemotron", audio_path=str(audio), clips=clips)
+            translated = stage(model + "-mt", "translate", model, lines=decoded["lines"])
+            texts = reviewed_lines(clips, translated, decoded)
             segments = note_segments(clips, texts)
+            if not segments:
+                raise ValueError("No verified speech available for notes")
             stage(model + "-notes", "notes", model + "-mt", segments=segments)
         except (ValueError, RuntimeError) as exc:
             if "pressure" in str(exc).lower():

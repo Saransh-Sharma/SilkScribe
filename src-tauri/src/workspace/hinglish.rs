@@ -1,12 +1,14 @@
 //! Diarization precedes ASR. A worker owns its weights for a whole stage.
 //! Mixed-script text travels only through pipes, never the document store.
 use super::{packs, types::*, worker, Workspace};
+use crate::audio_toolkit::{SileroVad, VoiceActivityDetector};
 use anyhow::{bail, ensure, Result};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use tauri::Manager;
 
 // The translation worker leaves this marker in the editable, timestamped
 // transcript. A flagged turn is never evidence for generated content.
@@ -108,7 +110,7 @@ pub(super) fn plan(
 /// with an equal-duration mix, including an interrupted redaction.
 fn turn_key(audio: &Path, model: &Path, runtime: &Path, cancel: &AtomicBool) -> Result<String> {
     let mut hash = Sha256::new();
-    hash.update(b"nemotron-fast128-v1");
+    hash.update(b"nemotron-fast128-leveled-v2");
     hash.update(worker::fingerprint(runtime)?);
     hash.update(std::fs::read(model.join("installed.json"))?);
     let mut file = std::fs::File::open(audio)?;
@@ -315,6 +317,183 @@ fn speech_clips(
     Ok(clips)
 }
 
+/// Rescue speech missed by diarization only inside unclaimed spans. We need
+/// repeated independent detector hits, never just energy. Don't infer identities
+/// for these clips or extend them across an edit, pause or existing speaker.
+fn fill_uncovered(
+    audio: &Path,
+    clips: &mut Vec<SpeakerTurn>,
+    breaks: &[f64],
+    window: usize,
+    vad: &mut dyn VoiceActivityDetector,
+    cancel: &AtomicBool,
+) -> Result<()> {
+    const FRAME: usize = 480;
+    const ONSET: usize = 4 * FRAME;
+    const PAD: usize = 4 * FRAME;
+    const GAP: usize = 2 * PAD;
+    let mut reader = hound::WavReader::open(audio)?;
+    let total = reader.duration() as usize;
+    let sample = |s: f64| (s * 16000.).round() as usize;
+    let mut barriers: Vec<_> = breaks.iter().copied().map(sample).collect();
+    barriers.sort_unstable();
+    let mut recovered = vec![];
+    let mut cursor = 0;
+    for (next, end) in clips
+        .iter()
+        .map(|c| (sample(c.start), sample(c.end)))
+        .chain(std::iter::once((total, total)))
+    {
+        let lo = barriers.partition_point(|&v| v <= cursor);
+        let hi = barriers.partition_point(|&v| v < next);
+        if next <= cursor {
+            cursor = end;
+            continue;
+        }
+        for to in barriers[lo..hi]
+            .iter()
+            .copied()
+            .chain(std::iter::once(next))
+        {
+            let from = cursor;
+            cursor = to;
+            if to - from < ONSET {
+                continue;
+            }
+            reader.seek(u32::try_from(from)?)?;
+            vad.reset();
+            let mut samples = reader.samples::<f32>();
+            let mut consecutive = 0;
+            let mut start = None;
+            let mut last_hit = from;
+            let mut at = from;
+            while at + FRAME <= to {
+                ensure!(!cancel.load(Ordering::Relaxed), "Cancelled");
+                let mut frame = [0f32; FRAME];
+                for value in &mut frame {
+                    *value = samples
+                        .next()
+                        .ok_or_else(|| anyhow::anyhow!("Truncated recording"))??;
+                }
+                at += FRAME;
+                if vad.is_voice(&frame)? {
+                    consecutive += FRAME;
+                    if consecutive >= ONSET && start.is_none() {
+                        start = Some(at.saturating_sub(ONSET + PAD).max(from));
+                    }
+                    last_hit = at;
+                } else {
+                    consecutive = 0;
+                }
+                if start.is_some() && at - last_hit >= GAP {
+                    recovered.push((start.take().unwrap(), last_hit + PAD));
+                }
+            }
+            if let Some(begin) = start {
+                recovered.push((begin, (last_hit + PAD).min(to)));
+            }
+        }
+        cursor = end;
+    }
+    for (mut from, to) in recovered {
+        while from < to {
+            let end = (from + window).min(to);
+            clips.push(SpeakerTurn {
+                start: from as f64 / 16000.,
+                end: end as f64 / 16000.,
+                speaker: String::new(),
+            });
+            from = end;
+        }
+    }
+    clips.sort_by(|a, b| a.start.total_cmp(&b.start));
+    Ok(())
+}
+
+fn review_flags(stage: &Value, count: usize) -> Result<Vec<bool>> {
+    let mut disputed = vec![false; count];
+    for key in ["unclear_indices", "truncated_indices"] {
+        if let Some(indices) = stage.get(key) {
+            let Some(indices) = indices.as_array() else {
+                bail!("Invalid review flags");
+            };
+            for index in indices {
+                let Some(flag) = index.as_u64().and_then(|i| disputed.get_mut(i as usize)) else {
+                    bail!("Invalid review position");
+                };
+                *flag = true;
+            }
+        }
+    }
+    Ok(disputed)
+}
+
+/// Translation is independent per turn. Borrow exact, case-sensitive lines
+/// within this request only. ASR flags still refer to individual audio clips,
+/// while translator flags must follow each duplicate back to its own position.
+fn checked_lines(
+    decoded: &Value,
+    count: usize,
+    cancelled: &AtomicBool,
+    translate: impl FnOnce(&[&str]) -> Result<Value>,
+) -> Result<Vec<String>> {
+    use super::translation;
+    let source = decoded["lines"]
+        .as_array()
+        .filter(|lines| lines.len() == count)
+        .ok_or_else(|| anyhow::anyhow!("Incomplete transcription"))?;
+    let disputed = review_flags(decoded, count)?;
+    let mut pending = Vec::new();
+    let mut turns = Vec::with_capacity(count);
+    let mut seen = std::collections::HashMap::new();
+    for line in source {
+        ensure!(!cancelled.load(Ordering::Relaxed), "Cancelled");
+        let text = line
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid transcription"))?
+            .trim();
+        let index = if text.is_empty() || translation::clear_english(text) {
+            None
+        } else {
+            Some(*seen.entry(text).or_insert_with(|| {
+                pending.push(text);
+                pending.len() - 1
+            }))
+        };
+        turns.push((text, index));
+    }
+    let (targets, flags) = if pending.is_empty() {
+        (Vec::new(), Vec::new())
+    } else {
+        let mut response = translate(&pending)?;
+        let targets: Vec<String> = serde_json::from_value(response["lines"].take())?;
+        ensure!(
+            targets.len() == pending.len(),
+            "Incomplete English translation"
+        );
+        let flags = review_flags(&response, pending.len())?;
+        (targets, flags)
+    };
+    let mut lines = Vec::with_capacity(count);
+    for ((original, index), flagged) in turns.into_iter().zip(disputed) {
+        ensure!(!cancelled.load(Ordering::Relaxed), "Cancelled");
+        let mut text = index.map_or_else(|| original.to_owned(), |i| targets[i].clone());
+        let changed_fact =
+            index.is_some() && !text.contains(REVIEW) && !translation::consistent(original, &text);
+        if text.trim().is_empty()
+            || changed_fact
+            || translation::unresolved(&text.replace(REVIEW, " "))
+        {
+            text = REVIEW.into();
+        } else if (flagged || index.is_some_and(|i| flags[i])) && !text.contains(REVIEW) {
+            text.push(' ');
+            text.push_str(REVIEW);
+        }
+        lines.push(text);
+    }
+    Ok(lines)
+}
+
 pub(super) fn progress(doc: &Document, offset: f64, scale: f64) -> Value {
     json!({"version":2,"id":doc.id,"attempt_id":doc.attempt_id,"stage":doc.stage,"revision":doc.revision,"offset":offset,"scale":scale})
 }
@@ -337,11 +516,13 @@ impl Workspace {
         app: &tauri::AppHandle,
         doc: &mut Document,
         audio: &Path,
+        owned_mix: Option<&Path>,
     ) -> Result<()> {
         let engine = doc.options.model.clone();
         verify_runtime(app, &engine)?;
         let run = |r| worker::run(app, r, &self.child, &self.cancelled);
-        let pack = |id: &str| packs::model_path(app, id);
+        let catalog = packs::catalog(app)?;
+        let pack = |id: &str| packs::path_from_catalog(app, &catalog, id);
         let asr = pack(&engine)?;
         let flex = engine == "indic-flex";
         if flex {
@@ -373,24 +554,38 @@ impl Workspace {
             )?;
             serde_json::from_value(result["turns"].take())?
         };
-        let tracks = if matches!(doc.source, Source::Meeting)
-            && audio == self.store.media.join(format!("{}.wav", doc.id))
-        {
-            capture_tracks(audio)
-        } else {
-            None
-        };
-        let clips = speech_clips(
+        let window = if flex { 240000 } else { 480000 };
+        let breaks = doc
+            .audio_breaks
+            .as_deref()
+            .or_else(|| matches!(doc.source, Source::File).then_some(&[][..]));
+        let mut clips = speech_clips(
             audio,
             &turns,
             doc.duration,
-            if flex { 240000 } else { 480000 },
-            doc.audio_breaks
-                .as_deref()
-                .or_else(|| matches!(doc.source, Source::File).then_some(&[][..])),
-            tracks,
+            window,
+            breaks,
+            owned_mix.and_then(capture_tracks),
             &self.cancelled,
         )?;
+        let detector = app
+            .path()
+            .resolve(
+                "resources/models/silero_vad_v4.onnx",
+                tauri::path::BaseDirectory::Resource,
+            )
+            .ok()
+            .and_then(|path| SileroVad::new(path, 0.55).ok());
+        if let Some(mut detector) = detector {
+            fill_uncovered(
+                audio,
+                &mut clips,
+                breaks.unwrap_or_default(),
+                window,
+                &mut detector,
+                &self.cancelled,
+            )?;
+        }
         ensure!(
             !clips.is_empty(),
             "No speech detected. Check the recording or try another engine."
@@ -403,43 +598,18 @@ impl Workspace {
         }
         self.stage(app, doc, Stage::Transcribing, 0.)?;
         let decoder = flex.then(|| pack("indic-flex-kv").ok()).flatten();
-        let mut decoded = run(
+        let decoded = run(
             json!({"protocol":1,"task":if flex{"flex"}else{engine.as_str()},"model_path":asr,"decoder_path":decoder,"audio_path":audio,"clips":clips,"progress_event":progress(doc,0.,0.75)}),
         )?;
-        ensure!(
-            decoded["lines"]
-                .as_array()
-                .is_some_and(|l| l.len() == clips.len()),
-            "Incomplete transcription"
-        );
         self.stage(app, doc, Stage::Transcribing, 0.75)?;
-        let mut translated = run(
-            json!({"protocol":1,"task":"translate","model_path":translation,"lines":decoded["lines"].take(),"progress_event":progress(doc,0.75,0.25)}),
-        )?;
-        let lines: Vec<String> = serde_json::from_value(translated["lines"].take())?;
-        ensure!(lines.len() == clips.len(), "Incomplete English translation");
-        let mut lines = lines;
-        if let Some(indices) = decoded["unclear_indices"].as_array() {
-            for index in indices {
-                let Some(line) = index.as_u64().and_then(|v| lines.get_mut(v as usize)) else {
-                    bail!("Invalid decoder review position");
-                };
-                if !line.contains(REVIEW) {
-                    line.push(' ');
-                    line.push_str(REVIEW);
-                }
-            }
-        }
+        let lines = checked_lines(&decoded, clips.len(), &self.cancelled, |pending| {
+            run(
+                json!({"protocol":1,"task":"translate","model_path":translation,"lines":pending,"progress_event":progress(doc,0.75,0.25)}),
+            )
+        })?;
         doc.segments.clear();
         doc.speakers.clear();
         for (clip, text) in clips.into_iter().zip(lines) {
-            if text.trim().is_empty() {
-                continue;
-            }
-            ensure!(
-                !text.chars().any(|c| ('\u{0900}'..='\u{097f}').contains(&c)),
-                "English translation needs review. Retry this meeting."
-            );
             let speaker = (!clip.speaker.is_empty()).then_some(clip.speaker);
             if let Some(id) = &speaker {
                 if !doc.speakers.iter().any(|s| s.id == *id) {
@@ -474,6 +644,134 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn duplicate_turns_keep_timing_order_and_independent_review_flags() -> Result<()> {
+        let decoded = json!({
+            "lines":["योजना", "We will wait.", "योजना", "खर्च", "Yes.", "खर्च", "  "],
+            "truncated_indices":[0,4]
+        });
+        let lines = checked_lines(&decoded, 7, &AtomicBool::new(false), |pending| {
+            assert_eq!(pending, &["योजना", "खर्च"]);
+            Ok(json!({"lines":["Plan", "Budget"], "unclear_indices":[1]}))
+        })?;
+        assert_eq!(
+            lines,
+            [
+                format!("Plan {REVIEW}"),
+                "We will wait.".into(),
+                "Plan".into(),
+                format!("Budget {REVIEW}"),
+                format!("Yes. {REVIEW}"),
+                format!("Budget {REVIEW}"),
+                REVIEW.into()
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn clear_english_skips_the_worker_and_malformed_or_cancelled_requests_fail_closed() {
+        let decoded = json!({"lines":["Budget review is on Friday.", "Thanks!"]});
+        let lines = checked_lines(&decoded, 2, &AtomicBool::new(false), |_| {
+            panic!("Clear English must not start the translation worker")
+        })
+        .unwrap();
+        assert_eq!(lines, ["Budget review is on Friday.", "Thanks!"]);
+        let mixed = json!({"lines":["खर्च", "खर्च"]});
+        assert!(checked_lines(&mixed, 2, &AtomicBool::new(true), |_| panic!()).is_err());
+        assert!(checked_lines(&mixed, 2, &AtomicBool::new(false), |_| {
+            Ok(json!({"lines":["Cost"], "unclear_indices":[1]}))
+        })
+        .is_err());
+        assert!(checked_lines(&mixed, 2, &AtomicBool::new(false), |_| {
+            Ok(json!({"lines":[]}))
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn flagged_translations_remain_seekable_without_source_language_leaks() {
+        let decoded = json!({"lines":["One","Two","Three","Four","Five","Six","Seven","Eight"],"unclear_indices":[0], "truncated_indices":[1]});
+        let translation = json!({
+            "lines":["First", "Second", "Third", "Unchanged.", "नहीं", "", "Budget nahi hua", format!("Usable. {REVIEW}")],
+            "unclear_indices":[2,7]
+        });
+        let lines =
+            checked_lines(&decoded, 8, &AtomicBool::new(false), |_| Ok(translation)).unwrap();
+        assert!(lines.iter().take(3).all(|l| l.contains(REVIEW)));
+        assert_eq!(lines[3], "Unchanged.");
+        assert_eq!(&lines[4..7], &[REVIEW; 3]);
+        assert_eq!(lines[7], format!("Usable. {REVIEW}"));
+        for invalid in [json!([-1]), json!([1]), json!("unknown")] {
+            let response = json!({"lines":["Safe"], "unclear_indices": invalid});
+            assert!(checked_lines(
+                &json!({"lines":["One"]}),
+                1,
+                &AtomicBool::new(false),
+                |_| Ok(response)
+            )
+            .is_err());
+        }
+    }
+
+    #[test]
+    fn missing_speech_is_unnamed_bounded_and_never_bridges_a_pause() -> Result<()> {
+        use crate::audio_toolkit::vad::VadFrame;
+        struct Detector;
+        impl VoiceActivityDetector for Detector {
+            fn push_frame<'a>(&'a mut self, frame: &'a [f32]) -> Result<VadFrame<'a>> {
+                Ok(if frame.iter().any(|v| *v > 0.) {
+                    VadFrame::Speech(frame)
+                } else {
+                    VadFrame::Noise
+                })
+            }
+        }
+        let dir = tempfile::tempdir()?;
+        let audio = dir.path().join("mixed.wav");
+        let mut out = hound::WavWriter::create(
+            &audio,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 16000,
+                bits_per_sample: 32,
+                sample_format: hound::SampleFormat::Float,
+            },
+        )?;
+        for i in 0..64000 {
+            // A transient, followed by one quiet utterance across a pause.
+            out.write_sample(if i == 19000 || (26000..38000).contains(&i) {
+                0.001f32
+            } else {
+                0.
+            })?;
+        }
+        out.finalize()?;
+        let mut clips = vec![turn(0., 1., "a"), turn(3., 4., "b")];
+        fill_uncovered(
+            &audio,
+            &mut clips,
+            &[2.],
+            240000,
+            &mut Detector,
+            &AtomicBool::new(false),
+        )?;
+        assert_eq!(clips.len(), 4);
+        assert_eq!((clips[1].end, clips[2].start), (2., 2.));
+        assert!(clips[1].start > 1.3 && clips[1].speaker.is_empty() && clips[2].speaker.is_empty());
+        assert!(clips.windows(2).all(|c| c[0].end <= c[1].start));
+        assert!(fill_uncovered(
+            &audio,
+            &mut vec![],
+            &[],
+            240000,
+            &mut Detector,
+            &AtomicBool::new(true)
+        )
+        .is_err());
+        Ok(())
+    }
     #[test]
     fn reject_changed_flex_prompt_or_window_before_inference() {
         let mut metadata = json!({"sample_rate":16000,"max_audio_samples":240000,

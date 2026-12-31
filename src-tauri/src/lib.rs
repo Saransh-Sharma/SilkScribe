@@ -13,6 +13,7 @@ mod dictation;
 mod dictionary;
 mod helpers;
 mod input;
+mod learning;
 mod live_preview;
 mod llm_client;
 mod managers;
@@ -219,6 +220,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(history_manager.clone());
     let workspace = workspace::Workspace::new(app_handle).expect("Failed to initialize workspace");
     app_handle.manage(workspace.clone());
+    learning::initialize(app_handle, &workspace.store);
     workspace.start_queue(app_handle.clone());
 
     preload_dictation_engine(
@@ -675,6 +677,9 @@ fn command_builder() -> Builder<tauri::Wry> {
             dictionary::add_to_dictionary,
             dictionary::import_dictionary,
             dictionary::export_dictionary,
+            learning::dictionary_review,
+            learning::begin_dictionary_edit,
+            learning::settle_dictionary_edit,
             calendar::calendar_status,
             calendar::calendar_notifications,
             calendar::calendar_manage,

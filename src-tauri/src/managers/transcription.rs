@@ -1,4 +1,4 @@
-use crate::audio_toolkit::{apply_custom_words, filter_transcription_output};
+use crate::audio_toolkit::{filter_transcription_output, text::apply_spellings};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::model::{EngineType, ModelManager};
 use crate::settings::{
@@ -84,6 +84,8 @@ pub struct TranscriptionManager {
     model_manager: Arc<ModelManager>,
     app_handle: AppHandle,
     current_model_id: Arc<Mutex<Option<String>>>,
+    #[cfg(target_os = "macos")]
+    memory_probe: Arc<Mutex<Option<super::model_budget::Probe>>>,
     last_activity: Arc<AtomicU64>,
     shutdown_signal: Arc<AtomicBool>,
     watcher_handle: Arc<Mutex<Option<thread::JoinHandle<()>>>>,
@@ -102,6 +104,8 @@ impl TranscriptionManager {
             model_manager,
             app_handle: app_handle.clone(),
             current_model_id: Arc::new(Mutex::new(None)),
+            #[cfg(target_os = "macos")]
+            memory_probe: Arc::new(Mutex::new(None)),
             last_activity: Arc::new(AtomicU64::new(Self::now_ms())),
             shutdown_signal: Arc::new(AtomicBool::new(false)),
             watcher_handle: Arc::new(Mutex::new(None)),
@@ -404,6 +408,8 @@ impl TranscriptionManager {
             );
         };
 
+        #[cfg(target_os = "macos")]
+        let probe = super::model_budget::Probe::begin(&model_info, &model_path, &self.app_handle);
         let loaded_engine = match model_info.engine_type {
             EngineType::Whisper => {
                 let engine = WhisperEngine::load(&model_path).map_err(|e| {
@@ -484,6 +490,11 @@ impl TranscriptionManager {
             }
         };
 
+        #[cfg(target_os = "macos")]
+        if let Ok(mut pending) = self.memory_probe.lock() {
+            *pending = probe.map(super::model_budget::Probe::loaded);
+        }
+
         // Update the current engine and model ID
         {
             let mut engine = self.lock_engine();
@@ -561,6 +572,24 @@ impl TranscriptionManager {
         model: Option<&str>,
         language: Option<&str>,
     ) -> Result<transcribe_rs::TranscriptionResult> {
+        self.infer(audio, model, language, None)
+    }
+
+    pub fn transcribe_take(
+        &self,
+        audio: Vec<f32>,
+        settings: &crate::settings::AppSettings,
+    ) -> Result<String> {
+        Ok(self.infer(audio, None, None, Some(settings))?.text)
+    }
+
+    fn infer(
+        &self,
+        audio: Vec<f32>,
+        model: Option<&str>,
+        language: Option<&str>,
+        snapshot: Option<&crate::settings::AppSettings>,
+    ) -> Result<transcribe_rs::TranscriptionResult> {
         let _priority = if model.is_none() {
             self.dictation_waiters.fetch_add(1, Ordering::SeqCst);
             DictationPriority(Some(self.dictation_waiters.clone()))
@@ -584,7 +613,7 @@ impl TranscriptionManager {
         if model.is_none() && waited > Duration::from_millis(100) {
             debug!("Dictation waited {}ms for the engine", waited.as_millis());
         }
-        let result = self.transcribe_locked(&inference, audio, model, language);
+        let result = self.transcribe_locked(&inference, audio, model, language, false, snapshot);
         drop(inference);
         if result.is_ok() {
             self.maybe_unload_immediately("transcription");
@@ -597,7 +626,11 @@ impl TranscriptionManager {
     /// not loaded, or holding another model than the dictation one (say, for a
     /// background import), so the dictation's own transcription isn't held up
     /// by a model swap.
-    pub fn transcribe_partial(&self, audio: Vec<f32>) -> Option<String> {
+    pub fn transcribe_partial(
+        &self,
+        audio: Vec<f32>,
+        settings: &crate::settings::AppSettings,
+    ) -> Option<String> {
         if self.engine_evicted.load(Ordering::SeqCst)
             || *self.is_loading.lock().unwrap()
             || !self.is_model_loaded()
@@ -606,14 +639,14 @@ impl TranscriptionManager {
         }
         let guard = self.inference_lock.try_lock().ok()?;
         // Checked under the lock: background jobs swap models while holding it.
-        let selected = get_settings(&self.app_handle).selected_model;
+        let selected = &settings.selected_model;
         if self.get_current_model().as_deref() != Some(selected.as_str()) {
             return None;
         }
-        match self.transcribe_locked(&guard, audio, None, None) {
+        match self.transcribe_locked(&guard, audio, None, None, false, Some(settings)) {
             Ok(result) => Some(result.text),
-            Err(error) => {
-                debug!("Live preview transcription failed: {error}");
+            Err(_) => {
+                debug!("Live preview transcription failed");
                 None
             }
         }
@@ -638,6 +671,17 @@ impl TranscriptionManager {
         language: Option<&str>,
         cancelled: &AtomicBool,
     ) -> Result<Option<transcribe_rs::TranscriptionResult>> {
+        self.transcribe_background_pinned(audio, model, language, cancelled, None)
+    }
+
+    pub fn transcribe_background_pinned(
+        &self,
+        audio: Vec<f32>,
+        model: Option<&str>,
+        language: Option<&str>,
+        cancelled: &AtomicBool,
+        snapshot: Option<&crate::settings::AppSettings>,
+    ) -> Result<Option<transcribe_rs::TranscriptionResult>> {
         loop {
             if cancelled.load(Ordering::Relaxed) {
                 anyhow::bail!("Cancelled");
@@ -653,13 +697,13 @@ impl TranscriptionManager {
             match self.inference_lock.try_lock() {
                 Ok(guard) => {
                     return self
-                        .transcribe_locked(&guard, audio, model, language)
+                        .transcribe_locked(&guard, audio, model, language, true, snapshot)
                         .map(Some)
                 }
                 Err(std::sync::TryLockError::Poisoned(error)) => {
                     let guard = error.into_inner();
                     return self
-                        .transcribe_locked(&guard, audio, model, language)
+                        .transcribe_locked(&guard, audio, model, language, true, snapshot)
                         .map(Some);
                 }
                 Err(std::sync::TryLockError::WouldBlock) => {
@@ -676,6 +720,8 @@ impl TranscriptionManager {
         audio: Vec<f32>,
         model: Option<&str>,
         language: Option<&str>,
+        meeting: bool,
+        snapshot: Option<&crate::settings::AppSettings>,
     ) -> Result<transcribe_rs::TranscriptionResult> {
         #[cfg(debug_assertions)]
         if std::env::var("HANDY_FORCE_TRANSCRIPTION_FAILURE").is_ok() {
@@ -699,14 +745,29 @@ impl TranscriptionManager {
             });
         }
 
-        let mut settings = get_settings(&self.app_handle);
+        let mut settings = snapshot
+            .cloned()
+            .unwrap_or_else(|| get_settings(&self.app_handle));
         if let Some(model) = model {
             settings.selected_model = model.into();
         }
         if let Some(language) = language {
             settings.selected_language = language.into();
-            settings.translate_to_english = false;
         }
+        // A meeting's input hint never turns off its English output requirement.
+        let english =
+            meeting || settings.translate_to_english || settings.selected_language == "hi";
+        let info = self.model_manager.get_model_info(&settings.selected_model);
+        let supports_translation = info.as_ref().is_some_and(|m| m.supports_translation);
+        if english && settings.selected_language == "hi" && !supports_translation {
+            anyhow::bail!("Choose an English translation model for Hindi speech.");
+        }
+        settings.translate_to_english =
+            english && supports_translation && settings.selected_language != "en";
+        let prompt = info
+            .as_ref()
+            .filter(|m| matches!(m.engine_type, EngineType::Whisper))
+            .and_then(|_| vocabulary_prompt(&settings.custom_words));
         if self.get_current_model().as_deref() != Some(settings.selected_model.as_str())
             || !self.is_model_loaded()
         {
@@ -781,11 +842,7 @@ impl TranscriptionManager {
                             let params = WhisperInferenceParams {
                                 language: whisper_language,
                                 translate: settings.translate_to_english,
-                                initial_prompt: if settings.custom_words.is_empty() {
-                                    None
-                                } else {
-                                    Some(settings.custom_words.join(", "))
-                                },
+                                initial_prompt: prompt.clone(),
                                 ..Default::default()
                             };
 
@@ -878,21 +935,10 @@ impl TranscriptionManager {
                     *engine_guard = Some(engine);
                     inner_result?
                 }
-                Err(panic_payload) => {
+                Err(_) => {
                     // Engine panicked — do NOT put it back (it's in an unknown state).
                     // The engine is dropped here, effectively unloading it.
-                    let panic_msg = if let Some(s) = panic_payload.downcast_ref::<&str>() {
-                        s.to_string()
-                    } else if let Some(s) = panic_payload.downcast_ref::<String>() {
-                        s.clone()
-                    } else {
-                        "unknown panic".to_string()
-                    };
-                    error!(
-                        "Transcription engine panicked: {}. Model has been unloaded.",
-                        panic_msg
-                    );
-
+                    error!("Transcription engine panicked and was unloaded.");
                     // Clear the model ID so it will be reloaded on next attempt
                     {
                         let mut current_model = self
@@ -908,11 +954,10 @@ impl TranscriptionManager {
                             event_type: "unloaded".to_string(),
                             model_id: None,
                             model_name: None,
-                            error: Some(format!("Engine panicked: {}", panic_msg)),
+                            error: Some("The speech engine stopped.".into()),
                         },
                     );
 
-                    // The panic detail is logged above.
                     return Err(anyhow::anyhow!(
                         "The engine crashed and was reset. Try again."
                     ));
@@ -920,56 +965,179 @@ impl TranscriptionManager {
             }
         };
 
-        // Apply word correction if custom words are configured.
-        // Skip for Whisper models since custom words are already passed as initial_prompt.
-        let is_whisper = self
-            .model_manager
-            .get_model_info(&settings.selected_model)
-            .map(|info| matches!(info.engine_type, EngineType::Whisper))
-            .unwrap_or(false);
+        #[cfg(target_os = "macos")]
+        if let Some(probe) = self.memory_probe.lock().ok().and_then(|mut p| p.take()) {
+            probe.finish();
+        }
+        let result = finalize_result(result, &settings, meeting, english, prompt.as_deref());
+        info!("Transcription completed in {}ms", st.elapsed().as_millis());
+        result
+    }
+}
 
-        let timed_segments = result.segments.clone();
-        let corrected_result = if !settings.custom_words.is_empty() && !is_whisper {
-            apply_custom_words(
-                &result.text,
-                &settings.custom_words,
-                settings.word_correction_threshold,
-            )
-        } else {
-            result.text
+/// A conservative byte budget also bounds byte-level BPE token count.
+/// Never let a growing dictionary fill Whisper's entire context.
+fn vocabulary_prompt(words: &[String]) -> Option<String> {
+    let mut result = String::new();
+    for word in words.iter().rev().take(64) {
+        if word.is_empty()
+            || result.len() + word.len() + 2 > 180
+            || word.chars().any(char::is_control)
+        {
+            continue;
+        }
+        if !result.is_empty() {
+            result.push_str(", ");
+        }
+        result.push_str(word);
+    }
+    (!result.is_empty()).then_some(result)
+}
+
+fn finalize_result(
+    mut result: transcribe_rs::TranscriptionResult,
+    settings: &crate::settings::AppSettings,
+    meeting: bool,
+    english: bool,
+    prompt: Option<&str>,
+) -> Result<transcribe_rs::TranscriptionResult> {
+    use crate::audio_toolkit::{normalize_phrase, text::needs_english_review};
+    if let Some(hints) = prompt {
+        if hints.matches(", ").count() >= 2
+            && normalize_phrase(&result.text) == normalize_phrase(hints)
+        {
+            anyhow::bail!("The speech engine repeated its vocabulary. Retry this passage.");
+        }
+    }
+    let correct = |s: &str| apply_spellings(s, settings);
+    if meeting {
+        // The editor persists timed lines. Correct each one exactly once,
+        // then derive the live display from that same source of truth.
+        let line = |s: &str| {
+            if english && needs_english_review(s) {
+                "[Translation unclear. Check audio.]".to_string()
+            } else {
+                correct(s)
+            }
         };
-
-        // Filter out filler words and hallucinations
-        let filtered_result = filter_transcription_output(
-            &corrected_result,
-            &settings.app_language,
+        if let Some(segments) = result.segments.as_mut().filter(|s| !s.is_empty()) {
+            for segment in segments.iter_mut() {
+                segment.text = line(&segment.text);
+            }
+            result.text = segments
+                .iter()
+                .map(|s| s.text.trim())
+                .filter(|s| !s.is_empty())
+                .collect::<Vec<_>>()
+                .join(" ");
+        } else {
+            result.text = line(&result.text);
+        }
+    } else {
+        if english && needs_english_review(&result.text) {
+            anyhow::bail!("English translation needs review. Retry with a compatible model.");
+        }
+        let lang = if english {
+            "en"
+        } else {
+            &settings.selected_language
+        };
+        let candidate = filter_transcription_output(
+            &correct(&result.text),
+            lang,
             &settings.custom_filler_words,
         );
-
-        let et = std::time::Instant::now();
-        let translation_note = if settings.translate_to_english {
-            " (translated)"
-        } else {
-            ""
+        // Do not let a speculative spelling or dropped filler invent the
+        // trigger for an address, a signature, or another private expansion.
+        let preserves_triggers = || {
+            let rules = crate::audio_toolkit::PhraseMatcher::new(
+                settings
+                    .snippets
+                    .iter()
+                    .map(|s| (s.trigger.as_str(), ""))
+                    .chain(settings.replacements.iter().map(|r| (r.from.as_str(), ""))),
+            );
+            rules.same_triggers(&result.text, &candidate)
         };
-        info!(
-            "Transcription completed in {}ms{}",
-            (et - st).as_millis(),
-            translation_note
-        );
-
-        let final_result = filtered_result;
-
-        if final_result.is_empty() {
-            info!("Transcription result is empty");
-        } else {
-            info!("Transcription result: {}", final_result);
+        if candidate == result.text || preserves_triggers() {
+            result.text = candidate;
         }
+    }
+    Ok(result)
+}
 
-        Ok(transcribe_rs::TranscriptionResult {
-            text: final_result,
-            segments: timed_segments,
-        })
+#[cfg(test)]
+mod output_tests {
+    use super::*;
+    use transcribe_rs::{TranscriptionResult, TranscriptionSegment};
+    fn timed(text: &str) -> TranscriptionResult {
+        TranscriptionResult {
+            text: text.to_owned(),
+            segments: Some(vec![TranscriptionSegment {
+                start: 0.5,
+                end: 4.25,
+                text: text.to_owned(),
+            }]),
+        }
+    }
+    #[test]
+    fn dictation_and_meetings_share_spelling_but_keep_different_evidence() {
+        let mut settings = crate::settings::get_default_settings();
+        settings.custom_words = vec!["SilkScribe".into()];
+        let audio = "Um, Silk Scribe on Monday, sorry, Tuesday.";
+        let saved = finalize_result(timed(audio), &settings, true, true, None).unwrap();
+        let segments = saved.segments.unwrap();
+        assert_eq!(saved.text, "Um, SilkScribe on Monday, sorry, Tuesday.");
+        assert_eq!(segments[0].text, saved.text);
+        assert_eq!((segments[0].start, segments[0].end), (0.5, 4.25));
+        assert_eq!(
+            finalize_result(timed(audio), &settings, false, true, None)
+                .unwrap()
+                .text,
+            "SilkScribe on Monday, sorry, Tuesday."
+        );
+        assert!(finalize_result(timed("approve nahi hua"), &settings, false, true, None).is_err());
+        assert!(finalize_result(timed("आज"), &settings, true, true, None)
+            .unwrap()
+            .text
+            .contains("Translation unclear"));
+    }
+    #[test]
+    fn cleaning_cannot_create_a_snippet_trigger() {
+        let mut settings = crate::settings::get_default_settings();
+        settings.custom_words = vec!["SilkScribe".into()];
+        settings.snippets = vec![
+            crate::settings::Snippet {
+                trigger: "SilkScribe".into(),
+                text: "signature".into(),
+            },
+            crate::settings::Snippet {
+                trigger: "my address".into(),
+                text: "private".into(),
+            },
+        ];
+        for input in ["Silk Scribe", "my um address"] {
+            assert_eq!(
+                finalize_result(timed(input), &settings, false, true, None)
+                    .unwrap()
+                    .text,
+                input
+            );
+        }
+    }
+    #[test]
+    fn prompts_fit_and_do_not_echo() {
+        let words: Vec<String> = (0..1000).map(|i| format!("Term{i}")).collect();
+        let hints = vocabulary_prompt(&words).unwrap();
+        assert!(hints.len() <= 180);
+        assert!(finalize_result(
+            timed(&hints),
+            &crate::settings::get_default_settings(),
+            false,
+            true,
+            Some(&hints)
+        )
+        .is_err());
     }
 }
 

@@ -745,6 +745,8 @@ pub fn change_update_checks_setting(app: AppHandle, enabled: bool) -> Result<(),
 #[specta::specta]
 pub fn update_custom_words(app: AppHandle, words: Vec<String>) -> Result<(), String> {
     let mut settings = settings::get_settings(&app);
+    let words = crate::dictionary::validated_words(words)?;
+    crate::learning::replace_words(&app, &settings.custom_words, &words)?;
     settings.custom_words = words;
     settings::write_settings(&app, settings);
     Ok(())

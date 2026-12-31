@@ -1,6 +1,5 @@
 use anyhow::Result;
 use hound::{WavSpec, WavWriter};
-use log::debug;
 use std::path::Path;
 
 /// Save audio samples as a WAV file
@@ -21,6 +20,5 @@ pub async fn save_wav_file<P: AsRef<Path>>(file_path: P, samples: &[f32]) -> Res
     }
 
     writer.finalize()?;
-    debug!("Saved WAV file: {:?}", file_path.as_ref());
     Ok(())
 }

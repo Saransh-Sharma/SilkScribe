@@ -7,7 +7,7 @@ use std::{
     sync::LazyLock,
 };
 
-static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
+pub(super) static NUMBER: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
     r"[-+−]?[$₹€£]?[-+−]?[0-9]+(?:[.,:/-][0-9]+)*(?:%|\s*(?:lakhs?|crores?|million|billion|thousand|inr|usd|pm|am|kg|km|hours?|minutes?)\b)?"
 ).unwrap()
@@ -103,7 +103,7 @@ pub(super) fn screen(doc: &Document, notes: &mut Notes, writing: &str) -> BTreeS
             let Some(line) = lines.get(id.as_str()) else {
                 return false;
             };
-            if line.text.contains(super::hinglish::REVIEW) || line.original_text == "[Redacted]" {
+            if !super::eligible_evidence(doc, line) {
                 eligible = false;
                 continue;
             }

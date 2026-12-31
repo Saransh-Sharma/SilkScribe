@@ -9,13 +9,6 @@ use tauri::{AppHandle, Manager};
 
 const DEBOUNCE: Duration = Duration::from_millis(30);
 
-/// A press that arrives while the previous dictation is still being transcribed
-/// is held and started once that one finishes, instead of being dropped. In
-/// toggle mode, past this age the intent is stale and a surprise recording would
-/// be worse. Push-to-talk needs no limit: release withdraws the press, so one
-/// still queued means the key is still held.
-const QUEUED_PRESS_MAX_AGE: Duration = Duration::from_secs(5);
-
 /// In hold mode, letting go sooner than this was a tap: recording carries on
 /// hands-free until the next press, instead of stopping almost at once.
 const TAP_TO_LOCK: Duration = Duration::from_millis(300);
@@ -76,14 +69,10 @@ fn on_release(locked: bool, tap_to_lock: bool, held: Duration) -> Release {
     }
 }
 
-/// A start request held until the pipeline is free again.
-struct QueuedPress {
-    binding_id: String,
-    hotkey_string: String,
-    push_to_talk: bool,
-    at: Instant,
-    /// Tapped while the last one finished: start it hands-free.
-    locked: bool,
+/// Only a single previous delivery may overlap a new recording. Commands
+/// replace a selection, so they must remain exclusive.
+fn has_capacity(pending: usize, binding: &str) -> bool {
+    pending == 0 || (pending == 1 && binding != "command")
 }
 
 /// Serialises all transcription lifecycle events through a single thread
@@ -93,8 +82,7 @@ pub struct TranscriptionCoordinator {
     tx: Sender<Command>,
 }
 
-/// Bindings that record speech. They share one pipeline, so presses queue and
-/// cancel the same way whichever one started it.
+/// Bindings that record speech. They share microphone ownership.
 pub fn is_transcribe_binding(id: &str) -> bool {
     matches!(
         id,
@@ -110,7 +98,7 @@ impl TranscriptionCoordinator {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 let mut stage = Stage::Idle;
                 let mut last_press: Option<Instant> = None;
-                let mut queued: Option<QueuedPress> = None;
+                let mut pending = 0usize;
 
                 while let Ok(cmd) = rx.recv() {
                     match cmd {
@@ -133,127 +121,69 @@ impl TranscriptionCoordinator {
                                 last_press = Some(now);
                             }
 
-                            let is_queued =
-                                queued.as_ref().is_some_and(|q| q.binding_id == binding_id);
-
-                            if push_to_talk {
-                                if is_pressed && matches!(stage, Stage::Idle) {
-                                    start(&app, &mut stage, &binding_id, &hotkey_string, at);
-                                } else if is_pressed
-                                    && matches!(&stage, Stage::Recording { binding_id: id, locked: true, .. } if id == &binding_id)
-                                {
-                                    // Hands-free: this press finishes it.
-                                    stop(&app, &mut stage, &binding_id, &hotkey_string);
-                                } else if is_pressed && matches!(stage, Stage::Processing) {
-                                    queued = Some(queue_press(
-                                        &binding_id,
-                                        &hotkey_string,
-                                        push_to_talk,
-                                        at,
-                                    ));
-                                } else if !is_pressed && stage.is_recording(&binding_id) {
-                                    let Stage::Recording {
-                                        pressed_at, locked, ..
-                                    } = &mut stage
-                                    else {
-                                        continue;
-                                    };
-                                    match on_release(
-                                        *locked,
-                                        tap_to_lock,
-                                        at.saturating_duration_since(*pressed_at),
-                                    ) {
-                                        Release::Lock => {
-                                            *locked = true;
-                                            lock(&app, &binding_id);
-                                        }
-                                        Release::Stop => {
-                                            stop(&app, &mut stage, &binding_id, &hotkey_string)
-                                        }
-                                        Release::Ignore => {}
-                                    }
-                                } else if !is_pressed && is_queued {
-                                    let tapped = queued.as_ref().is_some_and(|press| {
-                                        tap_to_lock
-                                            && at.saturating_duration_since(press.at) < TAP_TO_LOCK
-                                    });
-                                    if tapped {
-                                        debug!("Tapped '{binding_id}' while busy; it will start hands-free");
-                                        if let Some(press) = queued.as_mut() {
-                                            press.locked = true;
-                                        }
-                                    } else {
-                                        debug!("Released '{binding_id}' before its queued dictation started");
-                                        queued = None;
-                                    }
+                            if is_pressed && matches!(stage, Stage::Idle) {
+                                if !has_capacity(pending, &binding_id) {
+                                    crate::actions::reject_busy(&app);
+                                    continue;
                                 }
-                            } else if is_pressed {
-                                match &stage {
-                                    Stage::Idle => {
-                                        start(&app, &mut stage, &binding_id, &hotkey_string, at);
-                                    }
-                                    Stage::Recording { binding_id: id, .. }
-                                        if id == &binding_id =>
-                                    {
-                                        stop(&app, &mut stage, &binding_id, &hotkey_string);
-                                    }
-                                    // Toggling again before it started takes the request back.
-                                    Stage::Processing if is_queued => {
-                                        debug!("Withdrew queued dictation for '{binding_id}'");
-                                        queued = None;
-                                    }
-                                    Stage::Processing => {
-                                        queued = Some(queue_press(
-                                            &binding_id,
-                                            &hotkey_string,
-                                            push_to_talk,
-                                            at,
-                                        ));
-                                    }
-                                    _ => {
-                                        debug!("Ignoring press for '{binding_id}': pipeline busy")
-                                    }
+                                start(&app, &mut stage, &binding_id, &hotkey_string, at);
+                                continue;
+                            }
+                            if is_pressed && matches!(stage, Stage::Processing) {
+                                crate::actions::reject_busy(&app);
+                                continue;
+                            }
+                            if !stage.is_recording(&binding_id) {
+                                continue;
+                            }
+                            let Stage::Recording {
+                                pressed_at, locked, ..
+                            } = &mut stage
+                            else {
+                                continue;
+                            };
+                            let release = if !push_to_talk || *locked {
+                                if is_pressed {
+                                    Release::Stop
+                                } else {
+                                    Release::Ignore
                                 }
+                            } else if !is_pressed {
+                                on_release(
+                                    false,
+                                    tap_to_lock,
+                                    at.saturating_duration_since(*pressed_at),
+                                )
+                            } else {
+                                Release::Ignore
+                            };
+                            match release {
+                                Release::Lock => {
+                                    *locked = true;
+                                    lock(&app, &binding_id);
+                                }
+                                Release::Stop => {
+                                    pending += 1;
+                                    stop(&app, &mut stage, &binding_id, &hotkey_string, at);
+                                }
+                                Release::Ignore => {}
                             }
                         }
                         Command::Cancel {
                             recording_was_active,
                         } => {
-                            queued = None;
-                            // Don't reset during processing — wait for the pipeline to finish.
-                            if !matches!(stage, Stage::Processing)
+                            if matches!(stage, Stage::Recording { .. })
                                 && (recording_was_active
-                                    || matches!(stage, Stage::Recording { .. }))
+                                    || !app.state::<Arc<AudioRecordingManager>>().is_recording())
                             {
                                 stage = Stage::Idle;
                             }
                         }
                         Command::ProcessingFinished => {
-                            stage = Stage::Idle;
-                            if let Some(press) = queued.take() {
-                                // A held key is still held; anything else may be stale.
-                                let held = press.push_to_talk && !press.locked;
-                                if held || press.at.elapsed() <= QUEUED_PRESS_MAX_AGE {
-                                    debug!("Starting queued dictation for '{}'", press.binding_id);
-                                    start(
-                                        &app,
-                                        &mut stage,
-                                        &press.binding_id,
-                                        &press.hotkey_string,
-                                        press.at,
-                                    );
-                                    if press.locked {
-                                        if let Stage::Recording { locked, .. } = &mut stage {
-                                            *locked = true;
-                                            lock(&app, &press.binding_id);
-                                        }
-                                    }
-                                } else {
-                                    debug!(
-                                        "Dropped stale queued dictation for '{}'",
-                                        press.binding_id
-                                    );
-                                }
+                            pending = pending.saturating_sub(1);
+                            // Never clear a second, already active recording.
+                            if matches!(stage, Stage::Processing) {
+                                stage = Stage::Idle;
                             }
                         }
                     }
@@ -315,22 +245,6 @@ impl TranscriptionCoordinator {
     }
 }
 
-fn queue_press(
-    binding_id: &str,
-    hotkey_string: &str,
-    push_to_talk: bool,
-    at: Instant,
-) -> QueuedPress {
-    debug!("Queued press for '{binding_id}' until the current dictation finishes");
-    QueuedPress {
-        binding_id: binding_id.to_string(),
-        hotkey_string: hotkey_string.to_string(),
-        push_to_talk,
-        at,
-        locked: false,
-    }
-}
-
 /// Dictation never waits on meeting capture: the two run side by side, and the
 /// meeting's mic track is gated while dictation records (see `AudioRecordingManager`).
 fn start(
@@ -344,7 +258,8 @@ fn start(
         warn!("No action in ACTION_MAP for '{binding_id}'");
         return;
     };
-    action.start(app, binding_id, hotkey_string);
+    crate::learning::cancel_external();
+    action.start(app, binding_id, hotkey_string, pressed_at);
     if app
         .try_state::<Arc<AudioRecordingManager>>()
         .is_some_and(|a| a.is_recording())
@@ -367,18 +282,31 @@ fn lock(app: &AppHandle, binding_id: &str) {
     }
 }
 
-fn stop(app: &AppHandle, stage: &mut Stage, binding_id: &str, hotkey_string: &str) {
+fn stop(app: &AppHandle, stage: &mut Stage, binding_id: &str, hotkey_string: &str, at: Instant) {
     let Some(action) = ACTION_MAP.get(binding_id) else {
         warn!("No action in ACTION_MAP for '{binding_id}'");
         return;
     };
-    action.stop(app, binding_id, hotkey_string);
-    *stage = Stage::Processing;
+    action.stop(app, binding_id, hotkey_string, at);
+    *stage = if binding_id == "command" {
+        Stage::Processing
+    } else {
+        Stage::Idle
+    };
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_second_dictation_can_record_before_first_delivery() {
+        assert!(has_capacity(0, "command"));
+        assert!(has_capacity(1, "transcribe"));
+        assert!(has_capacity(1, "transcribe_with_post_process"));
+        assert!(!has_capacity(1, "command"));
+        assert!(!has_capacity(2, "transcribe"));
+    }
 
     #[test]
     fn a_tap_locks_and_a_hold_stops() {

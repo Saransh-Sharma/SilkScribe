@@ -15,6 +15,7 @@ from qualification import (
     clips_for,
     completion,
     note_segments,
+    reviewed_lines,
     read,
     run_folder,
     save,
@@ -70,7 +71,8 @@ def by_half(reference, clips, lines, english, mapping=None):
     result = {}
     for part, lo in (("mixed", 0), ("english", 300)):
         refs = [
-            dict(r, text=r["english" if english else "text"]) for r in reference if r["part"] == part
+            dict(r, text=r["english" if english else "text"]) for r in reference
+            if r["part"] == part and not r.get("redacted")
         ]
         hyps = [dict(c, text=line) for c, line in zip(clips, lines) if lo <= c["start"] < lo + 300]
         result[part] = distance(" ".join(r["text"] for r in refs), " ".join(h["text"] for h in hyps))
@@ -241,11 +243,14 @@ def report(diagnostic, run_id=None, reviews=None):
                 resource[key] = observed[key]
         if "lines" in observed:
             resource["blank_lines"] = sum(not line.strip() for line in observed["lines"])
-            resource["review_markers"] = sum(line.strip() == REVIEW for line in observed["lines"])
+            resource["review_markers"] = sum(REVIEW in line for line in observed["lines"])
         result["stages"][stage] = resource
         if stage.endswith("-notes"):
             model = stage.removesuffix("-notes")
-            lines = read(folder / f"{model}-mt.json")["response"]["result"]["lines"]
+            lines = reviewed_lines(
+                clips, read(folder / f"{model}-mt.json")["response"]["result"],
+                read(folder / f"{model}.json")["response"]["result"],
+            )
             segments = note_segments(clips, lines)
             for segment in segments:
                 segment.update(clips[int(segment["id"].removeprefix("turn-"))])
@@ -263,7 +268,10 @@ def report(diagnostic, run_id=None, reviews=None):
             result["notes"][model] = score_notes(reference, notes, review)
         elif stage != "nemotron":
             # Abstentions are missing speech. Never score the review placeholder as spoken English.
-            lines = ["" if line.strip() == REVIEW else line for line in observed["lines"]]
+            upstream = (read(folder / f"{stage.removesuffix('-mt')}.json")["response"]["result"]
+                        if stage.endswith("-mt") else {})
+            lines = reviewed_lines(clips, observed, upstream)
+            resource["withheld_lines"] = lines.count("")
             result["scores"][stage] = by_half(
                 selected, clips, lines, stage.endswith("-mt"), result["speaker_mapping"]
             )

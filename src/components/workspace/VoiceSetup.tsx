@@ -148,10 +148,11 @@ export function VoiceEngine({
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const selected = currentModel || settings?.selected_model || "";
-  const model =
-    models.find((item) => item.is_downloaded && item.id === selected) ??
-    models.find((item) => item.is_downloaded) ??
-    selectOnboardingModel(models, selected, navigator.language, { osType });
+  const model = selectOnboardingModel(models, selected, navigator.language, {
+    osType,
+    inputLanguage: settings?.selected_language ?? "auto",
+    memoryScreened: true,
+  });
   const select = async (id: string) => {
     setSwitching(true);
     const ok = await selectModel(id);
@@ -227,7 +228,9 @@ export function VoiceEngine({
         <p role="status">
           {loading
             ? t("onboarding.permissions.shared.statuses.checking")
-            : t("onboarding.setup.errors.loadModels")}
+            : osType === "macos" && models.some((m) => m.id === "small")
+              ? t("workspace.readiness.memory", { model: "Whisper" })
+              : t("onboarding.setup.errors.loadModels")}
         </p>
       )}
       {failed && <p role="alert">{t("onboarding.setup.errors.selectModel")}</p>}

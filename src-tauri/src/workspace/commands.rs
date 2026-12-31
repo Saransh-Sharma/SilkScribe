@@ -261,6 +261,9 @@ pub async fn workspace_import(
 pub async fn workspace_edit(app: AppHandle, edit: DocumentEdit) -> Result<Document, String> {
     let ws = ws(&app);
     let doc = ws.edit(edit).map_err(|e| e.to_string())?;
+    if doc.history_id.is_some() {
+        let _ = tauri::Emitter::emit(&app, "history-updated", ());
+    }
     ws.emit(&app);
     Ok(doc)
 }
@@ -497,7 +500,12 @@ pub async fn workspace_assess(
     app: AppHandle,
     options: JobOptions,
 ) -> Result<super::readiness::WorkflowAssessment, String> {
-    super::readiness::assess(&app, &options).map_err(|e| e.to_string())
+    // File and manifest checks can block on an external model drive.
+    tauri::async_runtime::spawn_blocking(move || {
+        super::readiness::assess(&app, &options).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|_| "Unable to check the installed engines.".to_owned())?
 }
 #[tauri::command]
 #[specta::specta]

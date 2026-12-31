@@ -17,11 +17,19 @@ During a meeting, **Dictate here** returns the cursor to your notes. Use the sho
 
 Speech recognition can run locally. Optional post-processing may send text, selected text or context to the provider you configure. Check the provider and prompt before using it with confidential content. Leave remote cleanup off for a local-only test. Review history and retention settings before using a shared machine.
 
+## Teach a spelling
+
+In **Settings → Dictionary**, add a name directly or turn on **Suggest spellings from transcript edits**. Correct the same spelling in two different passages and save each edit. Review the suggestion, edit it if necessary, then approve or dismiss it. You can edit or remove saved words at any time. Saved spellings apply to future dictations, meetings and audio imports.
+
+**Include edits in other Mac apps** is a separate choice. It checks only supported insertions in empty TextEdit or Mail text areas for up to ten seconds. See [the review example and data limits](product/field-notes.md#review-a-spelling).
+
+Voice typing can start a second take while the first finishes. Leave the cursor in the intended field. If the destination changes, look in Recent. For example, “Monday, sorry, Tuesday” can become “Tuesday” while a meeting transcript keeps the whole revision. See [how cleanup and quiet speech work](product/transcription-quality.md).
+
 ## Check voice typing at any time
 
 Open Home or Voice typing to see the missing permission, device, shortcut or model. When setup finishes, the postcard opens. To practice again, choose **Try your shortcut** in Voice typing. A folder shortcut on Home is optional. Your portrait celebrates when voice typing is ready, unless motion is paused or reduced. In **Settings → Audio**, choose **Refresh devices** to rescan. The circular arrows beside the individual controls reset them. A microphone is needed for dictation. Computer audio is a separate choice for meetings.
 
-SilkScribe checks again when you return to the window and once a minute while it is visible. It can recreate the app’s missing model directory, reuse a sole installed voice model when none is selected, and restore the shortcut registration. It leaves your explicit choices in place. If model files are missing, select another downloaded model or download the missing files. To create a sidebar folder shortcut, file a note in that folder.
+SilkScribe checks again when you return to the window and once a minute while it is visible. It can recreate the app’s missing model directory, reuse a compatible installed voice model when none is selected, and restore the shortcut registration. It leaves your explicit choices in place. If model files are missing, select another downloaded model or download the missing files. To create a sidebar folder shortcut, file a note in that folder.
 
 ## When something goes wrong
 

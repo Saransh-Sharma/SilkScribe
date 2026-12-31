@@ -955,6 +955,7 @@ test("a dictation can teach the dictionary a spelling", async ({ page }) => {
   await page.getByRole("button", { name: "Add to dictionary" }).click();
   await page.getByLabel("Heard as").fill("sam");
   await page.getByLabel("Write as").fill("Sam");
+  await page.getByLabel("Always replace this phrase").check();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText("Added as a replacement")).toBeVisible();
   await expect(page.getByLabel("Heard as")).toBeHidden();

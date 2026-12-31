@@ -111,16 +111,102 @@ private func inputApps() -> [String]? {
     return apps
 }
 
-// While dictation records, the meeting's mic track is silenced so dictated words
-// stay out of the meeting. Set from any thread; independent of the capture object.
-private let micGateLock = NSLock()
-private var micGated = false
-@_cdecl("ss_capture_set_mic_gate") public func ssCaptureSetMicGate(_ gated: Bool) {
-    micGateLock.lock(); micGated = gated; micGateLock.unlock()
+/// Capture timestamps, not queue arrival times, own the microphone exclusion.
+/// Keep a bounded ledger for delayed buffers. A timestamp older than discarded
+/// history is ambiguous and must be excluded.
+private struct PrivateIntervals {
+    var open: Double?
+    var expiredBefore = -Double.infinity
+    var closed = [Range<Double>]()
+    mutating func set(_ gated: Bool, at time: Double) {
+        if gated {
+            if open == nil { open = time }
+        } else if let start = open {
+            closed.append(start..<max(start, time))
+            open = nil
+            if closed.count > 256 { expiredBefore = closed.removeFirst().upperBound }
+        }
+    }
+
+    func muted(from: Double, rate: Double, count: Int, trusted: Bool, since: Double) -> [Range<Int>] {
+        let end = from + Double(count) / rate
+        if !trusted && (open != nil || (closed.last?.upperBound ?? expiredBefore) > since) {
+            return [0..<count]
+        }
+        var excluded = [Range<Int>]()
+        func intersect(_ lo: Double, _ hi: Double) {
+            guard lo < end && hi > from else {return}
+            let a = max(0, Int(((max(lo,from) - from) * rate).rounded(.down)))
+            let b = min(count, Int(((min(hi,end) - from) * rate).rounded(.up)))
+            if b > a {excluded.append(a..<b)}
+        }
+        intersect(-.infinity, expiredBefore)
+        if let start = open { intersect(start, .infinity) }
+        for range in closed.reversed() {
+            if range.upperBound <= from {break}
+            intersect(range.lowerBound, range.upperBound)
+        }
+        return excluded
+    }
 }
-private func isMicGated() -> Bool {
-    micGateLock.lock(); defer { micGateLock.unlock() }
-    return micGated
+private let micGateLock = NSLock()
+private var privateIntervals = PrivateIntervals()
+private func gateSnapshot() -> PrivateIntervals {
+    micGateLock.lock(); defer {micGateLock.unlock()}
+    return privateIntervals
+}
+private func gateTransition(_ gated: Bool, at time: Double) {
+    micGateLock.lock(); defer {micGateLock.unlock()}
+    privateIntervals.set(gated, at: time)
+}
+@_cdecl("ss_capture_set_mic_gate") public func ssCaptureSetMicGate(_ gated: Bool) {
+    gateTransition(gated, at: ProcessInfo.processInfo.systemUptime)
+}
+private func isMicGated() -> Bool { gateSnapshot().open != nil }
+
+/// Zero every channel before resampling so that private samples cannot leak
+/// through the converter's delayed filter response.
+private func exclude(_ buffer: AVAudioPCMBuffer, _ ranges: [Range<Int>]) {
+    guard !ranges.isEmpty else {return}
+    let stride = Int(buffer.format.streamDescription.pointee.mBytesPerFrame)
+    for channel in UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList) {
+        guard let start = channel.mData else {continue}
+        for range in ranges {
+            memset(start.advanced(by: range.lowerBound * stride), 0, range.count * stride)
+        }
+    }
+}
+
+/// Half-open sample placement. Cursor counts accepted output including real
+/// gaps. Clocks remain independent for each source and pauses never advance it.
+private struct SamplePlacement {
+    let trim: Int64
+    let silence: Int64
+    let end: Int64
+    init?(offset: Double, cursor: Int64, count: Int64, beforeResume: Int64) {
+        guard offset.isFinite, abs(offset) < Double(Int64.max / 2) else {return nil}
+        let target = Int64(offset.rounded())
+        trim = max(0, cursor - target, beforeResume)
+        guard trim < count else {return nil}
+        silence = max(0, target + trim - cursor)
+        end = cursor + silence + count - trim
+    }
+}
+
+private final class AudioConversion {
+    var converter: AVAudioConverter?
+    var sourceFrames: Int64 = 0
+    var converted: Int64 = 0
+    var end: Double?
+    var trusted = true
+
+    func reset() {
+        converter = nil
+        sourceFrames = 0
+        converted = 0
+        end = nil
+        trusted = true
+    }
 }
 
 /// The newest aligned 16 kHz samples per source (0 = mic, 1 = computer audio),
@@ -226,6 +312,12 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     var micFile: AVAudioFile?
     var systemFile: AVAudioFile?
     var started = ProcessInfo.processInfo.systemUptime
+    var eligibleSince = 0.0
+    // A slow volume or stalled writer cannot accumulate unbounded tap buffers.
+    private let pendingMic = DispatchSemaphore(value: 64)
+    private let pendingFault = DispatchSemaphore(value: 1)
+    let micConversion = AudioConversion()
+    let systemConversion = AudioConversion()
     var pausedAt: Double?
     var pausedDuration = 0.0
     var error: String?
@@ -263,19 +355,25 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             }
         }
         let sourceFormat = input.outputFormat(forBus: 0)
-        guard sourceFormat.sampleRate > 0, let converter = AVAudioConverter(from: sourceFormat, to: format) else { throw NSError(domain:"SilkScribe",code:2,userInfo:[NSLocalizedDescriptionKey:"The microphone format is unavailable."]) }
+        guard sourceFormat.sampleRate > 0, AVAudioConverter(from: sourceFormat, to: format) != nil else { throw NSError(domain:"SilkScribe",code:2,userInfo:[NSLocalizedDescriptionKey:"The microphone format is unavailable."]) }
         input.installTap(onBus: 0, bufferSize: 2048, format: sourceFormat) { [weak self] buffer, when in
-            guard let self = self else { return }
-            let capacity = AVAudioFrameCount(ceil(Double(buffer.frameLength) * 16000 / sourceFormat.sampleRate)) + 32
-            guard let output = AVAudioPCMBuffer(pcmFormat:self.format,frameCapacity:capacity) else { return }
-            var supplied = false
-            var conversionError: NSError?
-            converter.convert(to:output,error:&conversionError) { _, status in
-                if supplied { status.pointee = .noDataNow; return nil }
-                supplied = true; status.pointee = .haveData; return buffer
+            guard let self else {return}
+            guard self.pendingMic.wait(timeout:.now()) == .success else {
+                self.signalWriterOverrun()
+                return
             }
-            let time = when.isHostTimeValid ? AVAudioTime.seconds(forHostTime:when.hostTime) + Double(buffer.frameLength)/sourceFormat.sampleRate : ProcessInfo.processInfo.systemUptime
-            self.queue.async { if let e = conversionError { self.error = e.localizedDescription } else { self.write(output, microphone:true, time:time) } }
+            guard let snapshot = buffer.copy() as? AVAudioPCMBuffer else {
+                self.pendingMic.signal()
+                self.signalWriterOverrun()
+                return
+            }
+            let trusted = when.isHostTimeValid
+            let start = trusted ? AVAudioTime.seconds(forHostTime:when.hostTime)
+                : ProcessInfo.processInfo.systemUptime - Double(buffer.frameLength) / sourceFormat.sampleRate
+            self.queue.async {
+                defer {self.pendingMic.signal()}
+                self.process(snapshot, microphone:true, start:start, trusted:trusted)
+            }
         }
         started = ProcessInfo.processInfo.systemUptime
         try engine.start()
@@ -308,22 +406,140 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             }
         }
     }
-    func write(_ buffer: AVAudioPCMBuffer, microphone: Bool, time: Double) {
-        guard !finished, pausedAt == nil, buffer.frameLength > 0, let data = buffer.floatChannelData?[0] else { return }
-        let gated = microphone && isMicGated()
-        if gated {
-            // Silence rather than skip, so the two tracks stay aligned.
-            memset(data, 0, Int(buffer.frameLength) * MemoryLayout<Float>.size)
+    func signalWriterOverrun() {
+        guard pendingFault.wait(timeout:.now()) == .success else {return}
+        queue.async {
+            defer {self.pendingFault.signal()}
+            guard !self.finished && self.pausedAt == nil else {return}
+            self.pause(at: ProcessInfo.processInfo.systemUptime)
+            self.error = "Recording paused because the microphone writer fell behind. Resume to try again."
         }
+    }
+
+    // All mutation and conversion is serialized with pause/resume and durable
+    // writes. A source timestamp is the position of its first input sample.
+    func process(_ input: AVAudioPCMBuffer, microphone: Bool, start: Double, trusted: Bool) {
+        guard !finished, pausedAt == nil, input.frameLength > 0,
+              start.isFinite, input.format.sampleRate > 0 else {return}
+        let source = microphone ? micConversion : systemConversion
+        let rate = input.format.sampleRate
+        let end = start + Double(input.frameLength) / rate
+        // A buffer without a capture timestamp cannot be proven to come
+        // from the resumed take. Never backfill a paused interval.
+        guard trusted || eligibleSince == 0 else {return}
+        let eligible = max(started, eligibleSince)
+        guard end > eligible else {return}
+        if start < eligible {
+            let count = min(Int(input.frameLength), Int(((eligible - start) * rate).rounded(.up)))
+            exclude(input, [0..<count])
+        }
+        if microphone {
+            exclude(input, gateSnapshot().muted(from: start, rate: rate,
+                count: Int(input.frameLength), trusted: trusted, since: started))
+        }
+        if let converter = source.converter,
+           converter.inputFormat != input.format || abs((source.end ?? start) - start) > 0.002 {
+            flush(microphone: microphone)
+        }
+        if input.format == format {
+            write(input, microphone: microphone, time: end, trusted: trusted)
+            return
+        }
+        if source.converter == nil {source.converter = AVAudioConverter(from: input.format, to: format)}
+        guard source.converter != nil else {error = "Audio format conversion failed.";return}
+        source.end = end
+        source.trusted = trusted
+        source.sourceFrames += Int64(input.frameLength)
+        convert(input, microphone: microphone)
+    }
+
+    func convert(_ input: AVAudioPCMBuffer?, microphone: Bool) {
+        let source = microphone ? micConversion : systemConversion
+        guard let converter = source.converter, let end = source.end else {return}
+        let expected = Int64((Double(source.sourceFrames) * 16000 / converter.inputFormat.sampleRate).rounded())
+        var supplied = false
+        repeat {
+            let remaining = expected - source.converted
+            let capacity = AVAudioFrameCount(max(256, remaining + 128))
+            guard let output = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
+                error = "Could not prepare the audio converter."; return
+            }
+            var conversionError: NSError?
+            let result = converter.convert(to: output, error: &conversionError) { _, state in
+                guard let input else {state.pointee = .endOfStream; return nil}
+                if supplied {state.pointee = .noDataNow; return nil}
+                supplied = true; state.pointee = .haveData; return input
+            }
+            if let conversionError {error = conversionError.localizedDescription;return}
+            output.frameLength = min(output.frameLength, AVAudioFrameCount(max(0,remaining)))
+            guard output.frameLength > 0 else {return}
+            source.converted += Int64(output.frameLength)
+            let time = end - Double(expected - source.converted) / 16000
+            write(output, microphone: microphone, time: time, trusted: source.trusted)
+            if result != .haveData || source.converted >= expected {return}
+        } while true
+    }
+
+    func flush(microphone: Bool) {
+        convert(nil, microphone: microphone)
+        (microphone ? micConversion : systemConversion).reset()
+    }
+
+    func pause(at time: Double) {
+        guard pausedAt == nil else {return}
+        flush(microphone:true)
+        flush(microphone:false)
+        pausedAt = time
+        silentMicFrames = 0
+        microphoneLevel = 0
+        systemLevel = 0
+    }
+
+    func resume(at time: Double) {
+        guard let pause = pausedAt else {return}
+        pausedDuration += time - pause
+        eligibleSince = time
+        pausedAt = nil
+        waitingForAudio = true
+        silentMicFrames = 0
+        microphoneLevel = 0
+        systemLevel = 0
+        lastMicrophoneBuffer = time
+        lastSystemBuffer = time
+        error = nil
+    }
+
+    /// Place exactly one copy of each sample on the recording timeline. Source
+    /// clock drift appears as occasional one-sample overlaps or gaps, never an
+    /// unbounded offset between the microphone and the call.
+    func write(_ buffer: AVAudioPCMBuffer, microphone: Bool, time: Double, trusted: Bool = true) {
+        guard !finished, pausedAt == nil, time.isFinite, buffer.frameLength > 0,
+              let data = buffer.floatChannelData?[0] else { return }
+        let first = time - Double(buffer.frameLength) / 16000
+        let current = microphone ? micFrames : systemFrames
+        let offset = (first - started - pausedDuration) * 16000
+        guard abs(offset) < Double(Int64.max / 2) else {error = "Invalid audio timestamp.";return}
+        let beforeResume = AVAudioFramePosition(((max(started, eligibleSince) - first) * 16000).rounded())
+        guard let placement = SamplePlacement(offset: offset, cursor: current,
+                count: Int64(buffer.frameLength), beforeResume: beforeResume) else {return}
+        let trim = placement.trim
+        if trim > 0 {
+            buffer.frameLength -= AVAudioFrameCount(trim)
+            memmove(data, data + Int(trim), Int(buffer.frameLength) * MemoryLayout<Float>.size)
+        }
+        let from = first + Double(trim) / 16000
+        let excluded = microphone ? gateSnapshot().muted(from: from, rate: 16000,
+            count: Int(buffer.frameLength), trusted: trusted, since: started) : []
+        exclude(buffer, excluded)
+        let gated = !excluded.isEmpty
         let received = ProcessInfo.processInfo.systemUptime
         if microphone { lastMicrophoneBuffer = received } else { lastSystemBuffer = received }
         let level = sqrt((0..<Int(buffer.frameLength)).reduce(Float(0)) { $0 + data[$1]*data[$1] } / Float(buffer.frameLength))
+        guard level.isFinite else {error = "Invalid audio samples.";return}
         if microphone { microphoneLevel = Double(min(1,level*5)) } else { systemLevel = Double(min(1,level*5)) }
-        let target = max(0, AVAudioFramePosition((time-started-pausedDuration)*16000) - AVAudioFramePosition(buffer.frameLength))
-        let current = microphone ? micFrames : systemFrames
         do {
             let file = microphone ? micFile : systemFile
-            let silence = max(0,target-current)
+            let silence = placement.silence
             var gap = silence
             while gap > 0 {
                 let count = AVAudioFrameCount(min(gap,16000))
@@ -338,7 +554,7 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                 silentMicFrames = !gated && level == 0 ? silentMicFrames + Int(buffer.frameLength) : 0
             }
             liveRing.append(source: microphone ? 0 : 1, frame: current, silence: Int(silence), data: data, count: Int(buffer.frameLength))
-            if microphone { micFrames = max(current,target)+AVAudioFramePosition(buffer.frameLength) } else { systemFrames = max(current,target)+AVAudioFramePosition(buffer.frameLength) }
+            if microphone {micFrames = placement.end} else {systemFrames = placement.end}
         } catch {
             self.error = "Recording paused — couldn't save audio: " + error.localizedDescription
             pausedAt = ProcessInfo.processInfo.systemUptime
@@ -353,18 +569,14 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         let status = CMSampleBufferCopyPCMDataIntoAudioBufferList(sampleBuffer,at:0,frameCount:Int32(sampleBuffer.numSamples),into:input.mutableAudioBufferList)
         guard status == noErr else { error = "Computer audio could not be decoded."; return }
         let pts = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
-        let time = pts.isFinite ? pts + Double(input.frameLength)/inputFormat.sampleRate : ProcessInfo.processInfo.systemUptime
-        if inputFormat == format { write(input,microphone:false,time:time); return }
-        guard let converter = AVAudioConverter(from:inputFormat,to:format), let output = AVAudioPCMBuffer(pcmFormat:format,frameCapacity:input.frameCapacity*2) else { return }
-        var used=false;var e:NSError?
-        converter.convert(to:output,error:&e) { _,status in if used {status.pointee = .noDataNow;return nil};used=true;status.pointee = .haveData;return input }
-        if let e=e {error=e.localizedDescription} else {write(output,microphone:false,time:time)}
+        let start = pts.isFinite ? pts : ProcessInfo.processInfo.systemUptime - Double(input.frameLength)/inputFormat.sampleRate
+        process(input, microphone:false, start:start, trusted:pts.isFinite)
     }
     func stream(_ stream: SCStream, didStopWithError error: Error) { queue.async { self.error = "Computer audio stopped: " + error.localizedDescription } }
     func stop() async throws {
         if let stream=stream { do { try await stream.stopCapture() } catch { queue.sync { self.error=error.localizedDescription } } }
         engine.inputNode.removeTap(onBus:0); engine.stop()
-        queue.sync { if pausedAt == nil { pausedAt=ProcessInfo.processInfo.systemUptime }; finished=true; micFile=nil;systemFile=nil }
+        queue.sync { pause(at:ProcessInfo.processInfo.systemUptime); finished=true; micFile=nil;systemFile=nil }
         defer { liveRing.finish() }
         try mixMeetingAudio(path: path, format: format)
     }
@@ -450,15 +662,8 @@ private var capture: AnyObject?
             return response(["ok":true])
         }
         guard let instance=capture as? MeetingCapture else {return response(["error":"No meeting capture is running."])}
-        if operation=="pause" { instance.queue.sync {if instance.pausedAt==nil {instance.pausedAt=ProcessInfo.processInfo.systemUptime}} }
-        if operation=="resume" { instance.queue.sync {if let time=instance.pausedAt {
-            let now = ProcessInfo.processInfo.systemUptime
-            instance.pausedDuration += now-time;instance.pausedAt=nil
-            instance.waitingForAudio = true
-            instance.silentMicFrames = 0
-            instance.microphoneLevel = 0; instance.systemLevel = 0
-            instance.lastMicrophoneBuffer=now;instance.lastSystemBuffer=now;instance.error=nil
-        }} }
+        if operation=="pause" { instance.queue.sync { instance.pause(at: ProcessInfo.processInfo.systemUptime) } }
+        if operation=="resume" { instance.queue.sync { instance.resume(at: ProcessInfo.processInfo.systemUptime) } }
         if operation=="stop" {
             let semaphore=DispatchSemaphore(value:0);var failure:String?
             Task { do {try await instance.stop()} catch {failure=error.localizedDescription};semaphore.signal() };semaphore.wait();capture=nil

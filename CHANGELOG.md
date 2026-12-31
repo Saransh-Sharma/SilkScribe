@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.0] — Quiet speech and your dictionary
+
+- Voice typing can start another take while the previous one finishes. It checks the destination before inserting and keeps the two results in order.
+- Quiet speech gets a second check. Meeting transcription can adjust microphone and call levels separately while keeping the original recording for playback.
+- Review a spelling after two matching corrections in different passages. You decide whether to save it. Edit or remove words in Settings → Dictionary.
+- Voice typing can clean up clear spoken revisions. Meeting transcripts preserve them and keep uncertain passages out of answers until confirmed.
+- Mac setup checks language support and available memory for mixed speech. Existing model choices stay in place.
+
+[Release notes](docs/releases/1.5.0.md) · [Test evidence and limits](docs/product/transcription-quality.md)
+
 ## [1.4.0] — From a first line to a follow-up
 
 - Write a private note on Welcome and press Return to keep writing at the same cursor position. Explore the sample meeting and pick up an unfinished line from Home.

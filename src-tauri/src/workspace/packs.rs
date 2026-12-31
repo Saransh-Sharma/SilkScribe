@@ -217,6 +217,16 @@ pub fn catalog(app: &tauri::AppHandle) -> Result<Vec<ModelPack>> {
 }
 pub fn model_path(app: &tauri::AppHandle, id: &str) -> Result<PathBuf> {
     let packs = catalog(app)?;
+    path_from_catalog(app, &packs, id)
+}
+
+/// Reuse one checked inventory for all the dependencies of a job. A full
+/// inventory stats every artifact in every installed pack.
+pub(super) fn path_from_catalog(
+    app: &tauri::AppHandle,
+    packs: &[ModelPack],
+    id: &str,
+) -> Result<PathBuf> {
     let pack = packs
         .iter()
         .find(|p| p.id == id)

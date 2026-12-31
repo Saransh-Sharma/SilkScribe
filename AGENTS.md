@@ -24,6 +24,7 @@ Read [the illustrated screen guide](docs/product/field-notes.md) and [the motion
 | Identity and expression | `src/components/field/Portrait.tsx`, `speaker.ts`, `movement.ts` | Stable self, rename, reversible speaker assignment, pause, seek, gap and overlap |
 | Permission repair and practice | `src/App.tsx`, `src/components/workspace/{voiceAccess.ts,FirstLight.tsx,MorningLight.tsx,VoicePage.tsx}` | Revoked grants, model missing, conflict, failed insertion, focus outside the app |
 | Lessons | `IllustratedLessons.tsx` and `illustrations.css` in the workspace | Pause, replay, skip, evidence, keyboard focus and exits |
+| Dictionary and edit review | `src/components/settings/{DictionarySettings,CustomWords}.tsx`, `src/components/workspace/Transcript.tsx`, `src-tauri/src/learning/`, `src-tauri/swift/edit_observation.swift` | Verify explicit opt-in, two independent saved edits, approval, dismissal, removal and keyboard focus. Check native editor behavior separately. |
 | Shared controls | `src/ui/rare/`, `src/components/ui/` | Adapt the existing component with its attribution, focus and data contract |
 | Public Welcome and voice | `site/src/{Welcome,VoiceTryout,cast,scenery}.tsx` | Switch daylight, open Sam’s source, interrupt a hold and try the silent reply with motion off |
 | Public meeting | `site/src/{story,walkthrough,examples}.tsx` | Scroll both ways, check private writing, deep links, mobile controls, focus, pause and both downloads |

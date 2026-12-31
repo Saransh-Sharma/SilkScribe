@@ -1,0 +1,13 @@
+case	script	english	critical
+1	Budget approve हुआ था, नहीं, अभी नहीं हुआ।	The budget has not been approved yet.	The late correction reverses approval.
+2	अगर security sign off करे तभी हम pilot शुरू करेंगे।	We will start the pilot only if security signs off.	Conditional on security approval.
+3	Call Friday को है, sorry, Monday को।	The call is on Monday.	Monday supersedes Friday.
+4	Mira ने कहा “I can't commit yet.”	Mira said, “I can't commit yet.”	Preserve attribution and the refusal.
+5	Mira को ₹300 और Dev को ₹100 मिलेंगे।	Mira will receive ₹300 and Dev ₹100.	Preserve both owner and amount pairs.
+6	SilkScribe का demo कल दिखाओ।	Show the SilkScribe demo tomorrow.	Keep the approved spelling and date.
+7	Send the R Q P report to Dev.	Send the RQP report to Dev.	Keep the unfamiliar acronym and recipient.
+8	आज Robin को बुलाओ।	Invite Robin today.	Avoid an unapproved similar name.
+9	नहीं।	No.	A one-word negative answer.
+10	Send the file to Sam, wait, send it to Mira only.	Send the file only to Mira.	The corrected recipient replaces Sam.
+11	वज़न 12 kg है।	The weight is 12 kg.	Keep the quantity and unit.
+12	Don't start the rollout [pause 3 seconds] until I confirm.	Don't start the rollout until I confirm.	The condition still applies after the pause.

@@ -85,6 +85,78 @@ struct DownloadBrokerResponse {
     sha256: Option<String>,
 }
 
+// Parakeet uses an external feature extractor as well as the two int8 graphs.
+// Check all four files on first launch, after extraction and before loading.
+fn model_present(path: &Path, id: &str, directory: bool) -> bool {
+    let nonempty = |p: &Path| p.metadata().is_ok_and(|m| m.is_file() && m.len() > 0);
+    if matches!(id, "small" | "medium" | "large" | "turbo") {
+        // Same first check as whisper.cpp. Catch an empty file, failed broker
+        // response or wrong format without hashing gigabytes on every focus.
+        let mut magic = [0; 4];
+        return path
+            .metadata()
+            .is_ok_and(|m| m.is_file() && m.len() >= 1024 * 1024)
+            && File::open(path)
+                .and_then(|mut f| f.read_exact(&mut magic))
+                .is_ok()
+            && u32::from_le_bytes(magic) == 0x67676d6c;
+    }
+    if id == "parakeet-tdt-0.6b-v3" {
+        return [
+            "encoder-model.int8.onnx",
+            "decoder_joint-model.int8.onnx",
+            "nemo128.onnx",
+            "vocab.txt",
+        ]
+        .iter()
+        .all(|file| nonempty(&path.join(file)));
+    }
+    if directory {
+        fs::read_dir(path)
+            .is_ok_and(|mut entries| entries.next().is_some_and(|entry| entry.is_ok()))
+    } else {
+        nonempty(path)
+    }
+}
+
+fn preferred_installed<'a>(
+    models: impl Iterator<Item = &'a ModelInfo>,
+    language: &str,
+    mac: bool,
+) -> Option<&'a ModelInfo> {
+    // Keep startup consistent with onboarding. Auto must be able to translate
+    // Hindi and English on Mac, even when the UI language is English.
+    let mixed = mac && matches!(language, "auto" | "" | "hi");
+    let preferred: &[&str] = if mixed {
+        &["small", "medium", "large"]
+    } else {
+        &["parakeet-tdt-0.6b-v3", "small", "medium", "large"]
+    };
+    models
+        .filter(|m| m.is_downloaded && !m.is_downloading)
+        .filter(|m| {
+            if mixed {
+                !m.is_custom
+                    && preferred.contains(&m.id.as_str())
+                    && m.supports_translation
+                    && ["hi", "en"]
+                        .iter()
+                        .all(|l| m.supported_languages.iter().any(|v| v == l))
+            } else {
+                !mac || m.supported_languages.iter().any(|l| l == language)
+            }
+        })
+        .min_by_key(|m| {
+            (
+                preferred
+                    .iter()
+                    .position(|id| *id == m.id)
+                    .unwrap_or(usize::MAX),
+                m.id.as_str(),
+            )
+        })
+}
+
 pub struct ModelManager {
     app_handle: AppHandle,
     models_dir: PathBuf,
@@ -526,31 +598,31 @@ impl ModelManager {
         for model in models.values_mut().filter(|m| !m.is_downloading) {
             let path = self.models_dir.join(&model.filename);
             let partial = self.models_dir.join(format!("{}.partial", model.filename));
-            model.is_downloaded = !partial.exists()
-                && if model.id == "parakeet-tdt-0.6b-v3" {
-                    [
-                        "encoder-model.int8.onnx",
-                        "decoder_joint-model.int8.onnx",
-                        "vocab.txt",
-                    ]
-                    .iter()
-                    .all(|f| {
-                        path.join(f)
-                            .metadata()
-                            .is_ok_and(|m| m.is_file() && m.len() > 0)
-                    })
-                } else if model.is_directory {
-                    path.is_dir() && fs::read_dir(&path)?.next().is_some()
-                } else {
-                    path.metadata().is_ok_and(|m| m.is_file() && m.len() > 0)
-                };
+            model.is_downloaded =
+                !partial.exists() && model_present(&path, &model.id, model.is_directory);
         }
         Ok(())
     }
 
     pub fn get_available_models(&self) -> Vec<ModelInfo> {
-        let models = self.available_models.lock().unwrap();
-        models.values().cloned().collect()
+        let mut models: Vec<_> = self
+            .available_models
+            .lock()
+            .unwrap()
+            .values()
+            .cloned()
+            .collect();
+        #[cfg(target_os = "macos")]
+        {
+            let settings = get_settings(&self.app_handle);
+            if matches!(settings.selected_language.as_str(), "auto" | "" | "hi") {
+                let recommended = self.recommendation(&models, &settings, true);
+                for model in &mut models {
+                    model.is_recommended = Some(&model.id) == recommended.as_ref();
+                }
+            }
+        }
+        models
     }
 
     pub fn get_model_info(&self, model_id: &str) -> Option<ModelInfo> {
@@ -608,7 +680,8 @@ impl ModelManager {
                     let _ = fs::remove_dir_all(&extracting_path);
                 }
 
-                model.is_downloaded = model_path.exists() && model_path.is_dir();
+                model.is_downloaded =
+                    !partial_path.exists() && model_present(&model_path, &model.id, true);
                 model.is_downloading = false;
 
                 // Get partial file size if it exists (for the .tar.gz being downloaded)
@@ -622,7 +695,8 @@ impl ModelManager {
                 let model_path = self.models_dir.join(&model.filename);
                 let partial_path = self.models_dir.join(format!("{}.partial", model.filename));
 
-                model.is_downloaded = model_path.exists();
+                model.is_downloaded =
+                    !partial_path.exists() && model_present(&model_path, &model.id, false);
                 model.is_downloading = false;
 
                 // Get partial file size if it exists
@@ -637,42 +711,55 @@ impl ModelManager {
         Ok(())
     }
 
+    fn recommendation(
+        &self,
+        models: &[ModelInfo],
+        settings: &crate::settings::AppSettings,
+        offer_download: bool,
+    ) -> Option<String> {
+        let language = &settings.selected_language;
+        #[cfg(target_os = "macos")]
+        if matches!(language.as_str(), "auto" | "" | "hi") {
+            let headroom = crate::workspace::inference_headroom();
+            let budget = |m: &&ModelInfo| {
+                super::model_budget::eligible(m, &self.models_dir, settings, headroom)
+            };
+            return preferred_installed(models.iter().filter(budget), language, true)
+                .or_else(|| {
+                    offer_download
+                        .then(|| {
+                            models
+                                .iter()
+                                .filter(budget)
+                                .find(|m| m.id == "small" && !m.is_downloaded)
+                        })
+                        .flatten()
+                })
+                .map(|m| m.id.clone());
+        }
+        #[cfg(not(target_os = "macos"))]
+        let _ = offer_download;
+        preferred_installed(models.iter(), language, cfg!(target_os = "macos"))
+            .map(|m| m.id.clone())
+    }
+
     fn auto_select_model_if_needed(&self) -> Result<()> {
         let mut settings = get_settings(&self.app_handle);
 
-        // Clear stale selection: selected model is set but doesn't exist
-        // in available_models (e.g. deleted custom model file)
-        if !settings.selected_model.is_empty() {
-            let models = self.available_models.lock().unwrap();
-            let exists = models.contains_key(&settings.selected_model);
-            drop(models);
-
-            if !exists {
-                info!(
-                    "Selected model '{}' not found in available models, clearing selection",
-                    settings.selected_model
-                );
-                settings.selected_model = String::new();
-                write_settings(&self.app_handle, settings.clone());
-            }
-        }
-
-        // If no model is selected, pick the first downloaded one
+        // Missing files require a deliberate repair or a new choice. Never
+        // silently substitute an unrelated engine for an explicit selection.
         if settings.selected_model.is_empty() {
-            // Find the first available (downloaded) model
-            let models = self.available_models.lock().unwrap();
-            if let Some(available_model) = models.values().find(|model| model.is_downloaded) {
-                info!(
-                    "Auto-selecting model: {} ({})",
-                    available_model.id, available_model.name
-                );
-
-                // Update settings with the selected model
-                let mut updated_settings = settings;
-                updated_settings.selected_model = available_model.id.clone();
-                write_settings(&self.app_handle, updated_settings);
-
-                info!("Successfully auto-selected model: {}", available_model.id);
+            let models: Vec<_> = self
+                .available_models
+                .lock()
+                .unwrap()
+                .values()
+                .cloned()
+                .collect();
+            let preferred = self.recommendation(&models, &settings, false);
+            if let Some(id) = preferred {
+                settings.selected_model = id;
+                write_settings(&self.app_handle, settings);
             }
         }
 
@@ -993,7 +1080,7 @@ impl ModelManager {
             .join(format!("{}.partial", model_info.filename));
 
         // Don't download if complete version already exists
-        if model_path.exists() {
+        if model_present(&model_path, &model_info.id, model_info.is_directory) {
             // Clean up any partial file that might exist
             if partial_path.exists() {
                 let _ = fs::remove_file(&partial_path);
@@ -1288,6 +1375,21 @@ impl ModelManager {
                 .filter(|entry| entry.file_type().map(|ft| ft.is_dir()).unwrap_or(false))
                 .collect();
 
+            let extracted = if extracted_dirs.len() == 1 {
+                extracted_dirs[0].path()
+            } else {
+                temp_extract_dir.clone()
+            };
+            if !model_present(&extracted, &model_info.id, true) {
+                let _ = fs::remove_dir_all(&temp_extract_dir);
+                let _ = fs::remove_file(&partial_path);
+                self.extracting_models.lock().unwrap().remove(model_id);
+                let _ = self.app_handle.emit(
+                    "model-extraction-failed",
+                    &serde_json::json!({"model_id":model_id,"error":"Incomplete engine files."}),
+                );
+                anyhow::bail!("Incomplete engine files. Download the model again.");
+            }
             if extracted_dirs.len() == 1 {
                 // Single directory extracted, move it to the final location
                 let source_dir = extracted_dirs[0].path();
@@ -1318,6 +1420,10 @@ impl ModelManager {
             let _ = fs::remove_file(&partial_path);
         } else {
             // Move partial file to final location for file-based models
+            if !model_present(&partial_path, &model_info.id, false) {
+                let _ = fs::remove_file(&partial_path);
+                anyhow::bail!("This file is not a usable engine. Download it again.");
+            }
             fs::rename(&partial_path, &model_path)?;
         }
 
@@ -1480,26 +1586,12 @@ impl ModelManager {
             .models_dir
             .join(format!("{}.partial", model_info.filename));
 
-        if model_info.is_directory {
-            // For directory-based models, ensure the directory exists and is complete
-            if model_path.exists() && model_path.is_dir() && !partial_path.exists() {
-                Ok(model_path)
-            } else {
-                Err(anyhow::anyhow!(
-                    "Complete model directory not found: {}",
-                    model_id
-                ))
-            }
+        if !partial_path.exists()
+            && model_present(&model_path, &model_info.id, model_info.is_directory)
+        {
+            Ok(model_path)
         } else {
-            // For file-based models (existing logic)
-            if model_path.exists() && !partial_path.exists() {
-                Ok(model_path)
-            } else {
-                Err(anyhow::anyhow!(
-                    "Complete model file not found: {}",
-                    model_id
-                ))
-            }
+            anyhow::bail!("This engine is incomplete. Download it again.");
         }
     }
 
@@ -1541,6 +1633,42 @@ mod tests {
     use super::*;
     use std::io::Write;
     use tempfile::TempDir;
+
+    #[test]
+    fn managed_whisper_rejects_invalid_headers_and_leaves_custom_files_alone() {
+        let temp = TempDir::new().unwrap();
+        let path = temp.path().join("model.bin");
+        fs::write(&path, b"not-a-model").unwrap();
+        assert!(!model_present(&path, "small", false));
+        assert!(model_present(&path, "mine", false));
+        fs::write(&path, 0x67676d6cu32.to_le_bytes()).unwrap();
+        assert!(!model_present(&path, "medium", false));
+        File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(1024 * 1024)
+            .unwrap();
+        assert!(model_present(&path, "medium", false));
+    }
+
+    #[test]
+    fn parakeet_requires_a_nonempty_frontend() {
+        let temp = TempDir::new().unwrap();
+        let present = || model_present(temp.path(), "parakeet-tdt-0.6b-v3", true);
+        for file in [
+            "encoder-model.int8.onnx",
+            "decoder_joint-model.int8.onnx",
+            "vocab.txt",
+        ] {
+            fs::write(temp.path().join(file), b"example").unwrap();
+        }
+        assert!(!present());
+        fs::write(temp.path().join("nemo128.onnx"), b"").unwrap();
+        assert!(!present());
+        fs::write(temp.path().join("nemo128.onnx"), b"example").unwrap();
+        assert!(present());
+    }
 
     #[test]
     fn test_discover_custom_whisper_models() {

@@ -115,6 +115,7 @@ import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { useOsType } from "@/hooks/useOsType";
 import { VoicePage } from "./VoicePage";
 import { useModelStore } from "@/stores/modelStore";
+import { isMacAppStoreBuild } from "@/lib/buildFlags";
 import {
   chatModel,
   compactNotes,
@@ -772,20 +773,46 @@ export default function Workspace({
     try {
       const models = await api.packs();
       setPacks(models);
-      const ready = models.filter((m) => m.installed).map((m) => m.id);
-      if (hasFlex(ready))
-        setWorkflowOptions((previous) => ({
-          meeting: explicit.current.meeting
-            ? previous.meeting
-            : localPreset(previous.meeting, ready),
-          import: explicit.current.import
-            ? previous.import
-            : localPreset(previous.import, ready),
-        }));
     } catch (e) {
       setError(String(e));
     }
   };
+  const bilingualDictation = useModelStore((store) =>
+    store.models.some(
+      (model) =>
+        model.id === (store.currentModel || settings?.selected_model) &&
+        model.is_downloaded &&
+        !model.is_downloading &&
+        model.supports_translation &&
+        model.supported_languages.includes("hi") &&
+        model.supported_languages.includes("en"),
+    ),
+  );
+  useEffect(() => {
+    if (!packs.length) return;
+    const ready = packs
+      .filter((m) => m.installed && verification[m.id] !== false)
+      .map((m) => m.id);
+    const mac =
+      osType === "macos"
+        ? {
+            bilingualDictation,
+            offersFlex:
+              !isMacAppStoreBuild &&
+              hasFlex(
+                packs.filter((p) => p.artifacts.length > 0).map((p) => p.id),
+              ),
+          }
+        : undefined;
+    setWorkflowOptions((previous) => ({
+      meeting: explicit.current.meeting
+        ? previous.meeting
+        : localPreset(previous.meeting, ready, mac),
+      import: explicit.current.import
+        ? previous.import
+        : localPreset(previous.import, ready, mac),
+    }));
+  }, [packs, verification, bilingualDictation, osType]);
   useEffect(() => {
     void loadPacks();
     let disposed = false;
@@ -1763,6 +1790,8 @@ export default function Workspace({
         onChange={chooseEngine}
         options={[
           ...speechEngines,
+          { value: "small", label: "Whisper Small" },
+          { value: "medium", label: "Whisper Medium" },
           { value: "qwen3-asr", label: t("workspace.meetingEngines.accurate") },
           { value: "large", label: t("workspace.meetingEngines.large") },
           { value: "turbo", label: t("workspace.meetingEngines.balanced") },

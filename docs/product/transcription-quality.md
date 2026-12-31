@@ -1,0 +1,59 @@
+# Transcription in SilkScribe 1.5
+
+[Set up voice typing](../voice-typing.md) · [See spelling review](field-notes.md#review-a-spelling) · [Check a meeting](meeting-inference.md) · [Compare speech models](../../scripts/local-models/QUALIFICATION.md#compare-speech-paths-before-changing-the-mac-recommendation)
+
+## What to expect
+
+| Task | Behavior | Limits |
+| --- | --- | --- |
+| Dictate twice in quick succession | A second take can record while the first is processed. Delivery stays in order. The mic closes or detaches from each take before starting another. | A third outstanding take gets a busy signal. Commands that replace text run alone. Changed apps and detectable changes of field block insertion. A cursor move within the same field can still change the insertion point. |
+| Dictate a correction | “Let’s ship on Monday, sorry, Tuesday” becomes “Let’s ship on Tuesday”. Quotes, alternatives, negations and ambiguous repairs stay intact. | Routine optional formatting gets up to 300 ms after recognition. Explicit AI cleanup can take up to 30 seconds. The configured provider may receive text. Check settings before using it with sensitive material. |
+| Review a meeting or audio import | Approved spellings apply to timed English passages. A spoken revision stays in the transcript. Uncertain turns stay out of answers and generated notes until confirmed. | Correct an unclear translation and confirm the passage separately. Check names, amounts, negation and speaker attribution against the original audio. |
+| Add a word | Add it directly in Settings → Dictionary. Suggestions require opt-in, two matching edits to different passages, then approval. Editing a suggestion leaves it pending. | A spelling cue is different from an explicit replacement. For example, an approved May → Mae hint can apply after “call” while “in May” stays unchanged. |
+| Learn from another app | A second opt-in allows a brief check following an eligible SilkScribe insertion. An edit and its Library copy count once. | Direct Mac build only. Empty native text areas in TextEdit and Mail can qualify. Requires Accessibility and an unlocked Keychain. No browser editors, password fields, ongoing typing history or clipboard monitoring. |
+
+A first correction leaves a keyed fingerprint, an opaque passage reference, revision, source flag and expiry. The two spellings appear in the review queue after the second independent match. Pending observations expire after 30 days. Undo, deletion and redaction can withdraw evidence earlier. Dismissal suppresses a pair until reset. Only saved words enter the vocabulary. Turning suggestions off clears pending evidence and keeps approved words.
+
+## Mac defaults and offline use
+
+On a new Mac profile the default output is English. For automatic or Hindi input, setup screens multilingual Whisper candidates for translation support and memory headroom. Small is the starting download. Installed compatible Small, Medium and Large models can be reused. English-only input can use Parakeet v3. A manual selection takes priority, including when the files need repair. Estimated model size and observed process memory growth inform eligibility. They do not establish accuracy or GPU peak use.
+
+Meetings and imports keep separate preferences. A prepared Flex stack can serve mixed speech. A compatible native translator can avoid another download. Each final job keeps its own transcript baseline. The app checks translated facts, skips clear English and translates repeated turns once per request. Uncertain translations can still escape detection.
+
+The signed Mac app uses the existing verified MeetingCore and optional engine downloads. The host checks also work with those pinned workers. The new Python implementation in this checkout requires a newly packaged worker to execute. Qwen weight reuse stays disabled in release builds pending [the separate worker trial](../../scripts/local-models/QUALIFICATION.md). No installed packs need replacing for the app update.
+
+## What was measured
+
+On Apple silicon, the [fixture replay](../../scripts/test-quiet-speech.sh) used synthesized Mac speech, the bundled Silero detector and local Parakeet v3 INT8. Each row compares the same PCM input through the earlier retention logic and the revised logic. Negative dB values are digital attenuation relative to the source file.
+
+| Synthetic input | Earlier result | Revised result |
+| --- | --- | --- |
+| 389 ms “No”, −36 dB | Missed | 389 ms retained, “No.” |
+| Same reply, −42 dB | Missed | Missed |
+| Delayed “Friday. No.”, −54 dB | Lost both words | Kept both words |
+| “No, the budget was not approved”, −54 dB | Stopped after “No” | Kept the full clause |
+| Silence, simulated typing, white noise and a modulated test tone | Some clicks reached the decoder | No retained speech or text across the tested levels |
+
+The normal gain cap is 2×. A single recheck of eligible rejected speech can use up to 4×. No detector-only padding becomes recorded speech. The meeting path can adjust separate microphone and call channels on a temporary processing copy. It avoids extra gain on strongly correlated call bleed. Dictation history stores the decoder input for retries. The meeting recording remains available for playback.
+
+An isolated optimized Rust comparison used the matcher from commit `c5bcff1` and the new matcher. Both produced “send the SilkScribe build to Robin on Tuesday and ask for approval” from “Silk Scribe” in that sentence. The test used 999 numbered Product terms and SilkScribe, threshold 0.18, one cold call and 21 warm calls. On two runs the median warm lookup was 15–29 ms before and 7–8 µs after. The new cold lookup took 0.5–0.7 ms. This measures dictionary matching alone. It excludes model startup, inference, alias-heavy lists, other cleanup and insertion.
+
+## Reproduce and qualify
+
+Run from the repository root on a Mac with the Rust dependencies already cached. For recognition, set `SILKSCRIBE_TEST_PARAKEET` to the absolute path to an installed Parakeet v3 INT8 directory. Without that variable the replay checks the detector only. The opt-in harness prints its invented phrases.
+
+```sh
+bash scripts/test-quiet-speech.sh
+bash scripts/test-meeting-capture.sh
+work=$(mktemp -d)
+xcrun swiftc src-tauri/swift/edit_observation.swift tests/native/spelling_ranges.swift -o "$work/ranges"
+"$work/ranges"
+bunx playwright test tests/dictionaryReview.spec.ts tests/workspace.spec.ts
+python3 -B -m unittest discover -s scripts/local-models -p test_score_speech.py
+```
+
+Use `bun scripts/dictation-latency.ts path/to/fixture.log --json` for per-stage timings. A successful dispatch means that the app issued the paste. Verify the actual editor contents separately. Compare failures, cancellations, withheld text and missed turns alongside successful timings. The report separates old cumulative milestones from new durations.
+
+For local comparisons start a fresh process with one of `SILKSCRIBE_DISABLE_SPEECH_GAIN`, `SILKSCRIBE_DISABLE_SPEECH_RESCUE`, `SILKSCRIBE_DISABLE_PREVIEW_REUSE` or `SILKSCRIBE_DISABLE_RESTART_CORRECTION` set to 1. Set both audio variables to disable both gain passes. Unset them for normal operation. Switch off in-app or external suggestions in Dictionary.
+
+The [screenshot](field-notes/dictionary-review.png) and [short recording](field-notes/dictionary-review.mp4) use fictional browser fixtures. Swift writer and range tests use controlled samples. These tests do not establish real whisper recall, bilingual accuracy, end-to-end latency or compatibility with a particular editor. Follow the [hardware walkthrough](local-testing.md#check-recording-and-push-to-talk-separately) for physical Fn, headset, room acoustics, simultaneous call audio, pause, insertion and permission changes. Test offline relaunch and Keychain access in an isolated signed profile.

@@ -160,6 +160,24 @@ pub struct HistoryManager {
     backfill_state: Arc<Mutex<BackfillRuntimeState>>,
 }
 
+// Only unfinished files with the private, random take naming scheme can
+// be discarded on startup. Never guess about an existing WAV or import.
+fn retire_partial_recordings(dir: &std::path::Path) -> std::io::Result<()> {
+    for entry in fs::read_dir(dir)?.flatten() {
+        let name = entry.file_name();
+        let id = name
+            .to_str()
+            .and_then(|s| s.strip_prefix("silkscribe-"))
+            .and_then(|s| s.strip_suffix(".wav.partial"));
+        if id.is_some_and(|s| s.len() == 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            && entry.file_type().is_ok_and(|kind| kind.is_file())
+        {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 impl HistoryManager {
     pub fn new(app_handle: &AppHandle) -> Result<Self> {
         // Create recordings directory in app data dir
@@ -182,6 +200,9 @@ impl HistoryManager {
 
         // Initialize database and run migrations synchronously
         manager.init_database()?;
+        if retire_partial_recordings(&manager.recordings_dir).is_err() {
+            log::warn!("Could not remove an unfinished dictation.");
+        }
 
         Ok(manager)
     }
@@ -301,8 +322,10 @@ impl HistoryManager {
     }
 
     /// Save a transcription to history (both database and WAV file)
+    #[allow(clippy::too_many_arguments)]
     pub async fn save_transcription(
         &self,
+        file_name: String,
         audio_samples: Vec<f32>,
         transcription_text: String,
         post_process_requested: bool,
@@ -311,15 +334,21 @@ impl HistoryManager {
         app: Option<FocusedApp>,
     ) -> Result<()> {
         let timestamp = Utc::now().timestamp();
-        let file_name = format!("silkscribe-{}.wav", timestamp);
         let title = self.format_timestamp_title(timestamp);
 
         // Save WAV file
         let file_path = self.recordings_dir.join(&file_name);
-        save_wav_file(file_path, &audio_samples).await?;
+        let pending = file_path.with_extension("wav.partial");
+        if let Err(e) = save_wav_file(&pending, &audio_samples)
+            .await
+            .and_then(|_| std::fs::rename(&pending, &file_path).map_err(Into::into))
+        {
+            let _ = std::fs::remove_file(pending);
+            return Err(e);
+        }
 
-        // Save to database
-        self.save_to_database(
+        // Never leave a complete recording behind when the row could not be written.
+        if let Err(e) = self.save_to_database(
             file_name,
             timestamp,
             title,
@@ -329,7 +358,10 @@ impl HistoryManager {
             post_process_prompt,
             audio_samples.len(),
             app,
-        )?;
+        ) {
+            let _ = std::fs::remove_file(file_path);
+            return Err(e);
+        }
 
         // Clean up old entries
         if let Err(cleanup_error) = self.cleanup_old_entries() {
@@ -468,6 +500,14 @@ impl HistoryManager {
     ) -> Result<HistoryEntry> {
         let mut conn = self.get_connection()?;
         let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        // A retry can finish after a user edit. Compare inside the write
+        // transaction, rather than relying on the pre-inference revision.
+        let edited=tx.query_row("SELECT EXISTS(SELECT 1 FROM workspace_documents WHERE history_id=?1 AND json_extract(body,'$.revision')>0)",[id],|r|r.get::<_,bool>(0))?;
+        if edited {
+            return Err(anyhow!(
+                "This dictation has saved edits. Open the Library copy to keep reviewing it."
+            ));
+        }
         let updated = tx.execute(
             "UPDATE transcription_history
              SET transcription_text = ?1,
@@ -1419,6 +1459,26 @@ mod tests {
     use super::*;
     use rusqlite::{params, Connection};
     use std::path::Path;
+
+    #[test]
+    fn interrupted_writes_leave_existing_recordings_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let keep = [
+            "silkscribe-0123456789abcdef0123456789abcdef.wav",
+            "meeting.wav.partial",
+            "silkscribe-0123456789abcdef0123456789abcdef.wav.partial.backup",
+        ];
+        for file in keep {
+            std::fs::write(dir.path().join(file), "keep").unwrap();
+        }
+        let abandoned = dir.path().join(format!("{}.partial", keep[0]));
+        std::fs::write(&abandoned, "abandoned").unwrap();
+        retire_partial_recordings(dir.path()).unwrap();
+        assert!(!abandoned.exists());
+        for file in keep {
+            assert!(dir.path().join(file).is_file());
+        }
+    }
 
     fn setup_conn() -> Connection {
         let conn = Connection::open_in_memory().expect("open in-memory db");
