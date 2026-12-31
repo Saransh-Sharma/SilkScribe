@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.3.5] — Your first voice postcard
+
+- Start with Welcome and open microphone or Accessibility settings on request. Recover missing access from Home or Voice typing.
+- Practice push to talk on an editable postcard. Keep the draft through retries, change a busy Globe shortcut and celebrate the first successful insertion.
+- Explore four illustrated lessons. Follow Mira and Devin through a silent meeting, ask four questions and check the highlighted sources. Finish returns to Home.
+- Join Teams and Zoom calls from Mac reminders with the matching transcript ready. Recheck links and suppress duplicate joins. Recording remains a separate action.
+
+[Release notes](docs/releases/1.3.5.md)
+
 ## [1.3.4] — Edge to edge
 
 - Extend Voice typing setup, practice and shortcut controls to all four edges of the main pane. The layout follows the sidebar when it opens or closes.
