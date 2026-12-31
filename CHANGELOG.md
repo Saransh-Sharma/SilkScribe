@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.6] — Record right in your note
+
+- Start recording from a prepared note and keep writing. Choose mic only when computer audio is unavailable. Open the relevant Mac privacy pane if access stays off.
+- Confirm the first audio write before showing Recording. Keep the timer, measured levels and pause controls visible in the note and the floating orb.
+- Keep the floating panel on the active display when recording begins. Preserve it when switching apps.
+- Move formatting, filing and advanced recording tools out of the writing area. Keep notes intact if recording fails to start.
+- Read the macOS Fn key state directly to handle duplicate shortcut events.
+
+[Release notes](docs/releases/1.3.6.md)
+
 ## [1.3.5] — Your first voice postcard
 
 - Start with Welcome and open microphone or Accessibility settings on request. Recover missing access from Home or Voice typing.
