@@ -686,11 +686,17 @@ api.status = async () => ({
   document_id: recordingId,
   paused: recordingPaused,
   microphone_only: microphoneOnly,
+  mic_silent: params.has("silentMic"),
   seconds: 0,
   microphone_level: 0,
   system_level: 0,
   error: null,
 });
+// Native capture broadcasts the saved stage, which unlocks playback.
+if (params.has("silentMic")) {
+  mockWindows("main");
+  mockIPC(() => null, { shouldMockEvents: true });
+}
 api.control = async (operation) => {
   const doc = docs.find((item) => item.id === recordingId);
   if (!doc) throw new Error("No meeting is recording.");
@@ -701,6 +707,7 @@ api.control = async (operation) => {
       doc.error =
         "Recording saved. Choose how to process it when you're ready.";
     recordingId = null;
+    if (params.has("silentMic")) await emit("workspace-updated");
   } else {
     doc.stage = recordingPaused ? "paused" : "recording";
   }
@@ -762,6 +769,7 @@ api.start = async (options) => {
     {
       ...(docs[0] ?? documentTemplate),
       id: recordingId,
+      audio_path: "/fixtures/recording.wav",
       title: options.title || "New meeting",
       created_at: Math.floor(Date.now() / 1000),
       stage: "recording",

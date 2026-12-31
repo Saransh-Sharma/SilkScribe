@@ -1112,6 +1112,7 @@
     "ask": "Ask this meeting"
   },
   "meetingOrb": {
+    "noSignal": "No mic signal. Try speaking or check your input.",
     "orbLabel": "Meeting recording, {{state}}",
     "pinHint": "Click to keep open. Drag to move.",
     "cardLabel": "Live meeting transcript",

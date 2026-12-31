@@ -29,5 +29,11 @@ export function recordingSignal(
     live && !status.mic_gated ? boundedLevel(status.microphone_level) : 0;
   const computer =
     live && !status.microphone_only ? boundedLevel(status.system_level) : 0;
-  return { state, microphone, computer, level: Math.max(microphone, computer) };
+  return {
+    state,
+    microphone,
+    computer,
+    level: Math.max(microphone, computer),
+    noMicSignal: live && !!status.mic_silent && !status.mic_gated,
+  };
 }

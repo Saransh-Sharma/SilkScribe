@@ -647,6 +647,7 @@ const ORB_STATES: Record<string, Omit<MeetingOrbPreview, "mode">> = {
     pinned: true,
   },
   quiet: { status: { seconds: 5 } },
+  silent: { status: { seconds: 7, mic_silent: true, microphone_only: true } },
   stale: { stale: true, status: { seconds: 5, microphone_level: 1 } },
   finishing: {
     phase: "finishing",

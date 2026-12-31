@@ -396,6 +396,7 @@ test.describe("meeting orb", () => {
     "recording",
     "paused",
     "gated",
+    "silent",
     "empty",
     "unavailable",
     "behind",

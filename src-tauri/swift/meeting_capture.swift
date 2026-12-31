@@ -230,6 +230,8 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     var pausedDuration = 0.0
     var error: String?
     var waitingForAudio = true
+    // Count actual 16 kHz samples. Never count pause gaps or intentional dictation gating.
+    var silentMicFrames = 0
     var microphoneLevel = 0.0
     var systemLevel = 0.0
     var lastMicrophoneBuffer = ProcessInfo.processInfo.systemUptime
@@ -251,12 +253,14 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
             let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &device, UInt32(MemoryLayout<AudioDeviceID>.size))
             if status != noErr { throw NSError(domain:NSOSStatusErrorDomain,code:Int(status),userInfo:[NSLocalizedDescriptionKey:"That microphone isn't available."]) }
         }
-        // Apple's voice processing input provides echo/noise suppression on supported devices.
-        try input.setVoiceProcessingEnabled(true)
-        // Voice processing ducks other apps' audio by default, which would quiet
-        // the call itself. Keep ducking to the minimum.
-        if #available(macOS 14.0, *) {
-            input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
+        // A mic-only note needs no playback reference. VoiceProcessingIO can
+        // return zero-filled buffers when that reference has no sample clock.
+        // Keep echo cancellation when mixing the mic with a separate call track.
+        if system {
+            try input.setVoiceProcessingEnabled(true)
+            if #available(macOS 14.0, *) {
+                input.voiceProcessingOtherAudioDuckingConfiguration = AVAudioVoiceProcessingOtherAudioDuckingConfiguration(enableAdvancedDucking: false, duckingLevel: .min)
+            }
         }
         let sourceFormat = input.outputFormat(forBus: 0)
         guard sourceFormat.sampleRate > 0, let converter = AVAudioConverter(from: sourceFormat, to: format) else { throw NSError(domain:"SilkScribe",code:2,userInfo:[NSLocalizedDescriptionKey:"The microphone format is unavailable."]) }
@@ -306,7 +310,8 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
     func write(_ buffer: AVAudioPCMBuffer, microphone: Bool, time: Double) {
         guard !finished, pausedAt == nil, buffer.frameLength > 0, let data = buffer.floatChannelData?[0] else { return }
-        if microphone && isMicGated() {
+        let gated = microphone && isMicGated()
+        if gated {
             // Silence rather than skip, so the two tracks stay aligned.
             memset(data, 0, Int(buffer.frameLength) * MemoryLayout<Float>.size)
         }
@@ -328,7 +333,10 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                 try file?.write(from:silence); gap -= AVAudioFramePosition(count)
             }
             try file?.write(from:buffer)
-            if microphone && file != nil { waitingForAudio = false }
+            if microphone && file != nil {
+                waitingForAudio = false
+                silentMicFrames = !gated && level == 0 ? silentMicFrames + Int(buffer.frameLength) : 0
+            }
             liveRing.append(source: microphone ? 0 : 1, frame: current, silence: Int(silence), data: data, count: Int(buffer.frameLength))
             if microphone { micFrames = max(current,target)+AVAudioFramePosition(buffer.frameLength) } else { systemFrames = max(current,target)+AVAudioFramePosition(buffer.frameLength) }
         } catch {
@@ -447,6 +455,7 @@ private var capture: AnyObject?
             let now = ProcessInfo.processInfo.systemUptime
             instance.pausedDuration += now-time;instance.pausedAt=nil
             instance.waitingForAudio = true
+            instance.silentMicFrames = 0
             instance.microphoneLevel = 0; instance.systemLevel = 0
             instance.lastMicrophoneBuffer=now;instance.lastSystemBuffer=now;instance.error=nil
         }} }
@@ -463,7 +472,8 @@ private var capture: AnyObject?
             let microphoneLevel = paused || microphoneStalled ? 0 : instance.microphoneLevel
             let systemLevel = paused || now-instance.lastSystemBuffer > 3 ? 0 : instance.systemLevel
             let error = instance.error ?? (microphoneStalled ? "The microphone stopped sending audio. Check your input, then pause and resume." : nil)
-            return response(["waiting_for_audio":instance.waitingForAudio,"seconds":instance.elapsed,"paused":paused,"microphone_level":microphoneLevel,"system_level":systemLevel,"mic_gated":isMicGated(),"error":error as Any? ?? NSNull()])
+            let noSignal = !paused && !microphoneStalled && instance.silentMicFrames >= 3 * 16000
+            return response(["mic_silent":noSignal,"waiting_for_audio":instance.waitingForAudio,"seconds":instance.elapsed,"paused":paused,"microphone_level":microphoneLevel,"system_level":systemLevel,"mic_gated":isMicGated(),"error":error as Any? ?? NSNull()])
         }
     }
 }

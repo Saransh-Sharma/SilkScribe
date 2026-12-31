@@ -275,6 +275,7 @@ fn status_locked(recording: &mut Option<Recording>) -> Result<RecordingStatus> {
             r.last_status = RecordingStatus {
                 document_id: Some(r.document_id.clone()),
                 microphone_only: r.last_status.microphone_only,
+                mic_silent: v["mic_silent"].as_bool().unwrap_or(false),
                 waiting_for_audio: v["waiting_for_audio"].as_bool().unwrap_or(true),
                 paused: v["paused"].as_bool().unwrap_or(r.last_status.paused),
                 seconds: v["seconds"].as_f64().unwrap_or(r.last_status.seconds),

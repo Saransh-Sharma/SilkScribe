@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.7] — A clearer mic check
+
+- Use direct microphone input for mic-only recordings to avoid silent files on Macs with voice-processing faults. Keep echo cancellation when recording computer audio.
+- Warn in the note and expanded orb after three seconds of all-zero mic samples. Exclude pauses and intentional dictation gaps.
+- Reserve the playback controls for finished files and report native panel visibility during focus changes without logging meeting content.
+
+[Release notes](docs/releases/1.3.7.md)
+
 ## [1.3.6] — Record right in your note
 
 - Start recording from a prepared note and keep writing. Choose mic only when computer audio is unavailable. Open the relevant Mac privacy pane if access stays off.

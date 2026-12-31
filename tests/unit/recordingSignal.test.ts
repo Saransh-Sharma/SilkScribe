@@ -14,6 +14,7 @@ const active: RecordingStatus = {
 
 test("mic gate excludes the microphone before combining source levels", () => {
   expect(recordingSignal({ ...active, mic_gated: true }, null, false)).toEqual({
+    noMicSignal: false,
     state: "recording",
     microphone: 0,
     computer: 0.37,
@@ -79,5 +80,24 @@ test("the orb waits for written audio and a mic-only session ignores computer pe
       null,
       false,
     ),
-  ).toEqual({ state: "recording", microphone: 0, computer: 0, level: 0 });
+  ).toEqual({
+    noMicSignal: false,
+    state: "recording",
+    microphone: 0,
+    computer: 0,
+    level: 0,
+  });
+});
+
+test("the no-signal warning respects pause, dictation and stale status", () => {
+  const silent = { ...active, mic_silent: true, microphone_level: 0 };
+  expect(recordingSignal(silent, null, false).noMicSignal).toBe(true);
+  expect(
+    recordingSignal({ ...silent, paused: true }, null, false).noMicSignal,
+  ).toBe(false);
+  expect(
+    recordingSignal({ ...silent, mic_gated: true }, null, false).noMicSignal,
+  ).toBe(false);
+  expect(recordingSignal(silent, null, true).noMicSignal).toBe(false);
+  expect(recordingSignal(silent, "stop", false).noMicSignal).toBe(false);
 });

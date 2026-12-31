@@ -782,6 +782,11 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
               {t("meetingOrb.micGated")}
             </p>
           )}
+          {signal.noMicSignal && (
+            <p className="orb-notice orb-notice-error" role="alert">
+              {t("meetingOrb.noSignal")}
+            </p>
+          )}
           {(status.error || actionError) && (
             <p className="orb-notice orb-notice-error" role="alert">
               {status.error ?? actionError}

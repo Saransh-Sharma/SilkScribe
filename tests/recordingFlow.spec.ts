@@ -86,3 +86,19 @@ test("denied inputs offer an explicit path to each privacy pane without starting
   ).toBeDisabled();
   await expect(page.locator(".ws-recording-bar")).toHaveCount(0);
 });
+
+test("zero mic samples show a warning while playback waits for a finished file", async ({
+  page,
+}) => {
+  await page.goto(fixture + "noMac&silentMic");
+  await page.getByRole("button", { name: "New note" }).click();
+  await page.getByRole("button", { name: "Record this meeting" }).click();
+  const bar = page.locator(".ws-recording-bar");
+  await expect(bar.getByRole("alert")).toContainText("No mic signal");
+  await expect(page.locator(".ws-player")).toHaveCount(0);
+  await bar.getByRole("button", { name: "Pause" }).click();
+  await expect(bar.getByRole("alert")).toHaveCount(0);
+  await expect(page.locator(".ws-player")).toHaveCount(0);
+  await bar.getByRole("button", { name: "Stop and save audio" }).click();
+  await expect(page.locator(".ws-player")).toBeVisible();
+});

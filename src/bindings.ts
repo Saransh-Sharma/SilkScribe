@@ -2140,7 +2140,7 @@ export type RecordingStatus = { document_id: string | null; paused: boolean; sec
 /**
  * Dictation is recording, so the meeting's mic track is silenced.
  */
-mic_gated?: boolean; microphone_only?: boolean; waiting_for_audio?: boolean }
+mic_gated?: boolean; microphone_only?: boolean; waiting_for_audio?: boolean; mic_silent?: boolean }
 /**
  * A word or phrase that's always written another way, e.g. "gonna" as
  * "going to" or "ss" as "SilkScribe".

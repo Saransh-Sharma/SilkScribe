@@ -409,6 +409,8 @@ pub struct RecordingStatus {
     pub microphone_only: bool,
     #[serde(default)]
     pub waiting_for_audio: bool,
+    #[serde(default)]
+    pub mic_silent: bool,
 }
 impl Default for RecordingStatus {
     fn default() -> Self {
@@ -420,6 +422,7 @@ impl Default for RecordingStatus {
             system_level: 0.0,
             microphone_only: false,
             waiting_for_audio: false,
+            mic_silent: false,
             error: None,
             mic_gated: false,
         }

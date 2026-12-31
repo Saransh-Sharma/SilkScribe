@@ -186,6 +186,7 @@ function BarContents({
         )}
       </div>
       {status.error && <p role="alert">{status.error}</p>}
+      {signal.noMicSignal && <p role="alert">{t("meetingOrb.noSignal")}</p>}
       {gated && (
         <p className="ws-consent" role="status">
           {t("meetingOrb.micGated")}

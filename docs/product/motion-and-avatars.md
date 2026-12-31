@@ -108,6 +108,7 @@ The lesson is a short, local script. After a deliberate invitation, play once. A
 | --- | --- |
 | Start or Resume accepted, first mic write pending | Show Starting and zero the meter. Wait for the writer before indicating capture. |
 | A buffer has been written | Show Recording and elapsed time. A silent buffer is valid. Only measured peaks should change the glow. Hide the computer meter in mic-only mode. |
+| Three seconds of consecutive all-zero mic samples | Warn in the note and expanded orb. Keep time and controls available. Clear the warning on real input. Pause and deliberate mic gating reset this count. |
 | Dictation borrows the mic | Explain the gap. Exclude the gated mic from the glow. Computer audio may still contribute if enabled. |
 | Pause confirmed | Hold elapsed time, zero the meters, show Paused and offer Resume. Exclude audio received during the pause. |
 | No status update for 3.1 seconds | Show Checking recording and reconcile with native status. A mic stall detected by the writer or a failed write needs an explicit warning. |

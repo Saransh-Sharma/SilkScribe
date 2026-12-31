@@ -33,9 +33,24 @@ private func runCaptureTest() throws {
   precondition(command("resume")["waiting_for_audio"] as! Bool)
   send(0.0)
   precondition(!(command("status")["waiting_for_audio"] as! Bool))
+  precondition(!(command("status")["mic_silent"] as! Bool))
+  for _ in 0..<28 { send(0) }
+  precondition(!(command("status")["mic_silent"] as! Bool))
+  send(0)
+  precondition(command("status")["mic_silent"] as! Bool)
+  precondition(!(command("pause")["mic_silent"] as! Bool))
+  precondition(!(command("resume")["mic_silent"] as! Bool))
+  ssCaptureSetMicGate(true)
+  for _ in 0..<30 { send(0.1) }
+  precondition(!(command("status")["mic_silent"] as! Bool))
+  ssCaptureSetMicGate(false)
+  for _ in 0..<30 { send(0) }
+  precondition(command("status")["mic_silent"] as! Bool)
+  send(0.001)
+  precondition(!(command("status")["mic_silent"] as! Bool))
   recorder.micFile = nil
   let written = try AVAudioFile(forReading: file)
-  precondition(written.length == 3200)
+  precondition(written.length == 92 * 1600)
   let audio = AVAudioPCMBuffer(pcmFormat: written.processingFormat, frameCapacity: 3200)!
   try written.read(into: audio)
   let samples = audio.floatChannelData![0]

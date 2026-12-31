@@ -397,6 +397,7 @@ export function Transcript({
   > | null>(null);
   const [playbackPath, setPlaybackPath] = useState<string | null>(null);
   useEffect(() => {
+    if (capturing) return;
     let current = true;
     void api
       .playback(initial.id)
@@ -407,7 +408,7 @@ export function Transcript({
     return () => {
       current = false;
     };
-  }, [initial.id, initial.audio_path]);
+  }, [initial.id, initial.audio_path, capturing]);
   const activeSegment = useRef<string | null>(null);
   const [speed, setSpeed] = useState("1");
   const [showOriginal, setShowOriginal] = useState(false);
@@ -1437,7 +1438,7 @@ export function Transcript({
             )}
           </div>
         )}
-      {doc.audio_path && (
+      {!capturing && doc.audio_path && (
         <div
           className="ws-player"
           onPlaying={() => setPlaying(true)}

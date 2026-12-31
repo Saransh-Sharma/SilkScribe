@@ -111,6 +111,16 @@ fn emit_state(app: &AppHandle) {
     }
 }
 
+/// Check the actual native panel independently of the main window. No titles or content.
+#[cfg(target_os = "macos")]
+pub fn check_visibility(app: &AppHandle) {
+    use tauri_nspanel::ManagerExt;
+    if with_state(app, |s| s.snapshot.phase == MeetingOrbPhase::Recording) == Some(true) {
+        let visible = app.get_webview_panel(LABEL).is_ok_and(|p| p.is_visible());
+        log::debug!("Meeting orb after focus loss, visible={visible}");
+    }
+}
+
 /// Show the orb for a meeting that just started recording.
 pub fn show(app: &AppHandle, document_id: &str, title: &str) {
     let poller = Arc::new(AtomicBool::new(true));
@@ -506,6 +516,7 @@ mod platform {
                 .as_panel()
                 .setFrame_display(frame_for(screen, false, position), true);
             panel.show();
+            log::debug!("Meeting orb shown, visible={}", panel.is_visible());
         });
     }
 
@@ -513,6 +524,7 @@ mod platform {
         on_main(app, |app, _| {
             if let Ok(panel) = app.get_webview_panel(LABEL) {
                 panel.hide();
+                log::debug!("Meeting orb dismissed, visible={}", panel.is_visible());
             }
         });
     }

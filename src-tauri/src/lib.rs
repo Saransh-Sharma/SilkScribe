@@ -609,6 +609,10 @@ pub fn run(cli_args: CliArgs) {
                     // No tray: keep the dock icon visible so the user can reopen
                 }
             }
+            #[cfg(target_os = "macos")]
+            tauri::WindowEvent::Focused(false) if window.label() == "main" => {
+                meeting_orb::check_visibility(window.app_handle());
+            }
             tauri::WindowEvent::ThemeChanged(theme) => {
                 log::info!("Theme changed to: {:?}", theme);
                 // Redraw the tray icon for the new theme, keeping the current state
