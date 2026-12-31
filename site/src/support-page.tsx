@@ -87,6 +87,7 @@ const sections = [
     title: "Voice typing and shortcuts",
     paragraphs: [
       "Choose Try voice typing on Welcome or Review setup on Home. Follow the steps for Microphone, Accessibility, a voice model and a shortcut. Hold fn or your saved shortcut, speak and release. Your words appear on an editable postcard. Open Shortcut & mic to change keys or switch to tap mode.",
+      "In another app, place your cursor in a text field. The waveform follows your voice while you hold the shortcut. Release to see an ink stroke during transcription, then a brief preview of the inserted text. With motion paused, a label replaces the ink stroke.",
       "Open Settings → Audio → Refresh devices to rescan. The arrow beside a device restores its default. If you unplugged a microphone, reconnect it or choose another one.",
       "Keep the destination focused until the result appears. If the shortcut never starts, choose another combination that your system or launcher does not already use.",
     ],
