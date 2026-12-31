@@ -2,12 +2,12 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
-**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.3/SilkScribe_1.3.3_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.3.3](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.3)
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.4/SilkScribe_1.3.4_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.3.4](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.4)
 
-Open the 30.54 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
+Open the 30.57 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
 
-**New in 1.3.3**
-Open **Voice typing → Try your shortcut** to practice with Morning light. Your cursor is ready, the displayed keys follow your settings, and **Shortcut & mic** keeps the controls close.
+**New in 1.3.4**
+Voice typing fills the window beside your sidebar. Choose **Try your shortcut** to practice. Your cursor is ready, the displayed keys follow your settings, and **Shortcut & mic** keeps the controls close.
 
 Join Teams from a Mac notification, open the matching note and decide when to record. First light guides you through microphone access, voice models and shortcuts. Your portrait reacts as each check passes and dances when voice typing is ready. Open Speakers to match your portrait to a voice in a meeting. [Set up reminders](docs/product/calendar-onboarding.md) · [Check push-to-talk](docs/voice-typing.md)
 
