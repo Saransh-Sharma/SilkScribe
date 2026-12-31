@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useRef, type MutableRefObject } from "react";
+import { memo, useEffect, useRef, type MutableRefObject } from "react";
 
 const BARS = 30;
 const INTERVAL_MS = 50;
@@ -24,7 +24,6 @@ export const SignalWave = memo(function SignalWave({
   sink: LevelSink;
 }) {
   const path = useRef<SVGPathElement>(null);
-  const gradient = useId();
   useEffect(() => {
     const line = path.current!;
     const heights = new Uint8Array(BARS);
@@ -92,24 +91,10 @@ export const SignalWave = memo(function SignalWave({
       aria-hidden="true"
       preserveAspectRatio="none"
     >
-      <defs>
-        <linearGradient
-          id={gradient}
-          gradientUnits="userSpaceOnUse"
-          x1="0"
-          y1="0"
-          x2="135"
-          y2="0"
-        >
-          <stop stopColor="var(--ov-copper)" />
-          <stop offset="55%" stopColor="var(--ov-peach)" />
-          <stop offset="100%" stopColor="var(--ov-honey)" />
-        </linearGradient>
-      </defs>
       <path
         ref={path}
         d={REST}
-        stroke={`url(#${gradient})`}
+        stroke="currentColor"
         strokeWidth="2.8"
         strokeLinecap="round"
       />

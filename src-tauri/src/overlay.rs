@@ -3,6 +3,7 @@ use crate::settings;
 use crate::settings::{OverlayAppearance, OverlayPosition, ThemePreference};
 use std::sync::atomic::{AtomicU64, Ordering};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
+use unicode_segmentation::UnicodeSegmentation;
 
 #[cfg(not(target_os = "macos"))]
 use log::debug;
@@ -31,10 +32,7 @@ tauri_panel! {
     })
 }
 
-// The native window is deliberately larger than the pill it contains. The pill
-// is centred inside it and morphs its own width per state, so the surplus is
-// what gives the drop shadow and the recording glow room to render instead of
-// being clipped at the window edge. Pill max is roughly 340x84.
+// Allow up to three lines of delivered text and space for the paper shadow.
 const OVERLAY_WIDTH: f64 = 400.0;
 const OVERLAY_HEIGHT: f64 = 116.0;
 
@@ -46,6 +44,8 @@ struct OverlayPayload {
     /// "system" is resolved on the TypeScript side via `matchMedia`, which keeps
     /// this off the platform window-theme APIs (the macOS overlay is an NSPanel).
     theme: String,
+    // Honor the app motion setting in this independent webview.
+    motion_paused: bool,
     /// i18n key suffix under `overlay.detail.*`. Rust has no access to the
     /// user's translation bundle, so it sends a code and the webview renders it.
     detail_code: Option<String>,
@@ -67,24 +67,53 @@ struct OverlayPayload {
     can_cancel: bool,
 }
 
-/// Longest transcript excerpt the overlay will show. The pill is one line wide;
-/// past this the text is truncated on a word boundary and ellipsised.
-const PREVIEW_MAX_CHARS: usize = 64;
+// Preserve paragraph breaks and punctuation from the final insertion. Bound
+// what crosses into the display webview without splitting compound characters.
+const PREVIEW_MAX_CHARS: usize = 120;
 
 fn build_preview(text: &str) -> Option<String> {
-    let trimmed = text.split_whitespace().collect::<Vec<_>>().join(" ");
-    if trimmed.is_empty() {
+    let text = text.trim();
+    if text.is_empty() {
         return None;
     }
+    let Some((end, _)) = text.grapheme_indices(true).nth(PREVIEW_MAX_CHARS) else {
+        return Some(text.to_owned());
+    };
+    let head = &text[..end];
+    let cut = head
+        .rfind(char::is_whitespace)
+        .filter(|i| *i > end / 2)
+        .unwrap_or(end);
+    Some(format!("{}…", head[..cut].trim_end()))
+}
 
-    if trimmed.chars().count() <= PREVIEW_MAX_CHARS {
-        return Some(trimmed);
+fn preview_dwell_ms(text: &str) -> u64 {
+    let count = text.graphemes(true).take(PREVIEW_MAX_CHARS).count() as u64;
+    (1100 + count * 26).clamp(1500, 3600)
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_short_formatted_results_and_omits_blanks() {
+        assert_eq!(
+            build_preview("  • One.\n• Two!  ").as_deref(),
+            Some("• One.\n• Two!")
+        );
+        assert_eq!(build_preview("  \n "), None);
     }
 
-    let head: String = trimmed.chars().take(PREVIEW_MAX_CHARS).collect();
-    let cut = head.rfind(' ').unwrap_or(head.len());
-    let clipped = head[..cut].trim_end();
-    Some(format!("{}\u{2026}", clipped))
+    #[test]
+    fn bounds_display_without_splitting_graphemes() {
+        let word = "👩🏽‍💻";
+        let long = word.repeat(121);
+        assert_eq!(build_preview(&long), Some(format!("{}…", word.repeat(120))));
+        assert_eq!(preview_dwell_ms("Short."), 1500);
+        assert_eq!(preview_dwell_ms(&long), 3600);
+        assert!(preview_dwell_ms(&"test ".repeat(11)) > 1500);
+    }
 }
 
 /// Resolve which theme preference to hand the overlay webview.
@@ -379,6 +408,7 @@ fn create_overlay_payload(
     OverlayPayload {
         state: state.to_string(),
         theme: resolve_overlay_theme(settings),
+        motion_paused: settings.field_profile.paused,
         detail_code: detail_code.map(str::to_string),
         preview_text,
         context_app: None,
@@ -503,17 +533,16 @@ pub fn show_command_processing_overlay(app_handle: &AppHandle, instruction: &str
     show_overlay_payload(app_handle, payload);
 }
 
-/// Shows the success overlay with an excerpt of the text that was delivered, so
-/// the user can confirm what landed without switching focus to the target app.
-pub fn show_success_overlay_with_preview(app_handle: &AppHandle, transcript: &str) {
-    show_overlay_state(app_handle, "success", None, build_preview(transcript));
-}
-
-/// Shows the success state with a notice in place of the excerpt, for deliveries
-/// the user should know about (e.g. the raw text went in because AI cleanup
-/// didn't run). `code` is a key suffix under `overlay.detail.*`.
-pub fn show_success_overlay_with_notice(app_handle: &AppHandle, code: &str) {
-    show_overlay_state(app_handle, "success", Some(code), None);
+/// Show the delivered text, including when optional cleanup was skipped.
+/// The notice must not replace the user's result.
+pub fn show_success_overlay_with_preview(
+    app_handle: &AppHandle,
+    transcript: &str,
+    notice: Option<&str>,
+) {
+    show_overlay_state(app_handle, "success", notice, build_preview(transcript));
+    let minimum = if notice.is_some() { 3000 } else { 1500 };
+    hide_recording_overlay_after(app_handle, preview_dwell_ms(transcript).max(minimum));
 }
 
 /// Shows the error overlay with a reason the webview will translate.

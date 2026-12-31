@@ -9,8 +9,8 @@ use crate::tray::{change_tray_icon, TrayIconState};
 use crate::utils::{
     self, show_command_processing_overlay, show_command_recording_overlay, show_empty_overlay,
     show_error_overlay_with_reason, show_locked_recording_overlay, show_processing_overlay,
-    show_processing_overlay_for, show_recording_overlay, show_success_overlay_with_notice,
-    show_success_overlay_with_preview, show_transcribing_overlay,
+    show_processing_overlay_for, show_recording_overlay, show_success_overlay_with_preview,
+    show_transcribing_overlay,
 };
 use crate::TranscriptionCoordinator;
 use log::{debug, error};
@@ -430,17 +430,11 @@ impl ShortcutAction for TranscribeAction {
                                             "Text pasted successfully in {:?}",
                                             paste_time.elapsed()
                                         );
-                                        if cleanup_skipped {
-                                            show_success_overlay_with_notice(
-                                                &ah_clone,
-                                                "cleanupSkipped",
-                                            );
-                                        } else {
-                                            show_success_overlay_with_preview(
-                                                &ah_clone,
-                                                &paste_text,
-                                            );
-                                        }
+                                        show_success_overlay_with_preview(
+                                            &ah_clone,
+                                            &paste_text,
+                                            cleanup_skipped.then_some("cleanupSkipped"),
+                                        );
                                         play_feedback_sound(&ah_clone, SoundType::Done);
                                         log_dictation_timing(
                                             &engine,
@@ -451,11 +445,6 @@ impl ShortcutAction for TranscribeAction {
                                             transcribed,
                                             text_ready,
                                             stop_time.elapsed(),
-                                        );
-                                        // A notice needs a beat longer to read than an excerpt.
-                                        utils::hide_recording_overlay_after(
-                                            &ah_clone,
-                                            if cleanup_skipped { 2500 } else { 1500 },
                                         );
                                     }
                                     Err(e) => {
@@ -735,9 +724,8 @@ impl ShortcutAction for CommandAction {
                 let _finish_guard = finish_guard;
                 match utils::paste_replacement(text.clone(), ah_clone.clone()) {
                     Ok(()) => {
-                        show_success_overlay_with_preview(&ah_clone, &text);
+                        show_success_overlay_with_preview(&ah_clone, &text, None);
                         play_feedback_sound(&ah_clone, SoundType::Done);
-                        utils::hide_recording_overlay_after(&ah_clone, 1500);
                     }
                     Err(e) => {
                         error!("Failed to paste command result: {}", e);

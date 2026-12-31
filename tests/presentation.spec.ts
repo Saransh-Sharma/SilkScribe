@@ -196,7 +196,7 @@ test.describe("deterministic product states", () => {
     recording: "Listening",
     transcribing: "Transcribing",
     processing: "Cleaning up",
-    success: "Done",
+    success: "Let’s take the long way home.",
     error: "Didn’t work",
     cancelled: "Cancelled",
     empty: "Didn’t catch that",
@@ -226,12 +226,12 @@ test.describe("deterministic product states", () => {
 
         const status = page.getByRole("status");
         await expect(status).toBeVisible();
-        // The announcement must name the state, not merely be non-empty.
+        // Announce the delivered words on success, the state for every other phase.
         await expect(status).toHaveAttribute(
           "aria-label",
           new RegExp(STATE_LABELS[state]),
         );
-        if (state !== "recording") {
+        if (state !== "recording" && state !== "transcribing") {
           await expect(status).toContainText(/\S+/);
         }
       });
@@ -270,7 +270,7 @@ test.describe("deterministic product states", () => {
       "aria-label",
       "Listening for a command",
     );
-    await expect(page.locator(".overlay-timer")).toHaveText("Command");
+    await expect(page.locator(".overlay-mode")).toHaveText("Command");
 
     // While it runs, the label says what it's doing and the detail quotes
     // what was heard.
@@ -328,11 +328,11 @@ test.describe("deterministic product states", () => {
       "aria-label",
       /hands-free.*Esc to cancel/,
     );
-    await expect(page.locator(".overlay-timer")).toHaveText("Hands-free");
+    await expect(page.locator(".overlay-mode")).toHaveText("Hands-free");
     await page.goto(
       fixture("view=overlay&state=recording&locked=1&mode=command"),
     );
-    await expect(page.locator(".overlay-timer")).toHaveText(
+    await expect(page.locator(".overlay-mode")).toHaveText(
       "Command · Hands-free",
     );
   });
@@ -355,6 +355,66 @@ test.describe("deterministic product states", () => {
         (el) => el.scrollWidth <= el.clientWidth,
       );
       expect(fits, code).toBe(true);
+    }
+  });
+
+  test("the small signal honors paused motion without a timer or avatar", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 116 });
+    await page.goto(fixture("view=overlay&state=recording&paused"));
+    await expect(page.locator(".fn-face, .ss-glow")).toHaveCount(0);
+    await expect(page.locator(".overlay-record-dot")).toBeVisible();
+    await expect(page.locator(".overlay-lightweight-label")).toHaveText(
+      "Listening",
+    );
+    await expect(
+      page.locator("time, .overlay-signal, .overlay-clock"),
+    ).toHaveCount(0);
+  });
+
+  test("success shows only the delivered words and preserves formatted lines", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 116 });
+    const words = "• Send the brief.\n• Review at noon.";
+    await page.goto(
+      fixture("view=overlay&state=success&text=" + encodeURIComponent(words)),
+    );
+    const status = page.getByRole("status");
+    await expect(status).toHaveAccessibleName(words.replace("\n", " "));
+    expect(await status.innerText()).toBe(words);
+    await expect(status.locator("svg, .overlay-label, time")).toHaveCount(0);
+    await expect(status.locator(".overlay-result")).toHaveCSS(
+      "white-space",
+      "pre-line",
+    );
+  });
+
+  test("notice and multilingual results share the native window without hiding the words", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 400, height: 116 });
+    for (const words of [
+      "明日の会議で話しましょう。".repeat(9),
+      "غدًا في المكتب",
+      "hi".repeat(60),
+    ]) {
+      await page.goto(
+        fixture(
+          "view=overlay&state=success&code=cleanupSkipped&text=" +
+            encodeURIComponent(words),
+        ),
+      );
+      const status = page.getByRole("status");
+      await expect(status.locator(".overlay-result")).toHaveText(words);
+      await expect(status.locator(".overlay-detail")).toHaveText(
+        "Pasted without AI cleanup",
+      );
+      const box = (await status.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(116);
+      expect(box.width).toBeLessThanOrEqual(368);
     }
   });
 
@@ -572,12 +632,12 @@ test.describe("recording signal", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 400, height: 116 });
     await page.goto(fixture("view=overlay&state=recording&locked=1&silent=1"));
-    await expect(page.locator(".overlay-waveform-bay .ss-glow")).toBeVisible();
+    await expect(page.locator(".overlay-node-lead svg")).toBeVisible();
     await expect(page.locator(".overlay-lightweight-label")).toHaveText(
       "Listening",
     );
     await expect(page.locator(".overlay-silence")).toBeVisible();
-    await expect(page.locator(".overlay-timer")).toContainText("Hands-free");
+    await expect(page.locator(".overlay-mode")).toContainText("Hands-free");
     await expect(page.locator("canvas,.gpu-waveform-mount")).toHaveCount(0);
   });
 });

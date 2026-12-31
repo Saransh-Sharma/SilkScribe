@@ -12,6 +12,7 @@ Read [the illustrated screen guide](docs/product/field-notes.md) and [the motion
 - Protect the distinction between the **Home agenda** and the **voice postcard**. Home has a contained panorama, horizontal week, upcoming events and recent work. First light, practice and the guide fill the available pane. Keep the sidebar usable. No white surround, nested postcard, duplicate setup summary or automatic new note.
 - A saved shortcut is part of the instruction. Show its actual binding and mode. Keep the active document and cursor intact. Only a take that started in the practice field and inserted new text there earns the first-sentence celebration. Preserve the session draft through recovery, the optional guide and Home.
 - The silent lesson uses scripted words, timestamps and examples. Retain all four questions, six source reveals, clear next steps and Finish to Home. Slack is a demo choice. Real reminder actions support validated Teams and Zoom invitations and prepare transcription. Never begin recording from a reminder or lesson.
+- Keep the Fn voice overlay avatar-free and timer-free. Follow the [voice indicator states](docs/product/motion-and-avatars.md#voice-typing-over-another-app). The meeting orb retains its separate pause controls and elapsed time.
 
 ### Choose the right owner
 

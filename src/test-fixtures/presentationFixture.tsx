@@ -429,9 +429,7 @@ const OVERLAY_STATES: OverlayState[] = [
   "empty",
 ];
 
-/* Sample detail lines so the two-row terminal layouts are inspectable without
-   a running backend. `success` gets a transcript excerpt (quoted, italic);
-   everything else gets its translated reason. */
+/* Fictional results and recovery notices for the click-through voice panel. */
 const SAMPLE_DETAIL: Partial<
   Record<
     OverlayState,
@@ -450,8 +448,7 @@ const SAMPLE_DETAIL: Partial<
     contextNearby: true,
   },
   success: {
-    previewText:
-      "The quarterly numbers came in ahead of what we forecast in March",
+    previewText: "Let’s take the long way home.",
   },
   error: { detailCode: "pasteCopied" },
   cancelled: { detailCode: "cancelled" },
@@ -459,8 +456,7 @@ const SAMPLE_DETAIL: Partial<
 };
 
 /* The pill floats over whatever the user has on screen, so it has to hold up
-   against a busy light surface — that is the worst case for the painted-frost
-   light variant. */
+   against a busy light surface as well as a dark one. */
 const BACKDROPS: Record<string, string> = {
   light: "#f5efe7",
   dark: "#28231f",
@@ -492,6 +488,7 @@ if (interactiveOverlay) {
           ? emit("hide-overlay")
           : emit("show-overlay", {
               state,
+              ...(state === "success" ? SAMPLE_DETAIL.success : {}),
               theme: params.get("theme") ?? "system",
             }),
   });
@@ -535,6 +532,9 @@ const OverlayFixture = () => {
           ...(withDetail ? SAMPLE_DETAIL[state] : {}),
           ...commandPayload,
           ...locked,
+          ...(params.has("text") && { previewText: params.get("text")! }),
+          ...(params.has("code") && { detailCode: params.get("code")! }),
+          motionPaused: params.has("paused"),
         }}
       />
     </div>

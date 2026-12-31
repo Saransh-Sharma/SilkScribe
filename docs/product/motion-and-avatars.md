@@ -118,7 +118,14 @@ Test with reduced motion and a silent room. The label, elapsed time, source and 
 
 [Speaker lookup](../../src/components/field/speaker.ts) expects time-ordered transcript segments. Its prefix index supports a backwards seek. It returns no speaker in gaps and overlaps. Test an exact end boundary, one turn nested within a longer turn, unknown labels, an edited name and an undone self assignment. Rebuild the lookup when the underlying segments change. Do not reuse the demo's alternating speakers for recorded material.
 
-[SignalWave.tsx](../../src/overlay/SignalWave.tsx) uses 30 bars in a single SVG path. It consumes measured peaks at most every 50 ms and treats stale input after 300 ms separately. Keep React reconciliation out of the audio sample loop. A live meter and the lesson's decorative equalizer serve different purposes. Always retain the status label and direct controls when motion is reduced.
+### Voice typing over another app
+
+Reserve the portrait for onboarding, practice and the notebook. The [Fn overlay](../../src/overlay/RecordingOverlay.tsx) is a small, click-through signal. Keep it on the same screen edge throughout the take. Do not add an avatar or elapsed time here. Meeting controls and their timer belong to the separate meeting panel.
+
+- **Hold.** Keep the recording dot steady against the edge of the printed valley. [SignalWave](../../src/overlay/SignalWave.tsx) draws 30 bars in one SVG path. Use measured peaks at most every 50 ms, clear stale input after 300 ms and warn after three seconds of silence. Do not replay the lesson equalizer here. A lock transition preserves the current take.
+- **Release.** Replace the waveform with an ink stroke in the same footprint. Use a text label for reduced motion or the app’s motion pause. Keep relevant command and cleanup context. Retire the signal listener for the previous waveform.
+- **Insertion.** Show the delivered words without a heading or checkmark. Preserve punctuation, direction and line breaks. Keep up to three lines on screen for 1.5–3.6 seconds, depending on length. A skipped cleanup retains the words plus a short notice. Never silently turn on a provider to populate the preview.
+- **Interruptions.** Starting another take cancels the prior dismissal. Test stale input, failure, a new press during the result, long unbroken text and both themes at 400 × 116. The fixture uses sample data. Check real Fn insertion separately on a Mac.
 
 ## On the website
 

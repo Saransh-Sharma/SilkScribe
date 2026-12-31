@@ -195,7 +195,7 @@ motion:
   hover: "140ms"
   state: "240ms"
   panel: "340ms"
-  overlay-in: "360ms"
+  overlay-in: "180ms"
   overlay-out: "240ms"
   ease-out-quart: "cubic-bezier(0.25, 1, 0.5, 1)"
   ease-out-quint: "cubic-bezier(0.22, 1, 0.36, 1)"
@@ -267,8 +267,8 @@ components:
     textColor: "var(--ov-ink)"
     borderColor: "var(--ov-rim)"
     rounded: "{rounded.pill}"
-    width: "246px"
-    height: "47px"
+    width: "191px"
+    height: "44px"
     shadow: "{shadows.overlay-lift}"
 ---
 
@@ -372,7 +372,9 @@ Use [the timing and gesture tables](docs/product/motion-and-avatars.md) when add
 
 Use short feedback for a completed gesture. [Meeting cues](src/components/workspace/meetingCues.ts) render Ruido audio locally and delegate playback to the native mixer. Respect the configured output, cancellation and recording state. Keep all important outcomes visible when audio is muted.
 
-The [voice typing indicator](src/overlay/RecordingOverlay.css) starts with a 246 × 47 px pill inside a [400 × 116 native window](src-tauri/src/overlay.rs). Its painted light and dark surfaces remain visible over a changing desktop. Signal draws 30 bars from measured energy using [one SVG path](src/overlay/SignalWave.tsx) at most 20 times per second. The timer starts at 0:00. Longer status messages expand the pill. Reduced motion replaces the bars with a labeled light. The [meeting orb](src/meeting-orb/MeetingOrb.tsx) is a separate window for a running call and its controls.
+The [voice typing indicator](src/overlay/RecordingOverlay.css) starts at 191 × 44 pt in a [400 × 116 pt native window](src-tauri/src/overlay.rs). Keep this surface click-through and avatar-free. A terracotta dot sits above a small crop of the Home landscape. The microphone animates 30 bars in [one SVG path](src/overlay/SignalWave.tsx) at most 20 times per second. A pen stroke replaces the bars on release. Paused or reduced motion uses plain state labels. Show the final inserted words alone, without a timer, title, quotation marks or success badge. Preserve actionable notices when something goes wrong.
+
+The [meeting orb](src/meeting-orb/MeetingOrb.tsx) is a separate window for a running call and its controls.
 
 Use the theme’s 90 ms press and 140 ms hover timings for shared controls. Transitions that communicate a change of state may use 240 ms. Under reduced motion, disable nonessential animation, keep speaker states legible and make navigation immediate.
 

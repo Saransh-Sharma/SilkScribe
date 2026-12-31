@@ -70,7 +70,9 @@ for (const theme of ["dark", "light"]) {
         theme,
     );
     await expect(page.locator(".overlay-signal path")).toBeVisible();
-    await expect(page.locator(".overlay-clock")).toHaveText(/^0:0\d$/);
+    await expect(page.locator(".overlay-clock, time")).toHaveCount(0);
+    await expect(page.locator(".overlay-record-dot")).toBeVisible();
+    await expect(page.locator(".fn-face, .ss-glow")).toHaveCount(0);
     await expect(page.locator("canvas")).toHaveCount(0);
     await page.screenshot({
       path: "artifacts/signal-" + theme + ".png",
@@ -137,10 +139,18 @@ test("Signal clears stale audio, releases its waveform and starts the next sessi
   await expect(path).toHaveAttribute("d", quiet!);
   await signal("transcribing");
   await expect(path).toHaveCount(0);
-  await expect(page.locator(".overlay-label")).toHaveText("Transcribing");
+  await expect(page.locator(".overlay-writing")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveAccessibleName("Transcribing");
+  await signal("success");
+  await expect(page.getByRole("status")).toHaveText(
+    "Let’s take the long way home.",
+  );
+  await expect(page.locator(".overlay-writing, .fn-face")).toHaveCount(0);
   await signal("recording");
   await expect(path).toHaveAttribute("d", quiet!);
-  await expect(page.locator(".overlay-clock")).toHaveText("0:00");
+  await expect(
+    page.locator(".overlay-clock, time, .overlay-result"),
+  ).toHaveCount(0);
   await signal("hide");
   await expect(path).toHaveCount(0);
 });
