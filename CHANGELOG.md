@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.8] — A quieter way to dictate
+
+- Simplify the Fn overlay to a recording dot and measured waveform. Keep the meeting timer and pause controls in the separate meeting panel.
+- Show an ink stroke during transcription and a text label when motion is paused or reduced.
+- Preview the inserted text without a completion heading. Preserve line breaks, allow more reading time for longer results and keep cleanup notices visible.
+
+[Release notes](docs/releases/1.3.8.md)
+
 ## [1.3.7] — A clearer mic check
 
 - Use direct microphone input for mic-only recordings to avoid silent files on Macs with voice-processing faults. Keep echo cancellation when recording computer audio.
