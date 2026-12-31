@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "site:dev": "vite --config vite.site.config.ts",
+    "site:dev": "bun run site:assets && vite --config vite.site.config.ts",
     "build": "tsc && vite build",
     "build:mas": "VITE_MAC_APP_STORE=1 tsc && VITE_MAC_APP_STORE=1 vite build",
     "build:site": "bun run site:assets && tsc -p tsconfig.site.json && vite build --config vite.site.config.ts && bun run site:prerender",

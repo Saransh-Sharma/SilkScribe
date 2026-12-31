@@ -69,9 +69,11 @@ export function foldSheet(
 export function Scenery({
   kind = "valley",
   base = "./",
+  evening = false,
 }: {
   kind?: "valley" | "meadow" | "dusk" | "night" | "flock" | "flight";
   base?: string;
+  evening?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const { paused, reduced } = useContext(Motion);
@@ -123,7 +125,34 @@ export function Scenery({
   const valley = kind === "valley" || kind === "dusk";
   return (
     <div ref={ref} aria-hidden="true" className={"scenery " + kind}>
-      {valley && <img className="hills" src={base + "valley.webp"} alt="" />}
+      {kind === "valley" && (
+        <>
+          <img
+            className="hills"
+            src={base + "a1-valley.webp"}
+            alt=""
+            width="1774"
+            height="887"
+          />
+          {evening && (
+            <img
+              className="hills afterglow"
+              src={base + "a1-dusk.webp"}
+              alt=""
+              width="1774"
+              height="887"
+            />
+          )}
+        </>
+      )}
+      {kind === "dusk" && (
+        <img
+          className="hills"
+          src={base + "valley.webp"}
+          alt=""
+          loading="lazy"
+        />
+      )}
       {kind === "dusk" && (
         <div className="lamps">
           {[
@@ -194,7 +223,7 @@ export function Scenery({
           </g>
         </svg>
       )}
-      {(valley || kind === "night") && (
+      {(kind === "dusk" || kind === "night") && (
         <div className="horizon">
           <i className="sun" />
         </div>
@@ -211,7 +240,7 @@ export function Scenery({
             }}
           />
         ))}
-      {valley &&
+      {kind === "dusk" &&
         [0, 1, 2, 3, 4, 5].map((i) => (
           <img
             key={i}
@@ -222,7 +251,7 @@ export function Scenery({
           />
         ))}
       {(valley || kind === "meadow") &&
-        [0, 1, 2, 3, 4, 5].map((i) => (
+        (kind === "valley" ? [0, 3] : [0, 1, 2, 3, 4, 5]).map((i) => (
           <span key={i} className={"stem f" + i}>
             <img
               src={base + "poppies.webp"}

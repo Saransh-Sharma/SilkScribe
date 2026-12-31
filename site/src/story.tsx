@@ -352,14 +352,11 @@ export function Languages() {
         <div>
           <div className="label">Multilingual meetings</div>
           <h2>
-            Switch languages.
+            How would you say it
             <br />
-            <em>Keep the thread.</em>
+            <em>in English?</em>
           </h2>
-          <p>
-            A question in one language. An answer in another. Try a sample
-            exchange and see how the decision reads in English.
-          </p>
+          <p>Pick a pair and read the meeting note in English.</p>
           <div className="pairs" role="group" aria-label="Language pair">
             {conversations.map((c, i) => (
               <button
@@ -382,8 +379,8 @@ export function Languages() {
             </a>
           ) : (
             <small>
-              Written examples. Speech support depends on your model. Automatic
-              translation of this pair hasn’t been verified.
+              Written sample. Speech support varies by model. Translation for
+              this pair is unverified.
             </small>
           )}
         </div>
@@ -530,10 +527,7 @@ export function Questions({ demo }: { demo: Demo }) {
             <ArrowUpRight size={15} />
           </a>
         </div>
-        <small>
-          Sample answers from the launch review. Open the timestamp for the full
-          meeting.
-        </small>
+        <small>Open a timestamp to check the sample notes.</small>
       </div>
     </section>
   );

@@ -9,6 +9,7 @@ import { Pause, Play } from "lucide-react";
 import { passages } from "./content";
 
 const portraits = {
+  Guide: { shape: "star", color: "#ffcd59" },
   Mira: { shape: "flower", color: "#ff9969" },
   Dev: { shape: "squircle", color: "#87b6ef" },
   Sam: { shape: "clover", color: "#a9ce7b" },

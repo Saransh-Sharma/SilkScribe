@@ -8,6 +8,8 @@ on:
     paths:
       - "docs/product/examples/launch-review.vtt"
       - "src/assets/silkscribe.svg"
+      - "src/assets/field/a1-valley.webp"
+      - "src/assets/field/a1-dusk.webp"
       - "scripts/prepare-site-assets.ts"
       - "scripts/prerender-site.tsx"
       - "site/**"

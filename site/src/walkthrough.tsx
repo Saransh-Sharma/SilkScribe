@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
+  LockKeyhole,
   NotebookPen,
   Pause,
   Play,
@@ -21,9 +22,11 @@ import { WorkSteps } from "../../src/ui/rare/WorkSteps";
 import { WeekStrip } from "../../src/ui/rare/WeekStrip";
 import { GlowOrb } from "../../src/ui/rare/GlowOrb";
 import { passages, recipes } from "./content";
+import "./draft.css";
 
 const modes = ["Notes", "Transcript", "Follow-up"] as const;
 const stages = ["Prepare", "Record", "Review", "Draft"];
+const sampleReminder = "Has the budget been approved?";
 const tasks = ["Check the final estimate", "Review Sam’s plan on Thursday"];
 const recipeItems = recipes.map((r) => ({ id: r.title, title: r.title }));
 const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(
@@ -75,31 +78,41 @@ export function useExample() {
   const source = selectedSource ?? currentTurn;
   const [recipe, choose] = useState(recipes[0].title);
   const [step, setStep] = useState<number | null>(null);
-  const [reminder, setReminder] = useState("Has the budget been approved?");
+  const [reminder, setReminder] = useState(sampleReminder);
+  const [prepared, setPrepared] = useState(false);
+  const [draft, setDraft] = useState(recipes[0].result);
   const [epoch, restart] = useState(0);
   const [done, setDone] = useState<string[]>([]);
   const [processing, setProcessing] = useState(0);
   const [letterViews, setLetterViews] = useState(0);
   const meeting = useRef<HTMLElement>(null);
-  const moveFocus = useRef(false);
+  const moveFocus = useRef<"editor" | "nav" | null>(null);
   useEffect(() => {
     if (!moveFocus.current) return;
-    moveFocus.current = false;
+    const editor = moveFocus.current === "editor";
+    moveFocus.current = null;
     meeting.current
-      ?.querySelector<HTMLButtonElement>(
-        step === null
-          ? ".modes [aria-pressed=true]"
-          : ".tour-head [aria-current=step]",
+      ?.querySelector<HTMLElement>(
+        editor
+          ? ".letter-body"
+          : step === null
+            ? ".modes [aria-pressed=true]"
+            : ".tour-head [aria-current=step]",
       )
-      ?.focus({ preventScroll: true });
+      ?.focus({ preventScroll: !editor });
   }, [step, mode]);
-  const change = (view: typeof mode) => {
+  const change = (view: typeof mode, edit = false) => {
     setStep(null);
     setMode(view);
-    if (view === "Follow-up") setLetterViews((v) => v + 1);
+    if (view === "Follow-up") {
+      if (edit) moveFocus.current = "editor";
+      select(source);
+      setLetterViews((v) => v + 1);
+    }
   };
   function visit(index: number | null, focus = false) {
-    moveFocus.current = focus;
+    moveFocus.current = focus ? "nav" : null;
+    if (index === 0) setPrepared(true);
     setDay("16");
     setStep(index);
     setMode(index === 3 ? "Follow-up" : "Notes");
@@ -107,7 +120,9 @@ export function useExample() {
     if (index === 3) setLetterViews((v) => v + 1);
   }
   function reset(step: number | null) {
-    setReminder("Has the budget been approved?");
+    setReminder(sampleReminder);
+    setPrepared(false);
+    setDraft(recipes[0].result);
     restart((i) => i + 1);
     select(0);
     choose(recipes[0].title);
@@ -126,8 +141,11 @@ export function useExample() {
     recipe,
     choose,
     step,
+    prepared,
     reminder,
     setReminder,
+    draft,
+    setDraft,
     epoch,
     done,
     setDone,
@@ -141,8 +159,9 @@ export function useExample() {
 }
 type Demo = ReturnType<typeof useExample>;
 
-function Passage({ index, mode }: { index: number; mode: string }) {
-  const item = passages[index];
+function Passage({ demo }: { demo: Demo }) {
+  const { mode, source } = demo;
+  const item = passages[source];
   return (
     <aside className="evidence" id="sample-source" aria-label="Source passage">
       <div className="metadata">
@@ -162,11 +181,14 @@ function Passage({ index, mode }: { index: number; mode: string }) {
       ) : (
         <blockquote>“{item.text}”</blockquote>
       )}
-      <p>
-        {mode === "Follow-up"
-          ? "Your draft stays here until you choose to share it."
-          : "Select a passage to see where it came from."}
-      </p>
+      {mode !== "Follow-up" && demo.step !== 2 && (
+        <button
+          className="text-link draft-link"
+          onClick={() => demo.change("Follow-up", true)}
+        >
+          Draft follow-up <ArrowRight size={15} />
+        </button>
+      )}
     </aside>
   );
 }
@@ -259,17 +281,44 @@ function TourPage({ demo, children }: { demo: Demo; children: ReactNode }) {
 }
 
 function Draft({ demo }: { demo: Demo }) {
+  const editor = useRef<HTMLTextAreaElement>(null);
   return (
     <div className="sample-letter">
-      <DraftEnvelope label="Draft for review" animate={demo.letterViews < 2}>
+      <DraftEnvelope
+        label="Edit draft · Nothing sent"
+        animate={demo.letterViews < 2}
+      >
         <div className="recipients">
           <Cast size={26} /> Launch review
         </div>
-        <p>{recipes[0].result}</p>
+        <textarea
+          ref={editor}
+          className="letter-body"
+          aria-label="Follow-up draft"
+          dir="auto"
+          autoComplete="off"
+          spellCheck={false}
+          rows={5}
+          value={demo.draft}
+          onChange={(e) => demo.setDraft(e.target.value)}
+        />
       </DraftEnvelope>
-      <button className="text-link" onClick={() => demo.visit(null, true)}>
-        Check the notes <ArrowRight size={15} />
-      </button>
+      <div className="draft-actions">
+        <button className="text-link" onClick={() => demo.visit(null, true)}>
+          Check the notes <ArrowRight size={15} />
+        </button>
+        {demo.draft !== recipes[0].result && (
+          <button
+            className="reset-link"
+            onClick={() => {
+              demo.setDraft(recipes[0].result);
+              editor.current?.focus();
+            }}
+          >
+            Restore draft
+          </button>
+        )}
+      </div>
     </div>
   );
 }
@@ -288,10 +337,8 @@ export function Meeting({ demo }: { demo: Demo }) {
   const currentMode = modes.indexOf(mode);
   const selected = passages[source];
   const replayRef = useRef<HTMLButtonElement>(null);
-  function openSource(index: number) {
-    demo.select(index);
-    demo.change(mode);
-  }
+  const showReminder =
+    !empty && mode !== "Follow-up" && (replay || demo.prepared);
   return (
     <section
       ref={demo.meeting}
@@ -365,56 +412,53 @@ export function Meeting({ demo }: { demo: Demo }) {
               ))}
             </div>
           )}
+          {showReminder && (
+            <label className="private-line">
+              <span className="metadata">
+                <LockKeyhole /> Private reminder
+              </span>
+              <textarea
+                className="reminder"
+                aria-label="Private reminder"
+                dir="auto"
+                autoComplete="off"
+                spellCheck={false}
+                rows={2}
+                value={demo.reminder}
+                onChange={(e) => demo.setReminder(e.target.value)}
+              />
+            </label>
+          )}
         </div>
         <div className="passages">
           {early ? (
             <>
               <TourPage demo={demo}>
                 {preparing ? (
-                  <>
-                    <SampleWeek day={demo.day} setDay={demo.setDay} />
-                    <p>
-                      Open the June 16 meeting before the call to prepare your
-                      questions.
-                    </p>
-                  </>
+                  <p>
+                    {empty
+                      ? "Your reminder is with the June 16 meeting."
+                      : "Your reminder stays out of the follow-up."}
+                  </p>
                 ) : (
                   <SampleRecording />
                 )}
               </TourPage>
-              {empty ? (
+              {preparing ? (
                 <aside className="evidence">
-                  <CalendarDays />
-                  <p>
-                    Your launch review is on Tuesday, June 16. Your private
-                    reminder is saved for that meeting.
-                  </p>
+                  <div className="metadata">
+                    <CalendarDays /> June 2026
+                  </div>
+                  <SampleWeek day={demo.day} setDay={demo.setDay} />
                 </aside>
               ) : (
                 <aside className="evidence">
-                  <div className="metadata">
-                    {preparing
-                      ? "Private preparation"
-                      : "Live transcript · Dev"}
-                  </div>
-                  {preparing ? (
-                    <textarea
-                      className="reminder"
-                      aria-label="Private reminder"
-                      value={demo.reminder}
-                      onChange={(e) => demo.setReminder(e.target.value)}
-                    />
-                  ) : (
-                    <blockquote>
-                      <Face name="Dev" size={40} state="speaking" /> “
-                      {passages[1].text}”
-                    </blockquote>
-                  )}
-                  <p>
-                    {preparing
-                      ? "Keep personal questions beside the meeting without including them in shared drafts."
-                      : "In Review, see how this becomes a note linked to Dev’s words."}
-                  </p>
+                  <div className="metadata">Live transcript · Dev</div>
+                  <blockquote>
+                    <Face name="Dev" size={40} state="speaking" /> “
+                    {passages[1].text}”
+                  </blockquote>
+                  <p>Review the note beside Dev’s words.</p>
                 </aside>
               )}
             </>
@@ -452,10 +496,10 @@ export function Meeting({ demo }: { demo: Demo }) {
                       </label>
                     ))}
                   </div>
-                  <p>Only this example changes. Nothing is sent.</p>
+                  <p>Your private reminder stays out of the draft.</p>
                 </aside>
               ) : (
-                <Passage index={source} mode={mode} />
+                <Passage demo={demo} />
               )}
             </>
           ) : (
@@ -530,7 +574,7 @@ export function Meeting({ demo }: { demo: Demo }) {
                       className="passage"
                       aria-pressed={i === source}
                       aria-controls="sample-source"
-                      onClick={() => openSource(i)}
+                      onClick={() => demo.select(i)}
                     >
                       <Face
                         name={line.who}
@@ -549,7 +593,7 @@ export function Meeting({ demo }: { demo: Demo }) {
                       </span>
                       <time>{line.time}</time>
                     </button>
-                    {i === source && <Passage index={source} mode={mode} />}
+                    {i === source && <Passage demo={demo} />}
                   </Fragment>
                 ))
               )}
@@ -616,12 +660,9 @@ export function Recipes({ demo }: { demo: Demo }) {
       <div>
         <div className="label">53 built-in recipes</div>
         <h2>
-          From a conversation <em>to a first draft.</em>
+          About <em>that follow-up…</em>
         </h2>
-        <p>
-          Choose a meeting, a folder or a set of notes. Turn it into a draft you
-          can edit. Save your own recipe for the next time you need it.
-        </p>
+        <p>Pick a recipe and edit the draft. You decide what to send.</p>
         <div className="choices">
           <RecipeReel
             label="Sample recipes"

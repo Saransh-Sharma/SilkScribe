@@ -2,7 +2,9 @@
 
 The site and desktop share lightweight React patterns adapted from [Rare UI](https://rareui.com). See the [source inventory](../docs/product/rare-ui-delivery.md) and [license](../src/ui/rare/LICENSE). The site build copies the notice to `rare-ui-license.txt`.
 
-The site lets someone walk through a fictional launch review before installing the app. Scroll through three captioned speaker turns or choose a speaker directly. Inspect the source of a decision or replay the sample from the calendar through recording, review and a follow-up draft. The recipe picker shows how the same conversation changes with a different question. Visitors can download [the exact transcript](../docs/product/examples/launch-review.vtt) for the [desktop trial](../docs/product/local-testing.md).
+The [opening scene](./src/Welcome.tsx) offers two silent samples. **Explore a meeting** follows Sam’s promise at 09:05 into the notebook. **Try voice typing** opens the [reply to Mira](./src/VoiceTryout.tsx). Both work with a keyboard, mouse or touch. Neither requests device permissions.
+
+Replay the sample meeting to write a private reminder. It stays visible during recording and review. The editable follow-up uses separate state. **Reset example** clears both edits. Download [the sample transcript](../docs/product/examples/launch-review.vtt) for the [Mac trial](../docs/product/local-testing.md).
 
 The public site lives at [saransh-sharma.github.io/SilkScribe](https://saransh-sharma.github.io/SilkScribe/). Keep `macVersion` in `site/src/content.ts` pinned to the published DMG. Verify the download and the release notes before changing it. Update the URL checks in `site/tests/pages.spec.ts` with each installer release.
 
@@ -17,7 +19,6 @@ Run from the repository root with Bun and a supported Node installation.
 
 ```sh
 bun install --frozen-lockfile
-bun run site:assets
 bun run site:dev
 ```
 
@@ -37,7 +38,7 @@ The tests start their own preview on port 4299. They run against Chromium and We
 - [Home](./src/marketing-page.tsx) contains the product overview and [interactive walkthrough](./src/walkthrough.tsx). [Content](./src/content.ts) holds fixed fictional examples and outbound destinations. These examples never capture audio, contact a model or request access to a library.
 - [Support](./src/support-page.tsx) covers setup and recovery. [Privacy](./src/privacy-page.tsx) describes local data, optional connections and deletion. Review both when capture, storage, providers or export behavior changes.
 - [Shared components](./src/shared.tsx), [styles](./src/site.css) and the [mount helper](./src/mount.tsx) serve all three pages. The [interaction components](../src/ui/rare) are also used in the Mac app. Preserve the heading, navigation, focus order, reduced motion and narrow layouts.
-- [Asset preparation](../scripts/prepare-site-assets.ts) generates icons from the app SVG and copies the downloadable sample. The 1200 × 630 social preview in site/public is a static composition of the opening scene with the site icon and fictional participants. Keep the sample's names, times and promises aligned with the site.
+- [Asset preparation](../scripts/prepare-site-assets.ts) runs before development and production builds. It copies the two A1 landscapes and sample transcript, generates icons, and makes 174 × 111 WebP thumbnails. Keep the full app previews available for zoom. The 1200 × 630 social preview shows the star and morning valley. Keep the sample's names, times and promises aligned with the site.
 - [Prerendering](../scripts/prerender-site.tsx) writes content into each built HTML file. React hydrates it on load. Update each HTML entry's title, summary and sharing metadata alongside the page copy.
 
 ## Illustration and interaction
@@ -59,6 +60,8 @@ The four language samples are human-readable scripts in content.ts. They illustr
 Only public values belong in site variables. The [Pages workflow](../.github/workflows/site-pages.yml) uploads `dist-site/` on matching changes to main or master, or on manual dispatch. A local build does not publish a site or release a desktop app. Verify the linked release's capabilities and edition before announcing it.
 
 ## Walkthrough checks
+
+Compare the [opening frame](../docs/product/field-notes/website-welcome.jpg) and [short recording](../docs/product/field-notes/website-preview.mp4) with a 1360 × 850 browser. Check the same actions on a phone in landscape. Escape should close the meeting and return focus to its trigger. The link inside the sample should focus Sam’s selected line in view. The [Welcome](tests/welcome.spec.ts), [draft](tests/draft.spec.ts) and [voice](tests/voice-tryout.spec.ts) tests cover these paths.
 
 The fictional calendar and the replay keep their own selections. During replay, selecting a day without a meeting disables the stage controls and offers a return to June 16. Review separates speaker matching, transcript and notes. The most recent story turn drives the initial source, while explicit citations and manual notebook choices take priority.
 

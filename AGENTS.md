@@ -25,7 +25,8 @@ Read [the illustrated screen guide](docs/product/field-notes.md) and [the motion
 | Permission repair and practice | `src/App.tsx`, `src/components/workspace/{voiceAccess.ts,FirstLight.tsx,MorningLight.tsx,VoicePage.tsx}` | Revoked grants, model missing, conflict, failed insertion, focus outside the app |
 | Lessons | `IllustratedLessons.tsx` and `illustrations.css` in the workspace | Pause, replay, skip, evidence, keyboard focus and exits |
 | Shared controls | `src/ui/rare/`, `src/components/ui/` | Adapt the existing component with its attribution, focus and data contract |
-| Public story | `site/src/{cast,scenery,story,examples}.tsx` | Scroll both ways, deep links, mobile controls, pause, reduce, working download |
+| Public Welcome and voice | `site/src/{Welcome,VoiceTryout,cast,scenery}.tsx` | Switch daylight, open Sam’s source, interrupt a hold and try the silent reply with motion off |
+| Public meeting | `site/src/{story,walkthrough,examples}.tsx` | Scroll both ways, check private writing, deep links, mobile controls, focus, pause and both downloads |
 
 ### Review before handing off
 

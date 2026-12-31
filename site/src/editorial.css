@@ -49,43 +49,6 @@
   position: fixed;
   z-index: 15;
 }
-.hero {
-  position: relative;
-  isolation: isolate;
-  text-align: center;
-  padding: clamp(62px, 6vw, 108px) 0 clamp(217px, 20vw, 380px);
-  background: #fffaf1;
-}
-.hero-copy {
-  position: relative;
-}
-.hero h1 {
-  font-size: clamp(64px, 7.6vw, 130px);
-  line-height: 1.03;
-  letter-spacing: -0.045em;
-}
-.hero-copy p {
-  max-width: 580px;
-  color: #51402e;
-  font-size: clamp(17px, 1.4vw, 21px);
-  margin-top: 20px;
-  line-height: 1.55;
-}
-.hero .actions {
-  margin-top: 25px;
-}
-.hero .button,
-.get .button {
-  background: #34281f;
-  box-shadow: 0 2px 3px #30170935;
-}
-.hero .button:hover,
-.get .button:hover {
-  background: var(--wine);
-}
-.hero .release-line {
-  margin-top: 10px;
-}
 .scenery {
   --travel: 0.5;
   position: absolute;
@@ -94,12 +57,6 @@
   pointer-events: none;
   isolation: isolate;
   user-select: none;
-}
-.valley {
-  top: auto;
-  height: clamp(418px, 42vw, 840px);
-  z-index: -1;
-  mask-image: linear-gradient(transparent, #000 53%);
 }
 .hills {
   position: absolute;
@@ -357,7 +314,7 @@
 .story-track {
   position: relative;
   z-index: 1;
-  margin-top: clamp(-180px, -10vw, -120px);
+  margin-top: clamp(40px, 5vw, 80px);
 }
 .story-frame {
   max-width: 700px;
@@ -479,7 +436,7 @@
 }
 @media (min-width: 1050px) and (min-height: 670px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .story-track {
-    height: calc(480px + 110vh);
+    height: calc(472px + 58vh);
   }
   .story-frame {
     position: sticky;
@@ -742,9 +699,6 @@
   height: 24%;
   right: 13%;
 }
-.get {
-  background: linear-gradient(var(--paper), #ffefd3);
-}
 .install {
   padding-bottom: 35px;
 }
@@ -806,9 +760,6 @@ footer nav {
   letter-spacing: -0.016em;
 }
 @media (max-width: 1049px) {
-  .story-track {
-    margin-top: -130px;
-  }
   .mast nav {
     gap: 14px;
   }
@@ -820,9 +771,6 @@ footer nav {
   }
   .motion-switch {
     width: 32px;
-  }
-  .hero .release-line {
-    margin-top: 9px;
   }
 }
 @media (max-width: 800px) {
@@ -843,38 +791,8 @@ footer nav {
   .mast .compact {
     margin: 0;
   }
-  .hero {
-    padding: 54px 0 223px;
-  }
-  .hero-copy p {
-    font-size: 16px;
-    max-width: 465px;
-  }
-  .hero h1 {
-    font-size: clamp(55px, 10vw, 76px);
-  }
-  .hero h1 em {
-    display: block;
-  }
-  .valley {
-    height: 345px;
-  }
   .tree {
     width: 5%;
-  }
-  .valley .tree {
-    height: 32%;
-  }
-  .valley .t1,
-  .valley .t4 {
-    height: 22%;
-  }
-  .valley .t2,
-  .valley .t3 {
-    height: 14%;
-  }
-  .story-track {
-    margin-top: -64px;
   }
   .notebook {
     padding-top: 76px;
@@ -918,52 +836,6 @@ footer nav {
   #menu-toggle {
     height: 38px;
     width: 33px;
-  }
-  .hero {
-    padding: 42px 0 201px;
-  }
-  .hero h1 {
-    font-size: clamp(54px, 14vw, 72px);
-  }
-  .hero-copy p {
-    max-width: 345px;
-  }
-  .hero .actions {
-    gap: 3px 18px;
-    flex-direction: column;
-    margin-top: 20px;
-  }
-  .hero .release-line {
-    margin: 0 auto;
-    font-size: 11px;
-    gap: 2px 9px;
-  }
-  .valley {
-    height: 298px;
-  }
-  .valley .hills {
-    width: 143%;
-    left: -6%;
-  }
-  .valley .sun {
-    width: 13%;
-    bottom: 39%;
-  }
-  .valley .stem {
-    height: 29%;
-    bottom: -7%;
-  }
-  .valley .f2,
-  .valley .f5 {
-    display: none;
-  }
-  .valley .f1,
-  .valley .f4 {
-    height: 20%;
-  }
-  .valley .flock-wrap {
-    width: 15%;
-    top: 39%;
   }
   .story-book {
     padding: 18px 14px 14px;
@@ -1034,12 +906,6 @@ footer nav {
   }
   .mast {
     gap: 2px;
-  }
-  .hero h1 {
-    font-size: 48px;
-  }
-  .hero .release-line {
-    font-size: 10px;
   }
   .cast-row {
     gap: 10px;

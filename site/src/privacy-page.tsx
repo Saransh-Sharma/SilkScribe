@@ -4,7 +4,7 @@ const sections = [
     id: "website",
     title: "Trying the website",
     paragraphs: [
-      "The meeting walkthrough uses fictional conversations. Your sample reminder and checklist live in this page until you reset the example or reload. The walkthrough never requests a microphone, opens your calendar or sends a draft.",
+      "The meetings and voice samples are scripted. Your reminder, checklist and sample draft stay in this tab until you reset the example or reload. The site never asks for your mic, opens your calendar or sends a draft.",
       "The illustrations, fonts and animated participants load with the website. Download links take you to the release on GitHub.",
     ],
   },
@@ -78,7 +78,7 @@ export const PrivacyPage = () => (
   <Guide
     page="privacy"
     title="Your meetings stay close."
-    intro="You can use SilkScribe without an account. Here’s what the app keeps on your Mac, what you can share and which optional features connect to a service. Updated December 29, 2026."
+    intro="You can use SilkScribe without an account. Here’s what the app keeps on your Mac, what you can share and which optional features connect to a service. Updated January 1, 2027."
     sections={sections}
   />
 );

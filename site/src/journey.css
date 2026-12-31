@@ -852,9 +852,6 @@ body:has(dialog[open]) {
     animation-name: settle;
     animation-duration: 6s;
   }
-  .valley .tree {
-    translate: 0 calc((0.5 - var(--travel)) * 7%);
-  }
   .story-book mark,
   .translation mark {
     animation: ink 0.42s 0.12s ease-out both;

@@ -1,8 +1,6 @@
 import {
-  Download,
   ArrowRight,
   ArrowUpRight,
-  ArrowDown,
   LockKeyhole,
   ShieldCheck,
 } from "lucide-react";
@@ -14,55 +12,24 @@ import { SiteFrame } from "./shared";
 import { Story, Languages, Questions } from "./story";
 import { Scenery } from "./scenery";
 import { Cast } from "./cast";
-function MacDownload() {
-  return (
-    <a className="button" href={links.installer}>
-      <Download size={18} /> Download for Mac
-    </a>
-  );
-}
+import { Welcome, MacDownload } from "./Welcome";
+import { VoiceTryout } from "./VoiceTryout";
+import "./first-light.css";
 
 export function MarketingPage() {
   const demo = useExample();
 
   return (
     <SiteFrame page="marketing">
-      <section className="hero">
-        <Scenery />
-        <div className="hero-copy wrap">
-          <h1>
-            What did we <em>actually decide?</em>
-          </h1>
-          <p>
-            SilkScribe turns conversations into private meeting notes on your
-            Mac. Trace every decision back to the words behind it.
-          </p>
-          <div className="actions">
-            <MacDownload />
-            <a href="#story" className="text-link">
-              Follow a meeting <ArrowDown size={18} />
-            </a>
-          </div>
-          <div className="release-line">
-            <span>Apple silicon · macOS 15+</span>
-            <a href={links.releaseNotes}>
-              What’s new in {macVersion} <ArrowUpRight size={14} />
-            </a>
-          </div>
-        </div>
-      </section>
+      <Welcome demo={demo} />
       <Story demo={demo} />
       <section className="notebook" aria-label="Try SilkScribe">
         <Scenery kind="flock" />
         <div className="wrap">
-          <div className="label">Inside SilkScribe</div>
           <h2>
-            Read the note. <em>Check the source.</em>
+            Was it Friday <em>or Monday?</em>
           </h2>
-          <p className="lede">
-            Select a line to see who said it and when. Replay the meeting to try
-            a private reminder, a recording and a draft.
-          </p>
+          <p className="lede">Pick a note to see who said it and when.</p>
         </div>
         <Meeting demo={demo} />
         <div className="demo-caption">
@@ -71,20 +38,21 @@ export function MarketingPage() {
           </a>
         </div>
       </section>
+      <VoiceTryout />
       <Examples />
       <Languages />
       <Questions demo={demo} />
       <Recipes demo={demo} />
       <section className="privacy wrap section" id="privacy">
         <div className="label">
-          <LockKeyhole size={16} /> Local by design
+          <LockKeyhole size={16} /> Privacy
         </div>
         <h2>
-          Your meetings are <em>yours.</em>
+          What stays <em>on my Mac?</em>
         </h2>
         <LocalDiagram />
         <a className="text-link" href="privacy/">
-          See what stays on your device <ArrowRight size={16} />
+          Privacy, sharing and MCP access <ArrowRight size={16} />
         </a>
       </section>
       <section className="get" id="get">
@@ -94,16 +62,16 @@ export function MarketingPage() {
               SilkScribe {macVersion} · Open source
             </div>
             <h2>
-              Bring your next <em>meeting.</em>
+              What’s on <em>your mind?</em>
             </h2>
             <p>
-              For Apple silicon Macs running macOS 15 or later. Open the 31.74 MB DMG
-              and drag SilkScribe into Applications.
+              Write your first note as soon as you open the app. No account
+              needed.
             </p>
-            <p>
-              Start with a question. Write it on Welcome and press Return to
-              open a private note. When everyone’s ready, choose what to
-              record. You can keep writing through the call.
+            <p className="install-requirements">
+              Apple silicon · macOS 15+ · 31.74 MB
+              <br />
+              Add speech models when you need them.
             </p>
             <div className="actions">
               <MacDownload />
@@ -128,9 +96,16 @@ export function MarketingPage() {
           <DesktopPreview />
         </div>
         <a className="return-cast" href="#story">
-          <Cast size={44} /> Revisit the launch review <ArrowRight size={16} />
+          <Cast size={44} /> Back to Mira, Dev and Sam <ArrowRight size={16} />
         </a>
-        <Scenery kind="dusk" />
+        <img
+          className="homeward"
+          loading="lazy"
+          src="./a1-dusk.webp"
+          alt=""
+          width="1774"
+          height="887"
+        />
       </section>
     </SiteFrame>
   );

@@ -24,38 +24,38 @@ const features = [
   [
     CalendarDays,
     "Calendar",
-    "Start from your calendar",
-    "Open a note from an upcoming event. Use the calendars on your Mac, import an ICS file or subscribe to a feed.",
+    "Before the call",
+    "Pick a meeting and jot down the one thing you want to ask.",
   ],
   [
     AudioLines,
     "Capture",
-    "Stay in the conversation",
-    "Capture your mic and meeting audio without adding a bot. Jot down private thoughts beside the live preview.",
+    "Leave the typing to your Mac",
+    "Record your mic or include the call audio. No bot joins the meeting.",
   ],
   [
     ScanText,
     "Screen",
-    "Remember what was on screen",
-    "Choose a Zoom, Meet or Teams window. Optional local analysis reads shared text and looks for speaker cues. Frames are discarded after processing.",
+    "Which date was on that slide?",
+    "Choose a call window. SilkScribe reads shared text on your Mac, then discards the frames.",
   ],
   [
     MessageCircle,
     "Search",
-    "Ask across meetings",
-    "Find the call where a deadline changed. Ask a follow-up and open the cited passage in your personal library.",
+    "Find the moment it changed",
+    "Ask a question across meetings. Open the timestamp to check the answer.",
   ],
   [
     ShieldCheck,
     "Sharing",
-    "Share the right version",
-    "Check speaker labels and preview your export. Private writing stays out of ordinary sharing by default.",
+    "Keep the margin notes private",
+    "Preview what you’ll share. Your private notes stay out by default.",
   ],
   [
     Mic,
     "Dictation",
-    "Write anywhere by voice",
-    "Hold a shortcut to dictate into your active app. Save names, phrases and replacements in your dictionary.",
+    "Get the spelling right",
+    "Add a name to your dictionary once. Use it the next time you dictate.",
   ],
 ] as const;
 
@@ -176,9 +176,8 @@ export function Examples() {
   const [, , title, description] = features[index];
   return (
     <section className="section wrap" id="how-it-works">
-      <div className="label">Your personal meeting library</div>
       <h2>
-        A notebook for the <em>whole conversation.</em>
+        A day with <em>SilkScribe.</em>
       </h2>
       <div className="sampler">
         <div role="group" aria-label="Explore features" className="tools">
@@ -198,7 +197,7 @@ export function Examples() {
           <p>{description}</p>
         </div>
         <div className="try-paper" key={index}>
-          <small>Interactive example · {index + 1} / 6</small>
+          <small>Example {index + 1} / 6</small>
           <Miniature index={index} />
         </div>
       </div>
@@ -228,8 +227,8 @@ export function LocalDiagram() {
       </div>
       <p aria-live="polite">
         {network
-          ? "Model downloads, connected calendars and update checks use the network. Optional cloud cleanup can send dictation text and permitted context to your provider."
-          : "Download the models you need once. Then transcribe, separate speakers, write notes and ask questions offline. Your meeting library lives on your Mac."}
+          ? "Downloads, calendar sync and updates go online. If you turn on cloud cleanup, your provider can receive dictated text and the context you allow."
+          : "Recordings and notes live on your Mac. Once you’ve downloaded the models, you can transcribe and ask questions offline."}
       </p>
     </div>
   );
@@ -275,10 +274,15 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
   );
   const [zoom, enlarge] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const open = () => dialog.current?.showModal();
+  const [opened, setOpened] = useState(false);
+  const open = () => {
+    setOpened(true);
+    dialog.current?.showModal();
+  };
+  const image = `${screen.id}-${dark ? "dark" : "light"}`;
   const preview = (
     <img
-      src={`./${screen.id}-${dark ? "dark" : "light"}.png`}
+      src={`./${image}.png`}
       alt={screen.alt}
       width="1160"
       height="740"
@@ -312,7 +316,14 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
     <>
       {compact ? (
         <button className="peek" onClick={open}>
-          {preview}Preview app <Maximize2 size={14} />
+          <img
+            src={`./peek/${image}.webp`}
+            alt=""
+            width="174"
+            height="111"
+            loading="lazy"
+          />
+          Preview app <Maximize2 size={14} />
         </button>
       ) : (
         <figure className="desktop-preview">
@@ -351,7 +362,7 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
               onClick={() => enlarge(!zoom)}
               aria-label={zoom ? "Fit preview" : "Zoom preview"}
             >
-              {preview}
+              {opened && preview}
             </button>
           </div>
           {controls}

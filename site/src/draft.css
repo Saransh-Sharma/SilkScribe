@@ -1,0 +1,86 @@
+.notebook .meeting {
+  background: #fffefa;
+  --line: #e9dece;
+}
+
+.meeting .evidence {
+  background: linear-gradient(145deg, #fcf1e1, #fffaf1);
+}
+
+.meeting .document h2 {
+  font: 400 clamp(32px, 3vw, 38px) / 1.05 var(--serif);
+  letter-spacing: -0.022em;
+}
+
+.meeting .passage time {
+  background: var(--tint);
+}
+
+.meeting .private-line {
+  display: block;
+  margin-top: 14px;
+  margin-bottom: 8px;
+}
+
+.meeting .private-line .metadata {
+  color: var(--wine);
+}
+
+.meeting .reminder,
+.meeting .letter-body {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 0;
+  border-radius: 0;
+  border: 0;
+  padding: 0 2px;
+  color: var(--ink);
+  font:
+    500 16px/1.62 Manrope,
+    system-ui,
+    sans-serif;
+  caret-color: var(--wine);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(1lh - 1px),
+    var(--line) calc(1lh - 1px) 1lh
+  );
+  min-height: 2lh;
+  max-height: 11lh;
+  field-sizing: content;
+  resize: vertical;
+}
+
+.meeting .reminder {
+  box-sizing: content-box;
+  width: calc(100% - 4px);
+  min-height: 1lh;
+  max-height: 4lh;
+  padding-block: 6px;
+  margin-top: 0;
+  background-origin: content-box;
+  background-clip: content-box;
+  font: 23px/1.35 var(--serif);
+}
+
+.meeting :is(.reminder, .letter-body):focus {
+  outline: 2px solid var(--wine);
+  outline-offset: 4px;
+}
+
+.meeting .draft-link {
+  margin-top: auto;
+  align-self: flex-start;
+}
+
+.meeting .draft-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+}
+
+.meeting .ss-envelope::after {
+  background: linear-gradient(145deg, #f4d3ae 50%, #eac297 50.4%, #f7dfc0);
+}

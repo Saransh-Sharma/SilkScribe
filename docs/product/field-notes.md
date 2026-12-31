@@ -45,6 +45,14 @@ These frames and clips use the React desktop views with fictional data, simulate
 | Recording | Whether capture is live, its duration and how to stop | A measured input signal and a legible state. Minimize decorative movement near the timer. | Stop, pause, save and recovery must remain reachable. |
 | Public website | See how the app works, then download the verified build | Let scroll reveal a sequence of scenes. Use the real product previews and silent fictional examples. | Normal scroll, readable copy, direct navigation, a working download and a motion control. |
 
+### The public Welcome
+
+![A golden guide, meeting and voice samples, and the Mac download above the morning valley](field-notes/website-welcome.jpg)
+
+[Watch the two samples](field-notes/website-preview.mp4) in a Chromium browser fixture. The website opens on the same valley as the Mac app. The star changes the light. **Explore a meeting** answers “What did I promise?” and opens Sam’s original line. **Try voice typing** writes a thank-you to Mira. The script never listens, sends a message or changes the Mac shortcut.
+
+Keep the download and compatibility line on clear sky. Leave the meeting control over the path at the bottom of the painting. The website uses the default gold star and a fictional cast. It cannot see the visitor’s saved portrait.
+
 ### Writing and recording
 
 **Keep writing** or Escape in the audio controls returns to the open editor. A prepared page stays mounted beside setup. At compact widths the audio controls move above it. Before starting capture, flush both private text and title changes. A microphone-only fallback is always explicit. Backing out, a failed start or a missing calendar must leave the writing available.

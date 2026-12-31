@@ -52,7 +52,11 @@ export function SiteFrame({
             aria-label={open ? "Close navigation" : "Open navigation"}
             aria-expanded={open}
             aria-controls="nav"
-            onClick={() => setOpen(!open)}
+            onClick={(event) => {
+              // Safari leaves pointer-activated buttons unfocused by default.
+              event.currentTarget.focus({ preventScroll: true });
+              setOpen(!open);
+            }}
           >
             {open ? <X /> : <Menu />}
           </button>
@@ -63,8 +67,8 @@ export function SiteFrame({
             onClick={() => setOpen(false)}
           >
             <a href={section + "#meeting"}>Meetings</a>
+            <a href={section + "#voice"}>Voice typing</a>
             <a href={section + "#use-cases"}>Languages</a>
-            <a href={section + "#recipes"}>Recipes</a>
             <a
               href={home + "privacy/"}
               aria-current={page === "privacy" ? "page" : undefined}
@@ -87,8 +91,9 @@ export function SiteFrame({
         {page !== "marketing" && <Scenery base="../" kind="dusk" />}
         <footer className="wrap">
           {brand}
-          <span>Personal meeting notes for Mac</span>
+          <span>Made for Mac</span>
           <nav aria-label="Footer">
+            <a href={section + "#recipes"}>Recipes</a>
             <a href="https://rareui.com">Rare UI</a>
             <a href="https://github.com/zamarrowski/botijo">Botijo</a>
             <a href={links.releaseNotes}>Release notes</a>

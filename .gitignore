@@ -1,6 +1,10 @@
 node_modules/
 dist/
 dist-site/
+# Derived from tracked artwork and screenshots by site:assets.
+/site/public/a1-valley.webp
+/site/public/a1-dusk.webp
+/site/public/peek/
 playwright-report/
 test-results/
 src-tauri/target/

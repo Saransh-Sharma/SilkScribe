@@ -135,6 +135,10 @@ Reserve the portrait for onboarding, practice and the notebook. The [Fn overlay]
 
 ## On the website
 
+[Welcome](../../site/src/Welcome.tsx) holds the title and actions still while the guide cheers and the evening valley fades in over 520 ms. Selecting morning removes that layer immediately. The meeting sheet opens over the current light. Escape restores focus. Following the note moves directly to Sam’s line, skipping the scroll-driven speaker changes.
+
+The [voice example](../../site/src/VoiceTryout.tsx) uses a fixed button and a scripted thank-you. A press moves the keycap. Release writes a word every 89 ms. Escape, losing focus or leaving the scene cancels an unfinished hold and preserves the previous reply. Once released, leaving the scene settles the line. Pause and reduced motion reveal it immediately. Check the [still](field-notes/website-welcome.jpg) and [silent browser recording](field-notes/website-preview.mp4) for framing. These samples do not test hardware.
+
 [Cast](../../site/src/cast.tsx) owns the public characters and motion preference. Its watchers look toward the current speaker, acknowledge at 490 ms or 820 ms and release gaze after 1,850 ms. A new turn or cleanup cancels pending cues and clears the gaze target. Dev stays glossy. Larger portraits of the other characters use plush at 54 px and above. Moving faces below 40 px use a slower rate. The website has its own motion policy. Avoid copying these thresholds into the desktop wrapper.
 
 [Scenery](../../site/src/scenery.tsx) measures a visible scene once per scheduled animation frame. Travel is the clamped ratio of viewport height minus scene top to viewport height plus scene height. This lets a trackpad, wheel, keyboard jump or reverse scroll reach the same pose. The paper moves from plane to boat to letter during the crossing. [Story](../../site/src/story.tsx) coordinates the narrative. Respect manual selection, browser history, resize and a mid-page entry. Do not force a person to finish an animation before following a download link.
