@@ -55,7 +55,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     for (const link of await downloads.all()) {
       await expect(link).toHaveAttribute(
         "href",
-        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.5/SilkScribe_1.3.5_aarch64.dmg",
+        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.6/SilkScribe_1.3.6_aarch64.dmg",
       );
     }
     await expect(page.locator(".hero .release-line")).toContainText(
@@ -63,7 +63,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     );
     await expect(page.locator(".hero .release-line a")).toHaveAttribute(
       "href",
-      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.5",
+      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.6",
     );
     const preview = page.locator(".desktop-preview");
     await preview.scrollIntoViewIfNeeded();

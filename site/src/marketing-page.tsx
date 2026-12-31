@@ -101,9 +101,9 @@ export function MarketingPage() {
               and drag SilkScribe into Applications.
             </p>
             <p>
-              Hold <kbd>fn</kbd> to write your first voice postcard. Or follow
-              Mira and Devin through a 15-second meeting and see why they
-              moved the deadline. No account needed.
+              Write your agenda, then click Record in the same note. Switch
+              to the call and the floating orb keeps Pause and Resume close
+              by. No account needed.
             </p>
             <div className="actions">
               <MacDownload />

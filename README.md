@@ -2,14 +2,14 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
-**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.5/SilkScribe_1.3.5_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.3.5](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.5)
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.6/SilkScribe_1.3.6_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.3.6](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.6)
 
 Open the 30.78 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
 
-**New in 1.3.5**
-Start with a voice postcard. Hold **fn** or your saved shortcut, speak and release. Your words stay editable. Open **Home → Illustrated lessons** to follow Mira and Devin through a 15-second meeting and check every answer against their exact words.
+**New in 1.3.6**
+Start a note, jot down an agenda and click **Record** when everyone is ready. Check **Mic only** or **Mic + computer** beside the button. The recording bar shows elapsed time and input levels, and the floating orb keeps Pause and Resume within reach when you switch apps.
 
-Microphone and Accessibility setup opens on request. Join Teams or Zoom from a Mac reminder and SilkScribe prepares the matching transcript. You decide when to record. [Set up reminders](docs/product/calendar-onboarding.md) · [Check push-to-talk](docs/voice-typing.md)
+Use **Recording options** for processing and screen context. If macOS blocks computer audio, you can still record the room with your microphone. Check the source before recording a remote call. [Read the release notes](docs/releases/1.3.6.md) · [Check push-to-talk](docs/voice-typing.md)
 
 [Try it locally](docs/product/local-testing.md) · [Explore the features](docs/product/personal-feature-map.md) · [Build from source](BUILD.md) · [Published releases](https://github.com/Saransh-Sharma/SilkScribe/releases)
 

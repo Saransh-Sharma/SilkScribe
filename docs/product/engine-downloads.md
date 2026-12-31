@@ -1,6 +1,6 @@
 # What downloads on your Mac
 
-[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.5/SilkScribe_1.3.5_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
+[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.6/SilkScribe_1.3.6_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
 
 On an Apple silicon Mac with macOS 15 or later, download just the **DMG**. Open it, drag SilkScribe to Applications, eject the image and launch the copy in Applications. The other files on GitHub are for the updater and meeting setup. You can leave them there. No Python installation, developer tools or model hosting account is required.
 
@@ -8,7 +8,7 @@ On an Apple silicon Mac with macOS 15 or later, download just the **DMG**. Open 
 
 - **Private notebook or an existing transcript.** Choose **Open Home**. Create a note or choose **Paste transcript** and import the [sample](examples/launch-review.vtt). You can search, edit and reopen it offline without downloading meeting AI.
 - **Turn an existing transcript into a recap.** Choose the 2B notes model in meeting settings. Download it, then generate notes. This path skips speech recognition. Check that the budget in the sample remains pending.
-- **Transcribe a Hindi–English call.** Under **Record meeting** or **Import audio**, choose **Hinglish · Flex**. Complete the downloads for Flex, its cached decoder, Nemotron 3 and Indic translation. Add a notes model only if you want a recap, recipes or questions. Check the selection for recordings and imports independently.
+- **Transcribe a Hindi–English call.** Under **Record meeting → Recording options** or **Import audio**, choose **Hinglish · Flex**. Complete the downloads for Flex, its cached decoder, Nemotron 3 and Indic translation. Add a notes model only if you want a recap, recipes or questions. Check the selection for recordings and imports independently.
 - **See words while recording.** Configure [voice typing](../voice-typing.md) separately for live preview. The final transcription uses the meeting selection. Sampling a call window and interpreting shared material are optional.
 
 ## First download by feature

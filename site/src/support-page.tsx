@@ -14,7 +14,8 @@ const sections = [
     title: "Try a first meeting",
     paragraphs: [
       "Choose Explore a meeting on Welcome, or Illustrated lessons on Home. Follow Mira and Devin, ask about the deadline and select a timestamp to check their words. Finish takes you Home. You can explore without a calendar, microphone or AI model.",
-      "For a recording, let the participants know first. Choose Record meeting, check your input and computer audio, then start. Finish with Stop and transcribe. The live preview may change when SilkScribe processes the recording.",
+      "Open a new note and let everyone know before recording. Check the source next to Record. Choose Mic only for people in the room or Mic + computer to include the call. Select Record and keep writing.",
+      "Look for Recording, elapsed time and input levels. Switch apps and expand the floating orb to pause or resume. Paused audio stays out of the file. Choose Stop and transcribe to finish, or Stop and save audio to transcribe later.",
       "In a meeting with speaker labels, open Speakers. Listen to a turn or read the transcript, then choose This is me. Your portrait follows that voice in this meeting. Choose Manage speakers to name the others.",
       "To test without recording, choose Paste transcript, paste a short exchange and select Import transcript. Use Import audio if you have a recording. Text alone has no audio to replay.",
     ],
@@ -50,7 +51,8 @@ const sections = [
     title: "Missing voices or audio",
     paragraphs: [
       "In System Settings → Privacy & Security, check Microphone and Screen & System Audio Recording. The wording varies by macOS version. Restart SilkScribe if prompted.",
-      "Check the microphone selected in SilkScribe. If you only hear yourself, make sure computer audio is enabled and the selected app is the one carrying the call. Use headphones to reduce echo.",
+      "If access stays off after you click Allow, use the settings button to open the right privacy pane. Return to SilkScribe to recheck. Mic only lets you record the room while computer audio is off.",
+      "If you only hear yourself, check that computer audio is on and the selected app is carrying the call. Speak to test the mic meter, then check the computer meter while someone else speaks. A saved note alone does not confirm audio capture.",
     ],
   },
   {
