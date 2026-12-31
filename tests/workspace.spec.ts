@@ -1719,3 +1719,50 @@ test("Morning light follows a practice take, keeps typed text and ignores dictat
   await button("Recent").click();
   await expect(button("All dictations")).toBeVisible();
 });
+
+test("Voice typing fills the pane through setup and practice with the sidebar open or collapsed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1214, height: 794 });
+  await page.goto(fixture + "?startup=returning&dictation=ready&empty=1");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Voice typing");
+  const scene = page.locator(".first-light");
+  const fills = async () => {
+    await expect(scene).toBeVisible();
+    await expect
+      .poll(async () =>
+        scene.evaluate((el) => {
+          const main = el.closest("main")!;
+          const pane = main.getBoundingClientRect(),
+            area = el.getBoundingClientRect();
+          return [
+            area.x - pane.x,
+            area.y - pane.y,
+            pane.right - area.right,
+            pane.bottom - area.bottom,
+            main.scrollWidth - main.clientWidth,
+            getComputedStyle(el).borderRadius,
+            getComputedStyle(el).boxShadow,
+          ];
+        }),
+      )
+      .toEqual([0, 0, 0, 0, 0, "0px", "none"]);
+  };
+  await fills();
+  await click("Toggle sidebar");
+  await fills();
+  await page.evaluate(() => {
+    document.body.dataset.granted = "yes";
+    window.dispatchEvent(new Event("focus"));
+  });
+  await click("Try your shortcut");
+  await expect(page.locator(".morning textarea")).toBeFocused();
+  await fills();
+  await page.setViewportSize({ width: 820, height: 620 });
+  await click("Toggle sidebar");
+  await fills();
+  await click("Shortcut & mic");
+  await fills();
+});

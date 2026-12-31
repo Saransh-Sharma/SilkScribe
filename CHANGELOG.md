@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.4] — Edge to edge
+
+- Extend Voice typing setup, practice and shortcut controls to all four edges of the main pane. The layout follows the sidebar when it opens or closes.
+- Check the boundaries in compact and large windows, including the transition from setup to practice.
+
+[Release notes](docs/releases/1.3.4.md)
+
 ## [1.3.3] — Morning light
 
 - Practice with the current shortcut and a focused text field. The portrait follows recording, hands-free, transcription, success and recovery, even when the floating overlay is hidden.

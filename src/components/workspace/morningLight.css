@@ -1,8 +1,6 @@
 .ws-shell .morning .first-light {
   --fl-paper: var(--ss-bg-surface);
   color: var(--fl-ink);
-  max-width: 1000px;
-  margin: 0 auto 18px;
 }
 .ws-shell .morning .fl-valley {
   height: clamp(208px, min(37cqw, 38vh), 368px);
@@ -251,5 +249,63 @@
 @media (forced-colors: active) {
   .morning .voice-practice:focus-within {
     outline: 2px solid Highlight;
+  }
+}
+
+/* In Voice typing the landscape is the page. Keep Home's toolbar and
+   the speaker panel embedded in their own layouts. */
+.ws-shell
+  .ws-main
+  > .ws-content:not(.personal-home):has(> .first-light, > .morning) {
+  display: flex;
+  flex-direction: column;
+  max-width: none;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+}
+.ws-shell .ws-content > .morning,
+.ws-shell .ws-content:not(.personal-home) > .first-light,
+.ws-shell .ws-content > .morning > .first-light {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  max-width: none;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.ws-shell .ws-content:not(.personal-home) > .first-light .fl-valley,
+.ws-shell .morning:not(.editing) .fl-valley {
+  height: clamp(175px, 43vh, 54cqw);
+  flex: none;
+}
+.ws-shell .ws-content:not(.personal-home) > .first-light .fl-content,
+.morning .ml-main,
+.morning .ml-edit {
+  width: 100%;
+  margin-inline: auto;
+  margin-block: auto;
+}
+.ws-shell .ws-content:not(.personal-home) > .first-light .fl-content {
+  max-width: 930px;
+}
+.ws-shell[data-collapsed="true"] .morning .ml-bar {
+  padding-inline-start: 62px;
+}
+.ws-shell[data-collapsed="true"]:has(
+    .morning,
+    .ws-content:not(.personal-home) > .first-light
+  )
+  .ss-sidebar-toggle {
+  z-index: 6;
+  color: var(--ss-text-primary);
+}
+@media (max-height: 730px) {
+  .ws-shell .ws-content:not(.personal-home) > .first-light .fl-valley {
+    height: clamp(150px, 34vh, 223px);
+  }
+  .ws-shell .morning:not(.editing) .fl-valley {
+    height: clamp(160px, 39vh, 265px);
   }
 }
