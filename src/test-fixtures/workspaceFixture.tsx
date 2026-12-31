@@ -257,7 +257,7 @@ if (dictation) {
           name: "Dictate",
           description: "Start and stop dictation",
           default_binding: "fn",
-          current_binding: "option+space",
+          current_binding: params.has("fn") ? "fn" : "option+space",
         },
       },
       push_to_talk: true,
@@ -1073,6 +1073,12 @@ if (startup) {
   mockWindows("main");
   mockIPC(
     (cmd) => {
+      if (cmd === "open_voice_privacy")
+        document.body.dataset.privacy = "opened";
+      if (cmd === "get_app_settings" && startup === "slow")
+        return new Promise(() => {});
+      if (cmd === "get_app_settings" && startup === "failed")
+        throw "Fixture read failed";
       if (cmd === "get_app_settings")
         return {
           ...useSettingsStore.getState().settings,
@@ -1085,8 +1091,10 @@ if (startup) {
       if (
         cmd === "get_available_microphones" ||
         cmd === "get_available_output_devices"
-      )
+      ) {
+        document.body.dataset.discovered = "yes";
         return [{ name: "Fictional device", index: "1", is_default: true }];
+      }
       if (cmd === "get_available_models")
         return [
           {
@@ -1119,6 +1127,11 @@ if (startup) {
       }
       if (cmd.startsWith("plugin:macos-permissions|request_"))
         document.body.dataset.requested = "yes";
+      if (
+        cmd.startsWith("plugin:macos-permissions|check_") &&
+        document.body.dataset.unknown
+      )
+        throw "check unavailable";
       if (cmd.startsWith("plugin:macos-permissions|check_"))
         return !!document.body.dataset.granted;
       return null;

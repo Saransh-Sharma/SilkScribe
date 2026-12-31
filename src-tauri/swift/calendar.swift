@@ -136,6 +136,8 @@ import UserNotifications
 
 private let teamsCategory = "silkscribe.teams"
 private let teamsJoinAction = "silkscribe.join-teams"
+private let zoomCategory = "silkscribe.zoom"
+private let zoomJoinAction = "silkscribe.join-zoom"
 public typealias ReminderCallback = @convention(c) (UnsafePointer<CChar>?, Int32) -> Void
 
 private final class ReminderDelegate: NSObject, UNUserNotificationCenterDelegate {
@@ -150,9 +152,11 @@ private final class ReminderDelegate: NSObject, UNUserNotificationCenterDelegate
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         defer { completionHandler() }
         let request = response.notification.request
-        guard request.content.categoryIdentifier == teamsCategory,
-              response.actionIdentifier == teamsJoinAction || response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
-        request.identifier.withCString { reply?($0, response.actionIdentifier == teamsJoinAction ? 1 : 0) }
+        let category = request.content.categoryIdentifier
+        guard category == teamsCategory || category == zoomCategory else { return }
+        let action = category == zoomCategory ? zoomJoinAction : teamsJoinAction
+        guard response.actionIdentifier == action || response.actionIdentifier == UNNotificationDefaultActionIdentifier else { return }
+        request.identifier.withCString { reply?($0, response.actionIdentifier == action ? 1 : 0) }
     }
 }
 private let reminders = ReminderDelegate()
@@ -166,7 +170,10 @@ private let reminders = ReminderDelegate()
                                     options: [.foreground, .authenticationRequired])
     let category = UNNotificationCategory(identifier: teamsCategory, actions: [join],
                                           intentIdentifiers: [], options: [])
-    center.setNotificationCategories([category])
+    let zoom = UNNotificationAction(identifier: zoomJoinAction, title: "Join Zoom meeting",
+                                        options: [.foreground, .authenticationRequired])
+    center.setNotificationCategories([category, UNNotificationCategory(identifier: zoomCategory, actions: [zoom],
+                                                                       intentIdentifiers: [], options: [])])
 }
 
 // These synchronous bridge calls only run on background threads.
@@ -193,16 +200,16 @@ private let reminders = ReminderDelegate()
     return done.wait(timeout: .now() + (request == 0 ? 2 : 120)) == .success ? result : -1
 }
 
-@_cdecl("ss_teams_alert") public func ssTeamsAlert(_ key: UnsafePointer<CChar>, _ title: UnsafePointer<CChar>,
-                                                  _ start: Double, _ end: Double) -> Int32 {
+@_cdecl("ss_meeting_alert") public func ssMeetingAlert(_ key: UnsafePointer<CChar>, _ title: UnsafePointer<CChar>,
+                                                  _ start: Double, _ end: Double, _ zoom: Int32) -> Int32 {
     guard Bundle.main.bundleURL.pathExtension == "app", !Thread.isMainThread else { return 0 }
     let content = UNMutableNotificationContent()
     content.title = String(cString: title)
     let clock = DateFormatter()
     clock.timeStyle = .short
     content.body = clock.string(from: Date(timeIntervalSince1970: start)) + " – " +
-        clock.string(from: Date(timeIntervalSince1970: end)) + " · Microsoft Teams"
-    content.categoryIdentifier = teamsCategory
+        clock.string(from: Date(timeIntervalSince1970: end)) + (zoom == 1 ? " · Zoom" : " · Microsoft Teams")
+    content.categoryIdentifier = zoom == 1 ? zoomCategory : teamsCategory
     let request = UNNotificationRequest(identifier: String(cString: key), content: content, trigger: nil)
     let done = DispatchSemaphore(value: 0)
     var accepted = false

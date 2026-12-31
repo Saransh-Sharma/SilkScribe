@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import {
   checkAccessibilityPermission,
   checkMicrophonePermission,
-  requestAccessibilityPermission,
   requestMicrophonePermission,
 } from "tauri-plugin-macos-permissions-api";
 import { useOsType } from "@/hooks/useOsType";
@@ -16,6 +15,7 @@ import { useModelStore } from "@/stores/modelStore";
 import ModelCard from "../onboarding/ModelCard";
 import { ShortcutInput } from "../settings/ShortcutInput";
 
+import { commands } from "@/bindings";
 const permissions = {
   microphone: {
     icon: Mic,
@@ -25,7 +25,10 @@ const permissions = {
   accessibility: {
     icon: Keyboard,
     check: checkAccessibilityPermission,
-    request: requestAccessibilityPermission,
+    request: async () => {
+      const result = await commands.openVoicePrivacy(false);
+      if (result.status === "error") throw Error(result.error);
+    },
   },
 };
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { toast, Toaster } from "sonner";
 import { useTranslation } from "react-i18next";
-import { listen } from "@tauri-apps/api/event";
+import { emitTo, listen } from "@tauri-apps/api/event";
 
 import {
   VoiceAccess,
@@ -9,7 +9,10 @@ import {
 } from "./components/workspace/voiceAccess";
 import "./App.css";
 import Workspace from "./components/workspace/Workspace";
-import { CalendarFlow } from "./components/workspace/CalendarFlow";
+import {
+  Welcome,
+  type WelcomeAction,
+} from "./components/workspace/IllustratedLessons";
 import { SETTINGS_SECTIONS } from "./components/settings/sections";
 import { ErrorBoundary } from "./components/ui";
 import { useSettings } from "./hooks/useSettings";
@@ -46,6 +49,7 @@ function App() {
   const [onboardingStep, setOnboardingStep] = useState<OnboardingStep | null>(
     null,
   );
+  const [entry, setEntry] = useState<WelcomeAction>("home");
   const access = useVoiceAccess(onboardingStep === "done");
   const { settings, updateSetting } = useSettings();
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);
@@ -75,20 +79,36 @@ function App() {
     // Speech models also serve meeting captions. Neither engine installation
     // nor missing insertion access can determine where the notebook opens.
     let active = true;
+    const fallback = window.setTimeout(() => {
+      if (active) {
+        active = false;
+        setOnboardingStep("welcome");
+      }
+    }, 1600);
+    const frame = requestAnimationFrame(() => {
+      void emitTo({ kind: "App" }, "silkscribe-painted").catch(() => {});
+    });
     void commands
       .getAppSettings()
       .then((result) => {
-        if (active)
+        if (active) {
+          clearTimeout(fallback);
           setOnboardingStep(
             result.status === "ok" && result.data.has_completed_onboarding
               ? "done"
               : "welcome",
           );
+        }
       })
       .catch(() => {
-        if (active) setOnboardingStep("welcome");
+        if (active) {
+          clearTimeout(fallback);
+          setOnboardingStep("welcome");
+        }
       });
     return () => {
+      clearTimeout(fallback);
+      cancelAnimationFrame(frame);
       active = false;
     };
   }, []);
@@ -193,22 +213,19 @@ function App() {
 
   // Still checking onboarding status
   if (onboardingStep === null) {
-    return toaster;
+    return <div className="ss-paint">{"SilkScribe"}</div>;
   }
 
   if (onboardingStep === "welcome") {
     return (
       <>
         {toaster}
-        <CalendarFlow
-          onFinish={async (id) => {
+        <Welcome
+          onStart={async (action) => {
             const result = await commands.completeOnboarding();
-            if (result.status === "ok") {
-              if (id) sessionStorage.setItem("ss-open-note", id);
-              setOnboardingStep("done");
-            } else {
-              throw new Error(String(result.error));
-            }
+            if (result.status !== "ok") throw Error(String(result.error));
+            setEntry(action);
+            setOnboardingStep("done");
           }}
         />
       </>
@@ -222,6 +239,7 @@ function App() {
         <ErrorBoundary>
           <VoiceAccess.Provider value={access}>
             <Workspace
+              entry={entry}
               renderSettings={(section) => {
                 const Section = SETTINGS_SECTIONS[section];
                 return <Section />;

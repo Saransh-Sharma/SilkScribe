@@ -8,10 +8,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { isTauri } from "@tauri-apps/api/core";
-import {
-  requestAccessibilityPermission,
-  requestMicrophonePermission,
-} from "tauri-plugin-macos-permissions-api";
+import { requestMicrophonePermission } from "tauri-plugin-macos-permissions-api";
 import { ArrowRight, Check, Play, Pause, RotateCw } from "lucide-react";
 import type { Gesture, State } from "botijo-site/react";
 import type { Document as Meeting } from "@/bindings";
@@ -19,6 +16,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useModelStore } from "@/stores/modelStore";
 import { Portrait } from "../field/Portrait";
 import { useMovement } from "../field/movement";
+import { commands } from "@/bindings";
 import { VoiceAccess } from "./voiceAccess";
 import { VoiceEngine } from "./VoiceSetup";
 import "./firstLight.css";
@@ -164,11 +162,7 @@ export function Landscape({
   );
 }
 
-export function useFirstLight(folder?: {
-  known: boolean;
-  empty: boolean;
-  error: boolean;
-}) {
+export function useFirstLight() {
   const { t } = useTranslation();
   const access = useContext(VoiceAccess);
   const { settings, inputStatus, audioDevices } = useSettingsStore();
@@ -227,9 +221,9 @@ export function useFirstLight(folder?: {
           ? t("setupFix.input")
           : t(
               "firstLight.paste",
-              "Allow SilkScribe in Privacy & Security → Accessibility to insert your words in other apps.",
+              "Turn on SilkScribe in Accessibility to type in other apps.",
             ),
-      action: t("onboarding.permissions.accessibility.primaryAction"),
+      action: t("postcard.openAccess", "Open Accessibility settings"),
       pose: "writing",
     },
     {
@@ -266,7 +260,7 @@ export function useFirstLight(folder?: {
       pose: "thinking",
     },
   ];
-  if (deviceMissing)
+  if (mic && deviceMissing)
     steps.push({
       id: "audio",
       label: t("workspace.settingsTabs.audio"),
@@ -276,23 +270,20 @@ export function useFirstLight(folder?: {
       action: t("setupFix.audio"),
       pose: "searching",
     });
-  if (folder?.known || folder?.error)
-    steps.push({
-      id: "folder",
-      label: t("firstLight.folder", "Folder shortcut"),
-      done: !folder.empty && !folder.error,
-      title: t("firstLight.file", "Give notes a home."),
-      body: folder.error
-        ? t("setupFix.folderError")
-        : t(
-            "firstLight.pin",
-            "Optional. File a note to pin its folder in your sidebar. You can also do this later.",
-          ),
-      action: folder.error
-        ? t("onboarding.permissions.shared.checkAgain")
-        : t("setupFix.file"),
-      pose: "reading",
+  if (status === "permissions") {
+    steps.splice(0, steps.length, {
+      id: "check",
+      done: false,
+      pose: "searching",
+      label: t("setupFix.checkFailed"),
+      title: t("postcard.unknown", "Couldn’t check access."),
+      body: t(
+        "postcard.unknownHelp",
+        "Try again when your Mac is ready. You can still type or try a sample.",
+      ),
+      action: t("onboarding.permissions.shared.checkAgain"),
     });
+  }
   const pending = steps.filter((s) => !s.done);
   const signature = pending.map((s) => s.id).join(",");
   const valid =
@@ -302,9 +293,7 @@ export function useFirstLight(folder?: {
   const [started, start] = useState(false);
   const [dismissed, dismiss] = useState(false);
   const needed = valid && pending.length > 0;
-  const critical = signature
-    .split(",")
-    .some((key) => !!key && key !== "folder");
+  const critical = !!signature;
   const previouslyCritical = useRef(critical);
   useEffect(() => {
     if (valid) {
@@ -327,7 +316,8 @@ export function useFirstLight(folder?: {
     access,
     steps,
     signature,
-    show: valid && !dismissed && (needed || started),
+    show: valid && !dismissed && needed,
+    justReady: valid && !needed && started && !dismissed,
     close,
     reopen: () => dismiss(false),
   };
@@ -335,20 +325,18 @@ export function useFirstLight(folder?: {
 
 export function FirstLight({
   guide,
-  home = false,
+
   onSettings,
   onSkip,
-  onNote,
-  onFolder,
+  onSample,
   onPractice,
   onReview,
 }: {
   guide: ReturnType<typeof useFirstLight>;
-  home?: boolean;
+
   onSettings: (tab: "dictation" | "audio") => void;
   onSkip: () => void;
-  onNote?: () => void;
-  onFolder?: () => void;
+  onSample: () => void;
   onPractice: () => void;
   onReview?: () => void;
 }) {
@@ -404,8 +392,8 @@ export function FirstLight({
   }, [failed, downloading, status, step?.id]);
   async function act() {
     if (!step) return;
-    if (step.id === "folder") {
-      onFolder?.();
+    if (step.id === "check") {
+      check();
       return;
     }
     if (step.id === "audio" || step.id === "shortcut" || step.id === "model") {
@@ -415,9 +403,14 @@ export function FirstLight({
     wait(true);
     send({ pose: "waiting", gesture: "nod" });
     try {
-      await (step.id === "microphone"
-        ? requestMicrophonePermission()
-        : requestAccessibilityPermission());
+      if (step.id === "microphone" && manual !== "microphone")
+        await requestMicrophonePermission();
+      else {
+        const result = await commands.openVoicePrivacy(
+          step.id === "microphone",
+        );
+        if (result.status === "error") throw Error(result.error);
+      }
       help(step.id);
       setDoneChecking(true);
       retry?.();
@@ -443,17 +436,16 @@ export function FirstLight({
     return () => window.clearTimeout(id);
   }, [doneChecking, step?.id]);
   const complete = !step;
-  const voiceReady =
-    step?.id === "folder" && steps.every((s) => s.id === "folder" || s.done);
-  const neededVoiceAtEntry = useRef(
-    steps.some((s) => s.id !== "folder" && !s.done),
-  );
-  const celebrate = complete || (voiceReady && neededVoiceAtEntry.current);
-
+  const celebrate = complete;
   const issue = step?.id === "accessibility" || step?.id === "microphone";
   const showManual = issue && manual === step?.id;
   const body = showManual
-    ? t("onboarding.permissions." + manual + ".manualHint")
+    ? manual === "accessibility"
+      ? t(
+          "postcard.add",
+          "Turn on SilkScribe in Accessibility. If it’s missing, click + and select SilkScribe from Applications.",
+        )
+      : t("onboarding.permissions.microphone.manualHint")
     : step?.body;
   return (
     <Landscape
@@ -473,10 +465,7 @@ export function FirstLight({
     >
       <div className="fl-content">
         <div className="fl-count">
-          {home
-            ? t("firstLight.notebook", "Notebook setup")
-            : t("workspace.personal.voiceTyping")}{" "}
-          ·{" "}
+          {t("workspace.personal.voiceTyping")} ·{" "}
           {t("firstLight.progress", "{{done}} of {{total}} ready", {
             done: steps.filter((s) => s.done).length,
             total: steps.length,
@@ -519,25 +508,23 @@ export function FirstLight({
             >
               {requesting
                 ? t("onboarding.permissions.shared.openingPrompt")
-                : step.action}
+                : manual === "microphone" && step.id === "microphone"
+                  ? t("postcard.openMic", "Open Microphone settings")
+                  : step.action}
               <ArrowRight size={16} />
             </button>
           ) : null}
-          {!complete && (
+          {!complete && step.id !== "check" && (
             <button className="fl-link" disabled={requesting} onClick={check}>
               <RotateCw size={14} />
               {t("onboarding.permissions.shared.checkAgain")}
             </button>
           )}
-          {home && !complete && (
-            <button className="fl-link" onClick={onNote}>
-              {t("firstLight.write", "Write a note")}
-            </button>
-          )}
+          <button className="fl-link" onClick={onSample}>
+            {t("postcard.sample", "Use a sample")}
+          </button>
           <button className="fl-link" onClick={onSkip}>
-            {home
-              ? t("firstLight.home", "Open Home")
-              : t("voice.back", "Back to meetings")}
+            {t("postcard.later", "Not now")}
           </button>
         </div>
         <div className="fl-nav">
@@ -552,8 +539,7 @@ export function FirstLight({
                   send({ pose: s.pose, gesture: "wiggle" });
                   return;
                 }
-                if (s.id === "folder") onFolder?.();
-                else if (s.id === "microphone") onSettings("audio");
+                if (s.id === "microphone") onSettings("audio");
                 else onSettings("dictation");
               }}
             >

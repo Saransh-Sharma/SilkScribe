@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
     const replies = new Map<string, (opened: boolean) => void>();
     const acks: unknown[] = [];
     let nonce = 0;
-    function requestJoin(id: string, timeout = 15000) {
+    function requestJoin(id: string, timeout = 15000, prepare_capture = false) {
       const ack = "calendar-note-ack-" + String(++nonce).padStart(43, "A");
       return new Promise<boolean>((resolve, reject) => {
         const callback = callbacks.get(events.get("workspace-join-note")!);
@@ -18,7 +18,14 @@ test.beforeEach(async ({ page }) => {
           return;
         }
         replies.set(ack, resolve);
-        callback({ payload: { id, ack, expires_at: Date.now() + timeout } });
+        const payload = {
+          id,
+          ack,
+          prepare_capture,
+          expires_at: Date.now() + timeout,
+        };
+        callback({ payload });
+        if (prepare_capture) callback({ payload });
       });
     }
     Object.assign(window, {
@@ -220,4 +227,26 @@ test("an expired Join or a missing note never authorizes navigation", async ({
     { id: "one", opened: false },
     { id: "missing", opened: false },
   ]);
+});
+
+test("a notification opens recording setup once, without starting capture", async ({
+  page,
+}) => {
+  await page.goto("/playwright/workspace-fixture.html?calendar");
+  await expect(page.getByRole("region", { name: "Coming up" })).toBeVisible();
+  expect(
+    await page.evaluate(() =>
+      Reflect.get(window, "requestJoin")("one", 15000, true),
+    ),
+  ).toBe(true);
+  await expect(page.locator(".ss-create-view")).toBeVisible();
+  await expect(
+    page.locator('.ss-create-view input[value="Product design review"]'),
+  ).toBeVisible();
+  expect(await page.evaluate(() => Reflect.get(window, "joinAcks"))).toEqual([
+    { id: "one", opened: true },
+  ]);
+  expect(await page.evaluate(() => Reflect.get(window, "joinCalls"))).toEqual(
+    [],
+  );
 });

@@ -6,14 +6,14 @@ An invitation can open the same page before, during and after the call. Write do
 
 ## Choose a path on first launch
 
-- **You have a call now.** Choose **Start a private note**. This shortcut opens a note immediately. Use the invitation you already have to join the actual call. You can set up recording or a calendar later.
-- **You have a few minutes.** Choose **Get started**. Select a source below, review what it offers, choose calendars and reminders, then check the next event in **Coming up**. The example agenda on the welcome screen uses fictional meetings.
-- **You prefer to keep a manual schedule.** Choose **Open Home** to skip calendar setup and reminders. Start from Home with a blank note or existing audio. Come back through **Calendars** on Home or **Settings → Meetings & notes** whenever you like.
-- **You only need dictation today.** Choose **Open Home → Voice typing → Finish setup**. The voice shortcut has its own setup.
+- **Open Home** to start using SilkScribe. Connect a calendar through **Calendars** on Home or **Settings → Meetings & notes**. Select the calendars and reminders you want.
+- **Explore a meeting** to follow a short fictional call. Try the Teams and Slack reminders in the Calendar lesson. Both run inside the illustration and leave your real calendar untouched.
+- **Try voice typing** to set up your shortcut and dictate a postcard.
+- **Import audio** to work with an existing recording.
 
-## Join a Teams meeting from a notification
+## Join a Teams or Zoom meeting from a notification
 
-Choose **Allow notifications** on the reminders screen or under **Settings → Meetings & notes**. Confirm the Mac prompt. Leave reminders enabled and SilkScribe running. About a minute before a meeting with a supported Teams link, expand the notification and choose **Join Teams meeting**. The notification body opens the app. The Join action opens the matching note, checks that the invitation is still current and opens the link without starting a recording.
+After connecting a calendar, choose **Allow notifications** on the reminders screen or under **Settings → Meetings & notes**. Confirm the Mac prompt. Leave reminders enabled and SilkScribe running. About a minute before a meeting with a supported link, expand the notification and choose **Join Teams meeting** or **Join Zoom meeting**. The notification body opens the app. The Join action checks the invitation, opens the call link and prepares the matching meeting for transcription. You decide when to record.
 
 Choose whether to show titles. With titles hidden, the alert shows only generic text, time and provider. If you declined notifications, use **Open Notifications** in reminder settings. An in-app prompt remains available when Mac alerts are unavailable. If the event was moved or its link changed, review it on Home before joining.
 

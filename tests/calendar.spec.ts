@@ -30,7 +30,7 @@ test("a cancelled sign-in cannot advance the wizard and skip survives a restart"
     "yes",
   );
   await page.getByRole("button", { name: "Allow notifications" }).click();
-  await expect(page.getByText("Teams notifications are on")).toBeVisible();
+  await expect(page.getByText("Meeting notifications are on")).toBeVisible();
   await page.getByRole("button", { name: "Open Home" }).click();
   await expect(page.locator("body")).toHaveAttribute("data-open", "home");
 });

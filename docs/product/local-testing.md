@@ -15,7 +15,9 @@ bun run tauri dev --config '{"identifier":"com.silkscribe.qa.local"}'
 
 This keeps the trial library and downloads in a different application data directory. Reuse that identifier to resume. Debug builds can use [locally built Apple silicon workers](../../BUILD.md#build-the-apple-silicon-meeting-engines). A debug checkout can hide a missing download. Repeat installation tests with the signed app. The browser fixture is useful for layout checks and simulates native commands.
 
-Choose **Open Home** for a direct start, or **Get started → Skip for now** to review reminders first. On the next launch, check that Home opens with **Coming up** even with microphone and Accessibility permissions off. If you choose **Join a meeting now**, you'll land in a blank note. Return to Home to start the example. No meeting starts recording just because you opened it.
+On a fresh launch, expect the illustrated welcome with no permission prompt. Choose **Explore a meeting**. Follow Mira and Devin, check each answer against the highlighted words and choose **Finish**. Home should open with **Coming up** and no new meeting in the library. Relaunch with microphone and Accessibility permissions off. Home should still open.
+
+From **Voice typing**, check each missing permission. Open the relevant pane only by pressing its button. Return to the app and use the displayed shortcut to dictate a sentence. Check that the postcard celebrates once, keeps edits while you explore the lessons and returns to Home on **Finish**. A failed insertion should offer a retry. Typing by hand or using a sample should never count as a successful dictation.
 
 In **Settings → General**, switch between Light and Dark, then select System to follow the Mac. Open a saved meeting from **Pinned** and confirm that the bookmark and title survive a relaunch. The upload arrow next to **Record** opens **Import audio**.
 
@@ -29,8 +31,8 @@ In **Settings → General**, switch between Light and Dark, then select System t
 
 ## Test recovery on a disposable profile
 
-- Decline notifications. Verify the reminder controls still work and allow a return to Notifications. With permission, test a fictional Teams meeting, an edited link, a muted calendar and two simultaneous events. Verify hidden titles, no double reminder and no automatic recording.
-- Check First light on Home and Voice typing. Hover a step and activate it from the keyboard. A failed shortcut should elicit a shake. Restore registration and check that the portrait dances once. Repeat with Reduce Motion and Pause ambient motion. Text and controls should remain available.
+- Decline notifications. Verify the reminder controls still work and allow a return to Notifications. With permission, test fictional Teams and Zoom meetings on cold and warm launches. Try a duplicate click, an edited or missing link, a cancellation, a muted calendar and two simultaneous events. Verify hidden titles, no double reminder and no automatic recording.
+- Check the setup hint on Home and First light in Voice typing. Hover a step and activate it from the keyboard. A failed shortcut should elicit a shake. Restore registration and check that practice opens. Repeat with Reduce Motion and Pause ambient motion. Text and controls should remain available.
 - Use a fictional transcript with two speaker labels. Open Speakers, choose a voice and link your portrait. Check the result in playback. Undo the link and verify the other speaker is unchanged.
 - Revoke each voice permission separately. Home and Voice typing should agree after returning. Check the Audio selectors, restore access and test one hold and release in a blank document.
 - With SilkScribe closed, move a test voice model to a backup. Confirm the warning on launch. Restore the folder, focus the window again and check that the warning clears without a download.

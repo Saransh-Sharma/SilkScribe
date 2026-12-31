@@ -141,6 +141,10 @@ pub fn check_apple_intelligence_available() -> bool {
 #[specta::specta]
 #[tauri::command]
 pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if !native_keys::check_accessibility() {
+        return Err("Accessibility is off. Review voice typing setup.".into());
+    }
     use crate::input::EnigoState;
 
     // Check if already initialized
@@ -170,6 +174,24 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
     }
 }
 
+/// Only the explicit repair button opens a pane. Never request trust while probing.
+#[tauri::command]
+#[specta::specta]
+pub fn open_voice_privacy(app: AppHandle, microphone: bool) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    let pane = if microphone {
+        "Privacy_Microphone"
+    } else {
+        "Privacy_Accessibility"
+    };
+    app.opener()
+        .open_url(
+            format!("x-apple.systempreferences:com.apple.preference.security?{pane}"),
+            None::<&str>,
+        )
+        .map_err(|e| e.to_string())
+}
+
 /// Marker state to track if shortcuts have been initialized.
 pub struct ShortcutsInitialized;
 
@@ -179,6 +201,10 @@ pub struct ShortcutsInitialized;
 #[specta::specta]
 #[tauri::command]
 pub fn initialize_shortcuts(app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    if !native_keys::check_accessibility() {
+        return Err("Accessibility is off. Review voice typing setup.".into());
+    }
     crate::shortcut::repair_empty_binding(&app)?;
     if app.try_state::<ShortcutsInitialized>().is_some() {
         return crate::shortcut::ensure_primary(&app);

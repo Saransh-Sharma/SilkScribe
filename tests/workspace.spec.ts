@@ -1487,17 +1487,13 @@ test("app startup keeps preinstalled speech models out of meeting onboarding", a
   const home = page.getByRole("button", { name: "Open Home" });
   await expect(home).toBeVisible();
   await page.screenshot({ path: "artifacts/workspace-welcome.png" });
-  await home.click();
   await expect(
-    page.getByRole("heading", { name: "Let your Mac listen." }),
+    page.getByRole("button", { name: "Explore a meeting" }),
   ).toBeVisible();
   await home.click();
   await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
+  await expect(page.locator(".first-light")).toHaveCount(0);
   await page.reload();
-  await page
-    .locator(".first-light")
-    .getByRole("button", { name: "Open Home" })
-    .click();
   await expect(
     page.getByRole("heading", { name: "Recent", exact: true }),
   ).toBeVisible();
@@ -1564,7 +1560,6 @@ test("Home recovers from lost grants, registration errors and missing voice file
 }) => {
   await page.goto(fixture + "?dictation=ready&startup=returning");
   const guide = page.locator(".first-light");
-  await guide.getByRole("button", { name: "Open Home" }).click();
   const warning = page
     .locator(".fn-hint")
     .filter({ hasText: "Finish voice typing setup" });
@@ -1591,13 +1586,11 @@ test("Home recovers from lost grants, registration errors and missing voice file
   await probe(true);
   await expect(warning).toHaveCount(0);
   await probe(true, false, true);
-  await expect(guide.getByText("Bring your voice offline.")).toBeVisible();
-  await guide.getByRole("button", { name: "Open Home" }).click();
+  await expect(guide).toHaveCount(0);
   await expect(warning).toContainText("Choose a downloaded voice model");
   await probe(true);
   await expect(warning).toHaveCount(0);
   await probe(false);
-  await guide.getByRole("button", { name: "Open Home" }).click();
   await expect(warning).toContainText("Accessibility");
   await warning.getByRole("button", { name: "Review setup" }).click();
   await expect(
@@ -1613,10 +1606,6 @@ test("empty Home opens its sample without requesting microphone access", async (
   page,
 }) => {
   await page.goto(fixture + "?startup=returning&empty=1&dictation=setup");
-  await page
-    .locator(".first-light")
-    .getByRole("button", { name: "Open Home" })
-    .click();
   await page.getByRole("button", { name: "Create sample meeting" }).click();
   await expect(
     page.getByText(/move the launch from Friday to Monday/i).first(),
@@ -1631,21 +1620,16 @@ test("the folder shortcut prompt opens filing only on explicit creation", async 
   page,
 }) => {
   await page.goto(fixture + "?startup=returning&empty=1&dictation=setup");
-  await page
-    .locator(".first-light")
-    .getByRole("button", { name: "Open Home" })
-    .click();
-  await page
-    .locator(".fn-hint")
-    .getByRole("button", { name: "Folders", exact: true })
-    .click();
+  await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
+  await expect(page.getByText("No folder shortcuts yet")).toHaveCount(0);
+  await page.getByRole("button", { name: "Folders", exact: true }).click();
   await page.getByRole("button", { name: "Create and file a note" }).click();
   await expect(
     page.getByText("New folder…", { exact: true }).first(),
   ).toBeVisible();
 });
 
-test("First light follows external authorization and celebrates a confirmed shortcut", async ({
+test("First light follows external authorization and goes directly to voice practice", async ({
   page,
 }) => {
   await page.goto(fixture + "?startup=returning&dictation=ready");
@@ -1664,9 +1648,8 @@ test("First light follows external authorization and celebrates a confirmed shor
     delete document.body.dataset.failKeys;
     window.dispatchEvent(new Event("focus"));
   });
-  await expect(guide).toHaveClass(/dancing/);
-  await expect(guide.getByText("You’re ready.")).toBeVisible();
-  await guide.getByRole("button", { name: "Try your shortcut" }).click();
+  await expect(page.locator(".morning textarea")).toBeFocused();
+  await expect(guide).not.toHaveClass(/dancing/);
   await expect(page.locator(".voice-practice textarea")).toBeVisible();
 });
 
@@ -1707,15 +1690,19 @@ test("Morning light follows a practice take, keeps typed text and ignores dictat
   await phase("locked");
   await expect(page.locator(".ml-hint")).toContainText("to finish");
   await phase("success");
-  await expect(title).toHaveText("Dictation finished.");
-  await expect(page.locator(".morning .first-light")).toHaveClass(/dancing/);
+  // A clipboard-only success doesn't prove that insertion worked.
+  await expect(page.getByText(/No text arrived/)).toBeVisible();
+  await expect(page.locator(".morning .first-light")).not.toHaveClass(
+    /dancing/,
+  );
+  await expect(pad).toHaveValue("First draft.");
   await button("Clear").click();
   await expect(pad).toBeFocused();
   await expect(pad).toHaveValue("");
   await button("Recent").focus();
   await phase("recording");
   await phase("success");
-  await expect(title).toHaveText("Say a few words.");
+  await expect(title).toHaveText("Say something.");
   await button("Recent").click();
   await expect(button("All dictations")).toBeVisible();
 });
@@ -1757,7 +1744,6 @@ test("Voice typing fills the pane through setup and practice with the sidebar op
     document.body.dataset.granted = "yes";
     window.dispatchEvent(new Event("focus"));
   });
-  await click("Try your shortcut");
   await expect(page.locator(".morning textarea")).toBeFocused();
   await fills();
   await page.setViewportSize({ width: 820, height: 620 });

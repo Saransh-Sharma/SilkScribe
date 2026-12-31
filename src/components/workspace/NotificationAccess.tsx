@@ -55,11 +55,8 @@ export function NotificationAccess({ home = false }: { home?: boolean }) {
       <div>
         <strong>
           {status === "granted"
-            ? t("setupFix.allowed", "Teams notifications are on")
-            : t(
-                "setupFix.alerts",
-                "Join Teams meetings from Mac notifications",
-              )}
+            ? t("setupFix.allowed", "Meeting notifications are on")
+            : t("setupFix.alerts", "Join Teams or Zoom from a reminder")}
         </strong>
         <small>
           {denied
@@ -74,7 +71,7 @@ export function NotificationAccess({ home = false }: { home?: boolean }) {
                 )
               : t(
                   "setupFix.join",
-                  "When a calendar invitation has a Teams link, choose Join Teams meeting to open the call and its note. Recording stays off.",
+                  "Join opens the call and prepares SilkScribe. Recording stays off.",
                 )}
         </small>
       </div>

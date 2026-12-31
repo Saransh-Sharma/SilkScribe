@@ -165,7 +165,15 @@ impl AudioRecordingManager {
 
     pub fn new(app: &tauri::AppHandle) -> Result<Self, anyhow::Error> {
         let settings = get_settings(app);
-        let mode = if settings.always_on_microphone {
+        // A restored always-on preference must not prompt or break a cold launch.
+        #[cfg(target_os = "macos")]
+        let granted = settings.always_on_microphone
+            && tauri::async_runtime::block_on(
+                tauri_plugin_macos_permissions::check_microphone_permission(),
+            );
+        #[cfg(not(target_os = "macos"))]
+        let granted = true;
+        let mode = if granted && settings.always_on_microphone {
             MicrophoneMode::AlwaysOn
         } else {
             MicrophoneMode::OnDemand
@@ -185,7 +193,10 @@ impl AudioRecordingManager {
 
         // Always-on?  Open immediately.
         if matches!(mode, MicrophoneMode::AlwaysOn) {
-            manager.start_microphone_stream()?;
+            if let Err(e) = manager.start_microphone_stream() {
+                log::warn!("Could not warm up microphone: {e}");
+                *manager.mode.lock().unwrap() = MicrophoneMode::OnDemand;
+            }
         }
 
         Ok(manager)

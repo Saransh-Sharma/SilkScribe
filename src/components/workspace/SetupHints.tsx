@@ -116,6 +116,15 @@ export function AudioHint({ onOpen }: { onOpen?: () => void }) {
   const { t } = useTranslation();
   const { inputStatus, outputStatus, audioDevices, outputDevices, settings } =
     useSettingsStore();
+  const access = useContext(VoiceAccess);
+  // On Home the permission action takes precedence. Audio settings still
+  // report discovery failures, including unavailable output devices.
+  if (
+    onOpen &&
+    access &&
+    ["checking", "mic", "both", "permissions"].includes(access.status)
+  )
+    return null;
   const missing = (
     name: string | null | undefined,
     devices: typeof audioDevices,

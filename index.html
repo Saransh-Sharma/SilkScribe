@@ -26,7 +26,35 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #fff7e6;
+      }
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
+        background: #272b2c;
+      }
+      .ss-paint {
+        min-height: 100vh;
+        color: #412f23;
+        font:
+          italic 32px Georgia,
+          serif;
+        padding: 25px;
+        box-sizing: border-box;
+        background:
+          linear-gradient(transparent 28vh, #fff7e6 47vh),
+          url("/site/public/valley.webp") center top/100% 47vh no-repeat;
+      }
+      [data-theme="dark"] .ss-paint {
+        background:
+          linear-gradient(transparent 28vh, #272b2c 47vh),
+          url("/site/public/valley.webp") center top/100% 47vh no-repeat;
+      }
+    </style>
+    <div id="root"><div class="ss-paint">SilkScribe</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

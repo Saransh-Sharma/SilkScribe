@@ -121,10 +121,12 @@ export function useVoiceAccess(enabled: boolean): Access {
           }
         },
       );
-      if (settings.inputStatus !== "loading")
+      // Device discovery can be slow on Macs with virtual inputs. A missing
+      // microphone grant is actionable first. Settings can always list devices.
+      const refreshDevices = () => {
         void settings.refreshAudioDevices();
-      if (settings.outputStatus !== "loading")
         void settings.refreshOutputDevices();
+      };
       try {
         if (platform() === "macos") {
           const grants = await Promise.all([
@@ -132,13 +134,14 @@ export function useVoiceAccess(enabled: boolean): Access {
             checkAccessibilityPermission(),
           ]);
           if (id !== ticket) return;
+          if (grants[0]) refreshDevices();
           if (!grants.every(Boolean)) {
             setStatus(
               !grants[0] && !grants[1] ? "both" : !grants[0] ? "mic" : "access",
             );
             return;
           }
-        }
+        } else refreshDevices();
         const result = await startVoice();
         if (id === ticket) {
           setStatus(result);

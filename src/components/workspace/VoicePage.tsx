@@ -1,3 +1,4 @@
+import { IllustratedLessons, type LessonStart } from "./IllustratedLessons";
 import { MorningLight } from "./MorningLight";
 import { FirstLight, useFirstLight } from "./FirstLight";
 import { Portrait } from "../field/Portrait";
@@ -36,6 +37,14 @@ import "./voicePage.css";
 type VoiceTab = "dictation" | "dictionary" | "audio" | "ai" | "history";
 
 interface VoicePageProps {
+  postcard: {
+    text: string;
+    write: (value: string) => void;
+    written: boolean;
+    setWritten: (value: boolean) => void;
+    open: boolean;
+    setOpen: (value: boolean) => void;
+  };
   startSetup?: boolean;
   onDictationEnabled?: () => void;
   onHome: () => void;
@@ -277,6 +286,7 @@ function RecentDictation({
 
 export function VoicePage({
   startSetup = false,
+  postcard,
   onDictationEnabled,
   onHome,
   onSettings,
@@ -295,6 +305,16 @@ export function VoicePage({
   const guide = useFirstLight();
   const [ready, setReady] = useState<boolean | null>(null);
   const [setup, setSetup] = useState(startSetup);
+  const [story, showStory] = useState<LessonStart | null>(null);
+  const [celebrate, cheer] = useState(false);
+  const practice = guide.justReady;
+  useEffect(() => {
+    if (practice) {
+      setSetup(true);
+      guide.close();
+    }
+  }, [practice, guide.close]);
+
   useEffect(() => {
     if (startSetup) setSetup(true);
   }, [startSetup]);
@@ -334,10 +354,27 @@ export function VoicePage({
     setSetup(false);
     requestAnimationFrame(() => trigger.current?.focus());
   };
+  const show = story ?? (postcard.open && setup ? "postcard" : null);
+  if (show)
+    return (
+      <IllustratedLessons
+        start={show}
+        words={postcard.text}
+        write={postcard.write}
+        celebrate={celebrate}
+        finish={onHome}
+        back={() => {
+          cheer(false);
+          showStory(null);
+          postcard.setOpen(false);
+        }}
+      />
+    );
   if (guide.show)
     return (
       <FirstLight
         guide={guide}
+        onSample={() => showStory("sample")}
         onSettings={onSettings}
         onSkip={onHome}
         onReview={() => {
@@ -351,10 +388,29 @@ export function VoicePage({
         }}
       />
     );
-  if (setup && active)
+  if (
+    (setup || practice) &&
+    access &&
+    (access.status === "checking" || !access.inventoryChecked || ready === null)
+  )
+    return (
+      <div role="status" className="ss-paint">
+        {t("workspace.loading")}
+      </div>
+    );
+  if ((setup || practice) && active)
     return (
       <MorningLight
         shortcut={shortcut}
+        text={postcard.text}
+        write={postcard.write}
+        onSuccess={() => {
+          cheer(!postcard.written);
+          postcard.setWritten(true);
+          postcard.setOpen(true);
+        }}
+        onSample={() => showStory("sample")}
+        onGuide={() => showStory("guide")}
         onClose={closeSetup}
         onHome={onHome}
         onSettings={onSettings}

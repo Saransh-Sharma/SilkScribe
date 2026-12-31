@@ -239,12 +239,9 @@
     margin-top: 8px;
   }
 }
-/* The whole writing area is the focus ring, including its status row. */
+/* Use the writing line for focus, with a system outline in high contrast. */
 .ws-shell .morning .voice-practice #ml-field:focus-visible {
   outline: none !important;
-}
-.ws-shell .morning .voice-practice:has(#ml-field:focus-visible) {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--fl-strong) 60%, var(--fl-line));
 }
 @media (forced-colors: active) {
   .morning .voice-practice:focus-within {
@@ -307,5 +304,95 @@
   }
   .ws-shell .morning:not(.editing) .fl-valley {
     height: clamp(160px, 39vh, 265px);
+  }
+}
+.morning .mark {
+  position: absolute;
+  top: 11%;
+  right: 5%;
+  width: clamp(76px, 10vw, 124px);
+  color: #a84222;
+  opacity: 0.82;
+  transform: rotate(-5deg);
+  pointer-events: none;
+}
+.morning .ml-caption {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--fl-strong);
+  margin: 6px auto 10px;
+}
+.ws-shell .morning .voice-practice {
+  border: none;
+  border-radius: 0;
+  background: none;
+  padding: 4px 6px;
+  box-shadow: none;
+}
+.ws-shell .morning .voice-practice:focus-within {
+  box-shadow: none;
+}
+.ws-shell .morning .voice-practice #ml-field {
+  border-bottom: 1px solid var(--fl-line);
+  border-radius: 0;
+  text-align: center;
+  font:
+    italic 28px/1.24 "Instrument Serif",
+    serif;
+  padding: 4px 0;
+  color: var(--fl-ink);
+  height: 78px;
+  background: none;
+}
+.ws-shell .morning .voice-practice #ml-field::placeholder {
+  color: var(--fl-muted);
+  opacity: 0.82;
+}
+.morning .ml-tools {
+  flex-wrap: wrap;
+}
+.ws-shell .postcard-lessons {
+  justify-self: start;
+  min-height: 32px;
+}
+@media (max-height: 720px) {
+  .ws-shell .morning:not(.editing) .fl-valley {
+    height: 31vh;
+  }
+  .morning .mark {
+    width: 64px;
+    top: 14%;
+  }
+  .morning .ml-bar {
+    padding-block: 13px;
+  }
+  .morning .ml-caption {
+    margin: 0 auto 6px;
+  }
+}
+.ws-shell .morning .voice-practice #ml-field:focus {
+  border-bottom: 2px solid var(--fl-strong);
+}
+.morning .ml-foot .ml-alternate {
+  margin-inline: auto;
+  color: var(--fl-strong);
+}
+.morning .ml-foot span:empty {
+  display: none;
+}
+@media (max-width: 910px) {
+  .morning .ml-bar > button span {
+    font-size: 22px;
+  }
+  .morning .ml-bar > div {
+    gap: 11px;
+  }
+  .morning .ml-bar {
+    padding-inline: 14px;
+  }
+  .morning .ml-bar button svg {
+    flex-shrink: 0;
   }
 }

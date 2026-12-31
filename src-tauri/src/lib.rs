@@ -528,7 +528,14 @@ pub fn run(cli_args: CliArgs) {
                 win_builder = win_builder.data_directory(data_dir.join("webview"));
             }
 
-            win_builder.build()?;
+            // Listen before loading the webview so a fast cached paint cannot be missed.
+            let (paint, painted) = std::sync::mpsc::sync_channel(1);
+            let listener = app.once("silkscribe-painted", move |_| {
+                let _ = paint.try_send(());
+            });
+            win_builder
+                .background_color(tauri::window::Color(255, 247, 230, 255))
+                .build()?;
 
             let mut settings = get_settings(app.handle());
 
@@ -566,7 +573,13 @@ pub fn run(cli_args: CliArgs) {
             // anyway. Without a tray icon, the dock is the only way back in.
             let tray_available = settings.show_tray_icon && !cli_args.no_tray;
             if should_force_show || !should_hide || !tray_available {
-                show_main_window(&app_handle);
+                std::thread::spawn(move || {
+                    let _ = painted.recv_timeout(std::time::Duration::from_millis(1200));
+                    app_handle.unlisten(listener);
+                    show_main_window(&app_handle);
+                });
+            } else {
+                app_handle.unlisten(listener);
             }
 
             Ok(())
@@ -715,6 +728,7 @@ fn command_builder() -> Builder<tauri::Wry> {
             commands::open_log_dir,
             commands::open_app_data_dir,
             commands::check_apple_intelligence_available,
+            commands::open_voice_privacy,
             commands::initialize_enigo,
             commands::initialize_shortcuts,
             commands::models::get_available_models,

@@ -334,9 +334,10 @@ fn find_link(text: &str) -> Option<String> {
         let path = url.path();
         let domain = |d: &str| host == d || host.ends_with(&format!(".{d}"));
         let supported = if domain("zoom.us") || domain("zoom.com") {
-            ["/j/", "/my/", "/w/", "/s/", "/wc/"]
-                .iter()
-                .any(|prefix| path.starts_with(prefix))
+            ["/j/", "/my/", "/w/", "/s/", "/wc/"].iter().any(|prefix| {
+                path.strip_prefix(prefix)
+                    .is_some_and(|rest| !rest.trim_matches('/').is_empty())
+            })
         } else if host == "meet.google.com" {
             {
                 static MEET: once_cell::sync::Lazy<regex::Regex> =
@@ -1026,7 +1027,7 @@ fn note_opened(payload: &str, expected: &str) -> bool {
 /// A delivered event only says that IPC succeeded. The main editor still has
 /// to save any dirty note, load this document and commit navigation. Give each
 /// attempt a fresh response channel so late replies cannot authorize a retry.
-async fn open_join_note(app: &AppHandle, id: &str) -> Result<(), String> {
+async fn open_join_note(app: &AppHandle, id: &str, prepare_capture: bool) -> Result<(), String> {
     use tauri::Listener;
 
     const WAIT: Duration = Duration::from_secs(15);
@@ -1038,7 +1039,14 @@ async fn open_join_note(app: &AppHandle, id: &str) -> Result<(), String> {
         let _ = send.try_send(note_opened(event.payload(), &expected));
     });
     let request = serde_json::json!({
-        "id": id, "ack": ack, "expires_at": ((now() + WAIT.as_secs_f64()) * 1000.) as i64,
+        "id": id, "ack": ack, "prepare_capture":prepare_capture, "expires_at": ((now() + WAIT.as_secs_f64()) * 1000.) as i64,
+    });
+    // Cold launch can deliver the notification before React installs its listener.
+    // Send again only on a new workspace mount, with the same one-use acknowledgement.
+    let main = app.clone();
+    let resend = request.clone();
+    let ready = app.listen("workspace-join-ready", move |_| {
+        let _ = main.emit_to("main", "workspace-join-note", &resend);
     });
     let result = match app.emit_to("main", "workspace-join-note", request) {
         Err(_) => Err("Couldn’t open the note. Try Join again."),
@@ -1048,6 +1056,7 @@ async fn open_join_note(app: &AppHandle, id: &str) -> Result<(), String> {
             Err(_) => Err("The note didn’t open in time. Try Join again."),
         },
     };
+    app.unlisten(ready);
     app.unlisten(listener);
     result.map_err(str::to_owned)
 }
@@ -1082,7 +1091,7 @@ async fn join_meeting(
     )
     .await?;
     crate::show_main_window(app);
-    open_join_note(app, &note.id).await?;
+    open_join_note(app, &note.id, notification.is_some()).await?;
     // Sync or disconnect may have completed while the note was being saved.
     let (current, link) = resolve()?;
     if current.start != event.start || link != url {
@@ -1186,7 +1195,7 @@ pub fn start(app: AppHandle) {
             continue;
         }
         #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
-        notifications::offer_teams(&app);
+        notifications::offer_meetings(&app);
         offer(&app, None)
     });
 }

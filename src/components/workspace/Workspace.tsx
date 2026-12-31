@@ -7,7 +7,7 @@ import {
   notesChoice,
   type Download,
 } from "./setupPlan";
-import { FirstLight, useFirstLight } from "./FirstLight";
+import { IllustratedLessons, type WelcomeAction } from "./IllustratedLessons";
 import sampleMeeting from "../../../docs/product/examples/launch-review.vtt?raw";
 import { NotificationAccess } from "./NotificationAccess";
 import { VoiceHint, FolderHint, AudioHint } from "./SetupHints";
@@ -149,9 +149,11 @@ const SETTINGS_PAGES = [
 type SettingsPageId = (typeof SETTINGS_PAGES)[number]["id"];
 
 export default function Workspace({
+  entry = "home",
   renderSettings,
   onDictationEnabled,
 }: {
+  entry?: WelcomeAction;
   renderSettings: (section: SettingsSection) => ReactNode;
   onDictationEnabled?: () => void;
 }) {
@@ -219,7 +221,7 @@ export default function Workspace({
     };
   }, [loadCalendar]);
   const [readingScene, setReadingScene] = useState(3);
-  const [page, setPage] = useState("home");
+  const [page, setPage] = useState(entry === "voice" ? "voice" : "home");
   const [finding, setFinding] = useState(false);
   const [pinsVisible, setPinsVisible] = useState(true);
   const [foldersVisible, setFoldersVisible] = useState(true);
@@ -294,18 +296,16 @@ export default function Workspace({
   }, [documents, movingNotes]);
   // Read only summaries. Coalesce native change bursts and keep this work
   // independent of typing, search, audio levels and transcription progress.
-  const [setupVoice, setSetupVoice] = useState(false);
+  const [setupVoice, setSetupVoice] = useState(entry === "voice");
+  const [postcard, setPostcard] = useState("");
+  const [written, setWritten] = useState(false);
+  const [postOpen, setPostOpen] = useState(false);
   const [folderError, setFolderError] = useState(false);
   const [foldersKnown, setFoldersKnown] = useState(false);
   const [folders, setFolders] = useState<string[]>([]);
   const [pinned, setPinned] = useState<Pick<DocumentSummary, "id" | "title">[]>(
     [],
   );
-  const homeGuide = useFirstLight({
-    known: foldersKnown,
-    empty: !folders.length,
-    error: folderError,
-  });
   const [sidebarVersion, updateSidebar] = useState(0);
   const retryFolders = useCallback(() => updateSidebar((v) => v + 1), []);
   useEffect(() => {
@@ -764,7 +764,9 @@ export default function Workspace({
       else cleanups.push(progressOff);
       // Home and the reminder orb share a native Join command. Only the
       // main editor can confirm that the requested note actually opened.
+      const requests = new Set<string>();
       const joinOff = await listen<{
+        prepare_capture?: boolean;
         id: string;
         ack: string;
         expires_at: number;
@@ -777,17 +779,45 @@ export default function Workspace({
           )
             return;
           const { id, ack, expires_at } = payload;
+          if (requests.has(ack)) return;
+          requests.add(ack);
+          setTimeout(() => requests.delete(ack), 16000);
           const current = () =>
             !disposed && Number.isFinite(expires_at) && Date.now() < expires_at;
           const opened =
             current() &&
             (await openDocumentRef.current(id, null, undefined, current));
-          await emitTo({ kind: "App" }, ack, { id, opened }).catch(() => {});
+          if (
+            opened &&
+            current() &&
+            payload.prepare_capture &&
+            selectedRef.current?.id === id
+          ) {
+            const doc = selectedRef.current;
+            flushSync(() => {
+              setPreparedId(id);
+              setEventId("");
+              setTitle(doc.title);
+              setCreate("meeting");
+              setSelected(null);
+            });
+            void api
+              .devices()
+              .then(setDevices)
+              .catch(() => {});
+          }
+          await emitTo({ kind: "App" }, ack, {
+            id,
+            opened: opened && current(),
+          }).catch(() => {});
         },
         { target: "main" },
       );
       if (disposed) joinOff();
-      else cleanups.push(joinOff);
+      else {
+        cleanups.push(joinOff);
+        void emitTo({ kind: "App" }, "workspace-join-ready").catch(() => {});
+      }
       const joinErrorOff = await listen<string>(
         "workspace-join-error",
         ({ payload }) => toast.error(payload),
@@ -862,7 +892,7 @@ export default function Workspace({
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k")
         return;
       event.preventDefault();
-      homeGuide.close();
+
       if (askShowingRef.current) {
         setAskFocus((n) => n + 1);
         return;
@@ -874,7 +904,7 @@ export default function Workspace({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [homeGuide.close]);
+  }, []);
   const navigate = async (
     next: string,
     focusMain = true,
@@ -968,6 +998,13 @@ export default function Workspace({
       toastError(t("workspace.errors.addFiles"), e);
     }
   };
+  const importing = useRef(false);
+  useEffect(() => {
+    if (entry === "import" && !importing.current) {
+      importing.current = true;
+      void chooseFiles();
+    }
+  }, [entry]);
   const beginMeeting = async (draft?: Document) => {
     if (saveBarrier.current && !(await saveBarrier.current())) return;
     setPreparedId(draft?.id ?? null);
@@ -3105,38 +3142,25 @@ export default function Workspace({
                     }}
                   />
                 </>
-              ) : home &&
-                homeGuide.show &&
-                !showPaste &&
-                !recordingId &&
-                !active.length ? (
-                <FirstLight
-                  home
-                  guide={homeGuide}
-                  onNote={() => void openNote()}
-                  onSkip={homeGuide.close}
-                  onFolder={() =>
-                    folderError
-                      ? retryFolders()
-                      : folders.length
-                        ? void navigate("folder")
-                        : void openNote("new", "", null, true)
-                  }
-                  onSettings={(tab) => {
-                    setSettingsPage(tab);
-                    void navigate("settings");
-                  }}
-                  onPractice={() => {
-                    homeGuide.close();
-                    void navigate("voice").then(() => setSetupVoice(true));
-                  }}
+              ) : page === "lessons" ? (
+                <IllustratedLessons
+                  start="guide"
+                  back={() => void navigate("home")}
+                  finish={() => void navigate("home")}
                 />
               ) : page === "voice" ? (
                 <VoicePage
                   startSetup={setupVoice}
+                  postcard={{
+                    text: postcard,
+                    write: setPostcard,
+                    written,
+                    setWritten,
+                    open: postOpen,
+                    setOpen: setPostOpen,
+                  }}
                   onDictationEnabled={onDictationEnabled}
                   onHome={() => {
-                    homeGuide.close();
                     void navigate("home");
                   }}
                   onHistory={() => void navigate("library", true, "dictation")}
@@ -3163,10 +3187,20 @@ export default function Workspace({
                         onOpen={(e) => void openNote(e.id, e.title)}
                       />
                       <div className="fn-hints">
+                        <button
+                          className="ws-text-button postcard-lessons"
+                          onClick={() => void navigate("lessons")}
+                        >
+                          {t("postcard.guide", "Illustrated lessons")} →
+                        </button>
                         {calendar?.connected &&
                           settings?.calendar_reminders &&
-                          upcoming.some((e) =>
-                            e.join_url?.includes("teams."),
+                          upcoming.some(
+                            (e) =>
+                              e.join_url &&
+                              /^https:\/\/(?:teams\.|(?:[\w-]+\.)*zoom\.(?:us|com)\/)/i.test(
+                                e.join_url,
+                              ),
                           ) && <NotificationAccess home />}
                         <AudioHint
                           onOpen={() => {
@@ -3181,7 +3215,12 @@ export default function Workspace({
                             )
                           }
                         />
-                        {(folderError || (foldersKnown && !folders.length)) && (
+                        {(folderError ||
+                          (foldersKnown &&
+                            !folders.length &&
+                            documents.some(
+                              (d) => d.source !== "dictation",
+                            ))) && (
                           <FolderHint
                             error={folderError}
                             retry={retryFolders}
