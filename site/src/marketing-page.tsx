@@ -97,13 +97,13 @@ export function MarketingPage() {
               Bring your next <em>meeting.</em>
             </h2>
             <p>
-              For Apple silicon Macs running macOS 15 or later. Open the 30.78 MB DMG
+              For Apple silicon Macs running macOS 15 or later. Open the 30.79 MB DMG
               and drag SilkScribe into Applications.
             </p>
             <p>
-              Write your agenda, then click Record in the same note. Switch
-              to the call and the floating orb keeps Pause and Resume close
-              by. No account needed.
+              Start a note and click Record. Watch the mic level as you speak,
+              then switch to your call. The floating orb keeps Pause and
+              Resume close by. No account needed.
             </p>
             <div className="actions">
               <MacDownload />

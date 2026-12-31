@@ -51,6 +51,7 @@ const sections = [
     title: "Missing voices or audio",
     paragraphs: [
       "In System Settings → Privacy & Security, check Microphone and Screen & System Audio Recording. The wording varies by macOS version. Restart SilkScribe if prompted.",
+      "If you have version 1.3.6, update before your next mic-only recording. Make a ten-second test note, speak and play it back. A No mic signal warning means the microphone has sent only zeros for three seconds. Check that it’s unmuted and that the right input is selected.",
       "If access stays off after you click Allow, use the settings button to open the right privacy pane. Return to SilkScribe to recheck. Mic only lets you record the room while computer audio is off.",
       "If you only hear yourself, check that computer audio is on and the selected app is carrying the call. Speak to test the mic meter, then check the computer meter while someone else speaks. A saved note alone does not confirm audio capture.",
     ],
