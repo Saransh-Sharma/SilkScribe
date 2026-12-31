@@ -29,6 +29,15 @@ In **Settings → General**, switch between Light and Dark, then select System t
 - Scroll through recent meetings. Open a row’s **Note options** and press Escape. Open the note, then go back and check that focus and scroll position return. Select two sample meetings to file them together.
 - In a sample with two speakers, add a unique phrase in **Your notes**. Choose **Transcript → Edit transcript**, select one passage and choose **Copy selected passages**. Paste into a local scratch file and check that the speaker and chosen words appear without the private phrase or other turns.
 
+## Check recording and push-to-talk separately
+
+Run `bash scripts/test-meeting-capture.sh` on a Mac to send controlled buffers through the Swift writer. It uses a temporary file and never opens a device. Run `bunx playwright test tests/recordingFlow.spec.ts tests/presentation.spec.ts` for the note and orb fixtures. Both checks leave hardware behavior unverified.
+
+1. On a disposable profile, allow the mic and leave computer audio off. Type a fictional line in **New note**, confirm **Mic only** and click **Record**. Check that the same note stays open. Speak and then go quiet. Confirm the level responds and the timer advances during silence.
+2. Switch to another app and Space. Check the orb on the display where capture began. Expand it and pause. The note and orb should agree on the frozen time. Say a distinct phrase while paused. Resume from the note, say another phrase, stop and play back. Only the phrases outside the pause should be audible. Repeat with computer audio enabled using consenting test participants.
+3. Unplug a selected external mic. Check that the app reports the problem and preserves the note. Restore input, retry and confirm a fresh meter reading. Test with Reduce Motion on and off.
+4. End the meeting. In a blank local document, hold the physical Fn key with hold-to-talk selected. Speak a fictional sentence, release, and verify one insertion at the cursor. Repeat twice, including after switching apps. Test the configured alternative binding separately. Record the first missing step among press, mic activity, release, decoding and insertion. A registered shortcut or a programmatic start alone cannot verify this path.
+
 ## Test recovery on a disposable profile
 
 - Decline notifications. Verify the reminder controls still work and allow a return to Notifications. With permission, test fictional Teams and Zoom meetings on cold and warm launches. Try a duplicate click, an edited or missing link, a cancellation, a muted calendar and two simultaneous events. Verify hidden titles, no double reminder and no automatic recording.

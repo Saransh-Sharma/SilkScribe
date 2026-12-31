@@ -1094,6 +1094,23 @@
     },
     "silent": "Can’t hear anything. Check your mic."
   },
+  "capture": {
+    "openMicrophone": "Open Microphone settings",
+    "openComputer": "Open Screen & System Audio settings",
+    "setup": "Set up recording",
+    "record": "Record",
+    "options": "Recording options",
+    "context": "Screen context on",
+    "both": "Mic + computer",
+    "mic": "Mic only",
+    "checking": "Checking microphone…",
+    "noMac": "Computer audio is off",
+    "only": "Record mic only",
+    "after": "Transcribes when you stop.",
+    "format": "Aa",
+    "write": "Start writing…",
+    "ask": "Ask this meeting"
+  },
   "meetingOrb": {
     "orbLabel": "Meeting recording, {{state}}",
     "pinHint": "Click to keep open. Drag to move.",

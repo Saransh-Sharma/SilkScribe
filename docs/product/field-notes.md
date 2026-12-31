@@ -29,6 +29,14 @@ This is the design direction as of 1.3.5. The screenshots use fictional data. Se
 | Recording | Whether capture is live, its duration and how to stop | A measured input signal and a legible state. Minimize decorative movement near the timer. | Stop, pause, save and recovery must remain reachable. |
 | Public website | See how the app works, then download the verified build | Let scroll reveal a sequence of scenes. Use the real product previews and silent fictional examples. | Normal scroll, readable copy, direct navigation, a working download and a motion control. |
 
+### Writing and recording
+
+An empty note should invite typing. Give the title, paper and insertion point the most space. Keep one primary **Record** action beside the source, with filing and export under **More options**, formatting under **Aa** and questions collapsed. The source opens the recording setup for that same note. Keep the date visible and the illustration small enough to leave room for a long title.
+
+In setup, show the microphone and computer audio status before the start button. Put engine, calendar and additional context choices under **Recording options**. Keep enabled screen context visible before capture and let the user review it. If computer audio is unavailable, offer **Record mic only** beside an explanation of what will be missing. When the microphone itself is unavailable, explain how to restore it. At 800 × 540, the recovery or start action should fit on the first screen.
+
+During capture, replace Record with a persistent status bar. Keep Pause or Resume next to the signal and make the stop action distinct. A saved note, a live preview and recorded audio are three independent facts. Preserve private text when a start fails and show the error near the action. See [the signal rules](motion-and-avatars.md#keep-real-capture-honest).
+
 ### A composition to reuse
 
 ![Voice practice with a landscape flush to the sidebar, an editable writing line and a visible shortcut](../../site/public/voice-light.png)

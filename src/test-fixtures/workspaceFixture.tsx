@@ -681,9 +681,11 @@ api.storage = async () => ({
 });
 let recordingId: string | null = null;
 let recordingPaused = false;
+let microphoneOnly = false;
 api.status = async () => ({
   document_id: recordingId,
   paused: recordingPaused,
+  microphone_only: microphoneOnly,
   seconds: 0,
   microphone_level: 0,
   system_level: 0,
@@ -751,6 +753,9 @@ commands.workspaceLiveTranscript = async () =>
     : null;
 // Starting a meeting adds a recording document with no transcript yet.
 api.start = async (options) => {
+  if (params.has("startFails")) throw new Error("Microphone disconnected");
+  microphoneOnly = !options.system_audio;
+  localStorage.setItem("fixture-start", JSON.stringify(options));
   recordingPaused = false;
   recordingId = options.prepared_id || "live-meeting";
   docs = [
@@ -962,9 +967,13 @@ api.devices = async () => [{ id: "default", name: "Studio microphone" }];
 api.captureReadiness = async () => ({
   supported: true,
   microphone: !params.has("deniedCapture"),
-  system: !params.has("deniedCapture"),
+  system: !params.has("deniedCapture") && !params.has("noMac"),
 });
 api.requestCapturePermission = async () => {};
+api.openCaptureSettings = async (source) => {
+  localStorage.setItem("fixture-privacy", source);
+  return null;
+};
 api.exportPreview = async (id, format, content) => {
   const d = docs.find((d) => d.id === id)!;
   return JSON.stringify(

@@ -69,6 +69,12 @@ export const api = {
     if (source === "microphone") await requestMicrophonePermission();
     else await requestScreenRecordingPermission();
   },
+  openCaptureSettings: (source: "microphone" | "system") =>
+    unwrap(
+      source === "microphone"
+        ? commands.openVoicePrivacy(true)
+        : commands.openComputerAudioPrivacy(),
+    ),
   dictationReady: async (model: string) => {
     const installed =
       (await unwrap(commands.getModelInfo(model)))?.is_downloaded ?? false;

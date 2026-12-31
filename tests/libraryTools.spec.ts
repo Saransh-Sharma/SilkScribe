@@ -91,6 +91,7 @@ test("Hinglish setup deducts staged and already installed bytes", async ({
   await page
     .getByRole("button", { name: "Record meeting", exact: true })
     .click();
+  await page.locator(".capture-options > summary").click();
   await page.getByRole("button", { name: "Hinglish · Flex" }).click();
   const info = page.locator(".mixed-setup");
   await expect(info.getByRole("button", { name: /900\s*MB/i })).toBeVisible();

@@ -127,10 +127,11 @@ import "./desktop.css";
 import { HistoryActions } from "./HistoryActions";
 import "./notebook.css";
 import "../field/paper.css";
+import "./capture.css";
 import { bounds, LibraryTools, noDates } from "./LibraryTools";
 import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
 import { RecipesPage } from "./RecipesPage";
-import { ScreenSetup, ScreenContext } from "./ScreenContext";
+import { ScreenSetup, ScreenContext, screenPreference } from "./ScreenContext";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { play, stopAll } from "./meetingCues";
 import { toastError } from "@/lib/utils/toastError";
@@ -467,30 +468,82 @@ export default function Workspace({
     system: boolean;
   } | null>(null);
   const [captureCheckError, setCaptureCheckError] = useState("");
+  const [captureAttempt, setCaptureAttempt] = useState(0);
+  const [captureError, setCaptureError] = useState("");
+  const checkingNote =
+    selected?.source === "meeting" &&
+    selected.stage === "complete" &&
+    !selected.audio_path &&
+    !selected.segments.length
+      ? selected.id
+      : null;
+  const [screenEnabled, setScreenEnabled] = useState(false);
+  const [fromNote, setFromNote] = useState<string | null>(null);
+
+  const missingInput =
+    !devices.length ||
+    (!!device && !devices.some((item) => item.id === device));
+  const micReady =
+    !!captureReadiness?.supported &&
+    captureReadiness.microphone &&
+    !missingInput;
+  const useMac = system && !!captureReadiness?.system;
+  const [requested, setRequested] = useState({
+    microphone: false,
+    system: false,
+  });
+  const requestInput = async (source: "system" | "microphone") => {
+    try {
+      if (requested[source]) await api.openCaptureSettings(source);
+      else {
+        setRequested((previous) => ({ ...previous, [source]: true }));
+        await api.requestCapturePermission(source);
+      }
+    } catch (e) {
+      toastError(t("workspace.errors.requestAccess"), e);
+    } finally {
+      setCaptureAttempt((v) => v + 1);
+    }
+  };
   useEffect(() => {
-    if (create !== "meeting") return;
-    let current = true;
+    if (create !== "meeting" && !checkingNote) return;
+    let generation = 0;
     setCaptureReadiness(null);
+    setCaptureCheckError("");
     const check = async () => {
+      const request = ++generation;
       try {
-        const readiness = await api.captureReadiness(system);
-        const audioDevices = readiness.supported ? await api.devices() : [];
-        if (current) {
+        const [readiness, context] = await Promise.all([
+          api.captureReadiness(system),
+          isTauri() ? screenPreference() : Promise.resolve(false),
+        ]);
+        const audioDevices =
+          readiness.supported && readiness.microphone
+            ? await api.devices()
+            : [];
+        if (request === generation) {
+          setScreenEnabled(context);
           setCaptureReadiness(readiness);
           setDevices(audioDevices);
           setCaptureCheckError("");
         }
       } catch (error) {
-        if (current) setCaptureCheckError(String(error));
+        if (request === generation) {
+          setCaptureReadiness(null);
+          setCaptureCheckError(String(error));
+        }
       }
     };
     void check();
     window.addEventListener("focus", check);
     return () => {
-      current = false;
+      generation++;
       window.removeEventListener("focus", check);
     };
-  }, [create, system]);
+  }, [create, checkingNote, system, captureAttempt]);
+  useEffect(() => {
+    setCaptureError("");
+  }, [checkingNote, create]);
   const { feed, id: recordingId } = useRecordingFeed();
   const [working, setWorking] = useState(false);
   const [captureOperation, setCaptureOperation] =
@@ -1006,20 +1059,20 @@ export default function Workspace({
     }
   }, [entry]);
   const beginMeeting = async (draft?: Document) => {
+    if (submitLock.current || feed.document()) return;
     if (saveBarrier.current && !(await saveBarrier.current())) return;
+    setFromNote(draft?.id ?? null);
+    setTargetApp("");
     setPreparedId(draft?.id ?? null);
     setEventId("");
     if (draft) setTitle(draft.title);
     setCreate("meeting");
     setSelected(null);
-    try {
-      setDevices(await api.devices());
-    } catch (e) {
-      toastError(t("workspace.errors.loadDevices"), e);
-    }
   };
-  const submit = async () => {
-    if (submitLock.current || (create === "meeting" && feed.document())) return;
+  const submit = async (draft?: Document) => {
+    const meeting = !!draft || create === "meeting";
+    if (submitLock.current || (meeting && (!micReady || feed.document())))
+      return;
     submitLock.current = true;
     const timing =
       create === "import" && files.length === 1
@@ -1028,36 +1081,40 @@ export default function Workspace({
     let measuredImport: string | undefined;
     setWorking(true);
     try {
-      if (create === "meeting") {
+      if (meeting) {
+        setCaptureError("");
         const prepared =
+          draft?.id ??
           preparedId ??
           (eventId ? (await api.prepare(title, eventId)).id : null);
         stopAll();
         const started = await api.start({
           prepared_id: prepared,
-          title,
+          title: draft?.title ?? title,
           microphone_id: device || null,
-          system_audio: system,
-          options,
-          target_bundle_id: system && targetApp ? targetApp : null,
+          system_audio: useMac,
+          options: workflowOptions.meeting,
+          target_bundle_id: !draft && useMac && targetApp ? targetApp : null,
         });
+        if (!started.document_id)
+          throw new Error(t("workspace.errors.startMeeting"));
+
         feed.publish(started);
+        setFromNote(null);
         setTitle("");
         setPreparedId(null);
         setEventId("");
         // Open the meeting on your notes, the way you'd start typing in one.
-        if (started.document_id) {
-          setCreate(null);
-          await openDocument(
-            started.document_id,
-            null,
-            undefined,
-            undefined,
-            "note",
-          );
-          void refresh();
-          return;
-        }
+        setCreate(null);
+        await openDocument(
+          started.document_id,
+          null,
+          undefined,
+          undefined,
+          "note",
+        );
+        void refresh();
+        return;
       } else {
         setImportProgress({
           name: files[0]?.split(/[\\/]/).pop() ?? "",
@@ -1085,14 +1142,13 @@ export default function Workspace({
       await refresh();
     } catch (e) {
       timing?.failed();
-      toastError(
-        t(
-          create === "meeting"
-            ? "workspace.errors.startMeeting"
-            : "workspace.errors.startImport",
-        ),
-        e,
-      );
+      if (meeting) {
+        setCaptureError(String(e));
+        setCaptureAttempt((v) => v + 1);
+        void feed.refresh().catch(() => {});
+        return;
+      }
+      toastError(t("workspace.errors.startImport"), e);
     } finally {
       submitLock.current = false;
       setWorking(false);
@@ -1114,6 +1170,7 @@ export default function Workspace({
       await refresh();
     } catch (e) {
       timing?.failed();
+      void feed.refresh().catch(() => {});
       toastError(t("workspace.errors.controlRecording"), e);
     } finally {
       captureLock.current = false;
@@ -1649,6 +1706,230 @@ export default function Workspace({
       )}
     </div>
   );
+  const processingChoices = create ? (
+    <>
+      <h2>{t("workspace.processing")}</h2>
+      <div
+        className="ws-presets"
+        role="group"
+        aria-label={t("workspace.processing")}
+      >
+        <button
+          className="ws-secondary"
+          aria-pressed={options.model === "indic-flex"}
+          onClick={() => chooseEngine("indic-flex")}
+        >
+          {meetingI18n.t("workspace.personal.hinglishFlex")}
+        </button>
+        <button
+          className="ws-secondary"
+          aria-pressed={activePreset === "fast"}
+          onClick={() =>
+            setOptions({
+              ...selectEngine(options, "native"),
+              speakers: false,
+              notes_model: null,
+            })
+          }
+        >
+          {t("workspace.presetFast")}
+        </button>
+        <button
+          className="ws-secondary"
+          aria-pressed={activePreset === "detailed"}
+          onClick={() =>
+            setOptions({
+              ...selectEngine(options, "qwen3-asr"),
+              speakers: false,
+              notes_model: null,
+            })
+          }
+        >
+          {t("workspace.presetDetailed")}
+        </button>
+        <button
+          className="ws-secondary"
+          aria-pressed={activePreset === "notes"}
+          onClick={() =>
+            setOptions({
+              ...selectEngine(options, flexReady ? "indic-flex" : "qwen3-asr"),
+              notes_model: notesChoice(installed),
+            })
+          }
+        >
+          {t("workspace.presetNotes")}
+        </button>
+      </div>
+      {flexReady && options.model !== "indic-flex" && (
+        <button
+          type="button"
+          className="ws-text-button"
+          onClick={() => chooseEngine("indic-flex")}
+        >
+          {t(
+            "setupFix.ready",
+            "Ready on this Mac · Use Flex for Hindi and English",
+          )}
+        </button>
+      )}
+      {mixed(options.model) && (
+        <section className="mixed-setup">
+          <strong>
+            {speechEngines.find((e) => e.value === options.model)?.label}
+          </strong>
+          <p>
+            {meetingI18n.t(
+              "workspace.personal.nemotron3SeparatesSpeakersAfterRecordingHindi",
+            )}
+          </p>
+          {options.model === "indic-flex" && (
+            <p>
+              {installed.includes("indic-flex-kv")
+                ? t("setupFix.cached", "Cached decoder installed")
+                : t(
+                    "setupFix.cachedHelp",
+                    "Flex setup includes the cached decoder for faster first use. Existing installations can still use the standard decoder.",
+                  )}
+            </p>
+          )}
+          {missingPacks.length > 0 && (
+            <>
+              <p>
+                {meetingI18n.t("workspace.personal.fromHuggingFace")}{" "}
+                {missingPacks
+                  .map((p) => p.name + " (" + p.license + ")")
+                  .join(", ")}
+              </p>
+              <button
+                className="ws-secondary"
+                disabled={!!download || !!installingBundle}
+                onClick={() => void installBundle()}
+              >
+                {installingBundle
+                  ? (download?.verifying
+                      ? t("workspace.verifyingFiles", "Verifying files…")
+                      : t("workspace.downloading")) +
+                    " · " +
+                    installingBundle
+                  : t("workspace.download") +
+                    " · " +
+                    displayBytes(
+                      missingPacks.reduce((n, pack) => n + remaining(pack), 0),
+                    )}
+              </button>
+              {storage && (
+                <p>
+                  {t("workspace.freeStorage")} ·{" "}
+                  {displayBytes(storage.free_bytes)}
+                </p>
+              )}
+              {installingBundle && (
+                <>
+                  {download && (
+                    <TransferStatus
+                      download={download}
+                      displayBytes={displayBytes}
+                    />
+                  )}
+                  <button
+                    className="ws-text-button"
+                    onClick={() => void api.cancelDownload()}
+                  >
+                    {meetingI18n.t("workspace.personal.cancel")}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      <details className="ws-processing-details">
+        <summary>{t("workspace.processingDetails")}</summary>
+        <p className="ws-capability-note">
+          {t(
+            "workspace.finalOnly",
+            "These choices apply to final meeting transcripts or imported recordings. Voice typing controls the live preview.",
+          )}
+        </p>
+        {modelOptions}
+      </details>
+      {assessment && (
+        <p className="ws-capability-note">
+          {t(`workspace.timing.${assessment.timing}`, {
+            model: assessment.transcription_model,
+          })}
+        </p>
+      )}
+      {assessment && options.notes_model && (
+        <p className="ws-capability-note">
+          {t("workspace.memoryAvailable", {
+            gb: (assessment.available_memory_bytes / 1024 ** 3).toFixed(1),
+          })}{" "}
+          {assessment.notes_observation
+            ? t("workspace.memoryObserved", {
+                gb: (
+                  assessment.notes_observation.peak_bytes /
+                  1024 ** 3
+                ).toFixed(1),
+                count: assessment.notes_observation.samples,
+              })
+            : t("workspace.memoryUnmeasured")}
+        </p>
+      )}
+      {assessment && !assessment.can_process && (
+        <div className="ws-alert" role="status">
+          <p>
+            {create === "import"
+              ? t(
+                  "setupFix.import",
+                  "Choose an installed engine or download the missing files to transcribe this audio.",
+                )
+              : t("workspace.setupNeeded")}
+          </p>
+          <ul>
+            {assessment.issues.map((issue, i) => (
+              <li key={i}>
+                {t(`workspace.readiness.${issue.code}`, {
+                  model: issue.model,
+                })}
+              </li>
+            ))}
+          </ul>
+          {assessment.issues.some((issue) => issue.code === "memory") && (
+            <button
+              type="button"
+              onClick={() => setReadinessCheck((v) => v + 1)}
+            >
+              {t("workspace.recheckMemory")}
+            </button>
+          )}
+          <button
+            onClick={() => {
+              setReturnToSetup(create);
+              setPage("settings");
+              setSettingsPage("models");
+              setCreate(null);
+            }}
+          >
+            {t("workspace.modelSetup")}
+          </button>
+          {(options.speakers || options.notes_model) && (
+            <button
+              onClick={() =>
+                setOptions({
+                  ...options,
+                  speakers: false,
+                  notes_model: null,
+                })
+              }
+            >
+              {t("workspace.withoutEnhancements")}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  ) : null;
   return (
     <div
       className="ws-shell"
@@ -2147,7 +2428,51 @@ export default function Workspace({
                   current?.id === next.id ? next : current,
                 )
               }
-              onRecord={(draft) => void beginMeeting(draft)}
+              recordingControls={(draft, flush, locked) => (
+                <div className="note-recorder">
+                  <button
+                    type="button"
+                    className="ws-primary ws-note-record"
+                    disabled={locked || working || !!recordingId}
+                    aria-label={
+                      micReady && !screenEnabled && !working
+                        ? t("workspace.personal.recordThisMeeting")
+                        : undefined
+                    }
+                    aria-describedby="capture-mode"
+                    onClick={async () => {
+                      if (!(await flush())) return;
+                      if (!micReady || screenEnabled)
+                        await beginMeeting(draft());
+                      else await submit(draft());
+                    }}
+                  >
+                    <Mic size={15} aria-hidden />
+                    {working
+                      ? t("meetingOrb.starting", "Starting…")
+                      : !micReady || screenEnabled
+                        ? t("capture.setup", "Set up recording")
+                        : t("capture.record", "Record")}
+                  </button>
+                  <button
+                    type="button"
+                    id="capture-mode"
+                    disabled={locked || working || !!recordingId}
+                    title={t("capture.options", "Recording options")}
+                    onClick={async () => {
+                      if (await flush()) await beginMeeting(draft());
+                    }}
+                  >
+                    {screenEnabled
+                      ? t("capture.context", "Screen context on")
+                      : useMac
+                        ? t("capture.both", "Mic + computer")
+                        : t("capture.mic", "Mic only")}
+                    <SlidersHorizontal size={14} aria-hidden />
+                  </button>
+                  {captureError && <p role="alert">{captureError}</p>}
+                </div>
+              )}
               inTrash={page === "trash"}
               saveBarrier={saveBarrier}
               installed={installed}
@@ -2191,7 +2516,183 @@ export default function Workspace({
                 void refresh();
               }}
             />
-          ) : create ? (
+          ) : create === "meeting" ? (
+            <section className="ws-creation capture-page">
+              <button
+                className="ws-text-button"
+                disabled={working}
+                onClick={() => {
+                  if (fromNote && fromNote === preparedId)
+                    void openDocument(fromNote);
+                  else setCreate(null);
+                  setFromNote(null);
+                }}
+              >
+                <ArrowLeft size={16} />
+                {t("workspace.back")}
+              </button>
+              <div className="capture-hero">
+                <Scenery scene={9} />
+                <h1>{t("workspace.recordMeeting")}</h1>
+                <input
+                  aria-label={t("workspace.title")}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t("workspace.meetingTitle")}
+                />
+              </div>
+              <div className="capture-lines">
+                <WsSelect
+                  label={t("workspace.microphone")}
+                  value={device}
+                  onChange={setDevice}
+                  options={[
+                    { value: "", label: t("workspace.defaultMicrophone") },
+                    ...devices.map((d) => ({ value: d.id, label: d.name })),
+                  ]}
+                />
+                {captureCheckError ? (
+                  <div role="alert">
+                    <WsErrorDetail
+                      message={t("workspace.errors.captureCheck")}
+                      detail={captureCheckError}
+                    />
+                    <button onClick={() => setCaptureAttempt((v) => v + 1)}>
+                      {t("workspace.retry")}
+                    </button>
+                  </div>
+                ) : !captureReadiness ? (
+                  <p role="status">
+                    {t("capture.checking", "Checking microphone…")}
+                  </p>
+                ) : !captureReadiness.supported ? (
+                  <p role="alert">{t("workspace.captureUnsupported")}</p>
+                ) : !captureReadiness.microphone ? (
+                  <button
+                    className="capture-allow"
+                    onClick={() => void requestInput("microphone")}
+                  >
+                    {requested.microphone
+                      ? t("capture.openMicrophone", "Open Microphone settings")
+                      : t("workspace.allowMicrophone")}
+                  </button>
+                ) : missingInput ? (
+                  <p role="alert">
+                    {t("workspace.microphoneUnavailable")}{" "}
+                    <button onClick={() => setCaptureAttempt((v) => v + 1)}>
+                      {t("workspace.retry")}
+                    </button>
+                  </p>
+                ) : null}
+                {system &&
+                captureReadiness?.supported &&
+                !captureReadiness.system ? (
+                  <div className="capture-missing">
+                    <span>{t("capture.noMac", "Computer audio is off")}</span>
+                    <button
+                      className="capture-allow"
+                      onClick={() => void requestInput("system")}
+                    >
+                      {requested.system
+                        ? t(
+                            "capture.openComputer",
+                            "Open Screen & System Audio settings",
+                          )
+                        : t("workspace.allowComputerAudio")}
+                    </button>
+                  </div>
+                ) : (
+                  <WsToggle
+                    checked={system}
+                    onChange={setSystem}
+                    label={t("workspace.computerAudio")}
+                  />
+                )}
+                {useMac && (callApps.length > 0 || targetApp) && (
+                  <WsSelect
+                    label={t("workspace.captureFrom.label")}
+                    value={targetApp}
+                    onChange={setTargetApp}
+                    options={[
+                      {
+                        value: "",
+                        label: t("workspace.captureFrom.allApps"),
+                      },
+                      ...callApps.map((app) => ({
+                        value: app.bundle_id,
+                        label: app.name,
+                      })),
+                    ]}
+                  />
+                )}
+              </div>
+              <div className="capture-action">
+                <button
+                  className="ws-primary"
+                  disabled={working || !micReady || !!recordingId}
+                  onClick={() => void submit()}
+                >
+                  {working ? (
+                    <>
+                      <GlowOrb state="idle" level={0} size={22} />
+                      {t("meetingOrb.starting", "Starting…")}
+                    </>
+                  ) : (
+                    <>
+                      <Mic size={17} aria-hidden />
+                      {micReady && !useMac
+                        ? t("capture.only", "Record mic only")
+                        : assessment && !assessment.can_process
+                          ? t("workspace.recordForLater")
+                          : t("workspace.startRecording")}
+                    </>
+                  )}
+                </button>
+                <span>
+                  {assessment && !assessment.can_process
+                    ? t("workspace.setupNeeded")
+                    : t("capture.after", "Transcribes when you stop.")}
+                </span>
+              </div>
+              {captureError && <p role="alert">{captureError}</p>}
+              <details className="capture-options">
+                <summary>
+                  <SlidersHorizontal size={15} />
+                  {t("capture.options", "Recording options")}{" "}
+                  {screenEnabled && (
+                    <span>{t("capture.context", "Screen context on")}</span>
+                  )}
+                </summary>
+                {!preparedId && agenda.length > 0 && (
+                  <WsSelect
+                    label={meetingI18n.t("workspace.personal.calendarEvent")}
+                    value={eventId}
+                    onChange={(id) => {
+                      setEventId(id);
+                      setTitle(agenda.find((e) => e.id === id)?.title ?? "");
+                    }}
+                    options={[
+                      { value: "", label: "No event" },
+                      ...agenda.map((e) => ({
+                        value: e.id,
+                        label:
+                          day(e.start) +
+                          " · " +
+                          clock(e.start) +
+                          " · " +
+                          e.title,
+                      })),
+                    ]}
+                  />
+                )}
+                <ScreenSetup onEnabled={setScreenEnabled} />
+                <button className="ws-text-button" onClick={copyConsentMessage}>
+                  {t("workspace.consent.copy")}
+                </button>
+                {processingChoices}
+              </details>
+            </section>
+          ) : create === "import" ? (
             <section className="ws-creation">
               <button
                 className="ws-text-button"
@@ -2201,504 +2702,84 @@ export default function Workspace({
                 {t("workspace.back")}
               </button>
               <h1>
-                {create === "meeting" ? (
-                  <Mic aria-hidden="true" />
-                ) : (
-                  <AudioLines aria-hidden="true" />
-                )}
-                {t(
-                  create === "meeting"
-                    ? "workspace.recordMeeting"
-                    : "workspace.importAudio",
-                )}
+                <AudioLines aria-hidden="true" />
+                {t("workspace.importAudio")}
               </h1>
-              <p className="ws-description">
-                {t(
-                  create === "meeting"
-                    ? "workspace.meetingHelp"
-                    : "workspace.importHelp",
+              <p className="ws-description">{t("workspace.importHelp")}</p>
+              <div className="ws-file-selection">
+                {inspecting && (
+                  <p role="status">{t("workspace.checkingFiles")}</p>
                 )}
-              </p>
-              {create === "meeting" ? (
-                <div className="ws-form-grid">
-                  <div className="ws-capture-preflight" role="status">
-                    {captureCheckError && (
-                      <div role="alert">
-                        <WsErrorDetail
-                          message={t("workspace.errors.captureCheck")}
-                          detail={captureCheckError}
-                        />
-                      </div>
-                    )}
-                    {captureReadiness && !captureReadiness.supported && (
-                      <p>{t("workspace.captureUnsupported")}</p>
-                    )}
-                    {captureReadiness?.supported && (
-                      <>
-                        <p>
-                          {t(
-                            captureReadiness.microphone
-                              ? "workspace.microphoneReady"
-                              : "workspace.microphonePermissionNeeded",
-                          )}
-                        </p>
-                        {!captureReadiness.microphone && (
-                          <button
-                            onClick={async () => {
-                              try {
-                                await api.requestCapturePermission(
-                                  "microphone",
-                                );
-                                setCaptureReadiness(
-                                  await api.captureReadiness(system),
-                                );
-                              } catch (error) {
-                                toastError(
-                                  t("workspace.errors.requestAccess"),
-                                  error,
-                                );
-                              }
-                            }}
-                          >
-                            {t("workspace.allowMicrophone")}
-                          </button>
-                        )}
-                        {system && (
-                          <p>
-                            {t(
-                              captureReadiness.system
-                                ? "workspace.computerAudioReady"
-                                : "workspace.computerPermissionNeeded",
-                            )}
-                          </p>
-                        )}
-                        {system && !captureReadiness.system && (
-                          <button
-                            onClick={async () => {
-                              try {
-                                await api.requestCapturePermission("system");
-                                setCaptureReadiness(
-                                  await api.captureReadiness(system),
-                                );
-                              } catch (error) {
-                                toastError(
-                                  t("workspace.errors.requestAccess"),
-                                  error,
-                                );
-                              }
-                            }}
-                          >
-                            {t("workspace.allowComputerAudio")}
-                          </button>
-                        )}
-                      </>
-                    )}
-                    {device && !devices.some((item) => item.id === device) && (
-                      <p>{t("workspace.microphoneUnavailable")}</p>
-                    )}
+                {inspectionError && (
+                  <div role="alert">
+                    <WsErrorDetail
+                      message={t("workspace.errors.inspectFiles")}
+                      detail={inspectionError}
+                    />
                   </div>
-                  {!preparedId && agenda.length > 0 && (
-                    <WsSelect
-                      label={meetingI18n.t("workspace.personal.calendarEvent")}
-                      value={eventId}
-                      onChange={(id) => {
-                        setEventId(id);
-                        setTitle(agenda.find((e) => e.id === id)?.title ?? "");
-                      }}
-                      options={[
-                        { value: "", label: "No event" },
-                        ...agenda.map((e) => ({
-                          value: e.id,
-                          label:
-                            day(e.start) +
-                            " · " +
-                            clock(e.start) +
-                            " · " +
-                            e.title,
-                        })),
-                      ]}
-                    />
-                  )}
-                  <label>
-                    {t("workspace.title")}
-                    <input
-                      value={title}
-                      onChange={(e) => setTitle(e.target.value)}
-                      placeholder={t("workspace.meetingTitle")}
-                    />
-                  </label>
-                  <WsSelect
-                    label={t("workspace.microphone")}
-                    value={device}
-                    onChange={setDevice}
-                    options={[
-                      { value: "", label: t("workspace.defaultMicrophone") },
-                      ...devices.map((d) => ({ value: d.id, label: d.name })),
-                    ]}
-                  />
-                  <WsToggle
-                    checked={system}
-                    onChange={setSystem}
-                    label={t("workspace.computerAudio")}
-                    hint={t("workspace.systemPermission")}
-                  />
-                  {system && (callApps.length > 0 || targetApp) && (
-                    <WsSelect
-                      label={t("workspace.captureFrom.label")}
-                      value={targetApp}
-                      onChange={setTargetApp}
-                      options={[
-                        {
-                          value: "",
-                          label: t("workspace.captureFrom.allApps"),
-                        },
-                        ...callApps.map((app) => ({
-                          value: app.bundle_id,
-                          label: app.name,
-                        })),
-                      ]}
-                    />
-                  )}
-                  <button
-                    type="button"
-                    className="ws-text-button"
-                    onClick={copyConsentMessage}
-                  >
-                    {t("workspace.consent.copy")}
-                  </button>
-                </div>
-              ) : (
-                <div className="ws-file-selection">
-                  {inspecting && (
-                    <p role="status">{t("workspace.checkingFiles")}</p>
-                  )}
-                  {inspectionError && (
-                    <div role="alert">
-                      <WsErrorDetail
-                        message={t("workspace.errors.inspectFiles")}
-                        detail={inspectionError}
-                      />
-                    </div>
-                  )}
-                  {files.map((file, i) => (
-                    <div key={`${file}-${i}`}>
-                      <AudioLines size={17} />
-                      <span>
-                        {file.split(/[\\/]/).pop()}
-                        {inspections.find((item) => item.path === file) && (
-                          <small className="ws-file-detail">
-                            {(() => {
-                              const item = inspections.find(
-                                (item) => item.path === file,
-                              )!;
-                              return (
-                                item.error ||
-                                `${t("workspace.sizeMB", { value: (item.bytes / 1024 ** 2).toFixed(1) })} · ${item.duration === null ? t("workspace.durationUnknown") : duration(item.duration)}`
-                              );
-                            })()}
-                          </small>
-                        )}
-                      </span>
-                      <button
-                        className="ws-icon-button"
-                        aria-label={t("workspace.removeFile")}
-                        disabled={working}
-                        onClick={async () => {
-                          try {
-                            await api.discardPartialImport(file);
-                            setFiles((current) =>
-                              current.filter((path) => path !== file),
+                )}
+                {files.map((file, i) => (
+                  <div key={`${file}-${i}`}>
+                    <AudioLines size={17} />
+                    <span>
+                      {file.split(/[\\/]/).pop()}
+                      {inspections.find((item) => item.path === file) && (
+                        <small className="ws-file-detail">
+                          {(() => {
+                            const item = inspections.find(
+                              (item) => item.path === file,
+                            )!;
+                            return (
+                              item.error ||
+                              `${t("workspace.sizeMB", { value: (item.bytes / 1024 ** 2).toFixed(1) })} · ${item.duration === null ? t("workspace.durationUnknown") : duration(item.duration)}`
                             );
-                          } catch (error) {
-                            toastError(t("workspace.errors.removeFile"), error);
-                          }
-                        }}
-                      >
-                        <X size={15} />
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    className="ws-text-button"
-                    onClick={() => void chooseFiles()}
-                  >
-                    {t("workspace.chooseFiles")}
-                  </button>
-                </div>
-              )}
-              {create === "meeting" && <ScreenSetup />}
-              <h2>{t("workspace.processing")}</h2>
-              <div
-                className="ws-presets"
-                role="group"
-                aria-label={t("workspace.processing")}
-              >
+                          })()}
+                        </small>
+                      )}
+                    </span>
+                    <button
+                      className="ws-icon-button"
+                      aria-label={t("workspace.removeFile")}
+                      disabled={working}
+                      onClick={async () => {
+                        try {
+                          await api.discardPartialImport(file);
+                          setFiles((current) =>
+                            current.filter((path) => path !== file),
+                          );
+                        } catch (error) {
+                          toastError(t("workspace.errors.removeFile"), error);
+                        }
+                      }}
+                    >
+                      <X size={15} />
+                    </button>
+                  </div>
+                ))}
                 <button
-                  className="ws-secondary"
-                  aria-pressed={options.model === "indic-flex"}
-                  onClick={() => chooseEngine("indic-flex")}
+                  className="ws-text-button"
+                  onClick={() => void chooseFiles()}
                 >
-                  {meetingI18n.t("workspace.personal.hinglishFlex")}
-                </button>
-                <button
-                  className="ws-secondary"
-                  aria-pressed={activePreset === "fast"}
-                  onClick={() =>
-                    setOptions({
-                      ...selectEngine(options, "native"),
-                      speakers: false,
-                      notes_model: null,
-                    })
-                  }
-                >
-                  {t("workspace.presetFast")}
-                </button>
-                <button
-                  className="ws-secondary"
-                  aria-pressed={activePreset === "detailed"}
-                  onClick={() =>
-                    setOptions({
-                      ...selectEngine(options, "qwen3-asr"),
-                      speakers: false,
-                      notes_model: null,
-                    })
-                  }
-                >
-                  {t("workspace.presetDetailed")}
-                </button>
-                <button
-                  className="ws-secondary"
-                  aria-pressed={activePreset === "notes"}
-                  onClick={() =>
-                    setOptions({
-                      ...selectEngine(
-                        options,
-                        flexReady ? "indic-flex" : "qwen3-asr",
-                      ),
-                      notes_model: notesChoice(installed),
-                    })
-                  }
-                >
-                  {t("workspace.presetNotes")}
+                  {t("workspace.chooseFiles")}
                 </button>
               </div>
-              {flexReady && options.model !== "indic-flex" && (
-                <button
-                  type="button"
-                  className="ws-text-button"
-                  onClick={() => chooseEngine("indic-flex")}
-                >
-                  {t(
-                    "setupFix.ready",
-                    "Ready on this Mac · Use Flex for Hindi and English",
-                  )}
-                </button>
-              )}
-              {mixed(options.model) && (
-                <section className="mixed-setup">
-                  <strong>
-                    {
-                      speechEngines.find((e) => e.value === options.model)
-                        ?.label
-                    }
-                  </strong>
-                  <p>
-                    {meetingI18n.t(
-                      "workspace.personal.nemotron3SeparatesSpeakersAfterRecordingHindi",
-                    )}
-                  </p>
-                  {options.model === "indic-flex" && (
-                    <p>
-                      {installed.includes("indic-flex-kv")
-                        ? t("setupFix.cached", "Cached decoder installed")
-                        : t(
-                            "setupFix.cachedHelp",
-                            "Flex setup includes the cached decoder for faster first use. Existing installations can still use the standard decoder.",
-                          )}
-                    </p>
-                  )}
-                  {missingPacks.length > 0 && (
-                    <>
-                      <p>
-                        {meetingI18n.t("workspace.personal.fromHuggingFace")}{" "}
-                        {missingPacks
-                          .map((p) => p.name + " (" + p.license + ")")
-                          .join(", ")}
-                      </p>
-                      <button
-                        className="ws-secondary"
-                        disabled={!!download || !!installingBundle}
-                        onClick={() => void installBundle()}
-                      >
-                        {installingBundle
-                          ? (download?.verifying
-                              ? t(
-                                  "workspace.verifyingFiles",
-                                  "Verifying files…",
-                                )
-                              : t("workspace.downloading")) +
-                            " · " +
-                            installingBundle
-                          : t("workspace.download") +
-                            " · " +
-                            displayBytes(
-                              missingPacks.reduce(
-                                (n, pack) => n + remaining(pack),
-                                0,
-                              ),
-                            )}
-                      </button>
-                      {storage && (
-                        <p>
-                          {t("workspace.freeStorage")} ·{" "}
-                          {displayBytes(storage.free_bytes)}
-                        </p>
-                      )}
-                      {installingBundle && (
-                        <>
-                          {download && (
-                            <TransferStatus
-                              download={download}
-                              displayBytes={displayBytes}
-                            />
-                          )}
-                          <button
-                            className="ws-text-button"
-                            onClick={() => void api.cancelDownload()}
-                          >
-                            {meetingI18n.t("workspace.personal.cancel")}
-                          </button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </section>
-              )}
-              <details className="ws-processing-details">
-                <summary>{t("workspace.processingDetails")}</summary>
-                <p className="ws-capability-note">
-                  {t(
-                    "workspace.finalOnly",
-                    "These choices apply to final meeting transcripts or imported recordings. Voice typing controls the live preview.",
-                  )}
-                </p>
-                {modelOptions}
-              </details>
-              {assessment && (
-                <p className="ws-capability-note">
-                  {t(`workspace.timing.${assessment.timing}`, {
-                    model: assessment.transcription_model,
-                  })}
-                </p>
-              )}
-              {assessment && options.notes_model && (
-                <p className="ws-capability-note">
-                  {t("workspace.memoryAvailable", {
-                    gb: (assessment.available_memory_bytes / 1024 ** 3).toFixed(
-                      1,
-                    ),
-                  })}{" "}
-                  {assessment.notes_observation
-                    ? t("workspace.memoryObserved", {
-                        gb: (
-                          assessment.notes_observation.peak_bytes /
-                          1024 ** 3
-                        ).toFixed(1),
-                        count: assessment.notes_observation.samples,
-                      })
-                    : t("workspace.memoryUnmeasured")}
-                </p>
-              )}
-              {assessment && !assessment.can_process && (
-                <div className="ws-alert" role="status">
-                  <p>
-                    {create === "import"
-                      ? t(
-                          "setupFix.import",
-                          "Choose an installed engine or download the missing files to transcribe this audio.",
-                        )
-                      : t("workspace.setupNeeded")}
-                  </p>
-                  <ul>
-                    {assessment.issues.map((issue, i) => (
-                      <li key={i}>
-                        {t(`workspace.readiness.${issue.code}`, {
-                          model: issue.model,
-                        })}
-                      </li>
-                    ))}
-                  </ul>
-                  {assessment.issues.some(
-                    (issue) => issue.code === "memory",
-                  ) && (
-                    <button
-                      type="button"
-                      onClick={() => setReadinessCheck((v) => v + 1)}
-                    >
-                      {t("workspace.recheckMemory")}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => {
-                      setReturnToSetup(create);
-                      setPage("settings");
-                      setSettingsPage("models");
-                      setCreate(null);
-                    }}
-                  >
-                    {t("workspace.modelSetup")}
-                  </button>
-                  {(options.speakers || options.notes_model) && (
-                    <button
-                      onClick={() =>
-                        setOptions({
-                          ...options,
-                          speakers: false,
-                          notes_model: null,
-                        })
-                      }
-                    >
-                      {t("workspace.withoutEnhancements")}
-                    </button>
-                  )}
-                </div>
-              )}
+
+              {processingChoices}
               <button
                 className="ws-primary"
                 disabled={
                   working ||
-                  (create === "meeting" &&
-                    (!captureReadiness?.supported ||
-                      !captureReadiness.microphone ||
-                      (system && !captureReadiness.system) ||
-                      !devices.length ||
-                      (!!device &&
-                        !devices.some((item) => item.id === device)))) ||
-                  (create === "import" &&
-                    (!files.length ||
-                      inspecting ||
-                      !!inspectionError ||
-                      inspections.some((item) => !!item.error) ||
-                      !assessment?.can_process))
+                  !files.length ||
+                  inspecting ||
+                  !!inspectionError ||
+                  inspections.some((item) => !!item.error) ||
+                  !assessment?.can_process
                 }
                 onClick={() => void submit()}
               >
-                {working && create === "meeting" ? (
-                  <>
-                    <GlowOrb state="idle" level={0} size={22} />
-                    {t("meetingOrb.starting", "Starting…")}
-                  </>
-                ) : working ? (
-                  t("workspace.working")
-                ) : (
-                  t(
-                    create === "meeting"
-                      ? assessment?.can_process
-                        ? "workspace.startRecording"
-                        : "workspace.recordForLater"
-                      : "workspace.startTranscription",
-                  )
-                )}
+                {working
+                  ? t("workspace.working")
+                  : t("workspace.startTranscription")}
                 <ArrowUpRight size={17} />
               </button>
             </section>

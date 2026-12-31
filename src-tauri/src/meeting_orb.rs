@@ -290,7 +290,7 @@ pub fn meeting_orb_drag(app: AppHandle, delta_y: f64, done: bool) {
     }) else {
         return;
     };
-    let position = platform::position_after_drag(origin, delta_y);
+    let position = platform::position_after_drag(&app, origin, delta_y);
     with_state(&app, |inner| {
         inner.dragged_to = Some(position);
         if done {
@@ -405,6 +405,7 @@ mod platform {
             .has_shadow(false)
             .transparent(true)
             .no_activate(true)
+            .hides_on_deactivate(false)
             .corner_radius(0.0)
             .accepts_mouse_moved_events(true)
             // Clicking the orb must never take focus from the meeting app.
@@ -446,10 +447,10 @@ mod platform {
         });
     }
 
-    /// The usable area of the primary display (the one with the menu bar).
+    /// Start on the active display. Keep the same display through expansion and drag.
     fn visible_frame(mtm: MainThreadMarker) -> Option<NSRect> {
-        NSScreen::screens(mtm)
-            .firstObject()
+        NSScreen::mainScreen(mtm)
+            .or_else(|| NSScreen::screens(mtm).firstObject())
             .map(|screen| screen.visibleFrame())
     }
 
@@ -472,7 +473,14 @@ mod platform {
 
     pub fn place(app: &AppHandle, expanded: bool, position: f64) {
         on_main(app, move |app, mtm| {
-            let (Ok(panel), Some(screen)) = (app.get_webview_panel(LABEL), visible_frame(mtm))
+            let Ok(panel) = app.get_webview_panel(LABEL) else {
+                return;
+            };
+            let Some(screen) = panel
+                .as_panel()
+                .screen()
+                .map(|s| s.visibleFrame())
+                .or_else(|| visible_frame(mtm))
             else {
                 return;
             };
@@ -486,8 +494,12 @@ mod platform {
     pub fn show(app: &AppHandle) {
         let position = super::stored_position(app);
         on_main(app, move |app, mtm| {
+            if app.get_webview_panel(LABEL).is_err() {
+                create(app);
+            }
             let (Ok(panel), Some(screen)) = (app.get_webview_panel(LABEL), visible_frame(mtm))
             else {
+                log::warn!("Meeting panel unavailable. Use the recording bar or menu bar.");
                 return;
             };
             panel
@@ -507,9 +519,15 @@ mod platform {
 
     /// Converts pointer travel into a new position, keeping the orb on screen.
     /// Commands without `async` run on the main thread, so the screen is readable.
-    pub fn position_after_drag(origin: f64, delta_y: f64) -> f64 {
+    pub fn position_after_drag(_app: &AppHandle, origin: f64, delta_y: f64) -> f64 {
         let height = MainThreadMarker::new()
-            .and_then(visible_frame)
+            .and_then(|mtm| {
+                _app.get_webview_panel(LABEL)
+                    .ok()
+                    .and_then(|panel| panel.as_panel().screen())
+                    .map(|screen| screen.visibleFrame())
+                    .or_else(|| visible_frame(mtm))
+            })
             .map(|screen| screen.size.height)
             .filter(|height| *height > 0.0);
         let Some(height) = height else {
@@ -561,7 +579,7 @@ mod platform {
     pub fn place(_app: &AppHandle, _expanded: bool, _position: f64) {}
     pub fn show(_app: &AppHandle) {}
     pub fn hide(_app: &AppHandle) {}
-    pub fn position_after_drag(origin: f64, _delta_y: f64) -> f64 {
+    pub fn position_after_drag(_app: &AppHandle, origin: f64, _delta_y: f64) -> f64 {
         origin
     }
     pub fn start_hover_poller(_app: &AppHandle, _running: Arc<AtomicBool>) {}

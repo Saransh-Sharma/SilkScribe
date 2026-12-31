@@ -40,7 +40,11 @@ async function screen(
   );
 }
 
-export function ScreenSetup() {
+export const screenPreference = async () => (await screen("prefs")).enabled;
+
+export function ScreenSetup({
+  onEnabled,
+}: { onEnabled?: (enabled: boolean) => void } = {}) {
   const [enabled, setEnabled] = useState(false);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
@@ -48,18 +52,23 @@ export function ScreenSetup() {
     let mounted = true;
     void screen("prefs")
       .then((s) => {
-        if (mounted) setEnabled(s.enabled);
+        if (mounted) {
+          setEnabled(s.enabled);
+          onEnabled?.(s.enabled);
+        }
       })
       .catch(() => {});
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [onEnabled]);
   const update = async () => {
     setBusy(true);
     setIssue("");
     try {
-      setEnabled((await screen("enable", { enabled: !enabled })).enabled);
+      const next = (await screen("enable", { enabled: !enabled })).enabled;
+      setEnabled(next);
+      onEnabled?.(next);
     } catch (e) {
       setIssue(String(e));
     } finally {

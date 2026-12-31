@@ -109,6 +109,51 @@ fn reconcile_modifiers(current: &mut Modifiers, flags: CGEventFlags) {
     }
 }
 
+// Fn has its own flag, unlike the left/right modifier pairs. A duplicate
+// Globe event must never invert the next hold or release. Only call this for
+// actual modifier events: arrows and media keys can also carry SecondaryFn.
+fn update_modifier(
+    current: &mut Modifiers,
+    changed: Modifiers,
+    flags: CGEventFlags,
+) -> Option<bool> {
+    let was_down = current.contains(changed);
+    let down = if changed == Modifiers::FN {
+        reconcile_modifiers(current, flags);
+        flags_have_fn(flags)
+    } else {
+        !was_down
+    };
+    current.set(changed, down);
+    (was_down != down).then_some(down)
+}
+
+#[cfg(test)]
+mod fn_tests {
+    use super::*;
+
+    #[test]
+    fn globe_edges_follow_flags_after_duplicate_or_missing_changes() {
+        let mut current = Modifiers::SHIFT_LEFT;
+        let key = keycode_to_modifier(0x3f).unwrap();
+        assert_eq!(key, Modifiers::FN);
+        let down = CGEventFlags::MaskSecondaryFn;
+        let up = CGEventFlags::empty();
+        assert_eq!(update_modifier(&mut current, key, up), None);
+        assert_eq!(update_modifier(&mut current, key, down), Some(true));
+        assert_eq!(current, Modifiers::FN);
+        assert_eq!(update_modifier(&mut current, key, down), None);
+        assert_eq!(update_modifier(&mut current, key, up), Some(false));
+        assert_eq!(update_modifier(&mut current, key, up), None);
+        assert!(current.is_empty());
+        assert_eq!(
+            update_modifier(&mut current, key, down | CGEventFlags::MaskShift),
+            Some(true)
+        );
+        assert_eq!(current, Modifiers::SHIFT_LEFT | Modifiers::FN);
+    }
+}
+
 /// The callback function for the event tap
 ///
 /// Returns NULL to block the event, or the event pointer to pass it through.
@@ -217,15 +262,11 @@ unsafe extern "C-unwind" fn event_tap_callback(
                         changed_modifier: None,
                     });
                 } else if let Some(modifier_bit) = changed_modifier {
-                    // Regular modifier key — use keycode to toggle the specific bit
-                    let was_set = state.current_modifiers.contains(modifier_bit);
-                    let is_key_down = !was_set;
-
-                    if is_key_down {
-                        state.current_modifiers |= modifier_bit;
-                    } else {
-                        state.current_modifiers &= !modifier_bit;
-                    }
+                    let Some(is_key_down) =
+                        update_modifier(&mut state.current_modifiers, modifier_bit, flags)
+                    else {
+                        return event.as_ptr();
+                    };
 
                     // Re-derive modifiers after update (include FN from flags)
                     let new_modifiers = if flags_have_fn(flags) {
@@ -245,28 +286,6 @@ unsafe extern "C-unwind" fn event_tap_callback(
                         is_key_down,
                         changed_modifier: changed_modifier,
                     });
-                } else if keycode == 0x3F {
-                    // FN key itself — tracked via flags, not keycode state
-                    let had_fn = modifiers.contains(Modifiers::FN);
-                    let has_fn = flags_have_fn(flags);
-                    if had_fn != has_fn {
-                        let new_modifiers = if has_fn {
-                            state.current_modifiers | Modifiers::FN
-                        } else {
-                            state.current_modifiers & !Modifiers::FN
-                        };
-
-                        if has_fn {
-                            should_block = state.should_block(new_modifiers, None);
-                        }
-
-                        let _ = state.event_sender.send(KeyEvent {
-                            modifiers: new_modifiers,
-                            key: None,
-                            is_key_down: has_fn,
-                            changed_modifier: Some(Modifiers::FN),
-                        });
-                    }
                 }
             }
             // Mouse button events

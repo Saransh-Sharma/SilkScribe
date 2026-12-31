@@ -102,6 +102,19 @@ The lesson is a short, local script. After a deliberate invitation, play once. A
 
 ### Keep real capture honest
 
+**One signal in two places.** The [note bar](../../src/components/workspace/RecordingBar.tsx) and [floating orb](../../src/meeting-orb/MeetingOrb.tsx) share [the same state calculation](../../src/meeting-orb/recordingSignal.ts). Start the panel on the active display, keep it there during hover, expansion and drag, and avoid taking focus from the call. The in-app bar must remain usable even if the panel fails. Keep the portrait stable and let the meter carry the signal.
+
+| Observation | Visible response |
+| --- | --- |
+| Start or Resume accepted, first mic write pending | Show Starting and zero the meter. Wait for the writer before indicating capture. |
+| A buffer has been written | Show Recording and elapsed time. A silent buffer is valid. Only measured peaks should change the glow. Hide the computer meter in mic-only mode. |
+| Dictation borrows the mic | Explain the gap. Exclude the gated mic from the glow. Computer audio may still contribute if enabled. |
+| Pause confirmed | Hold elapsed time, zero the meters, show Paused and offer Resume. Exclude audio received during the pause. |
+| No status update for 3.1 seconds | Show Checking recording and reconcile with native status. A mic stall detected by the writer or a failed write needs an explicit warning. |
+| Stop in flight | Show Saving audio. Leave note autosave independent of the audio and transcription result. |
+
+Test with reduced motion and a silent room. The label, elapsed time, source and controls should still explain what happened. Check [physical Fn and the floating panel](local-testing.md#check-recording-and-push-to-talk-separately) separately from the fixture.
+
 [Speaker lookup](../../src/components/field/speaker.ts) expects time-ordered transcript segments. Its prefix index supports a backwards seek. It returns no speaker in gaps and overlaps. Test an exact end boundary, one turn nested within a longer turn, unknown labels, an edited name and an undone self assignment. Rebuild the lookup when the underlying segments change. Do not reuse the demo's alternating speakers for recorded material.
 
 [SignalWave.tsx](../../src/overlay/SignalWave.tsx) uses 30 bars in a single SVG path. It consumes measured peaks at most every 50 ms and treats stale input after 300 ms separately. Keep React reconciliation out of the audio sample loop. A live meter and the lesson's decorative equalizer serve different purposes. Always retain the status label and direct controls when motion is reduced.

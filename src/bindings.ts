@@ -828,6 +828,14 @@ async openVoicePrivacy(microphone: boolean) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
+async openComputerAudioPrivacy() : Promise<Result<null, string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("open_computer_audio_privacy") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 /**
  * Try to initialize Enigo (keyboard/mouse simulation).
  * On macOS, this will return an error if accessibility permissions are not granted.
@@ -2132,7 +2140,7 @@ export type RecordingStatus = { document_id: string | null; paused: boolean; sec
 /**
  * Dictation is recording, so the meeting's mic track is silenced.
  */
-mic_gated?: boolean }
+mic_gated?: boolean; microphone_only?: boolean; waiting_for_audio?: boolean }
 /**
  * A word or phrase that's always written another way, e.g. "gonna" as
  * "going to" or "ss" as "SilkScribe".

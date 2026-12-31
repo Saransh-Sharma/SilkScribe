@@ -404,6 +404,11 @@ pub struct RecordingStatus {
     /// Dictation is recording, so the meeting's mic track is silenced.
     #[serde(default)]
     pub mic_gated: bool,
+    // Capture started without a computer audio stream.
+    #[serde(default)]
+    pub microphone_only: bool,
+    #[serde(default)]
+    pub waiting_for_audio: bool,
 }
 impl Default for RecordingStatus {
     fn default() -> Self {
@@ -413,6 +418,8 @@ impl Default for RecordingStatus {
             seconds: 0.0,
             microphone_level: 0.0,
             system_level: 0.0,
+            microphone_only: false,
+            waiting_for_audio: false,
             error: None,
             mic_gated: false,
         }

@@ -2,6 +2,7 @@ import { Portrait } from "../field/Portrait";
 import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { commands, type LiveSegment } from "@/bindings";
 import { duration } from "./api";
@@ -25,6 +26,7 @@ export function LiveTranscript({
   onPreview?: (text: string) => void;
 }) {
   const { t } = useTranslation();
+  const [unavailable, setUnavailable] = useState(false);
   const [segments, setSegments] = useState<LiveSegment[]>(stored);
 
   useEffect(() => {
@@ -33,6 +35,7 @@ export function LiveTranscript({
 
   useEffect(() => {
     if (!live) return;
+    setUnavailable(false);
     let disposed = false;
     let off: (() => void) | null = null;
     const merge = (incoming: LiveSegment[]) =>
@@ -41,20 +44,31 @@ export function LiveTranscript({
         const added = incoming.filter((segment) => !known.has(segment.id));
         return added.length ? [...current, ...added] : current;
       });
-    void listen<{ document_id: string; segment: LiveSegment }>(
-      "meeting-live-segment",
-      ({ payload }) => {
-        if (payload.document_id === documentId) merge([payload.segment]);
-      },
-    ).then((unlisten) => {
-      if (disposed) unlisten();
-      else off = unlisten;
-    });
-    void commands.workspaceLiveTranscript().then((transcript) => {
-      if (!disposed && transcript?.document_id === documentId) {
-        merge(transcript.segments);
-      }
-    });
+    if (isTauri())
+      void listen<{ document_id: string; segment: LiveSegment }>(
+        "meeting-live-segment",
+        ({ payload }) => {
+          if (payload.document_id === documentId) merge([payload.segment]);
+        },
+      )
+        .then((unlisten) => {
+          if (disposed) unlisten();
+          else off = unlisten;
+        })
+        .catch(() => {
+          if (!disposed) setUnavailable(true);
+        });
+    void commands
+      .workspaceLiveTranscript()
+      .then((transcript) => {
+        if (!disposed && transcript?.document_id === documentId) {
+          if (transcript.unavailable) setUnavailable(true);
+          merge(transcript.segments);
+        }
+      })
+      .catch(() => {
+        if (!disposed) setUnavailable(true);
+      });
     return () => {
       disposed = true;
       off?.();
@@ -67,9 +81,11 @@ export function LiveTranscript({
   if (!segments.length) {
     return (
       <p className="ws-empty-copy">
-        {live
-          ? t("meetingOrb.listeningBody")
-          : t("workspace.transcriptPending")}
+        {live && unavailable
+          ? t("meetingOrb.unavailableTitle")
+          : live
+            ? t("meetingOrb.listeningBody")
+            : t("workspace.transcriptPending")}
       </p>
     );
   }

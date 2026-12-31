@@ -380,13 +380,19 @@ function selection(el: HTMLTextAreaElement) {
 type Props = {
   documentId: string;
   autoFocus?: boolean;
+  quiet?: boolean;
   onContentChange?: (hasContent: boolean) => void;
 };
 export function UserNotes(props: Props) {
   return <Editor key={props.documentId} {...props} />;
 }
 
-function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
+function Editor({
+  documentId,
+  autoFocus = false,
+  quiet = false,
+  onContentChange,
+}: Props) {
   const { t } = useTranslation();
   const [session] = useState(() => sessionFor(documentId));
   const { history, queue } = session;
@@ -761,6 +767,41 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
     ? t("workspace.editor.edit", "Edit your notes")
     : t("workspace.editor.preview", "Preview your notes");
   const ModeIcon = preview ? Pencil : Eye;
+  const tools = (
+    <div
+      role="group"
+      aria-label={t("workspace.editor.format", "Format private notes")}
+    >
+      {!preview &&
+        actions.map(([Icon, label, run, disabled]) => (
+          <button
+            key={label}
+            type="button"
+            title={label}
+            aria-label={label}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={run}
+            disabled={!loaded || disabled}
+          >
+            <Icon size={15} />
+          </button>
+        ))}
+      <button
+        type="button"
+        title={mode}
+        aria-label={mode}
+        onClick={() => {
+          restore.current = true;
+          setRewrite(undefined);
+          session.preview = !preview;
+          setPreview(!preview);
+        }}
+        disabled={!loaded}
+      >
+        <ModeIcon size={15} />
+      </button>
+    </div>
+  );
   return (
     <section className="ws-user-notes" aria-labelledby={`notes-${documentId}`}>
       <div className="private-heading">
@@ -769,39 +810,18 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
           <LockKeyhole size={12} aria-hidden />
           {t("workspace.personal.privateOnThisDevice")}
         </span>
-        <div
-          role="group"
-          aria-label={t("workspace.editor.format", "Format private notes")}
-        >
-          {!preview &&
-            actions.map(([Icon, label, run, disabled]) => (
-              <button
-                key={label}
-                type="button"
-                title={label}
-                aria-label={label}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={run}
-                disabled={!loaded || disabled}
-              >
-                <Icon size={15} />
-              </button>
-            ))}
-          <button
-            type="button"
-            title={mode}
-            aria-label={mode}
-            onClick={() => {
-              restore.current = true;
-              setRewrite(undefined);
-              session.preview = !preview;
-              setPreview(!preview);
-            }}
-            disabled={!loaded}
-          >
-            <ModeIcon size={15} />
-          </button>
-        </div>
+        {quiet ? (
+          <details className="note-format">
+            <summary
+              aria-label={t("workspace.editor.format", "Format private notes")}
+            >
+              {t("capture.format", "Aa")}
+            </summary>
+            {tools}
+          </details>
+        ) : (
+          tools
+        )}
       </div>
       {rewrite && (
         <PrivateRewrite
@@ -896,10 +916,14 @@ function Editor({ documentId, autoFocus = false, onContentChange }: Props) {
           aria-activedescendant={
             menuOpen ? menuId + "-" + slash.index : undefined
           }
-          placeholder={t(
-            "workspace.editor.slash.placeholder",
-            "Type your notes or start a line with / for formatting and meeting outlines.",
-          )}
+          placeholder={
+            quiet
+              ? t("capture.write", "Start writing…")
+              : t(
+                  "workspace.editor.slash.placeholder",
+                  "Type your notes or start a line with / for formatting and meeting outlines.",
+                )
+          }
           onBlur={() => setSlash(undefined)}
           onCompositionStart={() => setSlash(undefined)}
           value={body}

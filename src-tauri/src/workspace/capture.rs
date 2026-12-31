@@ -199,7 +199,10 @@ pub fn start(
     // Reserve the meeting slot before crossing the native bridge.
     *recording = Some(Recording {
         document_id: doc.id.clone(),
-        last_status: RecordingStatus::default(),
+        last_status: RecordingStatus {
+            microphone_only: !options.system_audio,
+            ..RecordingStatus::default()
+        },
     });
     let result = call(
         json!({"operation":"start","path":path,"system":options.system_audio,"device":options.microphone_id,"app":options.target_bundle_id}),
@@ -271,6 +274,8 @@ fn status_locked(recording: &mut Option<Recording>) -> Result<RecordingStatus> {
         Ok(v) => {
             r.last_status = RecordingStatus {
                 document_id: Some(r.document_id.clone()),
+                microphone_only: r.last_status.microphone_only,
+                waiting_for_audio: v["waiting_for_audio"].as_bool().unwrap_or(true),
                 paused: v["paused"].as_bool().unwrap_or(r.last_status.paused),
                 seconds: v["seconds"].as_f64().unwrap_or(r.last_status.seconds),
                 microphone_level: v["microphone_level"].as_f64().unwrap_or(0.0),

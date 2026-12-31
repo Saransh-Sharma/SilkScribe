@@ -112,7 +112,7 @@ function BarContents({
     <div className="ws-recording-bar" data-state={signal.state}>
       <div className="ss-recording-controls">
         <span className="ss-capture-indicator">
-          <GlowOrb size={24} state={signal.state} level={signal.level} />
+          <GlowOrb size={38} state={signal.state} level={signal.level} />
           <strong role={status.error ? undefined : "status"}>
             {signal.label}
           </strong>
@@ -124,23 +124,32 @@ function BarContents({
               mine
               identity="self"
               size={22}
-              pose={!status.paused && !gated ? "listening" : "idle"}
+              pose={
+                signal.state === "recording" && !gated ? "listening" : "idle"
+              }
             />
             {gated && <MicOff size={12} aria-hidden />}
-            {t("meetingOrb.microphone")}
+            {status.microphone_only
+              ? t("capture.mic", "Mic only")
+              : t("meetingOrb.microphone")}
           </span>
           <WsMeter
             label={t("workspace.microphoneLevel")}
             value={signal.microphone}
           />
         </div>
-        <div className="ss-capture-source">
-          <span>
-            <Users size={16} aria-hidden />
-            {t("meetingOrb.computerAudio")}
-          </span>
-          <WsMeter label={t("workspace.systemLevel")} value={signal.computer} />
-        </div>
+        {!status.microphone_only && (
+          <div className="ss-capture-source">
+            <span>
+              <Users size={16} aria-hidden />
+              {t("meetingOrb.computerAudio")}
+            </span>
+            <WsMeter
+              label={t("workspace.systemLevel")}
+              value={signal.computer}
+            />
+          </div>
+        )}
         <button
           disabled={busy}
           className="ws-secondary ss-capture-toggle"

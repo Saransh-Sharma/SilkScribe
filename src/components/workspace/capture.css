@@ -1,0 +1,276 @@
+/* The recording source, start action and recovery stay above optional settings. */
+.ws-main .ws-creation.capture-page {
+  max-inline-size: 590px;
+  margin-inline: auto;
+  padding-block: 0 32px;
+}
+.ws-creation.capture-page > .ws-text-button {
+  margin-bottom: clamp(16px, 5vh, 52px);
+}
+.capture-hero {
+  position: relative;
+  padding-block: 10px 20px;
+}
+.capture-hero .fn-print {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  mask-image: linear-gradient(to right, transparent, #000 18% 84%, transparent);
+  width: min(31%, 162px);
+  pointer-events: none;
+}
+.capture-hero .motif {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.72;
+}
+.capture-page .capture-hero h1 {
+  font: 500 clamp(34px, 4vw, 48px) / 1.13 var(--ss-heading, Georgia, serif);
+  letter-spacing: -0.035em;
+  margin: 0 0 12px;
+  max-width: 70%;
+}
+.ws-creation .capture-hero input {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 4px 0;
+  width: 68%;
+  font-size: 16px;
+  box-shadow: none;
+  color: var(--ss-text-secondary);
+}
+.capture-hero input:hover {
+  box-shadow: inset 0 -1px var(--ss-border-default);
+}
+.capture-lines {
+  border-block: 1px solid var(--ss-border-default);
+}
+.capture-lines .ws-field,
+.capture-missing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-direction: row;
+  min-height: 58px;
+  padding: 8px 0;
+  flex-wrap: wrap;
+}
+.capture-lines .ws-field + .ws-field,
+.capture-missing {
+  border-top: 1px solid var(--ss-border-subtle);
+}
+.capture-lines .ws-field:not(.ws-field-toggle) > .relative {
+  max-width: min(100%, 300px);
+  width: auto;
+}
+.capture-lines .ws-field .ss-control {
+  box-shadow: none;
+  min-height: 34px;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.capture-lines .ws-field-label,
+.capture-missing {
+  font-weight: 500;
+  font-size: 14px;
+}
+.capture-lines button.capture-allow,
+.capture-lines [role="alert"] button {
+  color: var(--ss-brand-primary);
+  font-size: 13px;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.capture-lines button.capture-allow:hover {
+  text-decoration: underline;
+}
+.capture-page [role="alert"],
+.note-recorder [role="alert"] {
+  font-size: 13px;
+  color: var(--ss-state-danger);
+  overflow-wrap: anywhere;
+}
+.capture-action {
+  margin-block: 26px 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+}
+.capture-action > span {
+  font-size: 13px;
+  color: var(--ss-text-secondary);
+  flex: 1 1 145px;
+}
+.capture-page .capture-action .ws-primary {
+  padding: 12px 20px;
+  border-radius: 99px;
+  margin: 0;
+  min-height: 44px;
+}
+.capture-options > summary,
+.note-ask > summary,
+.note-format > summary {
+  list-style: none;
+  color: var(--ss-text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+}
+.capture-options > summary::-webkit-details-marker,
+.note-ask > summary::-webkit-details-marker,
+.note-format > summary::-webkit-details-marker {
+  display: none;
+}
+.ws-creation .capture-options > summary,
+.note-ask > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  width: fit-content;
+}
+.capture-options > summary::after,
+.note-ask > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-bottom: 1.5px solid;
+  border-right: 1.5px solid;
+  transform: translateY(-2px) rotate(45deg);
+  margin-inline: 3px;
+}
+.capture-options[open] > summary::after,
+.note-ask[open] > summary::after {
+  transform: translateY(1px) rotate(225deg);
+}
+.capture-options[open] > summary {
+  margin-bottom: 12px;
+}
+.capture-options > summary span {
+  color: var(--ss-brand-primary);
+}
+.capture-options summary:hover,
+.note-ask > summary:hover,
+.note-format > summary:hover {
+  color: var(--ss-brand-primary);
+}
+.note-recorder {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.note-recorder #capture-mode {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  padding: 7px;
+  border-radius: 10px;
+  color: var(--ss-text-secondary);
+}
+.note-recorder #capture-mode:hover {
+  background: var(--ss-bg-elevated);
+}
+.ws-transcript .note-recorder .ws-note-record {
+  background: var(--ss-brand-primary);
+  color: var(--ss-brand-on-primary);
+  min-height: 36px;
+  padding-inline: 16px;
+  font-size: 13px;
+}
+.ws-transcript .note-recorder .ws-note-record:hover {
+  filter: brightness(0.94);
+}
+.ws-transcript[data-notebook] .ws-detail-date {
+  background: none;
+  padding-inline: 0;
+}
+.ws-transcript[data-notebook] .ws-toolbar {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.ws-transcript[data-notebook] .ws-note-more[open] {
+  flex-basis: 100%;
+}
+.ws-note-more[open] > summary {
+  margin-inline-end: 0;
+}
+.ws-transcript[data-notebook] .private-heading h2 {
+  position: absolute;
+  clip-path: inset(50%);
+  height: 1px;
+  width: 1px;
+  overflow: hidden;
+}
+.note-format {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.note-format > summary {
+  padding: 6px 8px;
+  font-size: 15px;
+}
+.ws-transcript[data-notebook] .private-heading .ws-private-label {
+  color: var(--ss-text-secondary);
+}
+.ws-transcript[data-notebook] .ws-user-notes textarea {
+  min-height: clamp(165px, 100dvh - 394px, 690px);
+  resize: vertical;
+}
+.ws-transcript[data-notebook] .ws-user-notes textarea:focus-visible {
+  border-block-start-color: var(--ss-border-default);
+}
+.note-ask {
+  border-top: 1px solid var(--ss-border-subtle);
+  padding-block: 8px;
+}
+.ws-main .ws-recording-bar {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  padding: 10px clamp(12px, 2vw, 26px);
+  box-shadow: 0 4px 20px #25150408;
+}
+.ws-shell[data-collapsed="true"] .ws-main .ws-recording-bar {
+  padding-inline-start: 58px;
+}
+.ws-shell[data-reader="true"] .ws-main:has(.ws-recording-bar) {
+  padding-inline-start: 0;
+}
+.ws-shell:has(.ws-recording-bar) .ss-sidebar-toggle {
+  z-index: 9;
+}
+.ws-recording-bar .ss-capture-indicator time {
+  font-variant-numeric: tabular-nums;
+  min-width: 4ch;
+}
+.ws-recording-bar .ss-capture-toggle {
+  background: var(--ss-bg-surface-alt);
+  font-weight: 600;
+}
+@media (max-width: 680px), (max-height: 570px) {
+  .ws-creation.capture-page > .ws-text-button {
+    margin-bottom: 6px;
+  }
+  .capture-hero {
+    padding-bottom: 8px;
+  }
+  .capture-action {
+    margin-block: 14px 6px;
+  }
+  .capture-lines .ws-field,
+  .capture-missing {
+    min-height: 46px;
+  }
+  .note-recorder {
+    margin-inline-start: 0;
+  }
+}

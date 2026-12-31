@@ -341,6 +341,7 @@ test("meeting and import setup survive reload with independent defaults", async 
   await page
     .getByRole("textbox", { name: "Title", exact: true })
     .fill("Monday planning");
+  await page.locator(".capture-options > summary").click();
   await page
     .getByRole("button", { name: "Fast transcript", exact: true })
     .click();
@@ -364,6 +365,7 @@ test("meeting and import setup survive reload with independent defaults", async 
   await expect(
     page.getByRole("textbox", { name: "Title", exact: true }),
   ).toHaveValue("Monday planning");
+  await page.locator(".capture-options > summary").click();
   await showEngineOptions(page);
   await expect(
     page.getByRole("button", { name: "Engine", exact: true }),
@@ -724,6 +726,7 @@ test("New notes need no calendar or audio, and can be restored", async ({
   await page.goto(fixture);
   await page.getByRole("button", { name: "New note" }).click();
   await page.getByRole("textbox", { name: "Your notes" }).fill("Private prep");
+  await page.locator(".ws-note-more summary").click();
   await page.getByRole("button", { name: "Move to Trash" }).click();
   await page.getByRole("button", { name: "Trash", exact: true }).click();
   await page.getByRole("button", { name: "Restore", exact: true }).click();
@@ -1084,6 +1087,7 @@ test("meeting setup offers a heads-up for the people on the call", async ({
 }) => {
   await page.goto(fixture);
   await page.getByRole("button", { name: "Record meeting" }).first().click();
+  await page.locator(".capture-options > summary").click();
   await expect(
     page.getByRole("button", { name: "Copy a heads-up message" }),
   ).toBeVisible();
@@ -1343,6 +1347,7 @@ test("meeting setup asks which template the notes follow", async ({ page }) => {
   await page.getByRole("button", { name: "Record meeting" }).first().click();
   // Only notes have a template.
   await expect(page.getByLabel("Notes template")).toHaveCount(0);
+  await page.locator(".capture-options > summary").click();
   await page.getByRole("button", { name: "Transcript + notes" }).click();
   await showEngineOptions(page);
   await expect(page.getByLabel("Notes template")).toBeVisible();
@@ -1415,6 +1420,7 @@ test("Hinglish uses a fixed mixed preset, supports both alternatives and leaves 
   await page
     .getByRole("button", { name: "Record meeting", exact: true })
     .click();
+  await page.locator(".capture-options > summary").click();
   await page.getByRole("button", { name: "Hinglish · Flex" }).click();
   const selection = () =>
     page.evaluate(() =>

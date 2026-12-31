@@ -178,12 +178,22 @@ pub fn initialize_enigo(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub fn open_voice_privacy(app: AppHandle, microphone: bool) -> Result<(), String> {
-    use tauri_plugin_opener::OpenerExt;
     let pane = if microphone {
         "Privacy_Microphone"
     } else {
         "Privacy_Accessibility"
     };
+    open_privacy_pane(app, pane)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn open_computer_audio_privacy(app: AppHandle) -> Result<(), String> {
+    open_privacy_pane(app, "Privacy_ScreenCapture")
+}
+
+fn open_privacy_pane(app: AppHandle, pane: &str) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
     app.opener()
         .open_url(
             format!("x-apple.systempreferences:com.apple.preference.security?{pane}"),

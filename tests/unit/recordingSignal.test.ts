@@ -63,3 +63,21 @@ test("a stale read, missing document or pending operation never carries meter en
     recordingSignal({ ...active, error: "Recording paused" }, "stop", false),
   ).toMatchObject({ state: "error", level: 0 });
 });
+
+test("the orb waits for written audio and a mic-only session ignores computer peaks", () => {
+  const starting = { ...active, waiting_for_audio: true };
+  expect(recordingSignal(starting, null, false)).toMatchObject({
+    state: "idle",
+    level: 0,
+  });
+  expect(
+    recordingSignal({ ...starting, paused: true }, null, false).state,
+  ).toBe("paused");
+  expect(
+    recordingSignal(
+      { ...active, microphone_level: 0, microphone_only: true },
+      null,
+      false,
+    ),
+  ).toEqual({ state: "recording", microphone: 0, computer: 0, level: 0 });
+});

@@ -25,7 +25,6 @@ import {
   Copy,
   Ellipsis,
   FileX2,
-  Mic,
   Undo2,
   Download,
   Check,
@@ -140,7 +139,7 @@ export function Transcript({
   onScene,
   progress,
   progressDetail,
-  onRecord,
+  recordingControls,
   onVersionChanged,
   inTrash,
   onBack,
@@ -158,7 +157,11 @@ export function Transcript({
   onScene: (scene: number) => void;
   progress: number;
   progressDetail?: WorkDetail;
-  onRecord: (draft: Document) => void;
+  recordingControls: (
+    draft: () => Document,
+    flush: () => Promise<boolean>,
+    locked: boolean,
+  ) => React.ReactNode;
   onVersionChanged: (doc: Document) => void;
   inTrash: boolean;
   /** Changes each time a document is opened, so focus moves into it once
@@ -183,6 +186,8 @@ export function Transcript({
     initial.stage === "complete" &&
     !initial.audio_path &&
     !initial.segments.length;
+  const capturing = initial.stage === "recording" || initial.stage === "paused";
+  const writing = notebook || capturing;
   const focusEditor = !inTrash && !openFiling && (notebook || focusNotes);
   useEffect(() => {
     if (openToken && focusedOpen === openToken) return;
@@ -891,9 +896,69 @@ export function Transcript({
   const trashLabel = inTrash
     ? t("workspace.personal.restore")
     : t("workspace.editor.moveToTrash", "Move to Trash");
+  const documentTools = (
+    <>
+      <button
+        className="ws-icon-button"
+        aria-label={t("workspace.saved")}
+        title={t("workspace.saved")}
+        aria-pressed={doc.saved}
+        disabled={locked}
+        onClick={() => change({ ...doc, saved: !doc.saved })}
+      >
+        <Bookmark size={17} fill={doc.saved ? "currentColor" : "none"} />
+      </button>
+      {!locked && doc.source !== "dictation" && (
+        <button
+          className="ws-icon-button"
+          aria-label={trashLabel}
+          title={trashLabel}
+          onClick={async () => {
+            if (!(await flush())) return;
+            try {
+              await api.trash(doc.id, !inTrash);
+              onBack();
+            } catch (e) {
+              toast.error(String(e));
+            }
+          }}
+        >
+          {inTrash ? (
+            <Undo2 size={16} aria-hidden />
+          ) : (
+            <Trash2 size={16} aria-hidden />
+          )}
+        </button>
+      )}
+      <div className="ws-export">
+        <Download size={16} aria-hidden="true" />
+        <Dropdown
+          selectedValue={null}
+          placeholder={t("workspace.export")}
+          ariaLabel={t("workspace.export")}
+          options={(doc.history_id || notebook
+            ? ["txt", "md", "json"]
+            : ["txt", "md", "srt", "vtt", "json"]
+          ).map((f) => ({
+            value: f,
+            label: f.toUpperCase(),
+          }))}
+          onSelect={(value) => {
+            setExportContent({
+              original_text: false,
+              transcript: true,
+              notes: false,
+              speakers: true,
+            });
+            setExportFormat(value);
+          }}
+        />
+      </div>
+    </>
+  );
   return (
     <article
-      data-notebook={notebook || undefined}
+      data-notebook={writing || undefined}
       className={`ws-transcript ${doc.source !== "dictation" ? "personal-reading" : ""}`}
       ref={root}
       tabIndex={-1}
@@ -968,63 +1033,8 @@ export function Transcript({
         {saveState === "saveFailed" && (
           <button onClick={() => void flush()}>{t("workspace.retry")}</button>
         )}
-        <button
-          className="ws-icon-button"
-          aria-label={t("workspace.saved")}
-          title={t("workspace.saved")}
-          aria-pressed={doc.saved}
-          disabled={locked}
-          onClick={() => change({ ...doc, saved: !doc.saved })}
-        >
-          <Bookmark size={17} fill={doc.saved ? "currentColor" : "none"} />
-        </button>
-        {!locked && doc.source !== "dictation" && (
-          <button
-            className="ws-icon-button"
-            aria-label={trashLabel}
-            title={trashLabel}
-            onClick={async () => {
-              if (!(await flush())) return;
-              try {
-                await api.trash(doc.id, !inTrash);
-                onBack();
-              } catch (e) {
-                toast.error(String(e));
-              }
-            }}
-          >
-            {inTrash ? (
-              <Undo2 size={16} aria-hidden />
-            ) : (
-              <Trash2 size={16} aria-hidden />
-            )}
-          </button>
-        )}
-        <div className="ws-export">
-          <Download size={16} aria-hidden="true" />
-          <Dropdown
-            selectedValue={null}
-            placeholder={t("workspace.export")}
-            ariaLabel={t("workspace.export")}
-            options={(doc.history_id || notebook
-              ? ["txt", "md", "json"]
-              : ["txt", "md", "srt", "vtt", "json"]
-            ).map((f) => ({
-              value: f,
-              label: f.toUpperCase(),
-            }))}
-            onSelect={(value) => {
-              setExportContent({
-                original_text: false,
-                transcript: true,
-                notes: false,
-                speakers: true,
-              });
-              setExportFormat(value);
-            }}
-          />
-        </div>
-        {!notebook && deleteButton}
+        {!writing && documentTools}
+        {!writing && deleteButton}
       </div>
       <div className="fn-meeting-title">
         <input
@@ -1065,10 +1075,10 @@ export function Transcript({
             ))}
           </div>
         ) : (
-          <Scenery scene={notebook || tab === "notes" ? 3 : 2} />
+          <Scenery scene={writing || tab === "notes" ? 3 : 2} />
         )}
       </div>
-      {!notebook && (
+      {!writing && (
         <p className="ws-meta ws-meeting-meta">
           <span>{t(`workspace.source.${doc.source}`)}</span>
           {meetingDate}
@@ -1088,22 +1098,14 @@ export function Transcript({
         </p>
       )}
       <div className="personal-filing">
-        {notebook && meetingDate}
-        {!inTrash && <FolderPicker filing={filing} />}
-        {notebook && !inTrash && (
-          <button
-            className="ws-primary ws-note-record"
-            aria-label={t("workspace.personal.recordThisMeeting")}
-            disabled={locked}
-            onClick={async () => {
-              if (await flush()) onRecord(latest.current);
-            }}
-          >
-            <Mic size={14} aria-hidden />
-            {t("workspace.startRecording")}
-          </button>
+        {writing && meetingDate}
+        {(!writing || openFiling) && !inTrash && (
+          <FolderPicker filing={filing} />
         )}
-        {notebook && (
+        {notebook &&
+          !inTrash &&
+          recordingControls(() => latest.current, flush, locked)}
+        {writing && (
           <details
             className="ws-note-more"
             onToggle={(event) => {
@@ -1118,6 +1120,16 @@ export function Transcript({
             </summary>
             {loadNoteTools && (
               <div>
+                {documentTools}
+                {capturing && (
+                  <MeetingPrivacy
+                    doc={doc}
+                    locked
+                    flush={flush}
+                    onChanged={onUpdated}
+                  />
+                )}
+                {!openFiling && !inTrash && <FolderPicker filing={filing} />}
                 {!inTrash && (
                   <>
                     <Organizer
@@ -1155,10 +1167,10 @@ export function Transcript({
             }
           />
         )}
-        {!notebook && !inTrash && doc.source !== "dictation" && (
+        {!writing && !inTrash && doc.source !== "dictation" && (
           <Organizer id={doc.id} filing={filing} onUpdated={onUpdated} />
         )}
-        {!notebook && doc.source !== "dictation" && (
+        {!writing && doc.source !== "dictation" && (
           <MeetingPrivacy
             doc={doc}
             locked={locked || inTrash}
@@ -1169,7 +1181,7 @@ export function Transcript({
             }}
           />
         )}
-        {!notebook && !inTrash && doc.source === "meeting" && (
+        {!writing && !inTrash && doc.source === "meeting" && (
           <MeetingSeries id={doc.id} onUpdated={filing.refresh} />
         )}
       </div>
@@ -1772,7 +1784,11 @@ export function Transcript({
               }
             >
               {doc.source === "meeting" && (
-                <UserNotes documentId={doc.id} autoFocus={focusEditor} />
+                <UserNotes
+                  documentId={doc.id}
+                  autoFocus={focusEditor}
+                  quiet={writing}
+                />
               )}
               {!(doc.stage === "complete" && !doc.audio_path) && (
                 <LiveTranscript
@@ -1783,14 +1799,17 @@ export function Transcript({
                 />
               )}
               {doc.stage === "complete" && !doc.audio_path && (
-                <AskPanel
-                  documentId={doc.id}
-                  onOpen={(_, at) => {
-                    if (at !== null) seek(at);
-                  }}
-                  onSetupEngine={onSetupModels}
-                  shortcut="/"
-                />
+                <details className="note-ask">
+                  <summary>{t("capture.ask", "Ask this meeting")}</summary>{" "}
+                  <AskPanel
+                    documentId={doc.id}
+                    onOpen={(_, at) => {
+                      if (at !== null) seek(at);
+                    }}
+                    onSetupEngine={onSetupModels}
+                    shortcut="/"
+                  />
+                </details>
               )}
               {(doc.stage === "recording" || doc.stage === "paused") &&
                 preview && (

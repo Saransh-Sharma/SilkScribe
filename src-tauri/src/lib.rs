@@ -729,6 +729,7 @@ fn command_builder() -> Builder<tauri::Wry> {
             commands::open_app_data_dir,
             commands::check_apple_intelligence_available,
             commands::open_voice_privacy,
+            commands::open_computer_audio_privacy,
             commands::initialize_enigo,
             commands::initialize_shortcuts,
             commands::models::get_available_models,

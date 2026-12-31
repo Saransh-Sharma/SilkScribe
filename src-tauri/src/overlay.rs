@@ -346,6 +346,7 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
             .has_shadow(false)
             .transparent(true)
             .no_activate(true)
+            .hides_on_deactivate(false)
             .corner_radius(0.0)
             .with_window(|w| w.decorations(false).transparent(true))
             .collection_behavior(

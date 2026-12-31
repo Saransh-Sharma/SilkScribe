@@ -69,6 +69,7 @@ test("new notes opened from Trash have active controls", async ({ page }) => {
   await expect(
     page.getByRole("textbox", { name: "Your notes" }),
   ).toBeEditable();
+  await page.locator(".ws-note-more summary").click();
   await expect(
     page.getByRole("button", { name: "Move to Trash" }),
   ).toBeVisible();

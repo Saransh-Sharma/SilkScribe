@@ -21,10 +21,13 @@ export function recordingSignal(
         ? "idle"
         : status.paused
           ? "paused"
-          : "recording";
+          : status.waiting_for_audio
+            ? "idle"
+            : "recording";
   const live = state === "recording" && !pending;
   const microphone =
     live && !status.mic_gated ? boundedLevel(status.microphone_level) : 0;
-  const computer = live ? boundedLevel(status.system_level) : 0;
+  const computer =
+    live && !status.microphone_only ? boundedLevel(status.system_level) : 0;
   return { state, microphone, computer, level: Math.max(microphone, computer) };
 }

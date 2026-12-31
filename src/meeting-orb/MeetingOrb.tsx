@@ -409,7 +409,11 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
         setPinned(false);
         setActionError(null);
         setConsentCopied(false);
-        setStatus({ ...EMPTY_STATUS, document_id: id });
+        setStatus({
+          ...EMPTY_STATUS,
+          document_id: id,
+          waiting_for_audio: true,
+        });
       }
     };
 
@@ -754,21 +758,23 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
                 />
               </span>
             </span>
-            <span className="orb-source">
-              <span className="orb-source-label">
-                {t("meetingOrb.computerAudio")}
+            {!status.microphone_only && (
+              <span className="orb-source">
+                <span className="orb-source-label">
+                  {t("meetingOrb.computerAudio")}
+                </span>
+                <span
+                  className="orb-meter"
+                  role="meter"
+                  aria-label={t("workspace.systemLevel")}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(signal.computer * 100)}
+                >
+                  <span style={{ transform: `scaleX(${signal.computer})` }} />
+                </span>
               </span>
-              <span
-                className="orb-meter"
-                role="meter"
-                aria-label={t("workspace.systemLevel")}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(signal.computer * 100)}
-              >
-                <span style={{ transform: `scaleX(${signal.computer})` }} />
-              </span>
-            </span>
+            )}
           </div>
 
           {gated && (

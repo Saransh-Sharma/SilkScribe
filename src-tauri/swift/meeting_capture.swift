@@ -229,6 +229,7 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     var pausedAt: Double?
     var pausedDuration = 0.0
     var error: String?
+    var waitingForAudio = true
     var microphoneLevel = 0.0
     var systemLevel = 0.0
     var lastMicrophoneBuffer = ProcessInfo.processInfo.systemUptime
@@ -327,6 +328,7 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                 try file?.write(from:silence); gap -= AVAudioFramePosition(count)
             }
             try file?.write(from:buffer)
+            if microphone && file != nil { waitingForAudio = false }
             liveRing.append(source: microphone ? 0 : 1, frame: current, silence: Int(silence), data: data, count: Int(buffer.frameLength))
             if microphone { micFrames = max(current,target)+AVAudioFramePosition(buffer.frameLength) } else { systemFrames = max(current,target)+AVAudioFramePosition(buffer.frameLength) }
         } catch {
@@ -439,11 +441,13 @@ private var capture: AnyObject?
             if let failure=failure {capture=nil;return response(["error":failure])}
             return response(["ok":true])
         }
-        guard let instance=capture as? MeetingCapture else {return response(["seconds":0,"paused":false])}
+        guard let instance=capture as? MeetingCapture else {return response(["error":"No meeting capture is running."])}
         if operation=="pause" { instance.queue.sync {if instance.pausedAt==nil {instance.pausedAt=ProcessInfo.processInfo.systemUptime}} }
         if operation=="resume" { instance.queue.sync {if let time=instance.pausedAt {
             let now = ProcessInfo.processInfo.systemUptime
             instance.pausedDuration += now-time;instance.pausedAt=nil
+            instance.waitingForAudio = true
+            instance.microphoneLevel = 0; instance.systemLevel = 0
             instance.lastMicrophoneBuffer=now;instance.lastSystemBuffer=now;instance.error=nil
         }} }
         if operation=="stop" {
@@ -459,7 +463,7 @@ private var capture: AnyObject?
             let microphoneLevel = paused || microphoneStalled ? 0 : instance.microphoneLevel
             let systemLevel = paused || now-instance.lastSystemBuffer > 3 ? 0 : instance.systemLevel
             let error = instance.error ?? (microphoneStalled ? "The microphone stopped sending audio. Check your input, then pause and resume." : nil)
-            return response(["seconds":instance.elapsed,"paused":paused,"microphone_level":microphoneLevel,"system_level":systemLevel,"mic_gated":isMicGated(),"error":error as Any? ?? NSNull()])
+            return response(["waiting_for_audio":instance.waitingForAudio,"seconds":instance.elapsed,"paused":paused,"microphone_level":microphoneLevel,"system_level":systemLevel,"mic_gated":isMicGated(),"error":error as Any? ?? NSNull()])
         }
     }
 }

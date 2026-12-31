@@ -55,6 +55,7 @@ test("engine choices expose real pack metadata while keyboard preview does not i
   await page
     .getByRole("button", { name: "Record meeting", exact: true })
     .click();
+  await page.locator(".capture-options > summary").click();
   await page.getByRole("button", { name: "Hinglish · Flex" }).click();
   await page.locator("details.ws-processing-details summary").click();
   const engine = page.getByRole("button", { name: "Engine", exact: true });
