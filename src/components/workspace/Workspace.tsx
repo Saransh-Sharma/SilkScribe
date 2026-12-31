@@ -7,6 +7,7 @@ import {
   notesChoice,
   type Download,
 } from "./setupPlan";
+import { FirstLight, useFirstLight } from "./FirstLight";
 import sampleMeeting from "../../../docs/product/examples/launch-review.vtt?raw";
 import { NotificationAccess } from "./NotificationAccess";
 import { VoiceHint, FolderHint, AudioHint } from "./SetupHints";
@@ -300,6 +301,11 @@ export default function Workspace({
   const [pinned, setPinned] = useState<Pick<DocumentSummary, "id" | "title">[]>(
     [],
   );
+  const homeGuide = useFirstLight({
+    known: foldersKnown,
+    empty: !folders.length,
+    error: folderError,
+  });
   const [sidebarVersion, updateSidebar] = useState(0);
   const retryFolders = useCallback(() => updateSidebar((v) => v + 1), []);
   useEffect(() => {
@@ -856,6 +862,7 @@ export default function Workspace({
       if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k")
         return;
       event.preventDefault();
+      homeGuide.close();
       if (askShowingRef.current) {
         setAskFocus((n) => n + 1);
         return;
@@ -867,7 +874,7 @@ export default function Workspace({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [homeGuide.close]);
   const navigate = async (
     next: string,
     focusMain = true,
@@ -3098,11 +3105,40 @@ export default function Workspace({
                     }}
                   />
                 </>
+              ) : home &&
+                homeGuide.show &&
+                !showPaste &&
+                !recordingId &&
+                !active.length ? (
+                <FirstLight
+                  home
+                  guide={homeGuide}
+                  onNote={() => void openNote()}
+                  onSkip={homeGuide.close}
+                  onFolder={() =>
+                    folderError
+                      ? retryFolders()
+                      : folders.length
+                        ? void navigate("folder")
+                        : void openNote("new", "", null, true)
+                  }
+                  onSettings={(tab) => {
+                    setSettingsPage(tab);
+                    void navigate("settings");
+                  }}
+                  onPractice={() => {
+                    homeGuide.close();
+                    void navigate("voice").then(() => setSetupVoice(true));
+                  }}
+                />
               ) : page === "voice" ? (
                 <VoicePage
                   startSetup={setupVoice}
                   onDictationEnabled={onDictationEnabled}
-                  onHome={() => void navigate("home")}
+                  onHome={() => {
+                    homeGuide.close();
+                    void navigate("home");
+                  }}
                   onHistory={() => void navigate("library", true, "dictation")}
                   onOpen={openDocument}
                   onSettings={(tab) => {

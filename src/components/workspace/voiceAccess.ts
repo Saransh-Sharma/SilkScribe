@@ -17,7 +17,12 @@ type VoiceStatus =
   | "input"
   | "shortcut"
   | "ready";
-type Access = { status: VoiceStatus; modelError: boolean; retry: () => void };
+type Access = {
+  inventoryChecked: boolean;
+  status: VoiceStatus;
+  modelError: boolean;
+  retry: () => void;
+};
 export const VoiceAccess = createContext<Access | null>(null);
 
 // Result errors are fulfilled promises in the generated bindings. Only mark
@@ -91,6 +96,7 @@ async function checkModels(current: () => boolean) {
 }
 
 export function useVoiceAccess(enabled: boolean): Access {
+  const [inventoryChecked, checked] = useState(false);
   const [modelError, setModelError] = useState(false);
   const [status, setStatus] = useState<VoiceStatus>("checking");
   const [attempt, setAttempt] = useState(0);
@@ -103,10 +109,16 @@ export function useVoiceAccess(enabled: boolean): Access {
       const settings = useSettingsStore.getState();
       void checkModels(() => id === ticket).then(
         () => {
-          if (id === ticket) setModelError(false);
+          if (id === ticket) {
+            setModelError(false);
+            checked(true);
+          }
         },
         () => {
-          if (id === ticket) setModelError(true);
+          if (id === ticket) {
+            setModelError(true);
+            checked(true);
+          }
         },
       );
       if (settings.inputStatus !== "loading")
@@ -148,5 +160,5 @@ export function useVoiceAccess(enabled: boolean): Access {
       window.removeEventListener("focus", check);
     };
   }, [enabled, attempt]);
-  return { status, retry, modelError };
+  return { status, retry, modelError, inventoryChecked };
 }

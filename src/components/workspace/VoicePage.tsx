@@ -1,3 +1,4 @@
+import { FirstLight, useFirstLight } from "./FirstLight";
 import { Portrait } from "../field/Portrait";
 import { VoiceAccess } from "./voiceAccess";
 import { useContext, useCallback, useEffect, useRef, useState } from "react";
@@ -290,6 +291,7 @@ export function VoicePage({
   const downloaded = useModelStore(
     (state) => state.models.find((item) => item.id === model)?.is_downloaded,
   );
+  const guide = useFirstLight();
   const [ready, setReady] = useState<boolean | null>(null);
   const [setup, setSetup] = useState(startSetup);
   useEffect(() => {
@@ -331,6 +333,23 @@ export function VoicePage({
     setSetup(false);
     trigger.current?.focus();
   };
+  if (guide.show)
+    return (
+      <FirstLight
+        guide={guide}
+        onSettings={onSettings}
+        onSkip={onHome}
+        onReview={() => {
+          guide.close();
+          setSetup(false);
+        }}
+        onPractice={() => {
+          guide.close();
+          setSetup(true);
+          recheck();
+        }}
+      />
+    );
   return (
     <div className="voice-page">
       <header className="voice-heading">
@@ -355,7 +374,16 @@ export function VoicePage({
       <p className="voice-intro">
         {t("voice.intro", "Speak in any app and insert text at your cursor.")}
       </p>
-      <VoiceHint onOpen={setup ? undefined : () => setSetup(true)} />
+      <VoiceHint
+        onOpen={
+          setup
+            ? undefined
+            : () => {
+                guide.reopen();
+                setSetup(true);
+              }
+        }
+      />
       <div className="voice-panel">
         <button
           className="voice-trigger"

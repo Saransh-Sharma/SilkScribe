@@ -3,8 +3,9 @@ import {
   type BotijoElement,
   type BotijoProps,
   type State,
+  type Gesture,
 } from "botijo-site/react";
-import { useRef, memo } from "react";
+import { useRef, useEffect, memo } from "react";
 import { useTranslation } from "react-i18next";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { FieldProfile } from "@/bindings";
@@ -84,6 +85,7 @@ interface Props {
   size?: number;
   speaking?: boolean;
   pose?: State;
+  reaction?: { gesture: Gesture; dance?: boolean };
   interactive?: boolean;
   label?: string;
   onClick?: () => void;
@@ -95,6 +97,7 @@ export const Portrait = memo(function Portrait({
   size = 30,
   speaking = false,
   pose = "idle",
+  reaction,
   interactive = false,
   label,
   onClick,
@@ -116,6 +119,21 @@ export const Portrait = memo(function Portrait({
   const face = useRef<BotijoElement>(null);
   const moving = useMovement(host, size >= 40 || speaking);
   const large = moving && size >= 42;
+  const lastReaction = useRef<Props["reaction"]>();
+  useEffect(() => {
+    if (!moving || !reaction || reaction === lastReaction.current) return;
+    lastReaction.current = reaction;
+    face.current?.play(reaction.gesture);
+    if (!reaction.dance) return;
+    const sequence: Gesture[] = ["wiggle", "spin", "hop", "bow"];
+    const timers = sequence.map((step, index) =>
+      window.setTimeout(
+        () => face.current?.play(step),
+        [830, 1560, 2380, 3050][index],
+      ),
+    );
+    return () => timers.forEach((id) => window.clearTimeout(id));
+  }, [reaction, moving]);
   const content = (
     <span
       className="fn-face"

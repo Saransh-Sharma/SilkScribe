@@ -1,3 +1,4 @@
+import { SpeakerLight } from "./FirstLight";
 import { notesChoice } from "./setupPlan";
 import { Portrait } from "../field/Portrait";
 import { selfKey, forgetLink, speakerAt } from "../field/speaker";
@@ -280,6 +281,8 @@ export function Transcript({
   const [playhead, setPlayhead] = useState(0);
   const lookup = useMemo(() => speakerAt(doc.segments), [doc.segments]);
   const [currentSpeaker, setCurrentSpeaker] = useState<string | null>(null);
+  const [showList, listSpeakers] = useState(false);
+  const [linkFailed, linkError] = useState(false);
   const [self, setSelf] = useState<string | null>(null);
   const attempt = doc.attempt_id ?? "";
   useEffect(() => {
@@ -300,6 +303,7 @@ export function Transcript({
     }
   }, [doc.id, attempt, doc.speakers]);
   function identify(id: string) {
+    linkError(false);
     try {
       if (self === id) {
         forgetLink(doc.id);
@@ -309,6 +313,7 @@ export function Transcript({
         setSelf(id);
       }
     } catch {
+      linkError(true);
       toast.error(t("field.failed"));
     }
   }
@@ -2019,109 +2024,132 @@ export function Transcript({
           role="tabpanel"
           aria-labelledby="tab-speakers"
         >
-          <fieldset disabled={locked}>
-            <p>{t("workspace.speakerHelp")}</p>
-            {!doc.speakers.length && (
-              <p className="ws-empty-copy">{t("workspace.noSpeakers")}</p>
-            )}
-            <button
-              className="ws-secondary"
-              onClick={() =>
-                change({
-                  ...doc,
-                  speakers: [
-                    ...doc.speakers,
-                    {
-                      id: `manual-${Date.now()}`,
-                      name: t("workspace.newSpeaker"),
-                    },
-                  ],
-                })
-              }
-            >
-              <Plus size={15} aria-hidden />
-              {t("workspace.newSpeaker")}
-            </button>
-            <p className="ws-capability-note">
-              {t(
-                "setupFix.speakers",
-                "Choose your voice for this meeting. Playback follows speaker labels. Agenda portraits show guest counts only.",
+          {!showList && !locked && !inTrash ? (
+            <SpeakerLight
+              key={doc.id}
+              doc={doc}
+              self={self}
+              active={currentSpeaker}
+              playing={playing}
+              failed={linkFailed}
+              identify={identify}
+              onEdit={() => listSpeakers(true)}
+              preview={playbackPath ? seek : undefined}
+              pause={() => audio.current?.pause()}
+            />
+          ) : (
+            <fieldset disabled={locked}>
+              {!inTrash && (
+                <button
+                  className="ws-text-button"
+                  onClick={() => listSpeakers(false)}
+                >
+                  {t("firstLight.who", "Which voice is yours?")}
+                </button>
               )}
-            </p>
-            {doc.speakers.map((s) => (
-              <div className="ws-speaker-row" key={s.id}>
-                <span className="ws-speaker-avatar">
-                  <SpeakerAvatar
-                    identity={doc.id + ":" + s.id}
-                    mine={self === s.id}
-                    size={44}
-                    interactive
-                    label={s.name}
-                  />
-                </span>
-                <button
-                  className="fn-me"
-                  type="button"
-                  aria-pressed={self === s.id}
-                  onClick={() => identify(s.id)}
-                >
-                  {self !== s.id && (
-                    <span aria-hidden="true">
-                      <Portrait mine identity="self" size={22} />
-                    </span>
-                  )}
-                  {t(self === s.id ? "field.unset" : "field.set")}
-                </button>
-                <input
-                  aria-label={t("workspace.speakerName")}
-                  value={s.name}
-                  onChange={(e) =>
-                    change({
-                      ...doc,
-                      speakers: doc.speakers.map((x) =>
-                        x.id === s.id ? { ...x, name: e.target.value } : x,
-                      ),
-                    })
-                  }
-                />
-                <button
-                  disabled={
-                    !playbackPath ||
-                    !doc.segments.some((turn) => turn.speaker === s.id)
-                  }
-                  onClick={() =>
-                    seek(
-                      doc.segments.find((turn) => turn.speaker === s.id)
-                        ?.start ?? 0,
-                    )
-                  }
-                >
-                  <Play size={13} aria-hidden />
-                  {t("workspace.speakerSample")}
-                </button>
-                <Dropdown
-                  disabled={locked || doc.speakers.length < 2}
-                  selectedValue={null}
-                  placeholder={t("workspace.mergeSpeaker")}
-                  ariaLabel={t("workspace.mergeSpeaker")}
-                  options={doc.speakers
-                    .filter((x) => x.id !== s.id)
-                    .map((x) => ({ value: x.id, label: x.name }))}
-                  onSelect={(target) => setMerge({ from: s.id, to: target })}
-                />
-              </div>
-            ))}
-            {undoMerge && (
+              <p>{t("workspace.speakerHelp")}</p>
+              {!doc.speakers.length && (
+                <p className="ws-empty-copy">{t("workspace.noSpeakers")}</p>
+              )}
               <button
-                onClick={() => {
-                  change(revertMerge(doc, undoMerge));
-                  setUndoMerge(null);
-                }}
+                className="ws-secondary"
+                onClick={() =>
+                  change({
+                    ...doc,
+                    speakers: [
+                      ...doc.speakers,
+                      {
+                        id: `manual-${Date.now()}`,
+                        name: t("workspace.newSpeaker"),
+                      },
+                    ],
+                  })
+                }
               >
-                {t("workspace.undoMerge")}
+                <Plus size={15} aria-hidden />
+                {t("workspace.newSpeaker")}
               </button>
-            )}
-          </fieldset>
+              <p className="ws-capability-note">
+                {t(
+                  "setupFix.speakers",
+                  "Choose your voice for this meeting. Playback follows speaker labels. Agenda portraits show guest counts only.",
+                )}
+              </p>
+              {doc.speakers.map((s) => (
+                <div className="ws-speaker-row" key={s.id}>
+                  <span className="ws-speaker-avatar">
+                    <SpeakerAvatar
+                      identity={doc.id + ":" + s.id}
+                      mine={self === s.id}
+                      size={44}
+                      interactive
+                      label={s.name}
+                    />
+                  </span>
+                  <button
+                    className="fn-me"
+                    type="button"
+                    aria-pressed={self === s.id}
+                    onClick={() => identify(s.id)}
+                  >
+                    {self !== s.id && (
+                      <span aria-hidden="true">
+                        <Portrait mine identity="self" size={22} />
+                      </span>
+                    )}
+                    {t(self === s.id ? "field.unset" : "field.set")}
+                  </button>
+                  <input
+                    aria-label={t("workspace.speakerName")}
+                    value={s.name}
+                    onChange={(e) =>
+                      change({
+                        ...doc,
+                        speakers: doc.speakers.map((x) =>
+                          x.id === s.id ? { ...x, name: e.target.value } : x,
+                        ),
+                      })
+                    }
+                  />
+                  <button
+                    disabled={
+                      !playbackPath ||
+                      !doc.segments.some((turn) => turn.speaker === s.id)
+                    }
+                    onClick={() =>
+                      seek(
+                        doc.segments.find((turn) => turn.speaker === s.id)
+                          ?.start ?? 0,
+                      )
+                    }
+                  >
+                    <Play size={13} aria-hidden />
+                    {t("workspace.speakerSample")}
+                  </button>
+                  <Dropdown
+                    disabled={locked || doc.speakers.length < 2}
+                    selectedValue={null}
+                    placeholder={t("workspace.mergeSpeaker")}
+                    ariaLabel={t("workspace.mergeSpeaker")}
+                    options={doc.speakers
+                      .filter((x) => x.id !== s.id)
+                      .map((x) => ({ value: x.id, label: x.name }))}
+                    onSelect={(target) => setMerge({ from: s.id, to: target })}
+                  />
+                </div>
+              ))}
+              {undoMerge && (
+                <button
+                  onClick={() => {
+                    change(revertMerge(doc, undoMerge));
+                    setUndoMerge(null);
+                  }}
+                >
+                  {t("workspace.undoMerge")}
+                </button>
+              )}
+            </fieldset>
+          )}
         </section>
       )}
       {tab === "notes" && (

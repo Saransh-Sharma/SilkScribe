@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.2] — First light
+
+- Set up voice typing one step at a time on Home and Voice typing. Keep working in the notebook while permissions are pending.
+- Follow progress with your saved portrait. It responds to setup checks and celebrates successful completion. Motion preferences apply throughout.
+- Preview a labeled turn and link your portrait in Speakers. Rename, merge and undo from Manage speakers.
+
+[Release notes](docs/releases/1.3.2.md)
+
 ## [1.3.1] — Field Notes, ready to talk
 
 - Join Teams from a Mac calendar notification. SilkScribe checks that the invitation is current, opens the note and leaves recording off. Notification permission is optional.

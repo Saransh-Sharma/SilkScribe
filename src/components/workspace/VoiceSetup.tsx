@@ -127,7 +127,7 @@ function PermissionRow({
 
 // Preserve the selected engine when access alone needs attention. Downloads
 // and switching engines require a deliberate click, even on a clean profile.
-function VoiceEngine({ onEngines }: Pick<SetupProps, "onEngines">) {
+export function VoiceEngine({ onEngines }: Pick<SetupProps, "onEngines">) {
   const { t } = useTranslation();
   const { settings, refreshSettings } = useSettings();
   const osType = useOsType();

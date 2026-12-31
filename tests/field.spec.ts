@@ -16,6 +16,9 @@ test("Field Notes uses a persistent portrait, paused motion and reversible speak
   await click("Pinned note · Product design review");
   await page.getByRole("tab", { name: /Speakers/ }).click();
   await page.getByRole("button", { name: "This is me" }).first().click();
+  await expect(page.locator(".first-light " + look)).toHaveCount(1);
+  await expect(page.locator(".first-light")).not.toHaveClass(/is-moving/);
+  await click("Manage speakers");
   await expect(
     page.locator(".ws-speaker-row .ws-speaker-avatar " + look),
   ).toHaveCount(1);

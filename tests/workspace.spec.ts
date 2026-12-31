@@ -43,6 +43,7 @@ test("transcript edits persist, speaker names can change, notes become stale", a
   await segment.fill("Let’s simplify the recording controls.");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();
   await page.getByRole("tab", { name: "Speakers", exact: true }).click();
+  await page.getByRole("button", { name: "Manage speakers" }).click();
   await page
     .getByRole("textbox", { name: "Speaker name" })
     .first()
@@ -292,6 +293,7 @@ test("speaker merge undo preserves subsequent transcript edits", async ({
   await page.goto(fixture);
   await page.getByText("Product design review", { exact: true }).click();
   await page.getByRole("tab", { name: "Speakers", exact: true }).click();
+  await page.getByRole("button", { name: "Manage speakers" }).click();
   await page
     .getByRole("button", { name: "Merge into…", exact: true })
     .first()
@@ -1486,8 +1488,16 @@ test("app startup keeps preinstalled speech models out of meeting onboarding", a
   await expect(home).toBeVisible();
   await page.screenshot({ path: "artifacts/workspace-welcome.png" });
   await home.click();
+  await expect(
+    page.getByRole("heading", { name: "Let your Mac listen." }),
+  ).toBeVisible();
+  await home.click();
   await expect(page.getByRole("heading", { name: "Coming up" })).toBeVisible();
   await page.reload();
+  await page
+    .locator(".first-light")
+    .getByRole("button", { name: "Open Home" })
+    .click();
   await expect(
     page.getByRole("heading", { name: "Recent", exact: true }),
   ).toBeVisible();
@@ -1553,6 +1563,8 @@ test("Home recovers from lost grants, registration errors and missing voice file
   page,
 }) => {
   await page.goto(fixture + "?dictation=ready&startup=returning");
+  const guide = page.locator(".first-light");
+  await guide.getByRole("button", { name: "Open Home" }).click();
   const warning = page
     .locator(".fn-hint")
     .filter({ hasText: "Finish voice typing setup" });
@@ -1579,17 +1591,81 @@ test("Home recovers from lost grants, registration errors and missing voice file
   await probe(true);
   await expect(warning).toHaveCount(0);
   await probe(true, false, true);
+  await expect(guide.getByText("Bring your voice offline.")).toBeVisible();
+  await guide.getByRole("button", { name: "Open Home" }).click();
   await expect(warning).toContainText("Choose a downloaded voice model");
   await probe(true);
   await expect(warning).toHaveCount(0);
   await probe(false);
+  await guide.getByRole("button", { name: "Open Home" }).click();
   await expect(warning).toContainText("Accessibility");
   await warning.getByRole("button", { name: "Review setup" }).click();
   await expect(
-    page.getByRole("region", { name: "Voice typing setup" }),
+    page.getByRole("region", { name: "First light setup" }),
   ).toBeVisible();
   await expect(page.locator("body")).not.toHaveAttribute(
     "data-requested",
     "yes",
   );
+});
+
+test("empty Home opens its sample without requesting microphone access", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?startup=returning&empty=1&dictation=setup");
+  await page
+    .locator(".first-light")
+    .getByRole("button", { name: "Open Home" })
+    .click();
+  await page.getByRole("button", { name: "Create sample meeting" }).click();
+  await expect(
+    page.getByText(/move the launch from Friday to Monday/i).first(),
+  ).toBeVisible();
+  await expect(page.locator("body")).not.toHaveAttribute(
+    "data-requested",
+    "yes",
+  );
+});
+
+test("the folder shortcut prompt opens filing only on explicit creation", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?startup=returning&empty=1&dictation=setup");
+  await page
+    .locator(".first-light")
+    .getByRole("button", { name: "Open Home" })
+    .click();
+  await page
+    .locator(".fn-hint")
+    .getByRole("button", { name: "Folders", exact: true })
+    .click();
+  await page.getByRole("button", { name: "Create and file a note" }).click();
+  await expect(
+    page.getByText("New folder…", { exact: true }).first(),
+  ).toBeVisible();
+});
+
+test("First light follows external authorization and celebrates a confirmed shortcut", async ({
+  page,
+}) => {
+  await page.goto(fixture + "?startup=returning&dictation=ready");
+  await page.getByRole("button", { name: "Voice typing", exact: true }).click();
+  const guide = page.locator(".first-light");
+  await expect(guide.getByText("Let your Mac listen.")).toBeVisible();
+  await guide.getByRole("button", { name: /Accessibility/ }).click();
+  await expect(guide.getByText("Put words at your cursor.")).toBeVisible();
+  await page.evaluate(() => {
+    Object.assign(document.body.dataset, { granted: "yes", failKeys: "yes" });
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(guide.getByText("Choose your key.")).toBeVisible();
+  await expect(guide).not.toHaveClass(/dancing/);
+  await page.evaluate(() => {
+    delete document.body.dataset.failKeys;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(guide).toHaveClass(/dancing/);
+  await expect(guide.getByText("You’re ready.")).toBeVisible();
+  await guide.getByRole("button", { name: "Try your shortcut" }).click();
+  await expect(page.locator(".voice-practice textarea")).toBeVisible();
 });

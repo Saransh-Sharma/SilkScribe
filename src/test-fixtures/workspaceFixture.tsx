@@ -240,6 +240,8 @@ if (params.has("consent"))
     reminder_shown_at: 1788950000,
     heads_up_copied_at: [],
   };
+// A new native Document always has options, even in a fresh library.
+const documentTemplate = structuredClone(docs[0]);
 if (params.has("empty")) docs = [];
 // ?dictation=ready|setup seeds the settings store (commands.* aren't mocked)
 // and a dictation document to exercise the Voice typing page.
@@ -306,7 +308,7 @@ if (dictation) {
       },
     }));
   docs.push({
-    ...structuredClone(docs[0] ?? ({} as Document)),
+    ...structuredClone(docs[0] ?? documentTemplate),
     id: "dictation-7",
     title: "Note to Sam",
     source: "dictation",
@@ -344,7 +346,7 @@ api.prepare = async (title, event, text) => {
   const id = "note-" + docs.length;
   if (event) identities.set(event, id);
   const doc: (typeof docs)[number] = {
-    ...docs[0],
+    ...(docs[0] ?? documentTemplate),
     id,
     created_at: Math.floor(Date.now() / 1000),
     meeting_date: event
@@ -378,7 +380,7 @@ api.prepare = async (title, event, text) => {
 };
 if (params.has("largeLibrary")) {
   docs = Array.from({ length: 151 }, (_, i) => ({
-    ...docs[0],
+    ...(docs[0] ?? documentTemplate),
     id: "meeting-" + i,
     title: "Design " + i,
   }));
@@ -752,7 +754,7 @@ api.start = async (options) => {
   recordingId = options.prepared_id || "live-meeting";
   docs = [
     {
-      ...docs[0],
+      ...(docs[0] ?? documentTemplate),
       id: recordingId,
       title: options.title || "New meeting",
       created_at: Math.floor(Date.now() / 1000),
@@ -1085,6 +1087,23 @@ if (startup) {
         return [
           {
             id: "parakeet-tdt-0.6b-v3",
+            name: "Parakeet V3",
+            description: "Offline sample voice",
+            filename: "parakeet",
+            url: null,
+            sha256: null,
+            size_mb: 100,
+            is_downloading: false,
+            is_directory: true,
+            is_custom: false,
+            engine_type: "Parakeet",
+            partial_size: 0,
+            accuracy_score: 0.7,
+            speed_score: 0.8,
+            supported_languages: ["en"],
+            supports_language_selection: false,
+            supports_translation: false,
+            is_recommended: true,
             is_downloaded: !document.body.dataset.missingModel,
           },
         ];
