@@ -13,7 +13,7 @@ const sections = [
     id: "start",
     title: "Try a first meeting",
     paragraphs: [
-      "Choose Open Home to skip setup for now. On an empty Home, try the sample launch review or start a private note. Write a private reminder, go back and reopen the note. You can start without a calendar, microphone or AI model.",
+      "Choose Explore a meeting on Welcome, or Illustrated lessons on Home. Follow Mira and Devin, ask about the deadline and select a timestamp to check their words. Finish takes you Home. You can explore without a calendar, microphone or AI model.",
       "For a recording, let the participants know first. Choose Record meeting, check your input and computer audio, then start. Finish with Stop and transcribe. The live preview may change when SilkScribe processes the recording.",
       "In a meeting with speaker labels, open Speakers. Listen to a turn or read the transcript, then choose This is me. Your portrait follows that voice in this meeting. Choose Manage speakers to name the others.",
       "To test without recording, choose Paste transcript, paste a short exchange and select Import transcript. Use Import audio if you have a recording. Text alone has no audio to replay.",
@@ -66,7 +66,7 @@ const sections = [
     title: "Calendar setup",
     paragraphs: [
       "Open Calendars from Home. Choose Mac calendar access, import an ICS file for a snapshot, or subscribe to a feed for updates. Treat a private feed link like a password.",
-      "In Settings → Meetings & notes, turn on reminders and choose Allow notifications. Keep SilkScribe open. About a minute before a Teams call, expand the Mac notification and choose Join Teams meeting. Your note opens before the call. Recording stays off. Meeting titles are hidden by default.",
+      "In Settings → Meetings & notes, turn on reminders and choose Allow notifications. Keep SilkScribe open. Before a linked Teams or Zoom call, expand the Mac notification and choose Join Teams meeting or Join Zoom meeting. The call opens with SilkScribe ready to transcribe. You start recording separately. Meeting titles are hidden by default.",
       "If notifications are off, check System Settings → Notifications → SilkScribe. You can still use the in-app reminder. If a link changes, open the latest invitation on Home.",
       "This release does not include direct Google or Microsoft sign-in. To use those events, sync the account with Apple Calendar first or import an ICS file. Check calendar selection and time zone if an invitation is missing. Joining and recording are separate actions.",
     ],
@@ -83,7 +83,7 @@ const sections = [
     id: "accessibility",
     title: "Voice typing and shortcuts",
     paragraphs: [
-      "On Home or Voice typing, First light shows what still needs attention. Choose any unfinished step to work on it. Select a downloaded voice model. Allow Microphone and Accessibility for SilkScribe in System Settings → Privacy & Security. Return to the app and choose Check again. When the voice checks pass, choose Try your shortcut in Voice typing. Hold the displayed keys, speak and release. Open Shortcut & mic to change keys or switch to tap mode. Done returns you to your text.",
+      "Choose Try voice typing on Welcome or Review setup on Home. Follow the steps for Microphone, Accessibility, a voice model and a shortcut. Hold fn or your saved shortcut, speak and release. Your words appear on an editable postcard. Open Shortcut & mic to change keys or switch to tap mode.",
       "Open Settings → Audio → Refresh devices to rescan. The arrow beside a device restores its default. If you unplugged a microphone, reconnect it or choose another one.",
       "Keep the destination focused until the result appears. If the shortcut never starts, choose another combination that your system or launcher does not already use.",
     ],

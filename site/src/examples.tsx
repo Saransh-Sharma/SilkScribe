@@ -248,7 +248,7 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
         screen === "setup"
           ? "First light showing which microphone, Accessibility, model and shortcut steps are complete"
           : screen === "voice"
-            ? "Morning light with the current shortcut above a focused practice field"
+            ? "Voice postcard with the fn key above an editable writing line"
             : screen === "find"
             ? "Search the sample calendar and recent meetings"
             : "SilkScribe Home with an illustrated valley, participant portraits and sample meetings"

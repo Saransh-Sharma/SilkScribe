@@ -97,13 +97,13 @@ export function MarketingPage() {
               Bring your next <em>meeting.</em>
             </h2>
             <p>
-              For Apple silicon Macs running macOS 15 or later. Open the 30.57 MB DMG
+              For Apple silicon Macs running macOS 15 or later. Open the 30.78 MB DMG
               and drag SilkScribe into Applications.
             </p>
             <p>
-              Try a sample meeting without an account. Open Voice typing to
-              practice your shortcut and watch your portrait come to life.
-              Join Teams from a Mac reminder and decide when to record.
+              Hold <kbd>fn</kbd> to write your first voice postcard. Or follow
+              Mira and Devin through a 15-second meeting and see why they
+              moved the deadline. No account needed.
             </p>
             <div className="actions">
               <MacDownload />
