@@ -4,11 +4,13 @@
 
 Use motion to answer three questions in order. What changed? Who is involved? Where am I? A live microphone, a failed insertion or a speaker correction takes priority over a glance, a drifting bird or an entrance. If disabling animation removes information, put the information into the settled state first.
 
-The values below describe working examples in 1.3.5. They are reference points for related work. New timings should follow the content, input and cost of the interaction.
+These references cover the refined A1 screens in Mac 1.4.0 and the [public samples](#on-the-website). Review the still state first.
 
 ## Refined Field Notes on Mac
 
-The [Welcome valley](field-notes/a1-welcome.jpg) stays fixed. The saved portrait tilts toward the writing line on focus and settles on blur. Opening a lesson removes the portrait and stops the movement. A paused profile or Reduce Motion keeps a still pose and the focused underline. The sample and postcard use scripted timing. Only a verified insertion into the practice field can open the first postcard automatically.
+The [Welcome valley](field-notes/a1-welcome.jpg) stays fixed. When the writing line gains focus, the saved portrait tilts −9° and lifts 3 px over 380 ms. On blur it settles. Clicking the portrait plays a spin. Reduce Motion or a paused portrait keeps the underline as the focus cue.
+
+The same gesture has a different outcome [on the website](../../site/src/Welcome.tsx). Clicking the public star switches the light. It never changes the Mac appearance or the saved portrait.
 
 Compare the [voice walkthrough](field-notes/a1-voice.mp4) and [recording walkthrough](field-notes/a1-setup.mp4) with motion off. Both clips use fictional browser fixtures. During a meeting, pause interrupts the live preview and meters. Resume needs new samples. The editor and its cursor stay in place when the audio source changes.
 
@@ -27,22 +29,18 @@ Use independent elements for a parent's entrance, its child's hover response and
 
 ## Build a place that changes through the day
 
-[Scenery.tsx](../../src/components/field/Scenery.tsx) owns composition. [light.ts](../../src/components/field/light.ts) chooses the pair of adjacent images. [scenery.css](../../src/components/field/scenery.css) controls layering and motion. [The field art](../../src/assets/field/) supplies the printed plates and cutouts.
+The [Home greeting](../../src/components/workspace/Personal.tsx) follows the local clock. [Paper](../../src/components/field/paper.css) chooses the painting from the app appearance. A dark window at 9 am still says “Good morning.” A light window after dinner still says “Good evening.”
 
-**Home.** Render `<Scenery />` for the time-dependent strip. The eight plates in `day.webp` are stacked vertically. The anchors in local time are midnight, 05:00, 06:30, 09:00, 12:30, 16:30, 18:30 and 20:30. Midnight wraps toward the next dawn. Interpolate the top layer using the smooth curve `n²(3 − 2n)`. Keep the lower plate opaque. Both layers must agree on horizon and crop so the distant ridge stays still. Test 23:59 → 00:00, 02:59 → 03:00 and both sides of every anchor.
-
-The sun and moon follow an illustrated arc, with the daytime interval running from 05:42 to 19:27. This is local clock art, independent of geolocation, weather and system appearance. Keep the disc visible against the sky and let it fade at the ends. Changing the app theme should preserve the time of day. The moving scene samples local time every 30 seconds and resynchronizes on focus and visibility changes. Avoid a continuous React clock for this work.
-
-**Working motion references**
-
-| Object | Existing timing | What to watch |
+| What changes | Driver | What stays fixed |
 | --- | --- | --- |
-| Trees | 1.4 s growth, then 6.7 s alternating sway | Anchor the base. The shared sway ranges from −1.5° to 3°. Avoid a sliding trunk. |
-| Flowers | 4 s alternating sway | Stagger phases. Let only a few foreground shapes lean far enough to notice. |
-| Sun and water | 4 s dawn entrance, 7 s glint | A glint is invisible for most of the cycle. Keep the bright point away from text. |
-| Birds | 35 s flight, 1.8 s alternating wing motion | Separate the path from the wing action. Fade before wrapping across the frame. |
-| Evening | 24 s fog, 48 s shooting star | Use long rests between rare details. Let the horizon and high-contrast words stay still. |
-| Margin | 600 ms entrance, 17 s paper light, 82 s windmill | A sidebar is peripheral. Its hover should be detectable when sought out. |
+| Greeting and date | Morning starts at 05:00, afternoon at 12:00 and evening at 18:00. Evening continues until 05:00. | Changing the calendar selection leaves today’s greeting in place. |
+| Daylight or dusk | The active Mac app theme chooses the valley across Welcome, Home, voice practice and the editor. | The greeting, selected date and actions keep their positions. |
+| Mist, birds and stars | [Scenery](../../src/components/field/Scenery.tsx) samples local time every 30 seconds while moving and resyncs on focus and visibility changes. | [Home’s crop](../../src/components/workspace/graphiteAgenda.css) already includes the sun or moon. Keep the extra disc and plate layers hidden. |
+| Motion paused | Visibility, the motion preference and Reduce Motion gate movement. | Text, dates, speaker identity and controls remain readable. |
+
+**Check the visible layer.** The shared [light helper](../../src/components/field/light.ts) still interpolates eight stacked plates in `day.webp`. The A1 panorama draws `--a1-valley` instead. Inspect the computed background of `.a1-horizon .landscape` before editing an illustration. Test a fixed clock in both themes, then cross midnight without changing the theme.
+
+**Moving details.** The shared [scenery stylesheet](../../src/components/field/scenery.css) gives the flock a 35-second flight and the wings a 1.8-second beat. Mist takes 24 seconds and a shooting star takes 48. A sidebar illustration has a 600 ms entrance. Keep the hit area and text still throughout.
 
 **Margins.** `<Scenery scene={index} />` uses the three-column, four-row `margins.webp` atlas. Preserve its cell order. The position is column × 50% and row × 100 / 3%. The [workspace route map](../../src/components/workspace/Workspace.tsx) chooses Home 0, capture 1, reading 2 or 3, Chat 4, people and companies 5, library fallback 6, recipes 7, voice 9 and settings 10. Look for direct consumers of 8 and 11 before editing the atlas. A new crop can affect several routes.
 
@@ -92,7 +90,7 @@ Use the typed `State` and `Gesture` from `botijo-site/react`. Provide text and f
 | Speaker handoff | New speaker speaks, previous speaker listens and acknowledges | Name, caption, state and timestamp change together |
 | Evidence opened | Emphasize the cited speaker and acknowledge the choice | Exact words and timestamp attached to the selected claim |
 
-[MorningLight.tsx](../../src/components/workspace/MorningLight.tsx) starts a take only when the practice field owns focus. Require both a native success and changed, nonempty text. The current grace period is 800 ms for insertion to arrive. A clipboard-only success, a typed sentence, an empty result or a sample must never trigger onboarding success. Moving focus elsewhere must not pull the cursor back. Preserve the draft in the workspace through the tour. Keep it in session state until the user chooses to save it.
+[MorningLight.tsx](../../src/components/workspace/MorningLight.tsx) starts a take only when the practice field owns focus. Require both a native success and changed, nonempty text. The current grace period is 800 ms for insertion to arrive. Clipboard-only delivery, manual typing, an empty result and a sample all leave practice open. Moving focus elsewhere must not pull the cursor back. Preserve the draft in the workspace through the tour. Keep it in session state until the user chooses to save it.
 
 [IllustratedLessons.tsx](../../src/components/workspace/IllustratedLessons.tsx) starts the postcard celebration after 180 ms. The guide cheers, then the wrapper schedules wiggle at 830 ms, spin at 1,560 ms, hop at 2,380 ms and bow at 3,050 ms relative to the cheer. Mira and Devin hop into the scene. Let editing, Back, the meeting invitation and Home work throughout. The celebration belongs to the first successful take in this journey. Reopening the card, replaying a lesson and checking a permission are separate events.
 
@@ -126,7 +124,7 @@ Test with reduced motion and a silent room. The label, elapsed time, source and 
 
 ### Voice typing over another app
 
-Reserve the portrait for onboarding, practice and the notebook. The [Fn overlay](../../src/overlay/RecordingOverlay.tsx) is a small, click-through signal. Keep it on the same screen edge throughout the take. Do not add an avatar or elapsed time here. Meeting controls and their timer belong to the separate meeting panel.
+Reserve the portrait for onboarding, practice and the notebook. The [voice typing overlay](../../src/overlay/RecordingOverlay.tsx) is a small, click-through signal. Keep it on the same screen edge throughout the take. Do not add an avatar or elapsed time here. Meeting controls and their timer belong to the separate meeting panel.
 
 - **Hold.** Keep the recording dot steady against the edge of the printed valley. [SignalWave](../../src/overlay/SignalWave.tsx) draws 30 bars in one SVG path. Use measured peaks at most every 50 ms, clear stale input after 300 ms and warn after three seconds of silence. Do not replay the lesson equalizer here. A lock transition preserves the current take.
 - **Release.** Replace the waveform with an ink stroke in the same footprint. Use a text label for reduced motion or the app’s motion pause. Keep relevant command and cleanup context. Retire the signal listener for the previous waveform.
@@ -166,6 +164,11 @@ bun run build:site
 bun run test:site
 ```
 
-Use [fresh Welcome](http://localhost:1420/playwright/workspace-fixture.html?startup=fresh&empty=1&dictation=ready&fn) for the fictional meeting and [returning Home](http://localhost:1420/playwright/workspace-fixture.html?startup=returning&dictation=ready) for recovery. The fixture simulates native commands. See [postcard tests](../../tests/postcard.spec.ts), [portrait tests](../../tests/field.spec.ts) and [website tests](../../site/tests/pages.spec.ts) for stable controls. For a visual comparison, fix local time before navigation, wait for fonts and compare the same turn. Keep at least one normal-motion run to catch interrupted transitions and one still run to verify the endpoint.
+Use [fresh Welcome](http://localhost:1420/playwright/workspace-fixture.html?startup=fresh&empty=1&dictation=ready&fn) for the fictional meeting and [returning Home](http://localhost:1420/playwright/workspace-fixture.html?startup=returning&dictation=ready) for recovery. The fixture simulates native commands.
+
+- **Mac** · [Postcard](../../tests/postcard.spec.ts) · [Portraits](../../tests/field.spec.ts) · [Capture controls](../../tests/recordingFlow.spec.ts) · [Overlay and orb](../../tests/presentation.spec.ts)
+- **Website** · [Welcome](../../site/tests/welcome.spec.ts) · [Scripted voice](../../site/tests/voice-tryout.spec.ts) · [Draft privacy](../../site/tests/draft.spec.ts) · [Navigation](../../site/tests/pages.spec.ts)
+
+For a visual comparison, fix local time before navigation, wait for fonts and compare the same turn. Keep at least one normal-motion run to catch interrupted transitions and one still run to verify the endpoint.
 
 Record each change with the surface, state, trigger, previous behavior, new behavior, reduced-motion result, failure recovery, tests, observed performance and unverified assumptions. Keep fictional screenshots free of account data. Update this guide whenever a timing, identity rule or navigation destination changes.

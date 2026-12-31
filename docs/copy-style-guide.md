@@ -4,19 +4,29 @@ SilkScribe is a personal meeting notebook for Mac. Lead with the moment someone 
 
 ## A story to use across surfaces
 
-Use a fictional product pilot to demonstrate the difference between a proposal and a commitment.
+Anchor the public samples in the [launch review transcript](product/examples/launch-review.vtt). Each claim should lead back to the person who said it.
 
-| Surface         | Example                                                                                   |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| Home            | Product pilot · Today, 10 AM                                                              |
-| Your notes      | Ask whether Finance needs a revised estimate.                                             |
-| Transcript      | Sam · 0:06 · “We moved the launch from Friday to Monday. I’ll send the plan by Thursday.” |
-| Decision        | Launch moved from Friday to Monday.                                                       |
-| Action          | Sam will send the plan by Thursday.                                                       |
-| Chat            | “What changed since the last call?”                                                       |
-| Follow-up draft | “We’re aiming for Monday. Sam will send the plan by Thursday.”                            |
+| Speaker | What they said | What we can write |
+| --- | --- | --- |
+| Mira · 04:18 | “Let’s move the launch from Friday to Monday.” | The launch moved to Monday to allow more testing. |
+| Dev · 06:42 | “The budget hasn’t been approved yet.” | Approval is pending. The estimate has no named owner. |
+| Sam · 09:05 | “I’ll send the revised plan to everyone by Thursday.” | Sam will send the plan by Thursday. |
 
-Link the decision and action to Sam’s turn. Keep the question about Finance in personal writing. Use the same dates across screenshots and demos. Label fictional examples as samples where a reader could mistake them for measured results.
+On the website the visitor plays Sam. “What did I promise?” can use “you” in the answer. A shared note should name Sam. Keep a personal question like “Can we really make Monday?” out of the follow-up.
+
+The Mac lesson is a different 15-second script with Mira and Devin. Use its own captions and timings. The [product design review fixture](../tests/a1Review.spec.ts) has a separate promise about revised screens.
+
+## First impressions
+
+| Where | Shipped words | Purpose |
+| --- | --- | --- |
+| [Website](../site/src/Welcome.tsx) | “Look up from your notes.” | Open with the relief of listening. The next line explains transcription and voice typing on Mac. |
+| [Mac Welcome](../src/components/workspace/IllustratedLessons.tsx) | “What’s on your mind?” | Put “Start a private note…” directly under the question. Let the person answer before setup. |
+| [Voice sample](../site/src/VoiceTryout.tsx) | “Thanks for staying on after everyone left. I needed that today.” | Give the reply a recipient and a reason. “Your mic stays off.” explains the sample. |
+| Recording setup | “What should we record?” | Name the inputs. Make the action reflect the scope, such as **Record mic only**. |
+| Source review | **Check source** → **Draft follow-up** | Make it easy to check the promise before writing back. |
+
+Keep the heading to one thought. If a button answers it, cut the explanation. Give a failure one useful next action and say what happened to the person’s work.
 
 ## Product language
 
@@ -37,7 +47,7 @@ Link the decision and action to Sam’s turn. Keep the question about Finance in
 | Engine          | A speech or notes engine people can download and select. Use exact model names in technical instructions. |
 | AI cleanup      | An optional change to dictated text. Identify a connected provider when relevant.                         |
 
-Keep **Join**, **Open note** and **Record meeting** distinct. A calendar connection supplies event information. Joining a call or copying a recording notice does not establish consent.
+Keep **Join**, **Open note**, **Set up recording** and **Record** distinct. A calendar connection supplies event information. Joining a call or copying a recording notice does not establish consent.
 
 ## Promises and limits
 
@@ -55,7 +65,7 @@ Use sentence case and short verbs. Repeat the object when a button must stand al
 
 | State       | Example copy                                              | Detail to keep                                                  |
 | ----------- | --------------------------------------------------------- | --------------------------------------------------------------- |
-| First visit | “Start with a note”                                       | Give a path that works without connecting a calendar.           |
+| First visit | “What’s on your mind?”                                       | Give a path that works without connecting a calendar.           |
 | Download    | “Downloading Indic-Transcribe Flex”                       | Show measured bytes or progress when available.                 |
 | Loading     | “Preparing the notes engine…”                             | Show elapsed time instead of a guessed percentage.              |
 | Low memory  | “Your recording is saved. Close some apps and try again.” | Confirm the recording is durable before saying this.            |

@@ -13,11 +13,25 @@ Start with the [local testing guide](product/local-testing.md). Use fictional pe
 
 Use the same facts in a typed transcript and a recording with permission. Text-only sources exercise note handling and search. A recording is necessary to test waveform, timing, speaker separation and playback.
 
+## First visit and return
+
+Run these checks against the [illustrated screens](product/field-notes.md). Use the [public samples](https://saransh-sharma.github.io/SilkScribe/) for the web rows. Use a separate Mac profile for native recording and shortcut tests.
+
+| Start | Try | Pass condition |
+| --- | --- | --- |
+| Fresh Mac profile | Delay or reject settings. Type a line, move the caret, press Return and retry a failed save. | Local art appears before settings. No permission sheet opens. One private page holds the text at the original caret. |
+| Unfinished line | Open the sample and finish it. Use **Continue your private note** on Home. | The sample leaves no meeting. The private line survives in memory until saved or the session ends. |
+| Voice practice | Type manually, cancel a take, switch focus and then complete a real insertion in practice. | Only the successful insertion celebrates. Editing and recovery preserve the sentence. |
+| Recording setup | Disconnect the mic before Start. Return to writing. Retry with mic only, then pause and resume. | No false live state. Title and writing survive. Confirm a fresh native write before the bar and orb show Recording. |
+| Source review | Correct a turn after opening its draft. Try to keep or copy the old draft. | Show that the passage changed. Require a fresh check. Keep private writing separate. |
+| Returning profile | Reopen Welcome from Settings, then relaunch. Change the theme at a fixed time. | Home opens again. The greeting still matches the clock. The painting follows the theme. |
+| Website on a phone | Turn the star to evening. Open the promise, press Escape, reopen, reveal Sam’s words and select **Read the meeting notes**. | Focus returns to the trigger on Escape. Following the link puts the selected row in view, including in landscape. |
+| Website postcard | Cancel a hold. Try again, pause motion and select the finished reply. | The original reply survives cancellation. The sample never asks for a mic or sends anything. |
+
 ## Journeys
 
 | Journey          | Exercise                                                                                                                                        | Expected outcome                                                                                                                                         |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| First use        | Start without signing in. Leave calendar setup, create a note and return later.                                                                 | The person can write before linking an account. Setup explains what a connection adds.                                                                   |
 | Agenda           | Open the same event from Home and a reminder. Try Join after an unsaved edit.                                                                   | A note opens independently of the call. A failed save leaves the editor available for recovery.                                                          |
 | Recording        | Select microphone and computer audio independently. Copy the heads-up, pause, resume and stop.                                                  | The orb and editor agree about recording state. A copied notice is recorded as a copy only.                                                              |
 | Context          | Select a supported meeting window, switch tabs, change the presentation and revoke access.                                                      | An ambiguous target requires a choice. Stale or unrelated content stays out of the meeting. Screen frames are discarded.                                 |
@@ -51,12 +65,17 @@ bun run check:translations
 bun run test:unit
 bun run test:workspace-worker
 bun run test:playwright
+bun run build:site
+bun run test:site
 ```
 
 Use the focused specs below when diagnosing a failure. Browser fixtures use simulated app state. Record the first failure and any retry separately.
 
 | Behavior                          | Tests                                                                                                   |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Welcome, Home and follow-up | [First line and recovery](../tests/a1Integration.spec.ts), [Home](../tests/a1Home.spec.ts), [Review](../tests/a1Review.spec.ts) |
+| Practice and recording | [Postcard](../tests/postcard.spec.ts), [recording controls](../tests/recordingFlow.spec.ts), [shared signal](../tests/unit/recordingSignal.test.ts) |
+| Public website | [Welcome](../site/tests/welcome.spec.ts), [reply](../site/tests/voice-tryout.spec.ts), [private draft](../site/tests/draft.spec.ts), [navigation](../site/tests/pages.spec.ts) |
 | App shell and recording indicator | [Presentation](../tests/presentation.spec.ts), [dropdowns](../tests/dropdown-portal.spec.ts)            |
 | Setup, event matching and Join    | [Calendar](../tests/calendar.spec.ts), [joining](../tests/calendarJoin.spec.ts)                         |
 | Personal notes and rewrites       | [Editor](../tests/privateEditor.spec.ts), [rewrite review](../tests/privateRewrite.spec.ts)             |

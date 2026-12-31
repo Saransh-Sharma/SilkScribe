@@ -11,7 +11,9 @@ Dictate a reply while your cursor is in Mail, turn a spoken shortcut into a save
 5. In a blank document, put the cursor where you want the words. Dictate “Send the revised launch plan by Thursday.” Check that the line appears once. Try cancelling a second take.
 6. Add an unusual name to your dictionary. Try a replacement for a regularly misheard term and a snippet for a phrase you reuse. Retest in a plain text editor before using it in a form.
 
-Watch the Signal indicator while holding the shortcut. The dots rise with incoming audio and the counter shows elapsed time. Release to transcribe. If the microphone stays quiet, check the input device before trying again. With Reduce Motion on, the listener uses a label and a light.
+The [Signal indicator](product/motion-and-avatars.md#voice-typing-over-another-app) shows your mic level while you speak. A pen stroke appears during transcription. With Reduce Motion, look for a text label. When the words arrive, check them at the cursor. If the mic stays quiet, check the selected input.
+
+During a meeting, **Dictate here** returns the cursor to your notes. Use the shortcut shown in Voice typing. The meeting orb shows elapsed time and warns when dictation temporarily takes the microphone away from the recording.
 
 Speech recognition can run locally. Optional post-processing may send text, selected text or context to the provider you configure. Check the provider and prompt before using it with confidential content. Leave remote cleanup off for a local-only test. Review history and retention settings before using a shared machine.
 

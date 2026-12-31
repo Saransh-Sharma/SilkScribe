@@ -1,15 +1,23 @@
 ---
-version: "1.3.5"
+version: "1.4.0"
 name: "SilkScribe Product Design"
-description: "A personal meeting notebook for Mac. Warm paper, serif meeting titles, compact controls and a clear path from each decision to its source."
+description: "Field Notes for Mac and the SilkScribe website. A private first line, voice typing and meetings you can trace back to the speaker."
 sources:
   theme: "src/theme.css"
   field: "src/components/field/paper.css"
   scenery: "src/components/field/scenery.css"
   avatar: "src/components/field/Portrait.tsx"
+  welcome: "src/components/workspace/welcome.css"
+  agenda: "src/components/workspace/graphiteAgenda.css"
   practice: "src/components/workspace/morningLight.css"
+  voicePaper: "src/components/workspace/voiceStationery.css"
+  meetingPaper: "src/components/workspace/meetingPaper.css"
+  capture: "src/components/workspace/capture.css"
   lessons: "src/components/workspace/illustrations.css"
   site: "site/src/site.css"
+  siteWelcome: "site/src/first-light.css"
+  siteVoice: "site/src/voice-tryout.css"
+  siteDraft: "site/src/draft.css"
   notebook: "src/components/workspace/desktop.css"
   meetingLayout: "src/components/workspace/workspace.css"
   personalLayout: "src/components/workspace/personal.css"
@@ -81,6 +89,8 @@ fieldNotes:
     secondary: "#6d6155"
     accent: "#9a4025"
     rule: "#dfd8ce"
+    sky: "#fff0d4"
+    landscape: "src/assets/field/a1-valley.webp"
   dark:
     canvas: "#101e32"
     sidebar: "#132137"
@@ -89,25 +99,48 @@ fieldNotes:
     secondary: "#c0cbd8"
     accent: "#ffb78d"
     rule: "#3f5168"
+    sky: "#09203b"
+    landscape: "src/assets/field/a1-dusk.webp"
   firstLight:
-    paper: "#fff6e5"
-    darkPaper: "#272b2c"
+    paper: "{fieldNotes.light.canvas}"
+    darkPaper: "{fieldNotes.dark.canvas}"
+  website:
+    paper: "#fffaf1"
+    ink: "#30251d"
+    emphasis: "#a74121"
+    download: "#a63f20"
+    eveningSky: "#242639"
+    eveningEmphasis: "#ffc78d"
+    eveningDownload: "#ffd1a1"
   lesson:
     paper: "#fff7e6"
     ink: "#32271a"
 typography:
+  welcome-title:
+    fontFamily: "'Instrument Serif', Georgia, serif"
+    fontSize: "clamp(40px, min(8.1vw, 10.6vh), 94px)"
+    fontWeight: 400
+    lineHeight: 1.04
+    letterSpacing: "-0.03em"
   agenda-title:
     fontFamily: "'Instrument Serif', Georgia, serif"
-    fontSize: "clamp(32px, 3.8vw, 43px)"
+    fontSize: "clamp(34px, 6.5cqi, 58px)"
     fontWeight: 400
-    lineHeight: 1.15
-    letterSpacing: "-0.02em"
+    lineHeight: 1.04
+    letterSpacing: "-0.026em"
+  practice-line:
+    fontFamily: "'Instrument Serif', Georgia, serif"
+    fontSize: "clamp(25px, 3.7cqi, 33px)"
+    fontWeight: 400
+    fontStyle: "italic"
+    lineHeight: 1.46
+    letterSpacing: "-0.008em"
   meeting-title:
     fontFamily: "'Instrument Serif', Georgia, serif"
-    fontSize: "31px"
-    fontWeight: 500
-    lineHeight: 1.2
-    letterSpacing: "-0.65px"
+    fontSize: "clamp(32px, 5.5cqi, 48px)"
+    fontWeight: 400
+    lineHeight: 1.13
+    letterSpacing: "-0.02em"
   display-lg:
     fontFamily: "Manrope, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', sans-serif"
     fontSize: "36px"
@@ -175,7 +208,6 @@ rounded:
   lg: "22px"
   xl: "28px"
   window: "32px"
-  onboarding-card: "36px"
   pill: "999px"
 spacing:
   "1": "4px"
@@ -247,49 +279,65 @@ components:
   sidebar:
     backgroundColor: "var(--ss-sidebar)"
     borderColor: "{colors.border-subtle}"
-    width: "212px"
+    width: "clamp(190px, 18vw, 212px)"
   agenda:
-    backgroundColor: "{colors.surface}"
-    borderColor: "{colors.border-subtle}"
-    rounded: "19px"
-    padding: "18px 25px"
+    backgroundImage: "var(--a1-valley)"
+    backgroundPosition: "center 51%"
+    minHeight: "clamp(134px, 21cqi, 196px)"
+    rounded: "15px"
+    padding: "clamp(18px, 4cqi, 36px)"
   home:
-    maxWidth: "914px"
-    padding: "4px clamp(22px, 4vw, 52px) 0"
+    maxWidth: "1000px"
+    paddingInline: "clamp(23px, 4.5vw, 62px)"
+    paddingBlockStart: "clamp(27px, 4.25vh, 43px)"
   reading:
-    maxWidth: "800px"
+    maxWidth: "880px"
+    captureMaxWidth: "1004px"
+    sourceColumn: "clamp(345px, 43%, 405px)"
+    stackBelow: "760px"
   onboarding-shell:
-    backgroundColor: "{fieldNotes.lesson.paper}"
+    backgroundColor: "var(--ss-bg-canvas)"
+    backgroundImage: "var(--a1-valley)"
     borderColor: "transparent"
     rounded: "0"
     shadow: "none"
+  welcome-line:
+    width: "min(100%, clamp(365px, 41vw, 535px))"
+    fontSize: "clamp(16px, 1.5vw, 20px)"
+  welcome-action:
+    rounded: "40px"
+    minHeight: "46px"
+    padding: "11px 20px"
   recording-overlay:
     textColor: "var(--ov-ink)"
     borderColor: "var(--ov-rim)"
     rounded: "{rounded.pill}"
-    width: "191px"
-    height: "44px"
+    width: "fit-content"
+    maxWidth: "min(368px, calc(100vw - 24px))"
+    minHeight: "44px"
     shadow: "{shadows.overlay-lift}"
 ---
 
 # SilkScribe design system
 
-**Field Notes** · [Illustrated screen guide](docs/product/field-notes.md) · [Motion, avatar states and review](docs/product/motion-and-avatars.md) · [Agent instructions](AGENTS.md#field-notes-design-contract)
+**Field Notes · 1.4.0** · [Screens](docs/product/field-notes.md) · [Motion](docs/product/motion-and-avatars.md) · [Copy](docs/copy-style-guide.md) · [Review checklist](docs/ui-ux-overhaul-execution-plan.md)
 
-Use the `fieldNotes` palette above for the workspace. The general `colors` section describes the underlying theme. Resolve styles in the actual component and appearance before changing a shared token. The website has a separate stylesheet and build.
+The first useful thing someone can do in SilkScribe is write a question. They can leave to try the sample, come back to the same words and decide later whether to record.
+
+![Mac Welcome with the private writing line, voice and recording choices, and sample meeting](docs/product/field-notes/a1-welcome.jpg)
 
 ## First run and everyday use
 
-A new installation opens an illustrated Welcome. Voice typing leads to the missing checks, then straight to a writing line. On the first successful insertion, the saved portrait celebrates once and introduces Mira and Devin. Their meeting, cited answers and the remaining lessons are optional. Finish restores Home without creating a note.
+| Moment | Action | What must survive |
+| --- | --- | --- |
+| First launch | Write on **Welcome** and press Return. | One private note and the original insertion point. A failed save leaves the line available to retry. |
+| Trying the app | Follow **Explore a meeting** to **Finish**. | An unfinished line is available from Home for this session. A sample creates no meeting. |
+| First dictation | Choose **Try voice typing** and use the saved shortcut in the practice field. | Show the editable postcard once a successful take inserts words there. Keep the practice draft separate from the Welcome line. |
+| Recording | Choose **Set up recording** with a line already written. | Keep the page open and editable. **Keep writing** or Escape returns to the same cursor. With an empty line, setup alone creates no page. |
+| After the call | Choose **Check source**, then **Draft follow-up** on a verified turn. | The quote, speaker and available time stay visible. Private thoughts stay out of the initial draft. |
+| Tomorrow | Open **Home**. Revisit **Settings → General → Open Welcome** if needed. | Returning profiles still start on Home. Preserve the selected day and the person’s saved shortcut. |
 
-![First light with the microphone step and the alternative sample route](site/public/setup-light.png)
-
-First light and Morning light fill the pane beside the sidebar. Constrain the toolbar and text inside the art. Preserve the full landscape through loading, permission repair, listening, insertion, retry and success. The thin, contained panorama belongs on Home. Keep an agenda row, its guests and its time readable while the background changes.
-
-
-A person opens SilkScribe to prepare for a conversation, remember a decision or work out what to do next. Give the words room. Keep the tools that record, explain and share them close at hand.
-
-A good test of a design is whether someone can find “the launch moved to Monday”, check who said it and draft a reply while keeping their own doubts private.
+The [website](https://saransh-sharma.github.io/SilkScribe/) opens with “Look up from your notes.” Its [two silent samples](docs/product/field-notes.md#the-public-welcome) use scripted words. The Mac app opens with “What’s on your mind?” and accepts real writing. The [nine directions](docs/product/atelier/README.md) remain available for comparison.
 
 ## Start with the meeting
 
@@ -297,7 +345,7 @@ Home puts the upcoming agenda and recent meetings in a single reading column. A 
 
 | Surface      | First thing to find                   | Keep nearby                                                               |
 | ------------ | ------------------------------------- | ------------------------------------------------------------------------- |
-| Home         | The next event or a recent note       | Record meeting, Import audio, Paste transcript, New note, Search meetings |
+| Home         | The next event or a recent note       | New note, Try voice typing, Record, Paste transcript, Import audio |
 | Editor       | The title and the person’s writing    | Saved state, transcript, notes, filing, evidence and playback             |
 | Transcript   | Speaker, timestamp and exact words    | Review, edit, compare and source controls                                 |
 | Notes        | The decision and any commitments      | Supporting passages and section review                                    |
@@ -310,27 +358,29 @@ Keep visible text and underlying scope in sync. A recipe about this week must si
 
 ## Layout and rhythm
 
-[Workspace CSS](src/components/workspace/workspace.css) sets the base. [Personal layout](src/components/workspace/personal.css) applies the meeting-specific overrides. Use those files and the [theme](src/theme.css) as the implementation reference.
+[Workspace CSS](src/components/workspace/workspace.css) and [personal layout](src/components/workspace/personal.css) set the base. Check the scoped rules below before changing a shared value. Container units such as `cqi` follow the available pane as the sidebar opens or closes.
 
+- **Welcome.** [Welcome CSS](src/components/workspace/welcome.css) fills the window. At 530 px wide or less the header wraps and the two main actions use a 40 px minimum height. The [voice pages](src/components/workspace/voiceStationery.css) fill the pane beside the sidebar. The writing column has up to 632 px inside its margins.
 - **Navigation.** The [signature mark](src/assets/silkscribe.svg) sits beside an italic serif wordmark. Keep Record and Import audio together. Show up to three saved meetings and four folder shortcuts. The section headings open the full collections. The [desktop layout](src/components/workspace/desktop.css) uses 190–212 px on wide screens, 168 px at 980 px and 140 px at 680 px. Let labels wrap and keep keyboard names meaningful when a control becomes compact.
-- **Home.** The centered column has a 914 px maximum width and up to 52 px side padding on a wide window. Group events by local day. Give the title the flexible track and let time wrap before dropping an action.
-- **Reading.** Use an 800 px maximum width. Keep the title prominent and filing controls compact. Allow folder names and toolbar controls to wrap. Preserve the cursor and scroll position through saves, evidence review and background processing.
+- **Home.** The [agenda](src/components/workspace/graphiteAgenda.css) sits in a column up to 1,000 px wide. At window heights up to 720 px, top padding drops to 18 px and the panorama uses `clamp(108px, 19vh, 135px)`. Keep the next meeting and Join action in view.
+- **Reading.** The [meeting page](src/components/workspace/meetingPaper.css) grows from an 880 px maximum to 1,004 px during setup or live writing. At a paper width below 760 px, move source controls above the editor. Keep the same editor mounted across that change.
 - **Density.** Use the shared spacing steps of 4, 8, 12, 16, 20, 24, 32 and 40 px. A thin divider separates adjacent rows. Reserve a filled panel for items that share a purpose, such as an agenda or a group of preferences.
 - **Depth.** Keep permanent content flat. Reserve stronger shadows for menus, tooltips and dialogs that sit above the current task.
 
 ## Type and color
 
-Serif headings make a meeting read like a document. Use Instrument Serif for the agenda with Georgia and serif fallbacks. The rest of the interface uses bundled Manrope and platform fallbacks. Use monospace for paths, shortcuts and diagnostics.
+Use Instrument Serif for the Welcome question, Home greeting, editable meeting title and quotes. The practice line uses its italic face. Manrope carries controls and dates. Keep shortcuts, paths and diagnostics easy to scan.
 
-| Role                      | Reference                               | Reason                                              |
-| ------------------------- | --------------------------------------- | --------------------------------------------------- |
-| Meeting title             | 26–36 px, 500, 1.25 line height         | Keeps the document recognizable during edits        |
-| Agenda heading            | 32–43 px, 400, 1.15 line height            | Sets the day’s reading rhythm                       |
-| Workspace body            | 13 px, 1.55 line height at the shell    | Fits a full conversation without crowding labels    |
-| General interface         | 15 px, 500, 1.5 line height at the root | Gives settings and onboarding room for explanations |
-| Secondary time and status | 12 px where the layout calls for it     | Helps a reader scan dates, progress and provenance  |
+| Role | Size | Line height |
+| --- | --- | --- |
+| Welcome question | 40–94 px | 1.04 |
+| Home greeting | 34–58 px | 1.04 |
+| Meeting title | 32–48 px | 1.13 |
+| Voice practice line | 25–33 px | 1.46 |
+| Workspace body | 13 px | 1.55 |
+| Home date | 13 px | Inherited |
 
-Use semantic tokens in components. Field Notes inherits the system appearance by default. Light uses warm paper and copper. Dark uses charcoal and peach. Keep green for success and red for errors. The following table describes the base theme before the scoped paper overrides. CSS resolves appearance, translucency and interaction states.
+Use `fieldNotes.light` and `fieldNotes.dark` for the Mac workspace. [Paper](src/components/field/paper.css) sets warm ivory and copper in light mode, deep blue and peach in dark mode. The [website](site/src/first-light.css) has its own palette. The base theme below applies outside those overrides.
 
 | Token                  | Light     | Dark      | Use                              |
 | ---------------------- | --------- | --------- | -------------------------------- |
@@ -351,9 +401,9 @@ The active navigation row uses a quiet tinted background and stronger type. Pair
 
 **Writing.** Put the cursor in the private editor on an empty page. Offer commands at the start of an empty line. Keep typing, filtering and undo in the editor. Escape closes the list and keeps the typed text. Leave enough room below the last line for the question bar.
 
-**Capture.** Give recording, paused and stopped states distinct labels. A permission prompt should say which input it enables. Name the selected screen target and allow the person to change or stop analysis. Never put captured participant images into the speaker list.
+**Capture.** The [shared signal](src/meeting-orb/recordingSignal.ts) drives the recording bar and orb. Wait for a successful write after Start and Resume. A silent buffer can be saved. A warning about mic signal must leave Pause and Stop available. A permission prompt should say which input it enables. Name the selected screen target and allow the person to change or stop analysis. Never put captured participant images into the speaker list.
 
-**People.** Use the [Botijo avatar component](src/components/workspace/Personal.tsx) alongside an editable speaker label. A 30 px avatar gives a turn a visual anchor. Its identity should survive a rename. Keep the name readable without animation and show only supported speaker cues.
+**People.** Use the [Botijo portrait wrapper](src/components/field/Portrait.tsx) alongside an editable speaker label. A 30 px avatar gives a turn a visual anchor. Its identity should survive a rename. Keep the name readable without animation and show only supported speaker cues.
 
 **Review.** Keep original text, personal writing and generated claims visually distinct. A citation opens the matching passage with enough context to judge it. Restore focus on close. In **Needs review**, a choice for one passage must leave unrelated items intact. Offer a timestamp jump only when source audio is available.
 
@@ -369,10 +419,9 @@ Three kinds of movement share a screen. The user's action gets the shortest feed
 
 Use [the timing and gesture tables](docs/product/motion-and-avatars.md) when adding a transition. Keep poses tied to state and gestures tied to individual events. Preserve the saved profile across every surface, including corrections and playback. A gaze, a change in scale and a short reaction can carry a turn without moving the label. Keep any claim of success in text.
 
-
 Use short feedback for a completed gesture. [Meeting cues](src/components/workspace/meetingCues.ts) render Ruido audio locally and delegate playback to the native mixer. Respect the configured output, cancellation and recording state. Keep all important outcomes visible when audio is muted.
 
-The [voice typing indicator](src/overlay/RecordingOverlay.css) starts at 191 × 44 pt in a [400 × 116 pt native window](src-tauri/src/overlay.rs). Keep this surface click-through and avatar-free. A terracotta dot sits above a small crop of the Home landscape. The microphone animates 30 bars in [one SVG path](src/overlay/SignalWave.tsx) at most 20 times per second. A pen stroke replaces the bars on release. Paused or reduced motion uses plain state labels. Show the final inserted words alone, without a timer, title, quotation marks or success badge. Preserve actionable notices when something goes wrong.
+The [voice typing indicator](src/overlay/RecordingOverlay.css) fits its content inside a [400 × 116 pt native window](src-tauri/src/overlay.rs). Keep this surface click-through and avatar-free. A terracotta dot sits above a small crop of the day illustration. The microphone animates 30 bars in [one SVG path](src/overlay/SignalWave.tsx) at most 20 times per second. A pen stroke replaces the bars on release. Paused or reduced motion uses plain state labels. Show the final inserted words alone, without a timer, title, quotation marks or success badge. Preserve actionable notices when something goes wrong.
 
 The [meeting orb](src/meeting-orb/MeetingOrb.tsx) is a separate window for a running call and its controls.
 

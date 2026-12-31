@@ -20,7 +20,7 @@ Read [the illustrated screen guide](docs/product/field-notes.md) and [the motion
 | --- | --- | --- |
 | Welcome and the first line | `src/components/workspace/{IllustratedLessons.tsx,welcome.css,Workspace.tsx}`, `src-tauri/src/workspace/personal.rs` | Return keeps the cursor. The first line and document commit together. A detour through the sample retains an unsaved line in memory. |
 | Recording setup and review | `src/components/workspace/{Workspace.tsx,Transcript.tsx,UserNotes.tsx,SourceDraft.tsx,capture.css,meetingPaper.css}` | Keep writing during setup, retry, pause, dismiss, check source validity before copying or appending. |
-| Paper, art and type | `src/components/field/paper.css`, `scenery.css`, `Scenery.tsx`, `light.ts` | Local time across midnight, narrow crop, unobstructed sidebar, both themes |
+| Paper, art and type | `src/components/field/{paper.css,scenery.css,Scenery.tsx,light.ts}`, `src/components/workspace/{graphiteAgenda.css,voiceStationery.css}` | Check the greeting at midnight, both themes at one time, narrow crops and sidebar access |
 | Identity and expression | `src/components/field/Portrait.tsx`, `speaker.ts`, `movement.ts` | Stable self, rename, reversible speaker assignment, pause, seek, gap and overlap |
 | Permission repair and practice | `src/App.tsx`, `src/components/workspace/{voiceAccess.ts,FirstLight.tsx,MorningLight.tsx,VoicePage.tsx}` | Revoked grants, model missing, conflict, failed insertion, focus outside the app |
 | Lessons | `IllustratedLessons.tsx` and `illustrations.css` in the workspace | Pause, replay, skip, evidence, keyboard focus and exits |

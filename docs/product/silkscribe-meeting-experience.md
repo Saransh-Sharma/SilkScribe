@@ -1,14 +1,12 @@
 # Your first meeting in SilkScribe
 
-Imagine a launch review where the date changes twice. Someone says the budget still needs approval. A teammate volunteers to send a new estimate on Thursday. A week later you need to know which date stuck, who volunteered and what to say in a follow-up.
+In the [sample launch review](examples/launch-review.vtt), Mira moves the launch to Monday. Dev says the budget still needs approval. Sam promises to send the revised plan by Thursday. Who agreed to get the estimate? Nobody did.
 
-SilkScribe gives you a page to think on during the call, a transcript to check afterward and a way to follow that decision into the next meeting. Everything in this example can stay on your Mac.
-
-[Set up a local test](./local-testing.md) · [Explore the features](./personal-feature-map.md) · [Preview Home with sample meetings](./silkscribe-home.html)
+[Try the sample locally](local-testing.md) · [See the Mac screens](field-notes.md) · [Explore the features](personal-feature-map.md)
 
 ## Before the call
 
-1. Open **Home**. Pick the invitation in **Coming up** or choose **New note**. If you're trying the app without a calendar, start with the blank note. [Calendar setup](./calendar-onboarding.md) is optional.
+1. On **Welcome**, type “Who’s getting the estimate?” and press Return. You can start without a calendar, microphone or model. On later visits, open the event in **Coming up** or choose **New note** on Home.
 2. Add a question in **Your notes**, such as “Does the revised budget need another approval?” Use bullets, nested checklists or a pasted image. Your writing stays editable even if later processing fails.
 3. Choose a template. Every template includes a summary and action items. **General** adds decisions. One-on-one calls emphasize feedback and blockers, standups separate completed work from next steps, and customer calls surface pain points and requests. Interviews and lectures have their own sections.
 4. If the conversation will switch between Hindi and English, choose **Indic-Transcribe Flex** and download the required packs ahead of time. Choose a notes model separately for generated recaps and chat. See [model sizes and requirements](./meeting-inference.md).
@@ -17,9 +15,11 @@ SilkScribe gives you a page to think on during the call, a transcript to check a
 
 **Join** opens the meeting link. You decide whether to record. Tell everyone what you intend to capture and obtain permission before starting. Copying the heads-up gives you a message to send yourself.
 
-Choose microphone only, microphone plus a supported app, or microphone plus computer audio where available. Choose the narrowest useful scope. Computer audio can include sounds from unrelated apps. The compact meeting controls let you pause or stop while keeping your notes close at hand.
+Check the source next to **Record**. On a prepared note, **Record** starts capture directly. Choose the source or **Set up recording** to review inputs. **Mic only** leaves computer audio out. **Mic + computer** can include other apps. **Keep writing** or Escape returns to your page.
 
-Live preview uses the dictation engine when available. It can lag or miss words. Keep writing while people talk. Use **Pause** for an off-record interval. Resume when ready. Choose **Stop & transcribe** for the final pass or save the audio to process later.
+**Dictate here** puts the cursor back in your notes. Use your saved voice shortcut. While dictation borrows the microphone, your voice can be missing from the meeting recording. Watch the recording bar or floating controls for that gap.
+
+Live preview uses the dictation engine when available. It can lag or miss words. Keep writing while people talk. Use **Pause** for an off-record interval. Resume when ready. Choose **Stop and transcribe** for the final pass or **Stop and save audio** to process later.
 
 ### When someone shares a screen
 
@@ -45,13 +45,15 @@ Open **Notes**. Ask three questions about the example meeting.
 | --- | --- |
 | Did the launch move to Monday? | Check the latest agreement against the earlier Friday proposal. |
 | Was the budget approved? | Listen for the negative. A request for an estimate does not authorize spending. |
-| Who promised to send the estimate? | Verify the speaker and Thursday deadline before assigning an action. |
+| What did Sam promise? | At 09:05 Sam promises the revised plan by Thursday. Leave the estimate unassigned. |
 
 Open a citation for the saved excerpt, its time when known and any relevant shared material. A citation lets you check a claim. It cannot guarantee the model interpreted the passage correctly. Later transcript edits can mark a recap outdated. Review a regenerated section or full replacement before accepting it. Your original writing remains separate.
 
 ### Prepare a follow-up
 
-Choose **Draft a follow-up email** in [Recipes](./personal-recipes.md). Supply the meeting, review the proposed message against its sources and check every first-person promise. Edit and copy the draft when ready. SilkScribe does not send it. For a private question, explicitly choose whether to include your notes.
+For one commitment, open **Check source** beside the follow-up. Read the speaker’s words and choose **Draft follow-up**. Edit the message, then choose **Copy draft** or **Keep in my notes**. If the transcript has changed, check the updated passage first.
+
+For a recap of the whole meeting, choose **Draft a follow-up email** in [Recipes](personal-recipes.md). Check each promise before copying. You decide what to send.
 
 For a file, inspect the [personal archive preview](./transcript-export-schema.md). Notes can contain private writing. Keep that option off for transcript-only output. Read the actual text before sharing it elsewhere.
 

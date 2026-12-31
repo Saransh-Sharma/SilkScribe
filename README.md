@@ -25,7 +25,7 @@ _Fictional meeting from the [interactive website](site/README.md). This README d
 3. Add a private thought in **Your notes**. Close the meeting and find it again in **Library**. These steps work without a model, a calendar or a microphone.
 4. With a local notes model installed, generate notes and try **Draft a follow-up email**. Check who owns Thursday’s update and preview the text before sharing.
 
-For a real recording, get everyone’s permission first. **Record meeting** captures your microphone and selected computer audio without inviting a bot. Use **Stop and transcribe** for the final transcript. Audio imports also support playback. Pasted text keeps supplied timestamps without creating a recording.
+For a real recording, get everyone’s permission first. Check the source beside **Record**. You can use just your mic or include computer audio. No bot joins the call. Use **Stop and transcribe** for the final transcript. Audio imports also support playback. Pasted text keeps supplied timestamps without creating a recording.
 
 ## One place for your work
 
@@ -35,7 +35,7 @@ Hover over a recent meeting or focus it with the keyboard to file it. Select sev
 
 Press **⌘J** for quick search across meetings, upcoming calls, people, companies and folders. Use the arrow keys and Return to open a result, or Escape to return to your work. **⇧⌘F** opens the full Library search. **⌘K** focuses the question bar.
 
-Field Notes can follow your Mac’s appearance or stay in light or dark mode. Pin a meeting with the bookmark button or jump to a folder from the sidebar. Hold your voice shortcut in another app and a small Signal indicator shows how long you’ve been speaking and whether the microphone is picking up audio.
+Field Notes can follow your Mac’s appearance or stay in light or dark mode. Pin a meeting with the bookmark button or jump to a folder from the sidebar. When you dictate in another app, the small Signal indicator shows microphone activity. The separate meeting orb shows elapsed time and recording controls.
 
 | Before                                                                                                                 | During                                                                                                               | After                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
@@ -86,6 +86,8 @@ This identifier gives the app a separate local library. To run meeting AI from a
 No SilkScribe account is needed. After installation the local meeting tools can run offline. Model downloads, software updates, calendar connections and optional remote dictation cleanup use the network. Optional meeting engines come from GitHub Releases and model weights from Hugging Face. SilkScribe verifies each download. Only connect trusted clients to the optional read-only MCP server. They can read private notes. See [privacy details](site/src/privacy-page.tsx) and the [export schema](docs/product/transcript-export-schema.md).
 
 ## Explore the project
+
+[Design system](SilkDesign.md) · [Illustrated screen guide](docs/product/field-notes.md) · [Motion and portraits](docs/product/motion-and-avatars.md) · [Writing guide](docs/copy-style-guide.md)
 
 [First meeting](docs/product/silkscribe-meeting-experience.md) · [Calendar setup](docs/product/calendar-onboarding.md) · [Architecture and feature availability](docs/product/workspace-implementation-status.md) · [End-to-end checks](docs/product/manual-end-to-end-checklist.md) · [Website](site/README.md) · [Build CLI](docs/build-cli.md) · [Contributing](CONTRIBUTING.md)
 

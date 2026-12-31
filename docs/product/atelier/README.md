@@ -1,5 +1,7 @@
 # SilkScribe design review
 
+The second edition of A1 became the direction for Mac 1.4.0. See the [implemented screens](../field-notes.md) and [current tokens](../../../SilkDesign.md) for the shipping design. This gallery preserves the original comparisons, scripted interactions and 1.3.8 baseline.
+
 Open [index.html](index.html) in a browser. Keep this folder together. The prototypes work offline, with no install or microphone access.
 
 - [Review guide](guide.html) has 16 goals. Try one before opening its hints.
@@ -44,7 +46,7 @@ The heart saves a direction and checkpoint. In [Shortlist](index.html#/favorites
 
 [All nine designs](evidence/gallery.jpg) · [Opening comparison](evidence/first-launch.jpg) · [Before and after saving](evidence/save-comparison.jpg)
 
-[Voice typing in Mail](evidence/voice-demo.mp4) · [Record, pause and finish](evidence/meeting-demo.mp4) · [Current app](audit.html#motion) · [Art and prompts](art/README.md)
+[Voice typing in Mail](evidence/voice-demo.mp4) · [Record, pause and finish](evidence/meeting-demo.mp4) · [1.3.8 baseline](audit.html#motion) · [Art and prompts](art/README.md)
 
 ## Evidence
 
