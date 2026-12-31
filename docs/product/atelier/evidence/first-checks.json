@@ -1,0 +1,308 @@
+[
+  {
+    "id": "first1360",
+    "route": "startup=fresh&empty=1&dictation=ready&fn",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "welcome",
+        {
+          "title": "Welcome to SilkScribe.",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 5,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "welcome",
+        "SilkScribe\nOpen Home\nWelcome to SilkScribe.\n\nWrite with your voice or see how a meeting becomes notes.\n\nTry voice typing\nExplore a meeting\nImport audio"
+      ],
+      [
+        "first-tab",
+        "Open Home"
+      ],
+      [
+        "setup",
+        {
+          "title": "Let your Mac listen.",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "access",
+        {
+          "title": "Put words at your cursor.",
+          "scrollExcess": 0,
+          "focus": "2\nAccessibility",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "conflict",
+        {
+          "title": "Choose your key.",
+          "scrollExcess": 0,
+          "focus": "Accessibility",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "practice",
+        {
+          "title": "Say something.",
+          "scrollExcess": 0,
+          "focus": "Give it a try",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "empty",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "Meetings\nRuns on your device\nPaste transcript",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "first820",
+    "route": "startup=fresh&empty=1&dictation=ready&fn",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "welcome-compact",
+        {
+          "title": "Welcome to SilkScribe.",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 5,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "welcome",
+        "SilkScribe\nOpen Home\nWelcome to SilkScribe.\n\nWrite with your voice or see how a meeting becomes notes.\n\nTry voice typing\nExplore a meeting\nImport audio"
+      ],
+      [
+        "first-tab",
+        "Open Home"
+      ],
+      [
+        "setup-compact",
+        {
+          "title": "Let your Mac listen.",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "access-compact",
+        {
+          "title": "Put words at your cursor.",
+          "scrollExcess": 0,
+          "focus": "2\nAccessibility",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "conflict-compact",
+        {
+          "title": "Choose your key.",
+          "scrollExcess": 0,
+          "focus": "Accessibility",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "practice-compact",
+        {
+          "title": "Say something.",
+          "scrollExcess": 0,
+          "focus": "Give it a try",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "empty-compact",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "Meetings\nRuns on your device\nPaste transcript",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "ready820",
+    "route": "startup=returning&dictation=ready&calendar&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "home-compact",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 48,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "voice-compact",
+        {
+          "title": "Voice typing",
+          "scrollExcess": 0,
+          "focus": "Voice typing\nShortcut & engine\n\nSpeak in any ",
+          "targets": 31,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "shortcut-compact",
+        {
+          "title": "Say something.",
+          "scrollExcess": 0,
+          "focus": "Give it a try",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "collapsed-compact",
+        {
+          "title": "Say something.",
+          "scrollExcess": 0,
+          "focus": "Toggle sidebar",
+          "targets": 10,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "settings-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Settings\nGeneral\nDictation\nAI writing\nDiction",
+          "targets": 52,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "ready1360",
+    "route": "startup=returning&dictation=ready&calendar&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "home",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 48,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "voice",
+        {
+          "title": "Voice typing",
+          "scrollExcess": 0,
+          "focus": "Voice typing\nShortcut & engine\n\nSpeak in any ",
+          "targets": 31,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "shortcut",
+        {
+          "title": "Say something.",
+          "scrollExcess": 0,
+          "focus": "Give it a try",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "collapsed",
+        {
+          "title": "Say something.",
+          "scrollExcess": 0,
+          "focus": "Toggle sidebar",
+          "targets": 10,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "settings",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Settings\nGeneral\nDictation\nAI writing\nDiction",
+          "targets": 52,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  }
+]

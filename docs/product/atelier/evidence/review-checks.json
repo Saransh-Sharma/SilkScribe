@@ -1,0 +1,546 @@
+[
+  {
+    "id": "engines1360",
+    "route": "resuming&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "mixed",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "Hinglish · Flex",
+          "targets": 30,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "resume",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Engines",
+          "targets": 35,
+          "under24": 3,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "return1360",
+    "route": "startup=returning&dictation=ready&calendar&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "search restored",
+        true
+      ],
+      [
+        "search",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "Quick search",
+          "targets": 49,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "read",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "Product design review",
+          "targets": 35,
+          "under24": 4,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "transcript",
+        {
+          "title": "Write from this meeting",
+          "scrollExcess": 0,
+          "focus": "Transcript",
+          "targets": 21,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "speakers",
+        {
+          "title": "Which voice is yours?",
+          "scrollExcess": 0,
+          "focus": "Speakers\n2",
+          "targets": 24,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "library",
+        {
+          "title": "Library",
+          "scrollExcess": 0,
+          "focus": "Library\nTranscripts\nAll\nDictations\nMeetings\nF",
+          "targets": 32,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "recipes",
+        {
+          "title": "Recipes",
+          "scrollExcess": 0,
+          "focus": "PERSONAL LIBRARY\n\nRecipes\nCreate recipe\nDisco",
+          "targets": 50,
+          "under24": 6,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "chat",
+        {
+          "title": "Chat",
+          "scrollExcess": 0,
+          "focus": "PRIVATE · ON THIS DEVICE\n\nChat\nNew private ch",
+          "targets": 26,
+          "under24": 3,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-dictation",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Dictation",
+          "targets": 34,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-ai",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "AI writing",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-dictionary",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Dictionary",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-meetings",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Meetings & notes",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-audio",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Audio",
+          "targets": 32,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-engines",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Engines",
+          "targets": 30,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-privacy",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Privacy & storage",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "sources1360",
+    "route": "reviewSources=1&firstPerson&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "uncertain",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "Needs review · 2",
+          "targets": 38,
+          "under24": 7,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "focus in correction",
+        true
+      ],
+      [
+        "correction",
+        {
+          "title": "Write from this meeting",
+          "scrollExcess": 0,
+          "focus": "Transcript at 0:09",
+          "targets": 25,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "private default",
+        false
+      ],
+      [
+        "export",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "Cancel",
+          "targets": 38,
+          "under24": 4,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "private opt-in",
+        true
+      ],
+      [
+        "draft",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 44,
+          "under24": 11,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "engines820",
+    "route": "resuming&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "mixed-compact",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "Hinglish · Flex",
+          "targets": 30,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "resume-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Engines",
+          "targets": 35,
+          "under24": 3,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "sources820",
+    "route": "reviewSources=1&firstPerson&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "uncertain-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "Needs review · 2",
+          "targets": 38,
+          "under24": 7,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "focus in correction",
+        true
+      ],
+      [
+        "correction-compact",
+        {
+          "title": "Write from this meeting",
+          "scrollExcess": 0,
+          "focus": "Transcript at 0:09",
+          "targets": 25,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "private default",
+        false
+      ],
+      [
+        "export-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "Cancel",
+          "targets": 38,
+          "under24": 4,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "private opt-in",
+        true
+      ],
+      [
+        "draft-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 44,
+          "under24": 11,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "return820",
+    "route": "startup=returning&dictation=ready&calendar&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "search restored",
+        true
+      ],
+      [
+        "search-compact",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "Quick search",
+          "targets": 49,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "read-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "Product design review",
+          "targets": 35,
+          "under24": 4,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "transcript-compact",
+        {
+          "title": "Write from this meeting",
+          "scrollExcess": 0,
+          "focus": "Transcript",
+          "targets": 21,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "speakers-compact",
+        {
+          "title": "Which voice is yours?",
+          "scrollExcess": 0,
+          "focus": "Speakers\n2",
+          "targets": 24,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "library-compact",
+        {
+          "title": "Library",
+          "scrollExcess": 0,
+          "focus": "Library\nTranscripts\nAll\nDictations\nMeetings\nF",
+          "targets": 32,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "recipes-compact",
+        {
+          "title": "Recipes",
+          "scrollExcess": 0,
+          "focus": "PERSONAL LIBRARY\n\nRecipes\nCreate recipe\nDisco",
+          "targets": 50,
+          "under24": 6,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "chat-compact",
+        {
+          "title": "Chat",
+          "scrollExcess": 0,
+          "focus": "PRIVATE · ON THIS DEVICE\n\nChat\nNew private ch",
+          "targets": 26,
+          "under24": 3,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-dictation-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Dictation",
+          "targets": 34,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-ai-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "AI writing",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-dictionary-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Dictionary",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-meetings-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Meetings & notes",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-audio-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Audio",
+          "targets": 32,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-engines-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Engines",
+          "targets": 30,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "prefs-privacy-compact",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "Privacy & storage",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  }
+]

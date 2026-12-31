@@ -1,0 +1,886 @@
+[
+  {
+    "id": "listening",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=recording&partial=Monday%20works",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-listening",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Monday works"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "locked",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=recording&locked=1",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-locked",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Hands-free"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "transcribing",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=transcribing",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-transcribing",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        ""
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "quiet",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=recording&silent=1",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-quiet",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Can’t hear anything. Check your mic."
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "copied",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=error&code=pasteCopied",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-copied",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Copied instead — paste it yourself"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "inserted",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=success&text=Monday%20works.%20I%20will%20send%20the%20plan%20by%20Thursday.",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-inserted",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Monday works. I will send the plan by Thursday."
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "cleanup",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=success&code=cleanupSkipped&text=Monday%20works.",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-cleanup",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Monday works.\nPasted without AI cleanup"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "miss",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=error&code=pasteFailed",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-miss",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Couldn’t paste or copy"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "cancelled",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=light&state=cancelled",
+    "width": 400,
+    "height": 116,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-cancelled",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Cancelled"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-recording",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=recording",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-recording",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n·\n12:34\n\nYour mic\nComputer audio\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-gated",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=gated",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-gated",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n· Your mic is left out of the meeting while you dictate\n·\n13:32\n\nYour mic\nComputer audio\n\nYour mic is left out of the meeting while you dictate\n\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-silent",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=silent",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-silent",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n·\n0:07\n\nYour mic\n\nNo mic signal. Try speaking or check your input.\n\nListening…\n\nWords appear here as people talk.\n\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-paused",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=paused",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-paused",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nPaused\n·\n12:34\n\nYour mic\nComputer audio\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nResume\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-prompt",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=prompt",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-prompt",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 2,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Take notes for this Zoom call?\n\nSilkScribe records your mic and Zoom on this Mac. Nothing is uploaded.\n\nStart notes\nNot now"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-reminder",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=reminder",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-reminder",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 2,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Take notes for “Design review”?\n\nSilkScribe records your mic and computer audio on this Mac. Nothing is uploaded.\n\nStart notes\nNot now"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-behind",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=behind",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-behind",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n·\n20:00\n\nYour mic\nComputer audio\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\n\nCatching up…\n\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-error",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=light&state=error",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-error",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nNeeds attention\n·\n6:42\n\nYour mic\nComputer audio\n\nThe microphone stopped sending audio. Check your input, then pause and resume.\n\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "transcribing-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=transcribing",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-transcribing-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Transcribing"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "quiet-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=recording&silent=1",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-quiet-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Listening\nCan’t hear anything. Check your mic."
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "listening-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=recording&partial=Monday%20works",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-listening-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Listening\nMonday works"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "copied-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=error&code=pasteCopied",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-copied-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Copied instead — paste it yourself"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "locked-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=recording&locked=1",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-locked-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Listening\nHands-free"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "cancelled-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=cancelled",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-cancelled-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Cancelled"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "miss-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=error&code=pasteFailed",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-miss-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Couldn’t paste or copy"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "inserted-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=success&text=Monday%20works.%20I%20will%20send%20the%20plan%20by%20Thursday.",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-inserted-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Monday works. I will send the plan by Thursday."
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "cleanup-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=overlay&theme=dark&state=success&code=cleanupSkipped&text=Monday%20works.",
+    "width": 400,
+    "height": 116,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "fn-cleanup-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 0,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "overlay",
+        "Monday works.\nPasted without AI cleanup"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-recording-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=recording",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-recording-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n·\n12:34\n\nYour mic\nComputer audio\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-paused-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=paused",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-paused-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nPaused\n·\n12:34\n\nYour mic\nComputer audio\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nResume\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-gated-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=gated",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-gated-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n· Your mic is left out of the meeting while you dictate\n·\n13:32\n\nYour mic\nComputer audio\n\nYour mic is left out of the meeting while you dictate\n\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-silent-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=silent",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-silent-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n·\n0:07\n\nYour mic\n\nNo mic signal. Try speaking or check your input.\n\nListening…\n\nWords appear here as people talk.\n\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-error-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=error",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-error-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nNeeds attention\n·\n6:42\n\nYour mic\nComputer audio\n\nThe microphone stopped sending audio. Check your input, then pause and resume.\n\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-prompt-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=prompt",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-prompt-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 2,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Take notes for this Zoom call?\n\nSilkScribe records your mic and Zoom on this Mac. Nothing is uploaded.\n\nStart notes\nNot now"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-reminder-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=reminder",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-reminder-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 2,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Take notes for “Design review”?\n\nSilkScribe records your mic and computer audio on this Mac. Nothing is uploaded.\n\nStart notes\nNot now"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-behind-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&theme=dark&state=behind",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "orb-behind-dark",
+        {
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 4,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "card",
+        "Weekly launch sync\n\nRecording\n·\n20:00\n\nYour mic\nComputer audio\nOthers\nThanks for joining. Let’s start with the launch checklist.\nDesign signed off yesterday, so we’re waiting on the pricing page.\nYou\nI can have pricing copy ready by Thursday.\nLegal wants one more pass on the terms.\nOthers\nGreat. Let’s keep the launch date and check in on Friday.\n\nCatching up…\n\nPause\nStop and transcribe\nOpen notes\nLet people know"
+      ]
+    ],
+    "errors": []
+  }
+]

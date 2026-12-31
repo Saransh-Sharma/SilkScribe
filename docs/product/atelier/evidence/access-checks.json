@@ -1,0 +1,158 @@
+[
+  {
+    "id": "orb-light",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&state=gated&theme=light",
+    "width": 416,
+    "height": 552,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "computer audio contrast, local background sampled at label right",
+        {
+          "style": {
+            "size": "11px",
+            "color": "rgba(33, 27, 25, 0.42)"
+          },
+          "bg": [
+            250,
+            245,
+            240
+          ],
+          "ink": [
+            159,
+            153,
+            150
+          ],
+          "ratio": "2.59"
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "orb-dark",
+    "route": "http://127.0.0.1:15382/playwright/presentation-fixture.html?view=meeting-orb&mode=expanded&state=gated&theme=dark",
+    "width": 416,
+    "height": 552,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "computer audio contrast, local background sampled at label right",
+        {
+          "style": {
+            "size": "11px",
+            "color": "rgba(247, 241, 237, 0.44)"
+          },
+          "bg": [
+            57,
+            55,
+            51
+          ],
+          "ink": [
+            141,
+            137,
+            133
+          ],
+          "ratio": "3.42"
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "privacy",
+    "route": "dictation=ready",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "external access",
+        true
+      ],
+      [
+        "sidebar",
+        "SilkScribe\nSearch\n⌘J\nRecord\nHome\nLibrary\nChat\nRecipes\nVoice typing\nPinned\nP\nProduct design review ↗\nFolders\n\nEverything stays on this device\n\nSettings"
+      ],
+      [
+        "access-enabled",
+        {
+          "title": "Settings",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 30,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "external access after reset",
+        false
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "compact-keys",
+    "route": "startup=fresh&empty=1&dictation=ready",
+    "width": 820,
+    "height": 640,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "Tab sequence from entering voice setup",
+        [
+          "Skip to content",
+          "Toggle sidebar",
+          "Search meetings",
+          "Record meeting",
+          "Import audio",
+          "Home",
+          "Library",
+          "Chat",
+          "Recipes",
+          "Voice typing",
+          "Show or hide pinned notes",
+          "Pinned",
+          "Show or hide folders",
+          "Folders",
+          "Settings",
+          "People",
+          "Companies",
+          "Trash",
+          "Your avatar",
+          "Allow microphone"
+        ]
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "toggle",
+    "route": "startup=returning&dictation=ready&calendar",
+    "width": 820,
+    "height": 640,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "focus after pause",
+        "BODY Skip to content"
+      ],
+      [
+        "next tab",
+        "Stop and transcribe"
+      ]
+    ],
+    "errors": []
+  }
+]

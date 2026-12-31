@@ -1,0 +1,220 @@
+SilkScribe  ·  Fictional browser simulations  ·  December 31, 2026
+Each task is counted once per design in results.json. Repeated checks and browser variants are listed separately.
+
+
+chromium · gallery
+✓ Stage and direction filters survive reload
+✓ Two saved checkpoints keep independent notes and export to JSON
+✓ Removing last filtered favorite shows remaining saved work
+✓ Linked comparison deep link, reference frame, independent stage and reset
+✓ Resume a saved draft
+✓ Resume a saved draft after restarting another scenario
+✓ Compact layout, motion, theme and draft reset leave favorite intact
+✓ Opening the guide keeps hints closed and updates checkpoints for every direction
+✓ Sliders delay a settings read and preserve the draft through retry
+chromium 9 gallery checks passed
+
+chromium · sample
+A1 820 passed
+A3 820 passed
+A2 820 passed
+A1 1360 passed
+A3 1360 passed
+A2 1360 passed
+B3 820 passed
+B1 820 passed
+B2 820 passed
+B3 1360 passed
+B2 1360 passed
+B1 1360 passed
+C1 820 passed
+C2 820 passed
+C3 820 passed
+C1 1360 passed
+C2 1360 passed
+C3 1360 passed
+
+chromium · voice
+A3 F4 V1 V2 V3 V4 passed chromium
+A1 F4 V1 V2 V3 V4 passed chromium
+A2 F4 V1 V2 V3 V4 passed chromium
+B1 F4 V1 V2 V3 V4 passed chromium
+C1 F4 V1 V2 V3 V4 passed chromium
+B2 F4 V1 V2 V3 V4 passed chromium
+C2 F4 V1 V2 V3 V4 passed chromium
+B3 F4 V1 V2 V3 V4 passed chromium
+C3 F4 V1 V2 V3 V4 passed chromium
+45 of 45 voice tasks passed in chromium
+
+chromium · meeting
+pass A2 820
+pass A1 820
+pass A1 1360
+pass A2 1360
+pass A3 820
+pass B1 820
+pass B1 1360
+pass A3 1360
+pass B3 820
+pass B2 820
+pass B2 1360
+pass B3 1360
+pass C1 820
+pass C2 820
+pass C2 1360
+pass C1 1360
+pass C3 820
+pass C3 1360
+54 of 54 chromium tasks. Failed variants []
+
+chromium · review
+chromium A2 820 R1–R4 pass
+chromium A3 820 R1–R4 pass
+chromium A1 820 R1–R4 pass
+chromium B1 820 R1–R4 pass
+chromium B3 820 R1–R4 pass
+chromium B2 820 R1–R4 pass
+chromium C1 820 R1–R4 pass
+chromium C2 820 R1–R4 pass
+chromium C3 820 R1–R4 pass
+chromium A3 1360 R1–R4 pass
+chromium A2 1360 R1–R4 pass
+chromium A1 1360 R1–R4 pass
+chromium B2 1360 R1–R4 pass
+chromium B1 1360 R1–R4 pass
+chromium B3 1360 R1–R4 pass
+chromium C3 1360 R1–R4 pass
+chromium C2 1360 R1–R4 pass
+chromium C1 1360 R1–R4 pass
+
+webkit · gallery
+✓ Stage and direction filters survive reload
+✓ Two saved checkpoints keep independent notes and export to JSON
+✓ Removing last filtered favorite shows remaining saved work
+✓ Linked comparison deep link, reference frame, independent stage and reset
+✓ Resume a saved draft
+✓ Resume a saved draft after restarting another scenario
+✓ Compact layout, motion, theme and draft reset leave favorite intact
+✓ Opening the guide keeps hints closed and updates checkpoints for every direction
+✓ Sliders delay a settings read and preserve the draft through retry
+webkit 9 gallery checks passed
+
+webkit · sample
+A2 820 passed
+A1 820 passed
+A3 820 passed
+A2 1360 passed
+A1 1360 passed
+A3 1360 passed
+B3 820 passed
+B2 820 passed
+B1 820 passed
+B3 1360 passed
+B2 1360 passed
+B1 1360 passed
+C2 820 passed
+C3 820 passed
+C1 820 passed
+C2 1360 passed
+C3 1360 passed
+C1 1360 passed
+
+webkit · voice
+A1 F4 V1 V2 V3 V4 passed webkit
+A3 F4 V1 V2 V3 V4 passed webkit
+A2 F4 V1 V2 V3 V4 passed webkit
+B1 F4 V1 V2 V3 V4 passed webkit
+C1 F4 V1 V2 V3 V4 passed webkit
+B2 F4 V1 V2 V3 V4 passed webkit
+B3 F4 V1 V2 V3 V4 passed webkit
+C2 F4 V1 V2 V3 V4 passed webkit
+C3 F4 V1 V2 V3 V4 passed webkit
+45 of 45 voice tasks passed in webkit
+
+webkit · meeting
+pass A2 820
+pass A1 820
+pass A1 1360
+pass A2 1360
+pass B1 820
+pass A3 820
+pass A3 1360
+pass B1 1360
+pass B3 820
+pass B2 820
+pass B3 1360
+pass B2 1360
+pass C2 820
+pass C1 820
+pass C1 1360
+pass C2 1360
+pass C3 820
+pass C3 1360
+54 of 54 webkit tasks. Failed variants []
+
+webkit · review
+webkit A3 820 R1–R4 pass
+webkit A2 820 R1–R4 pass
+webkit A1 820 R1–R4 pass
+webkit B1 820 R1–R4 pass
+webkit B3 820 R1–R4 pass
+webkit B2 820 R1–R4 pass
+webkit C1 820 R1–R4 pass
+webkit C2 820 R1–R4 pass
+webkit C3 820 R1–R4 pass
+webkit A2 1360 R1–R4 pass
+webkit A1 1360 R1–R4 pass
+webkit A3 1360 R1–R4 pass
+webkit B1 1360 R1–R4 pass
+webkit B2 1360 R1–R4 pass
+webkit B3 1360 R1–R4 pass
+webkit C2 1360 R1–R4 pass
+webkit C1 1360 R1–R4 pass
+webkit C3 1360 R1–R4 pass
+
+End-to-end workday simulation
+B3 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+A1 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+C1 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+C1 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+B3 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+A1 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+B1 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+C3 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+A2 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+A2 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+C3 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+B1 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+B2 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+A3 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+C2 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+A3 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+B2 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+C2 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+
+Returning user and privacy combinations
+pass A1 chromium
+pass A2 chromium
+pass A3 chromium
+pass B3 chromium
+pass B1 chromium
+pass B2 chromium
+pass C3 chromium
+pass C1 chromium
+pass C2 chromium
+pass A3 webkit
+pass A1 webkit
+pass A2 webkit
+pass B1 webkit
+pass B2 webkit
+pass B3 webkit
+pass C1 webkit
+pass C3 webkit
+pass C2 webkit
+
+Offline package
+chromium offline OK · 9 deep links, 18 stages, 153 preview images, 18 baseline images, shortlist export and 144 results
+webkit offline OK · 9 deep links, 18 stages, 153 preview images, 18 baseline images, shortlist export and 144 results
+
+Gallery layout
+Saved 153 previews at 1000 × 665. 0 errors.

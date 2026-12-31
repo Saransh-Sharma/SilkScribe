@@ -1,0 +1,95 @@
+{
+  "procedure": "Returning meeting user, first voice setup, recalled tips, pause and loss of screen context, four privacy combinations, restore model from Settings. Simulated inputs only.",
+  "outcomes": [
+    {
+      "engine": "chromium",
+      "id": "A1",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "A2",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "A3",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "B3",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "B1",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "B2",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "C3",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "C1",
+      "status": "pass"
+    },
+    {
+      "engine": "chromium",
+      "id": "C2",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "A2",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "A3",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "A1",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "B3",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "B1",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "B2",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "C3",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "C2",
+      "status": "pass"
+    },
+    {
+      "engine": "webkit",
+      "id": "C1",
+      "status": "pass"
+    }
+  ]
+}

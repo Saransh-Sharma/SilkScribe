@@ -1,0 +1,184 @@
+[
+  {
+    "id": "site375",
+    "route": "https://saransh-sharma.github.io/SilkScribe/",
+    "width": 375,
+    "height": 812,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "site-mobile",
+        {
+          "title": "What did we\nactually decide?",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 81,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "downloads",
+        [
+          "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.8/SilkScribe_1.3.8_aarch64.dmg",
+          "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.8/SilkScribe_1.3.8_aarch64.dmg"
+        ]
+      ],
+      [
+        "payload",
+        896913
+      ],
+      [
+        "budget",
+        "“The budget hasn’t been approved yet. We’re waiting for the final estimate.”"
+      ],
+      [
+        "budget-mobile",
+        {
+          "title": "What did we\nactually decide?",
+          "scrollExcess": 0,
+          "focus": "Budget approval is still pending.\n06:42",
+          "targets": 81,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "draft",
+        "Draft for review\nLaunch review\n\nThanks for today’s conversation. We’ll launch on Monday to allow more time for testing. Sam will share the revised plan by Thursday. Budget approval is still pending.\n\nCheck the notes\nSam\n09:05\n“I’ll send the revised plan to everyone by Thursday.”"
+      ],
+      [
+        "install-mobile",
+        {
+          "title": "Get ready for your next call.",
+          "scrollExcess": 0,
+          "focus": "Install or update SilkScribe\n\nChoose Apple me",
+          "targets": 18,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "install",
+        "Install or update SilkScribe\n\nChoose Apple menu → About This Mac. Look for an Apple M-series chip and macOS 15 or later. The current download does not run on Intel Macs.\n\nOpen the DMG, drag SilkScribe into Applications and eject the disk image. Launch the app from Applications. Add local models in meeting setup when you need them.\n\nDownload only the DMG. SilkScribe handles the other release files for you. You can start with a private note without installing Python or downloading a model."
+      ],
+      [
+        "privacy",
+        "Meeting windows\n\nWhen you enable screen context, SilkScribe samples the selected call window. It analyzes frames locally for visible names, active-speaker cues and shared material. Optional visual descriptions use a small on-device model.\n\nSilkScribe discards captured frames after analysis. Timestamped text, speaker evidence and visual descriptions can remain with the meeting and influence notes. A visible name can be wrong. Check the speaker before sharing. Images you paste into your own notes are stored separately."
+      ],
+      [
+        "privacy-mobile",
+        {
+          "title": "Your meetings stay close.",
+          "scrollExcess": 0,
+          "focus": "Meeting windows\n\nWhen you enable screen conte",
+          "targets": 17,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "site1360",
+    "route": "https://saransh-sharma.github.io/SilkScribe/",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "site-desktop",
+        {
+          "title": "What did we actually decide?",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 85,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "downloads",
+        [
+          "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.8/SilkScribe_1.3.8_aarch64.dmg",
+          "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.8/SilkScribe_1.3.8_aarch64.dmg"
+        ]
+      ],
+      [
+        "payload",
+        977881
+      ],
+      [
+        "budget",
+        "“The budget hasn’t been approved yet. We’re waiting for the final estimate.”"
+      ],
+      [
+        "budget-desktop",
+        {
+          "title": "What did we actually decide?",
+          "scrollExcess": 0,
+          "focus": "Budget approval is still pending.\n06:42",
+          "targets": 85,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "draft",
+        "Draft for review\nLaunch review\n\nThanks for today’s conversation. We’ll launch on Monday to allow more time for testing. Sam will share the revised plan by Thursday. Budget approval is still pending.\n\nCheck the notes\nSource passage\nSam\n09:05\n“I’ll send the revised plan to everyone by Thursday.”\n\nYour draft stays here until you choose to share it."
+      ],
+      [
+        "install-desktop",
+        {
+          "title": "Get ready for your next call.",
+          "scrollExcess": 0,
+          "focus": "Install or update SilkScribe\n\nChoose Apple me",
+          "targets": 33,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "install",
+        "Install or update SilkScribe\n\nChoose Apple menu → About This Mac. Look for an Apple M-series chip and macOS 15 or later. The current download does not run on Intel Macs.\n\nOpen the DMG, drag SilkScribe into Applications and eject the disk image. Launch the app from Applications. Add local models in meeting setup when you need them.\n\nDownload only the DMG. SilkScribe handles the other release files for you. You can start with a private note without installing Python or downloading a model."
+      ],
+      [
+        "privacy",
+        "Meeting windows\n\nWhen you enable screen context, SilkScribe samples the selected call window. It analyzes frames locally for visible names, active-speaker cues and shared material. Optional visual descriptions use a small on-device model.\n\nSilkScribe discards captured frames after analysis. Timestamped text, speaker evidence and visual descriptions can remain with the meeting and influence notes. A visible name can be wrong. Check the speaker before sharing. Images you paste into your own notes are stored separately."
+      ],
+      [
+        "privacy-desktop",
+        {
+          "title": "Your meetings stay close.",
+          "scrollExcess": 0,
+          "focus": "Meeting windows\n\nWhen you enable screen conte",
+          "targets": 30,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "static",
+    "route": "https://saransh-sharma.github.io/SilkScribe/",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "no-js-downloads",
+        2
+      ]
+    ],
+    "errors": []
+  }
+]

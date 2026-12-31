@@ -1,0 +1,138 @@
+[
+  {
+    "id": "write1360",
+    "route": "startup=slow&empty=1&dictation=setup&deniedCapture",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "reopened",
+        "Ask Sam when the plan will be ready."
+      ],
+      [
+        "prompt",
+        "none"
+      ],
+      [
+        "private-slow",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "write820",
+    "route": "startup=failed&empty=1&dictation=setup&deniedCapture",
+    "width": 820,
+    "height": 640,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "reopened",
+        "Ask Sam when the plan will be ready."
+      ],
+      [
+        "prompt",
+        "none"
+      ],
+      [
+        "private-failed",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "sample",
+    "route": "startup=returning&empty=1&dictation=setup&deniedCapture",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "sample",
+        {
+          "title": "Write from this meeting",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 18,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "text",
+        "Saved\nExport\n\nAudio file\n12/31/2026\nEverything stays on this device\n\nNo folder\nOrganize\nTranscript\nNotes\nSpeakers\nEdit transcript\nCopy transcript\n0:00\n\nWEBVTT\n\n00:04:18.000 --> 00:04:25.000\n<v Mira>Let’s move the launch from Friday to Monday. That gives us the weekend to finish testing.</v>\n\n00:06:42.000 --> 00:06:48.000\n<v Dev>The budget hasn’t been approved yet. We’re waiting for the final estimate.</v>\n\n00:09:05.000 --> 00:09:10.000\n<v Sam>I’ll send the revised plan to everyone by Thursday.</v>\n\n\nWrite from this meeting\nRecipe\nFollow-up email\nWrite\nInclude my private notes in this chat only\nBrowse all"
+      ],
+      [
+        "players",
+        0
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "import",
+    "route": "deniedCapture",
+    "width": 820,
+    "height": 640,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "import",
+        {
+          "title": "Import audio",
+          "scrollExcess": 0,
+          "focus": "Import audio",
+          "targets": 30,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "import",
+        "Skip to content\nSilkScribe\nSearch\n⌘J\nRecord\nHome\nLibrary\nChat\nRecipes\nVoice typing\nPinned\nP\nProduct design review ↗\nFolders\n\nEverything stays on this device\n\nSettings\nBack\nImport audio\n\nPick files and how to process them. Keep working while they transcribe.\n\npending.wav\n1.0 MB · 1:30\nChoose files…\nProcessing\nHinglish · Flex\nFast transcript\nDetailed transcript\nTranscript + notes\nEngines and options\n\nWord-level timestamps\n\nTranscribe"
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "motion",
+    "route": "dictation=ready&clipboard",
+    "width": 820,
+    "height": 640,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "settled",
+        true
+      ]
+    ],
+    "errors": []
+  }
+]

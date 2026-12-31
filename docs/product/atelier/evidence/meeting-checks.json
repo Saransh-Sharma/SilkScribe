@@ -1,0 +1,418 @@
+[
+  {
+    "id": "record1360noMac",
+    "route": "dictation=ready&noMac&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "mic-only",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "Record meeting",
+          "targets": 31,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "single",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 14,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record820noMac",
+    "route": "dictation=ready&noMac&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "mic-only-compact",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "Record meeting",
+          "targets": 31,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "single-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 14,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record820deniedCapture",
+    "route": "startup=returning&dictation=ready&calendar&deniedCapture&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "denied-compact",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 31,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "repair-compact",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "Open Microphone settings",
+          "targets": 31,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record1360deniedCapture",
+    "route": "startup=returning&dictation=ready&calendar&deniedCapture&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "denied",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 31,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "repair",
+        {
+          "title": "Record meeting",
+          "scrollExcess": 0,
+          "focus": "Open Microphone settings",
+          "targets": 31,
+          "under24": 2,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record1360silentMic&noMac",
+    "route": "startup=returning&dictation=ready&calendar&silentMic&noMac&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "silence",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "bar",
+        "Recording\n0:00\nMic only\nPause\nStop and transcribe\nStop and save audio\n\nNo mic signal. Try speaking or check your input.\n\nLet people know you’re taking notes. Copy a heads-up message"
+      ],
+      [
+        "pause",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 14,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "saved",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 23,
+          "under24": 3,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "afterStop",
+        "Skip to content\nSaved\nExport\n\nMeeting\n12/31/2026\nEverything stays on this device\n\nNo folder\nOrganize\n\nRecording saved. Choose how to process it when you're ready.\n\nProcessing\nTry againSet up engines\n0:00\n0:00\n1×\nDelete audio\nYour notes\nPrivate · On this device\n\nYour transcript will show up here when it’s ready."
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record820silentMic&noMac",
+    "route": "startup=returning&dictation=ready&calendar&silentMic&noMac&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "silence-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "bar",
+        "Recording\n0:00\nMic only\nPause\nStop and transcribe\nStop and save audio\n\nNo mic signal. Try speaking or check your input.\n\nLet people know you’re taking notes. Copy a heads-up message"
+      ],
+      [
+        "pause-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 14,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "saved-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 23,
+          "under24": 3,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "afterStop",
+        "Skip to content\nSaved\nExport\n\nMeeting\n12/31/2026\nEverything stays on this device\n\nNo folder\nOrganize\n\nRecording saved. Choose how to process it when you're ready.\n\nProcessing\nTry againSet up engines\n0:00\n0:00\n1×\nDelete audio\nYour notes\nPrivate · On this device\n\nYour transcript will show up here when it’s ready."
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record1360startFails",
+    "route": "startup=returning&dictation=ready&calendar&startFails&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "failed",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 14,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record820startFails",
+    "route": "startup=returning&dictation=ready&calendar&startFails&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "failed-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 14,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record1360",
+    "route": "startup=returning&dictation=ready&calendar&&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "note",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "record",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "bar",
+        "Recording\n0:00\nYour mic\nComputer audio\nPause\nStop and transcribe\nStop and save audio\n\nLet people know you’re taking notes. Copy a heads-up message"
+      ],
+      [
+        "pause",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 14,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "stop-pending",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 11,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "afterStop",
+        "Skip to content\nSaved\n12/31/2026\nYour notes\nPrivate · On this device\nAa\n\nWords appear here as people talk."
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "record820",
+    "route": "startup=returning&dictation=ready&calendar&&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "note-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "record-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "TEXTAREA",
+          "targets": 15,
+          "under24": 1,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "bar",
+        "Recording\n0:00\nYour mic\nComputer audio\nPause\nStop and transcribe\nStop and save audio\n\nLet people know you’re taking notes. Copy a heads-up message"
+      ],
+      [
+        "pause-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 14,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "stop-pending-compact",
+        {
+          "title": "Your notes",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 11,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "afterStop",
+        "Skip to content\nSaved\n12/31/2026\nYour notes\nPrivate · On this device\nAa\n\nWords appear here as people talk."
+      ]
+    ],
+    "errors": []
+  }
+]

@@ -1,0 +1,452 @@
+{
+  "A1": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "A2": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "A3": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "B1": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "B2": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "B3": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "C1": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "C2": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  },
+  "C3": {
+    "F1": {
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "F2": {
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M1": {
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M2": {
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M3": {
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    "M4": {
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    }
+  }
+}

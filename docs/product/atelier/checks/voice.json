@@ -1,0 +1,200 @@
+{
+  "A1": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "A2": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "A3": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "B1": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "B2": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "B3": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "C1": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "C2": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  },
+  "C3": {
+    "F4": {
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    "V1": {
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    "V2": {
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    "V3": {
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    "V4": {
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    }
+  }
+}

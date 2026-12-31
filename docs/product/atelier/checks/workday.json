@@ -1,0 +1,2693 @@
+{
+  "procedure": "Fresh browser context per direction. Start at Welcome. Use visible controls through first setup, Mail, a Teams reminder, a new recording, a second dictation, processing, close and reopen the tab, find a source and save a draft. No simulated-state injection. Fictional data only.",
+  "measurement": "Counts represent this scripted path only. Each on-screen voice gesture counts as one click or key press. Text replacements count once per field. A model download in parallel with a recording counts as one delay. Interrupted waits and harness tab operations are separate. No human time, preference or hardware result is inferred.",
+  "limits": [
+    "This route follows the same scripted actions in each prototype. Matching counts cannot establish which design makes the path easier to discover.",
+    "The capture timer runs for seconds. Source times such as 09:05 refer to the longer fictional Launch review. This exercise verifies navigation and text preservation only.",
+    "Simulate conditions, Show Teams reminder and changing the scripted speech are test controls. They account for three of the pointer actions. One of the two filled fields changes the simulated speech."
+  ],
+  "runs": [
+    {
+      "direction": "A1",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "A1",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "A2",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "A2",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "A3",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "A3",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "B1",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "B1",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "B2",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "B2",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "B3",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "B3",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "C1",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "C1",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "C2",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "C2",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "C3",
+      "engine": "chromium",
+      "view": "1360 × 920, normal motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    },
+    {
+      "direction": "C3",
+      "engine": "webkit",
+      "view": "820 × 640, reduced motion",
+      "stages": [
+        {
+          "name": "First practice result",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Voice model download",
+            "Practice insertion"
+          ],
+          "events": [
+            "Start voice typing",
+            "Allow microphone",
+            "Allow Accessibility",
+            "Download model",
+            "Try my shortcut",
+            "Press on-screen fn",
+            "One sentence in practice"
+          ]
+        },
+        {
+          "name": "Mail result",
+          "clicks": 2,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Mail insertion"
+          ],
+          "events": [
+            "Try in Mail",
+            "Press on-screen fn",
+            "One insertion between greeting and signature"
+          ]
+        },
+        {
+          "name": "Set up a call",
+          "clicks": 8,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Meeting model download in background",
+            "First successful simulated audio write"
+          ],
+          "events": [
+            "Simulate conditions",
+            "Show Teams reminder",
+            "Join and open note",
+            "The reminder opened an idle note with first-meeting guidance",
+            "Write private reminder",
+            "Set up recording",
+            "Mic + computer",
+            "Allow computer audio",
+            "Get meeting model",
+            "Record",
+            "Recording follows waiting"
+          ]
+        },
+        {
+          "name": "Interrupt resume and recover",
+          "clicks": 6,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Successful resume write"
+          ],
+          "events": [
+            "Switch to Teams",
+            "Pause in floating controls",
+            "Back to note",
+            "Resume",
+            "Cancel",
+            "Cancelled a pending write. Timer held while paused.",
+            "Retry resume"
+          ]
+        },
+        {
+          "name": "Dictate while recording",
+          "clicks": 4,
+          "keys": 0,
+          "textEntries": 1,
+          "scriptedWaits": [
+            "Second Mail insertion"
+          ],
+          "events": [
+            "Dictate in Mail",
+            "Change scripted speech",
+            "Set a distinct test phrase",
+            "Hold on-screen fn. Meeting mic excluded in both places.",
+            "Greeting, first sentence and signature preserved. Mic active again.",
+            "Return to meeting"
+          ]
+        },
+        {
+          "name": "Stop and process",
+          "clicks": 1,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [
+            "Save audio",
+            "Final transcription"
+          ],
+          "events": [
+            "Stop",
+            "Audio saved, transcript ready. Private text retained."
+          ]
+        },
+        {
+          "name": "Return and find a source",
+          "clicks": 5,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Closed the tab and reopened the gallery in the same browser context",
+            "Resume saved session",
+            "Open review",
+            "Ask",
+            "Who will send the plan?",
+            "Open 09:05 source",
+            "Sam’s source confirms Thursday"
+          ]
+        },
+        {
+          "name": "Draft an unsent follow-up",
+          "clicks": 3,
+          "keys": 0,
+          "textEntries": 0,
+          "scriptedWaits": [],
+          "events": [
+            "Private",
+            "Export",
+            "Keep draft",
+            "Reviewed and kept an unsent draft with all three facts and no private reminder"
+          ]
+        }
+      ],
+      "issues": [],
+      "status": "pass",
+      "totals": {
+        "clicks": 35,
+        "keys": 0,
+        "textEntries": 2,
+        "scriptedWaits": 9
+      }
+    }
+  ]
+}

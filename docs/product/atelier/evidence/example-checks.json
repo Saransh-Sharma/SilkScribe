@@ -1,0 +1,288 @@
+[
+  {
+    "id": "practice1360",
+    "route": "dictation=ready&clipboard&theme=light",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "typed draft after settings",
+        "Monday works."
+      ],
+      [
+        "missed",
+        {
+          "title": "Dictation failed.",
+          "scrollExcess": 0,
+          "focus": "Give it a try",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "postcard",
+        {
+          "title": "Meet Mira & Devin.",
+          "scrollExcess": 0,
+          "focus": "Back\nOpen Home\nSILKSCRIBE\nNº 01\nMira\nDevin\nYO",
+          "targets": 26,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "guide",
+        {
+          "title": "What would you like to try?",
+          "scrollExcess": 0,
+          "focus": "Back\nILLUSTRATED LESSONS\nWhat would you like ",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "lesson",
+        {
+          "title": "Put the cursor in a reply.",
+          "scrollExcess": 0,
+          "focus": "Back\nVOICE TYPING · SILENT SAMPLE\nPut the cur",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "practice820",
+    "route": "dictation=ready&clipboard&theme=dark",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "typed draft after settings",
+        "Monday works."
+      ],
+      [
+        "missed-compact",
+        {
+          "title": "Dictation failed.",
+          "scrollExcess": 0,
+          "focus": "Give it a try",
+          "targets": 28,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "postcard-compact",
+        {
+          "title": "Meet Mira & Devin.",
+          "scrollExcess": 0,
+          "focus": "Back\nOpen Home\nSILKSCRIBE\nNº 01\nMira\nDevin\nYO",
+          "targets": 26,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "guide-compact",
+        {
+          "title": "What would you like to try?",
+          "scrollExcess": 0,
+          "focus": "Back\nILLUSTRATED LESSONS\nWhat would you like ",
+          "targets": 27,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "lesson-compact",
+        {
+          "title": "Put the cursor in a reply.",
+          "scrollExcess": 0,
+          "focus": "Back\nVOICE TYPING · SILENT SAMPLE\nPut the cur",
+          "targets": 29,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "demo1360",
+    "route": "startup=fresh&empty=1&dictation=ready&fn",
+    "width": 1360,
+    "height": 920,
+    "theme": "light",
+    "motion": "no-preference",
+    "browser": "chromium",
+    "observations": [
+      [
+        "demo",
+        {
+          "scrollExcess": 0,
+          "focus": "Jump to Devin at 0:05",
+          "targets": 9,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "questions",
+        {
+          "title": "Ask about the meeting.",
+          "scrollExcess": 0,
+          "focus": "What did we decide?",
+          "targets": 11,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "proof",
+        {
+          "title": "Send the draft on Monday.",
+          "scrollExcess": 0,
+          "focus": "Mira · 0:10\nHide exact words",
+          "targets": 8,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "six citations",
+        [
+          "Monday.",
+          "Legal reviews it Friday.",
+          "Monday.",
+          "I’ll check with them.",
+          "I’ll send the draft.",
+          "I’ll check with them."
+        ]
+      ],
+      [
+        "after sample",
+        {
+          "welcomed": "complete",
+          "prompts": 0,
+          "privacy": 0
+        }
+      ],
+      [
+        "relaunch",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 30,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "empty-state-action",
+        {
+          "x": 494.234375,
+          "y": 691.484375,
+          "width": 151.046875,
+          "height": 42.140625
+        }
+      ]
+    ],
+    "errors": []
+  },
+  {
+    "id": "demo820",
+    "route": "startup=fresh&empty=1&dictation=ready&fn",
+    "width": 820,
+    "height": 640,
+    "theme": "dark",
+    "motion": "reduce",
+    "browser": "chromium",
+    "observations": [
+      [
+        "demo-compact",
+        {
+          "scrollExcess": 0,
+          "focus": "Jump to Devin at 0:05",
+          "targets": 9,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "questions-compact",
+        {
+          "title": "Ask about the meeting.",
+          "scrollExcess": 0,
+          "focus": "What did we decide?",
+          "targets": 11,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "proof-compact",
+        {
+          "title": "Send the draft on Monday.",
+          "scrollExcess": 0,
+          "focus": "Mira · 0:10\nHide exact words",
+          "targets": 8,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "six citations",
+        [
+          "Monday.",
+          "Legal reviews it Friday.",
+          "Monday.",
+          "I’ll check with them.",
+          "I’ll send the draft.",
+          "I’ll check with them."
+        ]
+      ],
+      [
+        "after sample",
+        {
+          "welcomed": "complete",
+          "prompts": 0,
+          "privacy": 0
+        }
+      ],
+      [
+        "relaunch-compact",
+        {
+          "title": "Meetings",
+          "scrollExcess": 0,
+          "focus": "body",
+          "targets": 30,
+          "under24": 0,
+          "unnamedCandidates": 0
+        }
+      ],
+      [
+        "empty-state-action",
+        {
+          "x": 251.484375,
+          "y": 641.265625,
+          "width": 151.046875,
+          "height": 42.140625
+        }
+      ]
+    ],
+    "errors": []
+  }
+]

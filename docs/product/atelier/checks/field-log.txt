@@ -1,0 +1,100 @@
+Field Notes · second edition
+Scripted browser checks with fictional content
+
+chromium-meeting
+pass A1 820
+pass A1 1360
+6 of 6 chromium tasks. Failed variants []
+
+webkit-meeting
+pass A1 820
+pass A1 1360
+6 of 6 webkit tasks. Failed variants []
+
+chromium-voice-820
+A1 F4 V1 V2 V3 V4 passed chromium
+5 of 5 voice tasks passed in chromium
+
+chromium-voice-1360
+A1 F4 V1 V2 V3 V4 passed chromium
+5 of 5 voice tasks passed in chromium
+
+webkit-voice-820
+A1 F4 V1 V2 V3 V4 passed webkit
+5 of 5 voice tasks passed in webkit
+
+webkit-voice-1360
+A1 F4 V1 V2 V3 V4 passed webkit
+5 of 5 voice tasks passed in webkit
+
+chromium-review
+chromium A1 820 R1–R4 pass
+chromium A1 1360 R1–R4 pass
+
+webkit-review
+webkit A1 820 R1–R4 pass
+webkit A1 1360 R1–R4 pass
+
+chromium-gallery
+✓ Stage and direction filters survive reload
+✓ Two saved checkpoints keep independent notes and export to JSON
+✓ Removing last filtered favorite shows remaining saved work
+✓ Linked comparison deep link, reference frame, independent stage and reset
+✓ Resume a saved draft
+✓ Resume a saved draft after restarting another scenario
+✓ Compact layout, motion, theme and draft reset leave favorite intact
+✓ Opening the guide keeps hints closed and updates checkpoints for every direction
+✓ Sliders delay a settings read and preserve the draft through retry
+chromium 9 gallery checks passed
+
+webkit-gallery
+✓ Stage and direction filters survive reload
+✓ Two saved checkpoints keep independent notes and export to JSON
+✓ Removing last filtered favorite shows remaining saved work
+✓ Linked comparison deep link, reference frame, independent stage and reset
+✓ Resume a saved draft
+✓ Resume a saved draft after restarting another scenario
+✓ Compact layout, motion, theme and draft reset leave favorite intact
+✓ Opening the guide keeps hints closed and updates checkpoints for every direction
+✓ Sliders delay a settings read and preserve the draft through retry
+webkit 9 gallery checks passed
+
+field5
+chromium 820 9 passed
+webkit 820 9 passed
+webkit 1360 9 passed
+chromium 1360 9 passed
+
+day2
+A1 webkit pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+A1 chromium pass { clicks: 35, keys: 0, textEntries: 2, scriptedWaits: 9 }
+
+chromium-layout2
+compact 18 screens, 0 warnings
+paired 18 screens, 0 warnings
+narrow 18 screens, 0 warnings
+wide 18 screens, 0 warnings
+{
+  engine: 'chromium',
+  screens: 72,
+  expected: 72,
+  controls: 1210,
+  shellChecks: 78,
+  issues: 0
+}
+
+webkit-layout2
+compact 18 screens, 0 warnings
+paired 18 screens, 0 warnings
+narrow 18 screens, 0 warnings
+wide 18 screens, 0 warnings
+{
+  engine: 'webkit',
+  screens: 72,
+  expected: 72,
+  controls: 1210,
+  shellChecks: 78,
+  issues: 0
+}
+chromium offline OK · 9 deep links, 18 stages, 153 preview images, 18 baseline images, both A1 editions, shortlist export and 144 results
+webkit offline OK · 9 deep links, 18 stages, 153 preview images, 18 baseline images, both A1 editions, shortlist export and 144 results

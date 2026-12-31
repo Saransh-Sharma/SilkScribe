@@ -1,0 +1,40 @@
+{
+  "scope": "Scripted browser checks. Fictional content only.",
+  "checks": [
+    "First page, caret, recording setup and Escape",
+    "Personal page kept apart from the sample call",
+    "Second private page and original note reopened from Home",
+    "First postcard kept as a note with no Mail insertion",
+    "Live dictation, excluded mic, Undo and cancelled insertion",
+    "Recovery on Home, explicit retry and private text excluded from export",
+    "Saved recording opens the cited turn",
+    "Original and revised panes, theme, reduced motion and restart",
+    "Narrow window and appearance menu"
+  ],
+  "results": [
+    {
+      "engine": "chromium",
+      "width": 820,
+      "reduced": true,
+      "passed": 9
+    },
+    {
+      "engine": "chromium",
+      "width": 1360,
+      "reduced": false,
+      "passed": 9
+    },
+    {
+      "engine": "webkit",
+      "width": 820,
+      "reduced": true,
+      "passed": 9
+    },
+    {
+      "engine": "webkit",
+      "width": 1360,
+      "reduced": false,
+      "passed": 9
+    }
+  ]
+}

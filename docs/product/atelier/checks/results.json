@@ -1,0 +1,1661 @@
+{
+  "method": "Scripted browser checks with fictional inputs. No hardware verification or human timing.",
+  "results": [
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "A1",
+      "name": "Field Notes",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "A2",
+      "name": "Native Mac",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "A3",
+      "name": "Expressive Guide",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "B1",
+      "name": "Daybook",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "B2",
+      "name": "Conversation Notebook",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "B3",
+      "name": "Writing Desk",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "C1",
+      "name": "Invisible Assistant",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "C2",
+      "name": "Timeline",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "F1",
+      "title": "Before the call",
+      "step": "site",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Checked Mac requirements, help and the privacy page at mobile width. Walked through the download, move and open screens on desktop.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "F2",
+      "title": "Private agenda",
+      "step": "welcome",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Wrote before setup, delayed and failed the settings read. Recovered the same note on retry and reopened it without a grant.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "F3",
+      "title": "Silent sample",
+      "step": "sample",
+      "key": "sample",
+      "status": "pass",
+      "evidence": "chromium · 820 × 640 dark with reduced motion and 1360 × 920 light. Paused, sought Dev and Sam, rewound, interrupted playback, explored four questions and six sources by keyboard, restored focus and replayed. Finish returned Home with empty note, no capture or job."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "F4",
+      "title": "First sentence",
+      "step": "setup",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Recovered access, paused and resumed the model download, changed a busy shortcut and dictated in practice. Only a practice take counted. Draft retained through Mail and the lesson."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "V1",
+      "title": "Insert in Mail",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Inserted once between greeting and signature with a saved hold key and hands-free F8. Undo restored the draft. Hidden preview kept insertion status visible."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "V2",
+      "title": "Speak again",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Withdrew a queued take, held another to the listening state, then queued a hands-free take. Cancelled without additional text."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "V3",
+      "title": "Recover text",
+      "step": "dictate",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Simulated failed delivery, revoked access and changed focus. Recovered each sentence at the cursor after explicit retry."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "V4",
+      "title": "Dictate on a call",
+      "step": "recording",
+      "key": "voice",
+      "status": "pass",
+      "evidence": "Excluded the simulated meeting mic, cancelled, then dictated again. Both the floating control and draft show the return to recording."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "M1",
+      "title": "Recurring call",
+      "step": "prepared",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Joined twice on the same occurrence. No capture until Record. Compared a prepared note with missing computer audio. Denied then allowed mic access on a fresh note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "M2",
+      "title": "Check inputs",
+      "step": "repair",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Cancelled an initial write. Checked waiting, low input, digital silence and a disconnected microphone. Cleared warnings and kept the original note.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "M3",
+      "title": "Pause and return",
+      "step": "call",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Paused in the call and checked the timer. Failed a resume in the note, repaired and resumed. The keyboard stayed on the toggle. Loss of computer audio stopped capture.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "M4",
+      "title": "Finish later",
+      "step": "saved",
+      "key": "meeting",
+      "status": "pass",
+      "evidence": "Saved for later, reopened offline and transcribed the same note. Repeated with a missing model and an interrupted session. Download resumed, retry succeeded and the transcript survived a failed recap.",
+      "widths": [
+        1360,
+        820
+      ]
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "R1",
+      "title": "Import audio or text",
+      "step": "import",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Resumed Flex after going offline, with mic access off. One playable M4A, one offline VTT and three matching timed cues."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "R2",
+      "title": "Correct a turn",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Corrected and reassigned 07:46. Undo and reapply preserved the overlapping 07:49 turn and the original wording."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "R3",
+      "title": "Draft a reply",
+      "step": "review",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Pending budget, Sam and Thursday linked to the source. Draft marked stale after correction. Private marker excluded by default."
+    },
+    {
+      "id": "C3",
+      "name": "Intelligent Workspace",
+      "task": "R4",
+      "title": "Find and restore",
+      "step": "library",
+      "key": "review",
+      "status": "pass",
+      "evidence": "Searched to 04:18, filed and pinned, trashed and restored. Correction, private note and folder survived. Reversed the privacy toggle."
+    }
+  ]
+}

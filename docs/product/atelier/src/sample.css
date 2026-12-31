@@ -1,0 +1,608 @@
+.sm-lesson {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  isolation: isolate;
+  padding: clamp(10px, 2.2cqh, 24px) clamp(14px, 3.6cqw, 52px)
+    clamp(18px, 4cqh, 44px);
+  --sm-art: var(--valley);
+}
+.sm-header,
+.sm-tag,
+.sm-control,
+.sm-time,
+.sm-cites,
+.sm-people,
+.sm-context,
+.sm-cites button,
+.sm-body,
+.sm-face,
+.sm-inner,
+.sm-list button {
+  display: flex;
+  align-items: center;
+}
+.sm-header {
+  justify-content: space-between;
+}
+.sm-tag {
+  gap: 8px;
+  font-weight: 700;
+  color: var(--muted);
+  font-size: 13px;
+}
+.sm-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.sm-body {
+  flex: auto;
+  justify-content: center;
+  padding-top: 1.5cqh;
+}
+.sm-inner {
+  width: min(100%, 840px);
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+}
+.sm-clip,
+.sm-qa {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2.4cqh, 26px);
+}
+.sm-context {
+  flex-direction: column;
+  gap: 9px;
+}
+.sm-context h1 {
+  font: var(--wt) clamp(38px, min(7cqw, 8cqh), 80px) / 1.06 var(--title);
+  letter-spacing: var(--kern);
+  text-wrap: balance;
+  outline: none;
+}
+.sm-people {
+  justify-content: center;
+  gap: clamp(12px, 4.4cqw, 70px);
+  padding: 8px 0;
+}
+.sm-people button {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: clamp(78px, 11cqw, 134px);
+  padding: 2px 0 5px;
+  border-radius: var(--round);
+}
+.sm-face {
+  width: 76px;
+  height: 76px;
+  justify-content: center;
+  transform: scale(0.78);
+  transition: transform 0.32s cubic-bezier(0.17, 0.76, 0.34, 1);
+}
+.sm-face > * {
+  pointer-events: none;
+}
+.sm-people [aria-pressed="true"] .sm-face {
+  transform: scale(1.12) translateY(-3px);
+}
+.sm-people strong {
+  font-size: 13px;
+  line-height: 1.2;
+  background: var(--paper);
+  color: var(--muted);
+  padding: 6px 12px;
+  border-radius: 30px;
+}
+.sm-people [aria-pressed="true"] strong {
+  color: var(--on);
+  background: var(--accent);
+}
+.sm-caption {
+  width: 100%;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 9px;
+  min-height: clamp(129px, 18cqh, 188px);
+}
+.sm-caption small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.sm-caption blockquote,
+.sm-answer {
+  margin: 0;
+  max-width: 32ch;
+  font: var(--wt) clamp(22px, min(4.2cqw, 4.6cqh), 46px) / 1.2 var(--title);
+  letter-spacing: var(--kern);
+  text-wrap: balance;
+  animation: enter 0.24s ease-out;
+}
+.sm-control {
+  gap: 9px;
+  width: min(100%, 570px);
+  padding: 3px 0;
+  color: var(--muted);
+}
+.sm-control > button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  min-width: 38px;
+  min-height: 38px;
+}
+.sm-control .sm-play {
+  background: var(--soft);
+  color: var(--accent);
+}
+.sm-time {
+  flex: auto;
+  gap: 5px;
+}
+.sm-time button {
+  flex: 1;
+  height: 34px;
+  padding: 0;
+  background: none;
+}
+.sm-time span,
+.sm-time i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+}
+.sm-time span {
+  background: var(--line);
+  overflow: hidden;
+}
+.sm-time i {
+  transform-origin: left center;
+  background: var(--accent);
+  transition: transform 0.12s linear;
+}
+.sm-time [aria-current] span {
+  background: color-mix(in srgb, var(--accent) 33%, var(--paper));
+}
+.sm-control time {
+  font: 650 12px/1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sm-list {
+  width: min(100%, 600px);
+  margin: 12px 0;
+}
+.sm-list button {
+  width: 100%;
+  gap: 18px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  min-height: clamp(53px, 8.3cqh, 78px);
+  padding: 9px 10px;
+  font-size: clamp(14px, 1.7cqw, 19px);
+}
+.sm-list button:last-child {
+  border-bottom: 1px solid var(--line);
+}
+.sm-list span {
+  min-width: 22px;
+  color: var(--accent);
+  font-size: 13px;
+}
+.sm-list button > svg {
+  margin-left: auto;
+}
+.sm-cites {
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.sm-cites button {
+  background: var(--panel);
+  gap: 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--round);
+  padding: 9px 14px;
+  font-size: 13px;
+}
+.sm-cites button[aria-expanded="true"] {
+  box-shadow: 0 0 0 1px var(--accent);
+  color: var(--accent);
+}
+.sm-reveal {
+  display: grid;
+  align-items: center;
+  min-height: 100px;
+}
+.sm-reveal blockquote,
+.sm-reveal p {
+  margin: 0 auto;
+  max-width: 44ch;
+  line-height: 1.6;
+  font-size: clamp(15px, 1.9cqw, 20px);
+}
+.sm-reveal p {
+  color: var(--muted);
+  font-size: 14px;
+}
+.sm-reveal mark {
+  background: #ffe09a;
+  color: #382507;
+  border-radius: 4px;
+}
+.sm-qa .a-actions {
+  justify-content: center;
+  gap: 12px;
+}
+.sm-A1:before,
+.sm-B1:before,
+.sm-B2:before {
+  content: "";
+  position: absolute;
+  inset: 0 0 26%;
+  background: var(--sm-art) center 72% / cover;
+  mask-image: linear-gradient(transparent, #000 35%, #000 46%, transparent 82%);
+  z-index: -1;
+  opacity: 0.67;
+}
+.sm-B1 {
+  --sm-art: var(--day);
+}
+.sm-B2 {
+  --sm-art: var(--lake);
+}
+[data-dark="true"] :is(.sm-A1, .sm-B1, .sm-B2):before {
+  opacity: 0.28;
+}
+.sm-lesson:not([data-pane="player"]):before {
+  opacity: 0.1;
+}
+.sm-A1 .sm-context,
+.sm-B1 .sm-context,
+.sm-B2 .sm-context {
+  text-shadow:
+    0 0 15px var(--paper),
+    0 0 15px var(--paper);
+}
+.sm-A2,
+.sm-C1 {
+  background: radial-gradient(
+    ellipse at 25% 35%,
+    var(--paper),
+    var(--soft) 78%
+  );
+}
+.sm-C1 {
+  background-image:
+    linear-gradient(
+      color-mix(in srgb, var(--paper) 78%, transparent),
+      transparent
+    ),
+    var(--silk);
+  background-size: cover;
+}
+:is(.sm-A2, .sm-C1) .sm-inner {
+  width: min(100%, 620px);
+  padding: clamp(18px, 3.2cqh, 32px);
+  border-radius: calc(12px + var(--round));
+  box-shadow:
+    0 16px 56px #14182c22,
+    0 0 0 1px var(--line);
+  background: var(--panel);
+}
+:is(.sm-A2, .sm-C1, .sm-C2, .sm-C3, .sm-A3, .sm-B3) .sm-context h1 {
+  font-size: clamp(30px, min(5cqw, 6cqh), 54px);
+}
+:is(.sm-A2, .sm-C1, .sm-C2, .sm-C3, .sm-A3, .sm-B3)
+  :is(.sm-caption blockquote, .sm-answer) {
+  font-size: clamp(18px, min(3.6cqw, 3.9cqh), 32px);
+  font-weight: var(--wt);
+}
+.sm-B3 {
+  background: repeating-linear-gradient(
+    transparent 0 33px,
+    color-mix(in srgb, var(--line) 34%, transparent) 33px 34px
+  );
+}
+.sm-B3 .sm-inner {
+  border-left: 2px solid color-mix(in srgb, #d3684c 45%, transparent);
+  padding-left: 4cqw;
+}
+.sm-A3 .sm-caption {
+  padding: 18px 20px;
+  border-radius: 28px;
+  background: var(--panel);
+  position: relative;
+}
+.sm-A3 .sm-caption:before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: calc(50% - 12px);
+  transform: rotate(45deg);
+  width: 24px;
+  height: 24px;
+  background: var(--panel);
+}
+.sm-C2 .sm-control {
+  order: -1;
+  width: 100%;
+  padding-block: 8px;
+  border-block: 1px solid var(--line);
+}
+.sm-C2 .sm-time span,
+.sm-C2 .sm-time i {
+  height: 25px;
+  border-radius: 0;
+}
+.sm-C2 .sm-time span {
+  mask-image: repeating-linear-gradient(
+    to right,
+    black 0 3px,
+    transparent 3px 5px
+  );
+}
+@container stage (min-width:690px) {
+  :is(.sm-B2, .sm-C3) .sm-clip {
+    display: grid;
+    grid-template-columns: 30% 1fr;
+    gap: 20px 5%;
+  }
+  :is(.sm-B2, .sm-C3) .sm-people {
+    flex-direction: column;
+    grid-row: 1/5;
+    gap: 14px;
+    align-items: flex-start;
+    border-right: 1px solid var(--line);
+  }
+  :is(.sm-B2, .sm-C3) .sm-people button {
+    flex-direction: row;
+    width: auto;
+    gap: 14px;
+  }
+  :is(.sm-B2, .sm-C3) :is(.sm-context, .sm-caption) {
+    align-items: flex-start;
+    justify-items: start;
+    text-align: left;
+  }
+  :is(.sm-B2, .sm-C3) .sm-next {
+    justify-self: start;
+  }
+  .sm-C3 .sm-clip {
+    border-top: 3px solid;
+    margin-top: 8px;
+    padding-top: 20px;
+  }
+  .sm-C3 .sm-context h1 {
+    text-transform: uppercase;
+    letter-spacing: -0.06em;
+  }
+  .sm-B1 .sm-context {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    width: 100%;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 12px;
+  }
+}
+@container app (max-height:650px) {
+  .sm-lesson {
+    padding-block: 10px 16px;
+  }
+  .sm-clip,
+  .sm-qa {
+    gap: 10px;
+  }
+  .sm-people {
+    padding-block: 0;
+  }
+  .sm-caption {
+    min-height: 117px;
+  }
+  .sm-control {
+    padding-block: 0;
+  }
+  .sm-body {
+    padding-top: 8px;
+  }
+  .sm-B2 .sm-people,
+  .sm-C3 .sm-people {
+    gap: 0;
+  }
+}
+@container stage (max-width:490px) {
+  .sm-tag {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .sm-people {
+    gap: 4px;
+  }
+  .sm-people button {
+    width: 73px;
+  }
+  .sm-list button {
+    gap: 8px;
+    padding-left: 0;
+  }
+  .sm-cites {
+    gap: 6px;
+  }
+  .sm-cites button {
+    padding: 7px 8px;
+    gap: 5px;
+  }
+  .sm-caption {
+    min-height: 156px;
+  }
+  .sm-caption blockquote {
+    font-size: 20px;
+  }
+  .sm-control {
+    gap: 3px;
+  }
+  .sm-qa .a-actions {
+    gap: 4px;
+  }
+  .sm-qa .a-actions button {
+    padding-inline: 10px;
+  }
+}
+/* All three quotes share the same grid cell. A longer caption reserves its
+   height in advance, without exposing silent turns to assistive technology. */
+.sm-caption {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sm-caption blockquote {
+  grid-area: 2 / 1;
+}
+.sm-caption blockquote[aria-hidden="true"] {
+  visibility: hidden;
+  animation: none;
+}
+.sm-lesson.sm-B2:before {
+  background-position: center 100%;
+  opacity: 0.26;
+}
+.sm-lesson.sm-B1:before {
+  opacity: 0.38;
+}
+.sm-lesson.sm-B1:not([data-pane="player"]):before,
+.sm-lesson.sm-B2:not([data-pane="player"]):before {
+  opacity: 0.08;
+}
+.sm-A3 .sm-caption {
+  --tip: calc(clamp(78px, 11cqw, 134px) + clamp(12px, 4.4cqw, 70px));
+}
+.sm-A3 .sm-caption[data-turn="0"]:before {
+  left: calc(50% - 12px - var(--tip));
+}
+.sm-A3 .sm-caption[data-turn="2"]:before {
+  left: calc(50% - 12px + var(--tip));
+}
+@container stage (max-width:490px) {
+  .sm-A3 .sm-caption {
+    --tip: 77px;
+  }
+}
+
+/* Field Notes keeps the lesson time, quoted meeting time and takeaway distinct. */
+.sm-A1 .sm-tag svg {
+  color: var(--accent);
+}
+.sm-A1 .sm-context h1 {
+  font-size: clamp(34px, min(7.5cqw, 7.9cqh), 76px);
+}
+.sm-A1 .sm-prompt,
+.sm-A1 .sm-reveal .sm-proof {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--muted);
+  font: 600 clamp(13px, 1.4cqw, 15px) / 1.45 var(--sans);
+  text-wrap: balance;
+}
+.sm-A1 .sm-clip .sm-prompt,
+.sm-A1 .sm-caption small {
+  color: var(--ink);
+  text-shadow:
+    0 0 4px var(--paper),
+    0 0 10px var(--paper);
+  font-weight: 650;
+}
+.sm-A1 .sm-caption blockquote {
+  max-width: 36ch;
+  font-size: clamp(22px, min(3.9cqw, 4.4cqh), 42px);
+}
+.sm-A1 .sm-play {
+  background: var(--accent);
+  color: var(--on);
+}
+.sm-A1 .sm-play:hover {
+  filter: brightness(1.12);
+}
+.sm-A1 .sm-control button:focus-visible,
+.sm-A1 .sm-people button:focus-visible {
+  outline-color: var(--accent);
+}
+.sm-A1 .sm-ink,
+.sm-A1 .sm-reveal mark {
+  color: inherit;
+  background: linear-gradient(
+      color-mix(in srgb, #eda333 39%, transparent) 0 100%
+    )
+    left 90% / 100% 43% no-repeat;
+  border-radius: 0;
+  white-space: nowrap;
+}
+.sm-A1 .sm-caption [aria-hidden="false"] .sm-ink,
+.sm-A1 .sm-reveal mark {
+  animation: sm-underline 420ms cubic-bezier(0.25, 0.7, 0.16, 1) 110ms both;
+}
+.sm-A1 .sm-list .sm-clue {
+  padding: 3px 9px;
+  color: var(--accent);
+  border-radius: 15px;
+  font-size: 12px;
+  background: var(--soft);
+  font-weight: 700;
+}
+.sm-A1 .sm-reveal {
+  align-content: center;
+  gap: 13px;
+  min-height: clamp(98px, 15cqh, 148px);
+}
+.sm-A1 .sm-reveal blockquote {
+  font: 400 clamp(22px, min(3.9cqw, 4cqh), 34px) / 1.2 var(--title);
+  letter-spacing: var(--kern);
+  text-wrap: balance;
+  max-width: 36ch;
+}
+.sm-A1 .sm-reveal .sm-proof {
+  color: var(--accent);
+  font-size: 13px;
+  animation: sm-proof-in 250ms ease-out 350ms both;
+}
+.sm-A1 .sm-prompt svg,
+.sm-A1 .sm-proof svg {
+  stroke-width: 2.75;
+  color: var(--accent);
+}
+@keyframes sm-underline {
+  from {
+    background-size: 0% 43%;
+  }
+}
+@keyframes sm-proof-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+@container stage (max-width:490px) {
+  .sm-A1 .sm-caption blockquote {
+    font-size: 22px;
+  }
+  .sm-A1 .sm-list .sm-clue {
+    font-size: 11px;
+    padding-inline: 6px;
+  }
+  .sm-A1 .sm-qa .a-actions button {
+    font-size: 13px;
+  }
+}

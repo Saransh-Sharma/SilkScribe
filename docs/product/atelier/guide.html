@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f6f2">
+<title>Review guide · SilkScribe</title>
+<link rel="icon" href="art/silkscribe.svg">
+<link rel="stylesheet" href="atelier.css">
+<style>
+body {height:auto}
+.guide{width:min(91%,1140px);margin:auto;padding-bottom:38px;color:#2a2e29;--rust:#923e20;--muted:#625f56;--rule:1px solid #d9d6cc}
+.guide a:hover{color:var(--rust)}
+.guide nav,.guide footer,.line,.tools,.cta{display:flex;align-items:center;gap:18px}
+.guide nav,.guide footer{font-size:13px;min-height:66px;border-bottom:var(--rule)}
+.guide nav a{font-weight:700;text-decoration:none}
+.guide .brand{display:flex;align-items:center;gap:9px;font-size:17px;letter-spacing:-.04em;margin-right:auto}
+.guide h1,.guide h2,.guide h3{font:400 clamp(54px,7vw,92px)/1 var(--serif);letter-spacing:-.035em;text-wrap:balance;margin:0}
+.guide h1{max-width:13ch}
+.intro{display:grid;grid-template-columns:1.4fr 1fr;gap:6%;align-items:end;padding:clamp(40px,5vw,65px) 0;border-bottom:var(--rule)}
+.eyebrow{font:800 11px/1.5 var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--rust);margin-bottom:16px}
+.guide p{line-height:1.65;color:var(--muted);text-wrap:pretty}
+.intro p{font-size:16px;max-width:45ch;margin:0 0 15px;color:#343a33}
+.intro p:last-child{margin-bottom:3px;color:var(--muted);font-size:14px}
+.body{display:grid;grid-template-columns:minmax(240px,30%) minmax(0,1fr);gap:9%;align-items:start;padding:40px 0 42px}
+.guide aside{position:sticky;top:16px;align-self:start}
+.guide label{font-weight:750;font-size:14px}
+.guide select{width:100%;padding:10px 12px;border-radius:8px;font-weight:700;font-size:15px;background:#fdfcf9;border:1px solid #bab7ae;margin:10px 0}
+.guide .cta{padding:13px 21px;justify-content:space-between;border-radius:30px;color:#fffdf6;background:#27332d;font-size:14px;font-weight:700;text-decoration:none}
+.guide .cta:hover{color:#fff;background:#435746}
+aside p{font-size:13px;margin:13px 0 21px}
+.guide h2{font-size:clamp(33px,3vw,44px);margin-bottom:14px}
+.guide h3{font-size:28px}
+summary{cursor:pointer;list-style:none;display:flex;gap:13px;align-items:baseline;padding:15px 0;font-weight:650}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';font:400 20px/1 var(--sans);margin-left:auto;color:var(--muted)}
+details[open]>summary:after{content:'−'}
+details{border-top:var(--rule)}
+details[open] summary{color:var(--rust)}
+summary:hover{color:var(--rust)}
+summary b{font-size:12px;letter-spacing:.04em;color:var(--rust);min-width:26px}
+aside summary{font-size:13px}@media(min-width:821px) and (min-height:671px){.guide aside{max-height:calc(100dvh - 34px);overflow:auto;padding:5px;margin:-5px}}
+aside details p{margin-top:0}
+.goal details{font-size:16px}
+.goal details p,.tools{font-size:14px;margin:0 0 14px 39px}
+.tools{flex-wrap:wrap;gap:8px 20px;padding:0 0 8px}
+.guide p a,.tools a{color:var(--rust);font-weight:700;text-decoration-color:#bd9582}
+.tools a:hover,.guide p a:hover{text-decoration-color:currentColor}
+.goal section+section{margin-top:40px}
+.guide footer{border-top:var(--rule);border-bottom:0;align-items:baseline;padding-top:20px;justify-content:space-between;color:var(--muted);flex-wrap:wrap;gap:10px}
+.guide footer p{max-width:72ch}
+.guide a:focus-visible,.guide summary:focus-visible{outline-offset:2px;border-radius:4px}
+.guide .cta:focus-visible{border-radius:30px}
+.guide select:focus-visible,.guide summary:focus-visible{outline:3px solid var(--rust)}
+@media(max-width:820px){.body{gap:5%}.intro{grid-template-columns:1fr 1fr;gap:3%}.intro p{font-size:14px}.guide aside{position:static}}
+@media(max-width:690px){.intro,.body{display:block}.intro{padding:32px 0 23px}.intro h1{font-size:clamp(47px,12vw,63px);margin-bottom:20px}.body{padding:22px 0}.body aside{margin-bottom:24px}.guide nav{min-height:57px;font-size:12px}.guide .brand{font-size:15px}.goal details{font-size:15px}summary{gap:9px}.goal details p,.tools{margin-left:35px}.guide select{font-size:16px}}
+@media(max-height:670px){.guide aside{position:static}}
+@media print{.body,.intro{display:block}.guide aside,.tools,.guide nav{display:none}.goal section{break-inside:avoid}.guide h1{font-size:44px;margin-bottom:12px}summary{padding:7px 0}summary:after{display:none}}
+</style>
+</head>
+<body>
+<main class="guide">
+<nav aria-label="Review"><a class="brand" href="index.html"><img alt="" src="art/silkscribe.svg" width="30" height="30">SilkScribe</a><a href="index.html">Gallery</a><a href="index.html#/favorites">Shortlist</a></nav>
+<header class="intro">
+<div><div class="eyebrow">Review guide &nbsp; / &nbsp; 16 goals</div><h1>One workday, nine ways.</h1></div>
+<div><p>Try one goal before opening its hint. Where did you hesitate?</p><p>Save a first impression with the heart. Try the same task tomorrow with setup out of the way.</p></div>
+</header>
+<div class="body">
+<aside>
+<label for="direction">Choose a direction</label>
+<select id="direction">
+<option value="A1">A1 · Field Notes</option><option value="A2">A2 · Native Mac</option><option value="A3">A3 · Expressive Guide</option>
+<option value="B1">B1 · Daybook</option><option value="B2">B2 · Conversation Notebook</option><option value="B3">B3 · Writing Desk</option>
+<option value="C1">C1 · Invisible Assistant</option><option value="C2">C2 · Timeline</option><option value="C3">C3 · Intelligent Workspace</option>
+</select>
+<a class="cta" href="index.html#/A1/welcome" data-step="welcome">Open first impression <span aria-hidden="true">→</span></a>
+<p>Starting a checkpoint replaces that direction’s saved session. To continue instead, use Resume in the <a href="index.html">gallery</a>.</p>
+<details><summary>Scenario controls</summary>
+<p>Use the top bar to jump to a checkpoint, restart it or change the lighting and motion. On small screens, open the three dots. Restart keeps your shortlist.</p>
+<p>The sliders open <b>Simulate conditions</b>. Try a reminder, an offline restart or a lost mic.</p>
+<p>To try a busy shortcut or revoke access mid-task, use Settings inside the prototype. For a fresh start, open the <a href="index.html#/A1/settings" data-step="settings">Settings checkpoint</a>.</p>
+</details>
+<details><summary>Compare and save</summary>
+<p><a href="index.html#/compare/Original/A1/welcome" data-step="welcome" data-compare>Compare with current SilkScribe</a>. The 1.3.8 panel shows a still reference. Choose a second prototype to try both.</p>
+<p>Linked stages start at the same checkpoint. Actions stay separate. Switch to Independent to give each panel its own starting point.</p>
+<p>The <a href="index.html#/favorites">shortlist</a> shows your visit order. Mark each saved screen Keep, Change or Drop. Export your choices and notes as JSON.</p>
+</details>
+<details><summary>Keep the test fair</summary>
+<p>Note the order you tried. Repeat the same goal and conditions in another direction. Count decisions and detours separately from scripted waits.</p>
+<p>Try an unhurried visit and a call starting in two minutes. Then repeat a familiar task before trying a new one. Does help stay available where you need it?</p>
+<p>Test keyboard navigation and reduced motion at 820 × 640 and 1360 × 920. Record what you tried, what survived and anything you could not test.</p>
+</details>
+<details><summary>After your first pass</summary>
+<p>Which interaction would you borrow from another direction? Walk through a whole day with that combination. Check where your work lives, how you start and how you stop.</p>
+<p>Read the <a href="audit.html">current product audit</a> or see the <a href="recommendation.html">design recommendation</a>.</p>
+</details>
+</aside>
+<div class="goal" id="goals"></div>
+</div>
+<footer><p>Use fictional text. This browser saves drafts and choices locally. No audio or files are captured. Call times are condensed. Shortcuts and permissions are simulated.</p><a href="index.html">Back to the gallery →</a></footer>
+</main>
+<script>
+const tasks=[
+['First use',
+ ['F1','Try SilkScribe before a call','site','Site & installation','Try the desktop and phone views. Can you tell which Macs work, what needs another download and where to get help? Installation is simulated.'],
+ ['F2','Write a private agenda','welcome','First impression','Leave the calendar and microphone disconnected. In Simulate conditions, choose Delay &amp; fail settings read. Write while you wait, retry and reopen the note. Did it appear just once?'],
+ ['F3','Explore the sample meeting','sample','Sample lesson','Pause, jump ahead and return later. Try all four questions and trace six references. Did exploring create an unwanted note?'],
+ ['F4','Dictate your first sentence','setup','Voice setup','Type a few words first. Try a take outside practice, then speak in the field. Only a successful insertion that started there should count. Check your draft after a detour.','practice','Practice']],
+['Dictation in another app',
+ ['V1','Add a sentence between two lines','dictate','Daily dictation','Choose a custom shortcut. Try holding it, then use hands-free mode. Did the words appear once, at the right place, with both lines intact?'],
+ ['V2','Dictate a second sentence immediately','dictate','Daily dictation','Delay insertion. Press again and release while busy. Repeat with tap-to-lock. Can you tell a waiting take from a live or cancelled one?'],
+ ['V3','Recover a sentence that failed to appear','dictate','Daily dictation','Move focus or revoke access before insertion. Can you recover the text without putting it in the wrong document?'],
+ ['V4','Dictate a message during a meeting','recording','Live recording','Cancel, then try again. Check the meeting mic and computer track separately. The call app has its own mute button.']],
+['Recording and transcription',
+ ['M1','Get ready for a recurring call','home','Everyday view','Open the reminder twice. Check the occurrence and note. Does joining leave recording off? Remove computer audio before starting and try mic only.'],
+ ['M2','Check what is being recorded','note','Private note','Delay the first write. Compare a quiet room, digital silence and a disconnected mic. Which needs your attention?','repair','Recover audio'],
+ ['M3','Pause elsewhere and come back','recording','Live recording','Pause on the floating control. Return to the note. Interrupt resume and retry. Compare the timer and recording status in both places.'],
+ ['M4','Save audio now and finish later','recording','Live recording','Compare a deliberate save with missing models and an unexpected stop. Reopen offline. What is safe? Retry on the same note and check whether the transcript survives a failed recap.']],
+['Review and return',
+ ['R1','Import an interview','import','Import','Keep recording access off. Import audio and timed text separately. Interrupt a download and retry. A text-only file has no audio to play.'],
+ ['R2','Correct a Hindi–English exchange','review','Review transcript','Try the mixed-language extension with overlapping voices. Correct an uncertain name and a translation. Undo and reapply one change. What else changed?'],
+ ['R3','Prepare a follow-up','review','Review transcript','Check the fictional launch review. Mira moves the launch to Monday, Dev says the budget is pending and Sam promises a plan by Thursday. Edit a cited line and preview an export. Check stale answers and private writing. Nothing should send automatically.'],
+ ['R4','Recover yesterday’s meeting','library','Library','Find the decision, file and pin the note. Delete and restore it. Are your edits and sources still there? Change a privacy setting and explain how to reverse it.']]
+]
+const select=document.querySelector('#direction')
+if(/^[ABC][123]$/.test(location.hash.slice(1)))select.value=location.hash.slice(1)
+const goals=document.querySelector('#goals')
+for(const [title,...rows] of tasks){
+ const section=document.createElement('section')
+ const heading=document.createElement('h2')
+ heading.textContent=title
+ section.append(heading)
+ for(const [id,goal,step,label,variant,second,more] of rows){
+  const row=document.createElement('details')
+  row.innerHTML='<summary><b>'+id+'</b>'+goal+'</summary><p>'+variant+'</p><div class="tools"></div>'
+  function add(target,text,compare=false){
+   const a=document.createElement('a')
+   a.textContent=text
+   a.dataset.step=target
+   if(compare)a.dataset.compare=''
+   row.querySelector('.tools').append(a)
+  }
+  add(step,label+' →')
+  if(second)add(second,more+' →')
+  const extras={F4:['postcard','First sentence'],M1:['prepared','Ready to record'],M3:['call','Floating controls'],M4:['saved','Saved for later']}
+  if(extras[id])add(extras[id][0],extras[id][1]+' →')
+  add(step,'Compare with 1.3.8',true)
+  section.append(row)
+ }
+ goals.append(section)
+}
+function refresh(){
+ for(const link of document.querySelectorAll('[data-step]')){
+  link.href='index.html#/'+(link.hasAttribute('data-compare')?'compare/Original/':'')+select.value+'/'+link.dataset.step
+ }
+}
+refresh()
+select.addEventListener('change',()=>{
+ refresh()
+ history.replaceState(null,'','#'+select.value)
+})
+</script>
+</body>
+</html>

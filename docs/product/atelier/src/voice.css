@@ -1,0 +1,1670 @@
+/* Each simulation has its own container, including the two-up review. */
+.sim .v-stage {
+  display: grid;
+  min-height: 100%;
+  container: v / inline-size;
+  --v-inset: clamp(18px, 6cqi, 84px);
+  --v-focus: 2px solid var(--accent);
+  --v-wash: color-mix(in srgb, var(--accent) 8%, var(--paper));
+  --ss-action-primary: var(--accent);
+  --v-round: 11px;
+  color: var(--ink);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.sim .v-stage * {
+  box-sizing: border-box;
+}
+.sim .v-inner {
+  display: flex;
+  flex-flow: column;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(24px, 5cqi, 64px) var(--v-inset);
+  position: relative;
+  isolation: isolate;
+}
+.v-stage .v-sheet {
+  width: min(100%, 550px);
+  min-width: 0;
+  position: relative;
+}
+.v-stage .v-hidden {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.sim .v-stage :is(input, textarea, button, select) {
+  color: inherit;
+  font-family: inherit;
+  min-width: 0;
+  max-width: 100%;
+}
+.sim .v-stage button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  border: 0;
+  min-height: 36px;
+  line-height: 1.25;
+  border-radius: var(--v-round);
+  font-size: 13px;
+  font-weight: 650;
+  background: transparent;
+  padding: 8px 10px;
+  letter-spacing: normal;
+  white-space: normal;
+}
+.sim .v-stage button svg {
+  flex-shrink: 0;
+}
+.sim .v-stage :is(input, textarea, button, select):focus-visible {
+  outline: var(--v-focus);
+  outline-offset: 3px;
+}
+.sim .v-stage button:hover {
+  background: var(--v-wash);
+  color: var(--ink);
+}
+.sim .v-stage button:disabled,
+.sim .v-stage select:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+.sim .v-stage .v-primary,
+.sim .v-stage .v-key {
+  background: var(--accent);
+  color: var(--on);
+  min-height: 42px;
+  padding-inline: 18px;
+  font-weight: 700;
+}
+.sim .v-stage :is(.v-primary, .v-key):not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+.sim .v-stage .v-key {
+  position: relative;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  min-width: 132px;
+  border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
+  box-shadow:
+    0 3px 0 color-mix(in srgb, var(--accent) 72%, var(--ink)),
+    0 5px 10px #22191415;
+  margin-bottom: 3px;
+}
+.sim .v-stage .v-key[data-down="true"] {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--accent);
+}
+.sim .v-stage .v-icon {
+  width: 36px;
+  padding: 0;
+}
+.sim .v-stage :is(.v-icon, .v-link) {
+  color: var(--muted);
+}
+.sim .v-stage .v-tag {
+  font-size: 11px;
+  line-height: 1.5;
+  text-transform: uppercase;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.v-tag i {
+  width: 16px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.7;
+}
+.sim .v-stage h2 {
+  margin: 18px 0 8px;
+  font-family: var(--title);
+  font-size: clamp(32px, 4.7cqi, 56px);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.028em;
+  text-wrap: balance;
+}
+.sim .v-stage p {
+  margin: 0;
+}
+.sim .v-stage p.v-tips {
+  max-width: 400px;
+  font-size: 14px;
+  line-height: 1.58;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.sim .v-stage .v-actions {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+.sim .v-stage .v-foot {
+  border-top: 1px solid var(--line);
+  margin-top: 23px;
+  padding-top: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.sim .v-stage .v-foot button {
+  padding-inline: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  min-height: 34px;
+}
+.sim .v-stage .v-foot button:hover {
+  color: var(--accent);
+  background: transparent;
+}
+.sim .v-stage .ss-steps {
+  gap: 8px;
+  margin-top: 14px;
+}
+.sim .v-stage .ss-steps button {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 550;
+  padding: 3px 0;
+  align-items: start;
+  border-radius: 1px;
+}
+.sim .v-stage .ss-steps button[aria-current] {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 750;
+}
+.sim .v-stage .ss-steps button:before {
+  height: 3px;
+}
+.sim .v-stage .v-checks {
+  display: flex;
+  gap: 4px;
+  flex-direction: column;
+  align-items: stretch;
+}
+.sim .v-stage .v-checks button {
+  display: flex;
+  gap: 9px;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.v-stage .v-checks button span:first-of-type {
+  flex: auto;
+  text-align: start;
+}
+.sim .v-stage .v-checks button[aria-current="step"] {
+  background: var(--v-wash);
+  color: var(--ink);
+  font-weight: 750;
+}
+.sim .v-stage .v-check-layout[data-rail="true"] {
+  display: grid;
+  gap: clamp(12px, 4cqi, 44px);
+  grid-template-columns: minmax(140px, 28%) minmax(0, 1fr);
+  margin-top: 24px;
+}
+.sim .v-stage .v-check-layout[data-rail="true"] h2 {
+  margin-top: 0;
+}
+.sim .v-stage .v-check-layout .v-step {
+  min-width: 0;
+}
+.v-stage .v-pack {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.v-stage .v-pack strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.sim .v-stage progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+  display: block;
+  margin-top: 8px;
+}
+.v-stage .v-binding {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+.v-stage .v-binding label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.sim .v-stage .v-binding input {
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+}
+.sim .v-stage select {
+  background: var(--panel);
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 650;
+  min-height: 33px;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+.sim .v-stage textarea {
+  display: block;
+  resize: vertical;
+  font-size: 15px;
+  width: 100%;
+  line-height: 1.55;
+  margin: 0;
+  min-height: 82px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: var(--ink);
+  padding: 0;
+  box-shadow: none;
+  caret-color: var(--accent);
+}
+.sim .v-stage .v-line {
+  position: relative;
+  margin: 20px 0 0;
+}
+.sim .v-stage .v-line textarea {
+  font-family: var(--title);
+  font-weight: 400;
+  font-size: clamp(21px, 3cqi, 30px);
+  letter-spacing: -0.01em;
+  padding-right: 16px;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(1.55em - 1px),
+    var(--line) calc(1.55em - 1px) 1.55em
+  );
+}
+.sim .v-stage textarea::placeholder {
+  color: var(--muted);
+  opacity: 0.82;
+}
+.sim .v-stage textarea:focus {
+  outline: none;
+  box-shadow: 0 2px 0 var(--accent);
+}
+.v-stage .v-stamp {
+  position: absolute;
+  right: 0;
+  top: -10px;
+  transform: rotate(12deg);
+  color: var(--accent);
+  pointer-events: none;
+}
+.v-stage .v-controls {
+  margin-top: 17px;
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.v-stage .v-keys,
+.v-stage .v-status,
+.v-stage .v-meeting {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.sim .v-stage .v-status,
+.sim .v-stage .v-meeting {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  line-height: 1.5;
+}
+.sim .v-stage .v-status[data-issue="true"] {
+  color: var(--accent);
+}
+.v-stage .v-meeting {
+  flex-basis: 100%;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 8px;
+}
+.v-stage .v-meeting svg {
+  flex: none;
+}
+.v-stage .v-meeting span {
+  flex: 1;
+}
+.v-stage .v-recover {
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.sim .v-stage .v-recover .v-actions {
+  margin-top: 10px;
+}
+.v-stage .v-settings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 10px;
+}
+.v-stage .v-settings .v-binding {
+  margin-top: 0;
+  gap: 18px;
+}
+.v-stage .v-settings button {
+  font-size: 12px;
+}
+.sim .v-stage .v-sim {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-flow: row wrap;
+  margin-top: 16px;
+  padding: 10px 0 0;
+  border-top: 1px dashed var(--line);
+}
+.sim .v-stage .v-tape {
+  flex: 1 1 176px;
+  display: flex;
+  flex-flow: column;
+  align-items: flex-start;
+}
+.sim .v-stage .v-tape span {
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+.sim .v-stage .v-text {
+  min-height: 28px;
+  padding: 2px 0;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.v-stage .v-phrase {
+  font-size: 13px;
+  flex: 1 1 150px;
+  min-height: 34px;
+  padding: 6px 9px;
+  background: var(--panel);
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.sim .v-stage .v-sim select {
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+.v-stage .v-signal {
+  display: inline-flex;
+  gap: 1.5px;
+  align-items: center;
+  height: 24px;
+}
+.v-stage .v-signal i {
+  width: 2px;
+  border-radius: 3px;
+  display: block;
+  background: var(--accent);
+}
+.v-stage .v-ink {
+  display: inline-block;
+  width: 33px;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left center;
+}
+.sim .v-stage .v-dictate {
+  background: linear-gradient(150deg, var(--soft), var(--paper) 58%);
+}
+.v-stage .v-dictate .v-sheet {
+  max-width: 640px;
+  width: 100%;
+}
+.v-stage .v-mail {
+  border: 1px solid var(--line);
+  box-shadow:
+    0 4px 14px #2715080b,
+    0 21px 44px #2715080a;
+  border-radius: 14px;
+  background: var(--panel);
+  padding: 0 clamp(16px, 3.1cqi, 30px) 16px;
+}
+.v-stage .v-mail header,
+.sim .v-stage .v-to {
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 12px 0;
+}
+.sim .v-stage .v-to b {
+  font-weight: 550;
+  color: var(--ink);
+}
+.v-stage .v-mail small {
+  margin-left: auto;
+  font-size: 11px;
+}
+.v-stage .v-subject {
+  font-weight: 700;
+  font-size: 16px;
+  margin: 16px 0 10px;
+}
+.sim .v-stage .v-dictate p.v-tips {
+  margin-top: 14px;
+  font-size: 13px;
+  max-width: none;
+}
+.sim .v-stage .v-dictate .v-foot {
+  margin-top: 12px;
+}
+.sim .v-stage .v-dictate .v-line textarea {
+  font-family: inherit;
+  font-size: 16px;
+}
+
+/* A2: Compact, keyboard-oriented settings and a split list. */
+.v-stage[data-v="A2"] {
+  --v-round: 8px;
+}
+.v-stage .v-native {
+  display: flex;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.sim .v-stage[data-v="A2"] h2 {
+  font-size: clamp(24px, 3.3cqi, 35px);
+  font-family: inherit;
+  font-weight: 680;
+  letter-spacing: -0.035em;
+}
+.v-stage[data-v="A2"] .v-onboard .v-sheet {
+  width: min(100%, 640px);
+}
+.v-stage[data-v="A2"] .v-check-layout {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 18px;
+}
+.sim .v-stage[data-v="A2"] .v-line textarea {
+  font-family: inherit;
+  font-size: 17px;
+  background: var(--panel);
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.v-stage[data-v="A2"] .v-tag {
+  justify-content: center;
+}
+/* A3: One cue beside the guide. */
+.sim .v-stage[data-v="A3"] {
+  --v-round: 22px;
+}
+.v-stage[data-v="A3"] .v-inner:not(.v-dictate),
+.v-stage[data-v="B3"] .v-inner:not(.v-dictate) {
+  display: grid;
+  grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+  gap: 5cqi;
+}
+.v-stage .v-guide {
+  display: grid;
+  place-items: start end;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--guide) center center / cover;
+  border-radius: 45% 55% 45% 55%;
+}
+.v-stage .v-pip {
+  border-radius: 50%;
+  color: var(--on);
+  background: var(--accent);
+  padding: 16px;
+  display: grid;
+  place-items: center;
+}
+.sim .v-stage[data-v="A3"] h2,
+.sim .v-stage[data-v="C3"] h2 {
+  font-weight: 770;
+  letter-spacing: -0.04em;
+}
+.sim .v-stage[data-v="A3"] .v-line textarea {
+  font-size: 18px;
+  font-family: inherit;
+}
+/* B1: The appointment beneath this practice is anchored to the same day. */
+.sim .v-stage[data-v="B1"] .v-inner:not(.v-dictate),
+.sim .v-stage[data-v="C3"] .v-inner:not(.v-dictate) {
+  flex-direction: row;
+  gap: 4cqi;
+}
+.v-stage .v-date,
+.v-stage .v-queue {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 94px;
+}
+.v-stage .v-date b,
+.v-stage .v-queue b {
+  font-family: var(--title);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  font-size: clamp(38px, 6cqi, 90px);
+  line-height: 1.1;
+  color: var(--accent);
+}
+.v-stage .v-date-line {
+  width: 1px;
+  height: 94px;
+  background: var(--line);
+  margin: 16px 0 16px 8px;
+  position: relative;
+}
+.v-stage .v-date-line:before,
+.v-stage .v-date-line:after {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  content: "";
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.v-stage .v-date-line:after {
+  top: auto;
+  bottom: 0;
+}
+.v-stage[data-v="B1"] .v-sheet,
+.v-stage[data-v="C3"] .v-sheet {
+  width: min(100%, 672px);
+}
+.v-stage[data-v="B1"] .v-dictate .v-sheet {
+  display: flex;
+  flex-direction: column;
+}
+.v-stage[data-v="B1"] .v-dictate .v-controls {
+  order: -1;
+  margin: 0 0 15px;
+}
+.v-stage[data-v="B1"] .v-dictate .v-mail {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-inline: 0;
+}
+.v-stage[data-v="B1"] .v-dictate .v-mail header {
+  font-family: var(--title);
+  font-size: 22px;
+}
+/* B2: Exchange a question and a draft with a named speaker. */
+.v-stage[data-v="B2"] .v-inner {
+  display: flex;
+  align-items: flex-start;
+  max-width: 760px;
+  margin: auto;
+  width: 100%;
+}
+.v-stage .v-host {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+.sim .v-stage .v-reply,
+.sim .v-stage[data-v="B2"] .v-subject {
+  font-family: var(--title);
+  font-weight: 400;
+  font-size: 22px;
+  margin: 14px auto 12px 0;
+  padding: 12px 18px;
+  border-radius: 3px 16px 16px 16px;
+  background: var(--v-wash);
+  width: fit-content;
+}
+.v-stage[data-v="B2"] .v-sheet {
+  width: 100%;
+}
+.v-stage[data-v="B2"] .v-mail {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+.sim .v-stage[data-v="B2"] textarea {
+  border: 1px solid var(--line);
+  border-radius: 18px 18px 3px 18px;
+  padding: 10px 14px;
+  background: var(--panel);
+  margin-left: auto;
+  width: 92%;
+  font: inherit;
+}
+/* B3: Set the type on the page, keep the lamp in the margin. */
+.v-stage .v-lamp {
+  align-self: stretch;
+  background: var(--desk) center / cover;
+  min-height: 250px;
+  margin-block: -5cqi;
+  margin-left: calc(-1 * var(--v-inset));
+}
+.sim .v-stage[data-v="B3"] {
+  --v-round: 4px;
+}
+.v-stage[data-v="B3"] .v-mail {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 0;
+}
+.sim .v-stage[data-v="B3"] .v-mail textarea {
+  font-family: var(--title);
+  font-size: 19px;
+  line-height: 1.6;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(1.6em - 1px),
+    var(--line) calc(1.6em - 1px) 1.6em
+  );
+}
+/* C1: Simulate a command panel appearing over the current desktop. */
+.sim .v-stage[data-v="C1"] .v-inner {
+  background:
+    var(--silk) center / cover,
+    var(--soft);
+}
+.v-stage .v-inline-symbol {
+  display: none;
+}
+.v-stage[data-v="C1"] .v-sheet {
+  background: var(--panel);
+  padding: 24px;
+  border-radius: 20px;
+  box-shadow: 0 27px 70px #23113544;
+}
+.sim .v-stage[data-v="C1"] h2,
+.sim .v-stage[data-v="C2"] h2 {
+  font-size: clamp(24px, 3.3cqi, 36px);
+  font-weight: 650;
+}
+.sim .v-stage[data-v="C1"] .v-line textarea,
+.sim .v-stage[data-v="C2"] .v-line textarea,
+.sim .v-stage[data-v="C3"] .v-line textarea {
+  font-family: inherit;
+  font-size: 17px;
+}
+.v-stage[data-v="C1"] .v-mail {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  border: none;
+}
+.v-stage[data-v="C1"] .v-controls {
+  background: var(--v-wash);
+  border-radius: 15px;
+  padding: 12px;
+}
+/* C2: The needle tracks the active stage. */
+.v-stage[data-v="C2"] .v-sheet {
+  width: min(100%, 668px);
+}
+.v-stage .v-track {
+  width: min(100%, 668px);
+  position: relative;
+  color: var(--muted);
+  margin-bottom: 28px;
+}
+.v-stage .v-markers,
+.v-stage .v-track-rail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.v-stage .v-markers {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+.v-stage .v-track-rail {
+  height: 58px;
+  padding-inline: 6%;
+  margin-top: 8px;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--line) 0 1px,
+    transparent 1px 5%
+  );
+  border-block: 1px solid var(--line);
+}
+.v-stage .v-track i:not(.v-signal i) {
+  background: var(--accent);
+  position: absolute;
+  top: 16px;
+  bottom: -8px;
+  width: 1px;
+}
+.v-stage .v-track i:not(.v-signal i):before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 7px;
+  height: 8px;
+  background: var(--accent);
+}
+.v-stage[data-v="C2"] .v-mail {
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.v-stage[data-v="C2"] .v-mail textarea {
+  font-size: 16px;
+}
+.v-stage[data-v="C2"] .v-signal {
+  gap: 3px;
+}
+.v-stage[data-v="C2"] .v-line {
+  border-inline-start: 1px solid var(--accent);
+  padding-left: 12px;
+}
+/* C3: Treat the first sentence like the first item in an inbox. */
+.v-stage[data-v="C3"] .v-queue {
+  padding-right: 3cqi;
+  border-right: 1px solid var(--line);
+}
+.v-stage[data-v="C3"] .v-queue b {
+  font-family: inherit;
+  font-weight: 760;
+  letter-spacing: -0.07em;
+}
+.sim .v-stage[data-v="C3"] .v-checks button {
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.v-stage[data-v="C3"] .v-mail {
+  box-shadow: none;
+  border-radius: 2px;
+}
+.v-stage[data-v="C3"] .v-mail .v-subject {
+  font-size: 25px;
+  letter-spacing: -0.05em;
+}
+.v-stage[data-v="C3"] .v-key {
+  box-shadow: none;
+  border-radius: 4px;
+}
+@container v (max-width:710px) {
+  .sim .v-stage .v-inner {
+    padding-inline: 20px;
+    --v-inset: 20px;
+  }
+  .sim .v-stage .v-check-layout[data-rail="true"] {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+  .sim .v-stage .v-checks {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .sim .v-stage .v-checks button {
+    padding: 6px;
+    gap: 5px;
+    flex: 1;
+    flex-wrap: wrap;
+    overflow-wrap: normal;
+  }
+  .sim .v-stage .v-checks button > svg:last-child {
+    display: none;
+  }
+  .v-stage .v-date,
+  .v-stage .v-queue {
+    min-width: auto;
+  }
+  .sim .v-stage[data-v="A3"] .v-inner:not(.v-dictate),
+  .sim .v-stage[data-v="B3"] .v-inner:not(.v-dictate) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .sim .v-stage .v-guide {
+    width: 112px;
+    margin-inline: auto;
+  }
+  .sim .v-stage .v-pip {
+    padding: 8px;
+  }
+  .sim .v-stage .v-lamp {
+    height: 100px;
+    margin-inline: calc(-1 * var(--v-inset));
+    min-height: 0;
+    margin-block: -5cqi 0;
+    background-position: center 56%;
+  }
+
+  .sim .v-stage .v-track {
+    margin-bottom: 16px;
+  }
+  .sim .v-stage[data-v="C1"] .v-sheet {
+    padding: 16px;
+  }
+}
+@container v (max-width:510px) {
+  .sim .v-stage .v-tag {
+    letter-spacing: 0.04em;
+    gap: 7px;
+  }
+  .sim .v-stage .ss-steps button {
+    font-size: 11px;
+  }
+  .sim .v-stage .v-inner {
+    padding-inline: 16px;
+    --v-inset: 16px;
+  }
+  .sim .v-stage .v-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .sim .v-stage .v-actions {
+    margin-top: 13px;
+  }
+  .sim .v-stage .v-checks {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+  }
+  .sim .v-stage[data-v="B1"] .v-inner:not(.v-dictate),
+  .sim .v-stage[data-v="C3"] .v-inner:not(.v-dictate) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .sim .v-stage .v-date,
+  .sim .v-stage .v-queue {
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+    border: none;
+  }
+  .sim .v-stage .v-date-line {
+    height: 1px;
+    flex: 1;
+    margin: 0 8px;
+  }
+  .sim .v-stage .v-date-line:after {
+    left: auto;
+    right: -2px;
+    bottom: -3px;
+  }
+  .sim .v-stage .v-date-line:before {
+    top: -3px;
+  }
+  .sim .v-stage .v-date b,
+  .sim .v-stage .v-queue b {
+    font-size: 26px;
+  }
+  .sim .v-stage .v-track-rail .v-signal {
+    gap: 1px;
+  }
+  .sim .v-stage .v-queue {
+    gap: 6px;
+  }
+  .sim .v-stage .v-foot {
+    margin-top: 12px;
+  }
+  .sim .v-stage .v-sim select {
+    padding: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v-stage[data-reduced="false"] .v-step,
+  .v-stage[data-reduced="false"] .v-line,
+  .v-stage[data-reduced="false"] .v-stamp {
+    animation: v-open 0.32s cubic-bezier(0.23, 0.72, 0.29, 1);
+  }
+  .v-stage[data-reduced="false"]
+    .v-inner[data-celebrate="true"]
+    .v-horizon-cast {
+    animation: v-open 0.46s ease-out;
+  }
+  .v-stage[data-reduced="false"] .v-ink {
+    animation: v-ink 0.6s ease-in-out infinite;
+  }
+  .v-stage[data-reduced="false"]
+    [data-active="true"]
+    .v-signal[data-run="true"]
+    i {
+    animation: v-voice 0.46s ease-in-out infinite alternate;
+  }
+  .v-stage[data-reduced="false"] .v-key {
+    transition:
+      transform 0.1s ease-out,
+      box-shadow 0.1s ease-out;
+  }
+}
+@keyframes v-open {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+}
+@keyframes v-voice {
+  to {
+    transform: scaleY(0.28);
+  }
+}
+@keyframes v-ink {
+  from {
+    transform: scaleX(0.2);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.sim .v-preview {
+  display: block;
+  max-width: 218px;
+  flex-basis: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.v-stage .v-status {
+  max-width: 100%;
+  min-width: 0;
+}
+.v-stage .v-status:has(.v-preview) {
+  max-width: min(240px, 100%);
+}
+.v-stage .v-lamp {
+  margin-block: calc(-1 * clamp(24px, 5cqi, 64px));
+}
+.v-stage .v-queue,
+.v-stage .v-date {
+  flex-shrink: 0;
+  min-width: 96px;
+}
+.v-stage .v-lights {
+  width: 10px;
+  height: 10px;
+  margin-right: 32px;
+  border-radius: 50%;
+  background: #fa6862;
+  box-shadow:
+    16px 0 #f5bc47,
+    32px 0 #56be61;
+}
+.sim .v-stage[data-v="A2"] .v-controls {
+  background: var(--panel);
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.sim .v-stage[data-v="A2"] .v-mail {
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.v-stage .v-bird {
+  width: 48px;
+  height: 48px;
+  border-radius: 55% 52% 56% 40%;
+  background: var(--guide) center / cover;
+}
+.sim .v-stage[data-v="B2"] .v-dictate {
+  background: none;
+}
+.sim .v-stage .v-track-rail {
+  padding-inline: 0;
+}
+.sim .v-stage .v-track-rail button {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  padding: 4px;
+  min-height: 85%;
+  border-radius: 3px;
+}
+.sim .v-stage .v-track-rail button[aria-pressed="true"] {
+  background: var(--v-wash);
+}
+.sim .v-stage .v-track-rail button:not([aria-pressed="true"]):hover {
+  background: var(--soft);
+}
+.v-stage .v-track > i {
+  pointer-events: none;
+}
+.sim .v-stage .v-task {
+  border: 0;
+  color: var(--accent);
+  padding: 6px 0;
+}
+.v-stage .v-task[aria-pressed="true"] {
+  color: var(--muted);
+}
+@container v (max-width:710px) {
+  .sim .v-stage .v-queue,
+  .sim .v-stage .v-date {
+    min-width: 90px;
+  }
+}
+@container v (max-width:382px) {
+  .sim .v-stage[data-v="C2"] .v-track-rail .v-signal {
+    gap: 0.5px;
+  }
+  .sim .v-stage[data-v="C2"] .v-track-rail .v-signal i {
+    width: 1.5px;
+  }
+  .sim .v-stage .v-key {
+    min-width: 110px;
+    padding-inline: 10px;
+  }
+}
+@media (max-height: 770px) {
+  .sim .v-stage .v-practice,
+  .sim .v-stage .v-dictate {
+    padding-block: 16px;
+  }
+  .sim .v-stage .v-practice .v-lamp {
+    margin-block: -16px;
+  }
+  .sim .v-stage .v-practice .v-host {
+    margin-bottom: 2px;
+  }
+  .sim .v-stage .v-practice .v-guide {
+    max-height: 258px;
+  }
+  .sim .v-stage .v-practice h2 {
+    margin-top: 8px;
+  }
+  .sim .v-stage .v-practice .v-foot {
+    margin-top: 9px;
+    padding-top: 4px;
+  }
+  .sim .v-stage .v-practice .v-line,
+  .sim .v-stage .v-practice .v-controls,
+  .sim .v-stage .v-practice .v-sim {
+    margin-top: 10px;
+  }
+  .sim .v-stage .v-track-rail {
+    height: 37px;
+  }
+  .sim .v-stage .v-track {
+    margin-bottom: 14px;
+  }
+  .sim .v-stage .v-practice .v-tips {
+    max-width: none;
+  }
+  .sim .v-stage .v-practice .v-reply {
+    margin-block: 6px;
+    padding-block: 8px;
+  }
+}
+
+/* Free navigation can prepare the model before access or change the key later. */
+.sim .v-stage .ss-steps button:not([aria-current]):before {
+  background: var(--line);
+  opacity: 1;
+}
+.sim
+  .v-stage
+  [data-complete~="1"]
+  .ss-steps
+  button:nth-child(1):not([aria-current]):before,
+.sim
+  .v-stage
+  [data-complete~="2"]
+  .ss-steps
+  button:nth-child(2):not([aria-current]):before,
+.sim
+  .v-stage
+  [data-complete~="3"]
+  .ss-steps
+  button:nth-child(3):not([aria-current]):before,
+.sim
+  .v-stage
+  [data-complete~="4"]
+  .ss-steps
+  button:nth-child(4):not([aria-current]):before {
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+/* Field Notes. The valley reaches the edges of the sheet, with the portrait
+   anchored at the fade. Keep the writing and key clear of the scenery. */
+.sim .v-stage[data-v="A1"] {
+  --v-round: 10px;
+  --v-rule: color-mix(in srgb, var(--ink) 16%, transparent);
+  --v-cream: color-mix(in srgb, var(--accent) 3%, var(--paper));
+  --v-horizon: clamp(180px, min(35cqi, 38cqb), 390px);
+  background: linear-gradient(126deg, var(--v-cream), var(--paper) 64%);
+}
+.sim .v-stage[data-v="A1"] .v-inner:not(.v-dictate) {
+  padding-block: 0 26px;
+  justify-content: flex-start;
+}
+.v-stage[data-v="A1"] .v-horizon {
+  width: calc(100% + 2 * var(--v-inset));
+  height: var(--v-horizon);
+  display: grid;
+  place-items: end center;
+  flex: none;
+  position: relative;
+}
+.v-stage[data-v="A1"] .v-horizon::before,
+.v-stage[data-v="A1"] .v-dictate::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+  pointer-events: none;
+  z-index: -1;
+  background: var(--valley) center 58% / cover;
+  mask-image: linear-gradient(#000 0% 62%, #000d 71%, #0004 91%, transparent);
+}
+.v-stage[data-v="A1"] .v-horizon-cast {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-bottom: -4px;
+  filter: drop-shadow(0 4px 5px #6f381a1f);
+}
+.v-stage[data-v="A1"] .v-sunburst {
+  position: absolute;
+  width: 148px;
+  pointer-events: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  fill: none;
+  stroke-linecap: round;
+}
+.sim .v-stage[data-v="A1"] .v-sheet {
+  width: min(100%, 630px);
+  margin-top: 14px;
+}
+.sim .v-stage[data-v="A1"] h2 {
+  margin: 0 0 12px;
+  font-size: clamp(38px, 5.5cqi, 64px);
+  letter-spacing: -0.028em;
+  line-height: 1;
+  text-align: center;
+}
+.sim .v-stage[data-v="A1"] p.v-tips {
+  text-align: center;
+  max-width: 100%;
+  font-size: 15px;
+}
+.sim .v-stage[data-v="A1"] .v-tips strong {
+  color: var(--ink);
+}
+.sim .v-stage[data-v="A1"] .v-actions {
+  justify-content: center;
+  margin-top: 26px;
+}
+.sim .v-stage[data-v="A1"] .v-primary {
+  min-height: 46px;
+  padding-inline: 22px;
+  font-size: 14px;
+  box-shadow:
+    inset 0 0 0 1px #33120012,
+    0 2px 4px #61220912;
+}
+.sim .v-stage[data-v="A1"] :is(.v-primary, .v-key):not(:disabled):hover {
+  color: var(--on);
+}
+.sim .v-stage[data-v="A1"] .v-foot {
+  margin-top: 30px;
+  padding-top: 12px;
+}
+.sim .v-stage[data-v="A1"] .v-onboard .v-sheet {
+  width: min(100%, 586px);
+}
+.sim .v-stage[data-v="A1"] .v-step {
+  max-width: 100%;
+}
+.sim .v-stage[data-v="A1"] .ss-steps {
+  margin: 6px 0 30px;
+  gap: 9px;
+}
+.sim .v-stage[data-v="A1"] .ss-steps button {
+  font-size: 12px;
+  gap: 8px;
+  align-items: center;
+}
+.sim .v-stage[data-v="A1"] .ss-steps button[aria-current] {
+  color: var(--accent);
+}
+.sim .v-stage[data-v="A1"] .v-step :is(.v-pack, progress, .v-binding) {
+  max-width: 390px;
+  margin-inline: auto;
+}
+.sim .v-stage[data-v="A1"] .v-step .v-binding {
+  margin-top: 24px;
+}
+.sim .v-stage[data-v="A1"] .v-step .v-actions {
+  min-height: 48px;
+  gap: 16px;
+}
+.sim .v-stage[data-v="A1"] .v-step .v-link {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: var(--line);
+}
+
+/* The editable line stays in place while the stamp arrives in the margin. */
+.sim .v-stage[data-v="A1"] .v-line {
+  margin-top: 30px;
+}
+.sim .v-stage[data-v="A1"] textarea {
+  resize: none;
+  max-height: min(43cqb, 24rem);
+  scrollbar-width: thin;
+}
+.sim .v-stage[data-v="A1"] .v-line textarea {
+  padding-inline: 2px;
+  font-size: clamp(25px, 3.5cqi, 33px);
+  line-height: 1.46;
+  font-style: italic;
+  min-height: 2.92em;
+  background: repeating-linear-gradient(
+    transparent 0 calc(1.46em - 1px),
+    var(--v-rule) calc(1.46em - 1px) 1.46em
+  );
+}
+.sim .v-stage[data-v="A1"] .v-line textarea:focus {
+  box-shadow: 0 1px 0 var(--accent);
+}
+.sim .v-stage[data-v="A1"] .v-line:has(.v-postmark) textarea {
+  width: calc(100% - 128px);
+}
+.v-stage[data-v="A1"] .v-postmark {
+  top: -5px;
+  right: 4px;
+  width: 105px;
+  height: 88px;
+  transform: rotate(6deg);
+  display: block;
+}
+.v-stage[data-v="A1"] .v-postage {
+  position: absolute;
+  right: 0;
+  width: 72px;
+  height: 88px;
+  background: color-mix(in srgb, var(--panel) 80%, var(--accent));
+  mask:
+    radial-gradient(
+        circle at 4px 4px,
+        transparent 2px,
+        #000 2.4px
+      ) -4px -4px/8px
+      8px,
+    linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px)
+      no-repeat;
+}
+.v-stage[data-v="A1"] .v-postage::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  background: var(--valley) 86% 60% / auto 123%;
+  outline: 3px solid var(--panel);
+  box-shadow: inset 0 0 0 1px #6f391b22;
+}
+.v-stage[data-v="A1"] .v-postmark svg {
+  position: absolute;
+  width: 89px;
+  left: -9px;
+  top: 39%;
+  transform: rotate(-17deg);
+  color: var(--accent);
+  opacity: 0.86;
+}
+.sim .v-stage[data-v="A1"] .v-controls {
+  align-items: center;
+  margin-top: 19px;
+}
+.sim .v-stage[data-v="A1"] .v-keys {
+  justify-content: flex-start;
+}
+.sim .v-stage[data-v="A1"] .v-key {
+  min-width: 160px;
+  min-height: 44px;
+  font-size: 14px;
+  padding: 7px 14px;
+}
+.sim .v-stage[data-v="A1"] .v-key kbd {
+  border: 1px solid color-mix(in srgb, currentColor 48%, transparent);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 5px;
+  padding: 3px 7px;
+  line-height: 1.2;
+  box-shadow: 0 1px 0 color-mix(in srgb, currentColor 45%, transparent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.sim
+  .v-stage[data-v="A1"]
+  .v-practice[data-used="true"]
+  .v-key:not([data-down="true"]) {
+  background: var(--v-wash);
+  color: var(--accent);
+  border-color: var(--line);
+  box-shadow: 0 2px 0 var(--line);
+}
+.sim
+  .v-stage[data-v="A1"]
+  .v-practice[data-used="true"]
+  .v-key:not([data-down="true"]):hover {
+  background: color-mix(in srgb, var(--accent) 14%, var(--paper));
+}
+.sim .v-stage[data-v="A1"] .v-status {
+  font-size: 13px;
+}
+.sim .v-stage[data-v="A1"] .v-preview {
+  text-align: end;
+}
+.sim .v-stage[data-v="A1"] .v-status:has(.v-preview) {
+  justify-content: flex-end;
+  gap: 2px 6px;
+}
+.sim .v-stage[data-v="A1"] .v-recover .v-actions {
+  justify-content: flex-start;
+  margin-top: 10px;
+}
+.sim .v-stage[data-v="A1"] .v-sim {
+  margin-top: 18px;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+}
+.sim .v-stage[data-v="A1"] .v-tape {
+  flex-flow: row;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.sim .v-stage[data-v="A1"] .v-tape span {
+  flex-shrink: 0;
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  font-weight: 600;
+}
+.sim .v-stage[data-v="A1"] .v-tape .v-text {
+  min-height: 34px;
+}
+.sim .v-stage[data-v="A1"] .v-tape em {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-inline: 1px;
+}
+.sim .v-stage[data-v="A1"] .v-text[aria-expanded="true"] {
+  flex-shrink: 0;
+  font-weight: 700;
+  color: var(--accent);
+}
+.sim .v-stage[data-v="A1"] .v-sim select {
+  border: none;
+  padding-inline: 2px;
+  font-size: 11px;
+}
+.sim .v-stage[data-v="A1"] .v-sim .v-phrase {
+  color: var(--ink);
+}
+.sim .v-stage[data-v="A1"] .v-sim + .v-foot {
+  margin-top: 10px;
+  padding-top: 9px;
+}
+
+/* Mail is a single unsent letter. Keep the listening state with its draft. */
+.sim .v-stage[data-v="A1"] .v-dictate {
+  background: transparent;
+  padding-block: clamp(84px, 19cqb, 215px) 24px;
+}
+.v-stage[data-v="A1"] .v-dictate::before {
+  height: clamp(145px, 36cqb, 365px);
+  background-position: center 47%;
+  mask-image: linear-gradient(#000e, #0009 55%, transparent);
+}
+.sim .v-stage[data-v="A1"] .v-dictate .v-sheet {
+  width: min(100%, 694px);
+  max-width: none;
+  margin-top: 0;
+}
+.v-stage[data-v="A1"] .v-mail-paper {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  box-shadow:
+    0 4px 8px #592b0c08,
+    0 18px 42px #592b0c0d;
+  padding: 6px clamp(16px, 3.6cqi, 39px) 22px;
+}
+.v-stage[data-v="A1"] .v-mail {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.v-stage[data-v="A1"] .v-mail header {
+  color: var(--muted);
+  padding: 13px 0;
+  font-weight: 500;
+  font-size: 14px;
+}
+.v-stage[data-v="A1"] .v-mail header b {
+  font-weight: 700;
+  color: var(--ink);
+}
+.v-stage[data-v="A1"] .v-mail small {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.sim .v-stage[data-v="A1"] .v-subject {
+  text-align: start;
+  font-size: clamp(30px, 4cqi, 43px);
+  font-weight: 400;
+  margin: 20px 0 15px;
+}
+.sim .v-stage[data-v="A1"] .v-letter {
+  font-size: 17px;
+  position: relative;
+}
+.sim .v-stage[data-v="A1"] .v-letter textarea {
+  font-size: inherit;
+  font-weight: 500;
+  line-height: 1.8;
+  min-height: 8em;
+  background: repeating-linear-gradient(
+    transparent 0 calc(1.8em - 1px),
+    color-mix(in srgb, var(--ink) 9%, transparent) calc(1.8em - 1px) 1.8em
+  );
+}
+.v-stage[data-v="A1"] .v-slot {
+  position: absolute;
+  top: 1.8em;
+  line-height: 1.8;
+  color: var(--muted);
+  opacity: 0.78;
+  pointer-events: none;
+  font-style: italic;
+  padding-left: 0.4em;
+  height: 1.8em;
+  display: flex;
+  align-items: center;
+}
+.v-stage[data-v="A1"] .v-slot::before {
+  position: absolute;
+  height: 1.2em;
+  top: 0.3em;
+  left: 0;
+  width: 2px;
+  background: var(--accent);
+  content: "";
+}
+.sim .v-stage[data-v="A1"] .v-mail-paper .v-controls {
+  margin-top: 24px;
+}
+@container app (max-height:720px) {
+  .sim .v-stage[data-v="A1"] .v-inner:not(.v-dictate) {
+    --v-horizon: clamp(132px, min(23cqi, 28cqb), 192px);
+    padding-bottom: 10px;
+  }
+  .sim .v-stage[data-v="A1"] .v-sheet {
+    margin-top: 7px;
+  }
+  .sim .v-stage[data-v="A1"] h2 {
+    font-size: clamp(34px, 5.4cqi, 46px);
+    margin-bottom: 8px;
+  }
+  .sim .v-stage[data-v="A1"] .ss-steps {
+    margin: 0 0 20px;
+  }
+  .sim .v-stage[data-v="A1"] .v-actions {
+    margin-top: 15px;
+  }
+  .sim .v-stage[data-v="A1"] .v-controls {
+    margin-top: 14px;
+  }
+  .sim .v-stage[data-v="A1"] .v-foot {
+    margin-top: 18px;
+    padding-top: 8px;
+  }
+  .sim .v-stage[data-v="A1"] .v-line {
+    margin-top: 14px;
+  }
+  .sim .v-stage[data-v="A1"] .v-line textarea {
+    font-size: 26px;
+  }
+  .sim .v-stage[data-v="A1"] .v-sim {
+    margin-top: 10px;
+  }
+  .sim .v-stage[data-v="A1"] .v-sim + .v-foot {
+    margin-top: 6px;
+    padding-top: 5px;
+  }
+  .sim .v-stage[data-v="A1"] .v-dictate {
+    padding-block: clamp(50px, 11cqb, 115px) 16px;
+  }
+  .sim .v-stage[data-v="A1"] .v-mail-paper {
+    padding-bottom: 14px;
+  }
+  .sim .v-stage[data-v="A1"] .v-mail-paper header {
+    padding-block: 8px;
+  }
+  .sim .v-stage[data-v="A1"] .v-mail-paper .v-subject {
+    font-size: 34px;
+    margin: 14px 0 10px;
+  }
+  .sim .v-stage[data-v="A1"] .v-letter {
+    font-size: 16px;
+  }
+  .sim .v-stage[data-v="A1"] .v-mail-paper .v-controls {
+    margin-top: 14px;
+  }
+}
+@container v (max-width:520px) {
+  .sim .v-stage[data-v="A1"] .v-inner:not(.v-dictate) {
+    --v-horizon: clamp(135px, 24cqb, 210px);
+  }
+  .sim .v-stage[data-v="A1"] .v-line:has(.v-postmark) textarea {
+    width: calc(100% - 86px);
+  }
+  .v-stage[data-v="A1"] .v-postmark {
+    transform: rotate(6deg) scale(0.68);
+    transform-origin: right top;
+  }
+  .sim .v-stage[data-v="A1"] .v-controls {
+    align-items: flex-start;
+  }
+  .sim .v-stage[data-v="A1"] .v-status:has(.v-preview) {
+    justify-content: flex-start;
+  }
+  .sim .v-stage[data-v="A1"] .v-preview {
+    text-align: start;
+  }
+  .sim .v-stage[data-v="A1"] .v-keys {
+    gap: 3px;
+  }
+  .sim .v-stage[data-v="A1"] .v-key {
+    min-width: 136px;
+    font-size: 12px;
+  }
+  .sim .v-stage[data-v="A1"] .v-tape {
+    flex-basis: 100%;
+  }
+  .sim .v-stage[data-v="A1"] .ss-steps {
+    gap: 4px;
+  }
+  .sim .v-stage[data-v="A1"] .ss-steps button {
+    font-size: 11px;
+  }
+  .sim .v-stage[data-v="A1"] .v-dictate {
+    padding-inline: 12px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .v-stage[data-v="A1"][data-reduced="false"] .v-postmark {
+    animation: v-post 420ms ease-out both;
+  }
+}
+@keyframes v-post {
+  from {
+    opacity: 0;
+    translate: 0 -5px;
+    rotate: -4deg;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+    rotate: 0deg;
+  }
+}
