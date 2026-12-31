@@ -14,6 +14,8 @@ import type { Gesture, State } from "botijo-site/react";
 import type { Document as Meeting } from "@/bindings";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useModelStore } from "@/stores/modelStore";
+import { useOsType } from "@/hooks/useOsType";
+import { formatKeyCombination } from "@/lib/utils/keyboard";
 import { Portrait } from "../field/Portrait";
 import { useMovement } from "../field/movement";
 import { commands } from "@/bindings";
@@ -35,6 +37,7 @@ type Step = {
 // Keep the portrait mounted as the current task changes. Timers belong to a
 // particular interaction so that a late blink never masks an error or a save.
 export function Landscape({
+  voice = false,
   identity = "self",
   mine = true,
   celebrate = false,
@@ -42,6 +45,7 @@ export function Landscape({
   signal,
   children,
 }: {
+  voice?: boolean;
   identity?: string;
   mine?: boolean;
   celebrate?: boolean;
@@ -86,6 +90,7 @@ export function Landscape({
       ref={host}
       className={
         "first-light" +
+        (voice ? " voice-valley" : "") +
         (moving ? " is-moving" : "") +
         (encore ? " dancing" : "")
       }
@@ -131,7 +136,7 @@ export function Landscape({
           <Portrait
             mine={mine}
             identity={identity}
-            size={124}
+            size={voice ? 90 : 124}
             pose={cue?.pose ?? pose}
             reaction={cue}
             interactive
@@ -164,6 +169,7 @@ export function Landscape({
 
 export function useFirstLight() {
   const { t } = useTranslation();
+  const os = useOsType();
   const access = useContext(VoiceAccess);
   const { settings, inputStatus, audioDevices } = useSettingsStore();
   const current =
@@ -205,8 +211,8 @@ export function useFirstLight() {
       done: mic,
       title: t("firstLight.listen", "Let your Mac listen."),
       body: t(
-        "firstLight.mic",
-        "Allow microphone access so SilkScribe can hear you when you choose to speak.",
+        "a1Voice.mic",
+        "To type by voice, give SilkScribe access to your microphone.",
       ),
       action: t("onboarding.permissions.microphone.primaryAction"),
       pose: "listening",
@@ -234,12 +240,12 @@ export function useFirstLight() {
         !access?.modelError &&
         !!selected?.is_downloaded &&
         !selected.is_downloading,
-      title: t("firstLight.local", "Bring your voice offline."),
+      title: t("a1Voice.engine", "Choose a voice model."),
       body: access?.modelError
         ? t("setupFix.inventory")
         : t(
-            "firstLight.pick",
-            "Choose a downloaded voice model or install one to transcribe on this Mac.",
+            "a1Voice.local",
+            "Download once to transcribe offline on this Mac.",
           ),
       action: t("voice.allEngines", "All engines"),
       pose: "reading",
@@ -251,7 +257,13 @@ export function useFirstLight() {
       title: t("firstLight.shortcut", "Choose your key."),
       body:
         status === "shortcut"
-          ? t("setupFix.shortcut")
+          ? key
+            ? t(
+                "a1Voice.conflict",
+                "SilkScribe can’t use {{key}}. Check Accessibility or choose another shortcut.",
+                { key: formatKeyCombination(key, os) },
+              )
+            : t("setupFix.shortcut")
           : t(
               "firstLight.keyHint",
               "Choose a shortcut for voice typing in Settings → Dictation.",
@@ -288,8 +300,7 @@ export function useFirstLight() {
   const signature = pending.map((s) => s.id).join(",");
   const valid =
     !!settings && !!access && access.inventoryChecked && status !== "checking";
-  // A completed setup should celebrate once. Merely opening an already
-  // configured notebook should never show the celebration.
+  // Enter practice on a transition to ready, never on a routine status check.
   const [started, start] = useState(false);
   const [dismissed, dismiss] = useState(false);
   const needed = valid && pending.length > 0;
@@ -325,7 +336,6 @@ export function useFirstLight() {
 
 export function FirstLight({
   guide,
-
   onSettings,
   onSkip,
   onSample,
@@ -333,7 +343,6 @@ export function FirstLight({
   onReview,
 }: {
   guide: ReturnType<typeof useFirstLight>;
-
   onSettings: (tab: "dictation" | "audio") => void;
   onSkip: () => void;
   onSample: () => void;
@@ -449,6 +458,7 @@ export function FirstLight({
     : step?.body;
   return (
     <Landscape
+      voice
       signal={cue}
       celebrate={celebrate}
       pose={
@@ -464,73 +474,22 @@ export function FirstLight({
       }
     >
       <div className="fl-content">
-        <div className="fl-count">
+        <div className="sr-only">
           {t("workspace.personal.voiceTyping")} ·{" "}
           {t("firstLight.progress", "{{done}} of {{total}} ready", {
             done: steps.filter((s) => s.done).length,
             total: steps.length,
           })}
         </div>
-        <div className="fl-bars" aria-hidden>
-          {steps.map((s) => (
-            <i
-              key={s.id}
-              className={
-                s.done ? "complete" : step?.id === s.id ? "current" : ""
-              }
-            />
-          ))}
-        </div>
-        <div aria-live="polite" aria-atomic="true">
-          <h1>{step?.title ?? t("firstLight.ready", "You’re ready.")}</h1>
-          <p>
-            {body ??
-              t(
-                "firstLight.complete",
-                "Try your shortcut in the practice field, or go back to your notebook.",
-              )}
-          </p>
-        </div>
-        {step?.id === "model" && !access?.modelError && (
-          <VoiceEngine onEngines={() => onSettings("dictation")} />
-        )}
-        <div className="fl-actions">
-          {complete ? (
-            <button className="fl-cta" onClick={onPractice}>
-              {t("voice.practice", "Try your shortcut")}
-              <ArrowRight size={16} />
-            </button>
-          ) : step.id !== "model" || access?.modelError ? (
-            <button
-              className="fl-cta"
-              disabled={requesting}
-              onClick={() => void act()}
-            >
-              {requesting
-                ? t("onboarding.permissions.shared.openingPrompt")
-                : manual === "microphone" && step.id === "microphone"
-                  ? t("postcard.openMic", "Open Microphone settings")
-                  : step.action}
-              <ArrowRight size={16} />
-            </button>
-          ) : null}
-          {!complete && step.id !== "check" && (
-            <button className="fl-link" disabled={requesting} onClick={check}>
-              <RotateCw size={14} />
-              {t("onboarding.permissions.shared.checkAgain")}
-            </button>
-          )}
-          <button className="fl-link" onClick={onSample}>
-            {t("postcard.sample", "Use a sample")}
-          </button>
-          <button className="fl-link" onClick={onSkip}>
-            {t("postcard.later", "Not now")}
-          </button>
-        </div>
-        <div className="fl-nav">
+        <div
+          className="fl-nav"
+          role="group"
+          aria-label={t("workspace.personal.voiceTyping")}
+        >
           {steps.map((s, i) => (
             <button
               key={s.id}
+              data-complete={s.done}
               disabled={requesting}
               aria-current={s.id === step?.id ? "step" : undefined}
               onClick={() => {
@@ -554,11 +513,63 @@ export function FirstLight({
             </button>
           ))}
         </div>
-        {onReview && (
-          <button className="fl-link" onClick={onReview}>
-            {t("firstLight.all", "All voice controls and history")}
-          </button>
+        <div aria-live="polite" aria-atomic="true">
+          <h1>{step?.title ?? t("firstLight.ready", "You’re ready.")}</h1>
+          <p>
+            {body ??
+              t(
+                "firstLight.complete",
+                "Try your shortcut in the practice field, or go back to your notebook.",
+              )}
+          </p>
+        </div>
+        {step?.id === "model" && !access?.modelError && (
+          <VoiceEngine firstRun onEngines={() => onSettings("dictation")} />
         )}
+        <div className="fl-actions">
+          {complete ? (
+            <button className="fl-cta" onClick={onPractice}>
+              {t("voice.practice", "Try your shortcut")}
+              <ArrowRight size={16} />
+            </button>
+          ) : (
+            <button
+              className={
+                step.id === "model" && !access?.modelError
+                  ? "fl-link"
+                  : "fl-cta"
+              }
+              disabled={requesting}
+              onClick={() => void act()}
+            >
+              {requesting
+                ? t("onboarding.permissions.shared.openingPrompt")
+                : manual === "microphone" && step.id === "microphone"
+                  ? t("postcard.openMic", "Open Microphone settings")
+                  : step.action}
+              <ArrowRight size={16} />
+            </button>
+          )}
+          {!complete && step.id !== "check" && (
+            <button className="fl-link" disabled={requesting} onClick={check}>
+              <RotateCw size={14} />
+              {t("onboarding.permissions.shared.checkAgain")}
+            </button>
+          )}
+        </div>
+        <div className="fl-exits">
+          <button className="fl-link" onClick={onSample}>
+            {t("postcard.sample", "Use a sample")}
+          </button>
+          {onReview && (
+            <button className="fl-link" onClick={onReview}>
+              {t("firstLight.all", "All voice controls and history")}
+            </button>
+          )}
+          <button className="fl-link" onClick={onSkip}>
+            {t("postcard.later", "Not now")}
+          </button>
+        </div>
       </div>
     </Landscape>
   );

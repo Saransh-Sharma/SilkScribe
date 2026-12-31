@@ -274,3 +274,142 @@
     margin-inline-start: 0;
   }
 }
+
+.ws-shell .a1-continue {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  justify-content: flex-start;
+  font-size: 14px;
+  padding: 10px 0;
+  color: var(--ss-brand-primary);
+  font-weight: 600;
+}
+.a1-continue:hover {
+  text-decoration: underline;
+}
+.ws-main .capture-page:focus {
+  outline: none;
+}
+.ws-main .a1-audio-source {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 3px;
+  gap: 3px;
+  margin: 6px 0 18px;
+  border-radius: 16px;
+  background: var(--ss-bg-surface-alt);
+  box-shadow: inset 0 0 0 1px var(--ss-border-default);
+}
+.ws-main .a1-audio-source button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 40px;
+  border-radius: 13px;
+  padding: 7px 5px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 7px;
+  color: var(--ss-text-secondary);
+}
+.ws-main .a1-audio-source button[aria-pressed="true"] {
+  color: var(--ss-brand-primary);
+  background: var(--ss-bg-elevated);
+  box-shadow:
+    0 1px 4px #2915091f,
+    0 0 0 1px var(--ss-border-default);
+}
+.ws-main .a1-audio-source button:hover:enabled {
+  color: var(--ss-brand-primary);
+}
+.ws-main .ws-creation.a1-recording-setup {
+  width: 100%;
+  margin: 0;
+  padding: 0 0 18px;
+  border-top: 1px solid var(--ss-border-default);
+}
+.ws-main .ws-creation.a1-recording-setup > .ws-text-button {
+  margin: 8px 0 4px;
+  min-height: 32px;
+}
+.a1-recording-setup h2 {
+  font: 400 clamp(28px, 3.4cqi, 36px) / 1.13 var(--ss-heading);
+  margin: 0 0 18px;
+  letter-spacing: -0.025em;
+}
+.a1-recording-setup .capture-action {
+  margin-block: 17px 8px;
+  gap: 9px;
+}
+.a1-recording-setup .capture-action .ws-primary {
+  border-radius: 40px;
+}
+.a1-recording-setup .capture-action > span {
+  font-size: 12px;
+}
+.a1-recording-setup .capture-options {
+  min-width: 0;
+}
+.a1-recording-setup
+  .capture-options
+  :is(.ws-field, .ws-field-label, button, .relative, .ss-control) {
+  min-width: 0;
+  max-width: 100%;
+}
+.a1-recording-setup
+  .capture-options
+  :is(.ws-presets, .ws-setup-grid, .ws-columns) {
+  grid-template-columns: 1fr;
+}
+.a1-recording-setup .capture-lines .ws-field {
+  gap: 4px;
+}
+.a1-recording-setup .capture-lines .ws-field:not(.ws-field-toggle) > .relative {
+  max-width: 100%;
+}
+.a1-recording-setup .capture-lines .ss-control {
+  text-align: start;
+}
+.a1-recording-setup .capture-lines .ss-control > span {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.a1-recording-setup .capture-missing {
+  gap: 4px;
+}
+.a1-recording-setup .capture-missing button {
+  text-align: start;
+}
+.ws-creation.capture-page:not(.a1-recording-setup) .capture-hero .fn-print {
+  background: var(--a1-valley) center 54% / cover;
+  mask-image: radial-gradient(ellipse 64% 72%, #000 26%, transparent 82%);
+  height: 100%;
+}
+.ws-creation.capture-page:not(.a1-recording-setup) .capture-hero .fn-print > * {
+  visibility: hidden;
+}
+@media (max-height: 650px) {
+  .ws-main .ws-creation.capture-page > .ws-text-button {
+    margin-bottom: 2px;
+  }
+  .ws-main .ws-creation .capture-hero {
+    padding-block: 3px 7px;
+  }
+  .ws-main .ws-creation .capture-hero h1 {
+    margin-bottom: 3px;
+  }
+  .ws-main .a1-audio-source {
+    margin-bottom: 9px;
+  }
+  .ws-main .capture-lines .ws-field,
+  .ws-main .capture-missing {
+    min-height: 40px;
+    padding-block: 4px;
+  }
+  .ws-main .capture-action {
+    margin: 10px 0;
+  }
+}

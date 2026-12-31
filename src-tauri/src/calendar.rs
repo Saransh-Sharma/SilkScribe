@@ -1088,6 +1088,7 @@ async fn join_meeting(
         event.title,
         Some(event.id),
         None,
+        None,
     )
     .await?;
     crate::show_main_window(app);

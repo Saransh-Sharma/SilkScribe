@@ -7,7 +7,12 @@ import {
   notesChoice,
   type Download,
 } from "./setupPlan";
-import { IllustratedLessons, type WelcomeAction } from "./IllustratedLessons";
+import {
+  IllustratedLessons,
+  Welcome,
+  type WelcomeAction,
+  type WelcomeSeed,
+} from "./IllustratedLessons";
 import sampleMeeting from "../../../docs/product/examples/launch-review.vtt?raw";
 import { NotificationAccess } from "./NotificationAccess";
 import { VoiceHint, FolderHint, AudioHint } from "./SetupHints";
@@ -78,6 +83,8 @@ import {
   PanelLeft,
   ChevronRight,
   Cloud,
+  ArrowRight,
+  PenLine,
 } from "lucide-react";
 import { toast } from "sonner";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
@@ -151,10 +158,12 @@ type SettingsPageId = (typeof SETTINGS_PAGES)[number]["id"];
 
 export default function Workspace({
   entry = "home",
+  welcomeSeed,
   renderSettings,
   onDictationEnabled,
 }: {
   entry?: WelcomeAction;
+  welcomeSeed?: WelcomeSeed;
   renderSettings: (section: SettingsSection) => ReactNode;
   onDictationEnabled?: () => void;
 }) {
@@ -359,7 +368,9 @@ export default function Workspace({
   const [error, setError] = useState("");
   const [more, setMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [create, setCreate] = useState<"meeting" | "import" | null>(null);
+  const [create, setCreate] = useState<"meeting" | "import" | null>(
+    entry === "record" && !welcomeSeed?.text.trim() ? "meeting" : null,
+  );
   const [files, setFiles] = useState<string[]>(() => {
     const saved = readSetup<unknown>("pending-files", []);
     return Array.isArray(saved)
@@ -714,24 +725,38 @@ export default function Workspace({
   }, []);
   useEffect(() => {
     if (create !== "meeting") return;
+    let active = true;
     void api
       .callApps()
-      .then(setCallApps)
-      .catch(() => setCallApps([]));
-    void invoke<typeof upcoming>("calendar_agenda", { includeHidden: true })
-      .then(setAgenda)
-      .catch(() => setAgenda(upcoming));
-    if (preparedId) return;
-    // Name a new meeting after the calendar event going on, if there is one.
-    void api
-      .currentMeeting()
-      .then((event) => {
-        if (event) {
-          setTitle((current) => current || event.title);
-          setEventId((current) => current || event.id);
-        }
+      .then((apps) => {
+        if (active) setCallApps(apps);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setCallApps([]);
+      });
+    if (!preparedId) {
+      // A missing calendar must never prevent recording. Ignore results
+      // that arrive after the user has moved to another document.
+      void invoke<typeof upcoming>("calendar_agenda", { includeHidden: true })
+        .then((events) => {
+          if (active) setAgenda(Array.isArray(events) ? events : upcoming);
+        })
+        .catch(() => {
+          if (active) setAgenda(upcoming);
+        });
+      void api
+        .currentMeeting()
+        .then((event) => {
+          if (active && event) {
+            setTitle((current) => current || event.title);
+            setEventId((current) => current || event.id);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
   }, [create, preparedId, upcoming]);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
@@ -975,6 +1000,9 @@ export default function Workspace({
     lastList.current = null;
     setSetupVoice(false);
     setPage(next);
+    setFromNote(null);
+    setPreparedId(null);
+    setReturnToSetup(null);
     setSelected(null);
     setCreate(null);
     setQuery("");
@@ -1067,7 +1095,7 @@ export default function Workspace({
     setEventId("");
     if (draft) setTitle(draft.title);
     setCreate("meeting");
-    setSelected(null);
+    if (!draft) setSelected(null);
   };
   const submit = async (draft?: Document) => {
     const meeting = !!draft || create === "meeting";
@@ -1083,6 +1111,17 @@ export default function Workspace({
     try {
       if (meeting) {
         setCaptureError("");
+        if (fromNote && selected?.id === fromNote) {
+          const barrier = saveBarrier.current;
+          if (
+            !barrier ||
+            !(await barrier()) ||
+            barrier !== saveBarrier.current ||
+            selectedRef.current?.id !== fromNote ||
+            feed.document()
+          )
+            return;
+        }
         const prepared =
           draft?.id ??
           preparedId ??
@@ -1090,7 +1129,11 @@ export default function Workspace({
         stopAll();
         const started = await api.start({
           prepared_id: prepared,
-          title: draft?.title ?? title,
+          // The editor can rename the page while setup is open. A blank
+          // override tells native capture to keep the latest saved title.
+          title:
+            draft?.title ??
+            (fromNote && selected?.id === fromNote ? "" : title),
           microphone_id: device || null,
           system_audio: useMac,
           options: workflowOptions.meeting,
@@ -1181,6 +1224,7 @@ export default function Workspace({
   const [openAt, setOpenAt] = useState<number | null>(null);
   const [openSegment, setOpenSegment] = useState<string | null>(null);
   // The meeting just started from here, whose notes take focus once.
+  const [firstCaret, setFirstCaret] = useState<number>();
   const [focusNotesFor, setFocusNotesFor] = useState<string | null>(null);
   // Bumped on every open, so the transcript takes focus once per open.
   const [openToken, setOpenToken] = useState(0);
@@ -1221,6 +1265,9 @@ export default function Workspace({
         setReaderNavigation(false);
         setOpenFiling(origin === "filing");
         setFocusNotesFor(origin === "note" ? id : null);
+        setFirstCaret(undefined);
+        setFromNote(null);
+        setPreparedId(null);
         setOpenAt(at);
         // A replacement transcript may reuse IDs at different timestamps.
         setOpenSegment(
@@ -1337,6 +1384,91 @@ export default function Workspace({
       toast.error(String(e));
     }
   };
+  // Welcome and voice practice are separate drafts. Hold unsubmitted text in
+  // memory only. A retry after a read failure reopens the same saved page.
+  const [firstDraft, setFirstDraft] = useState(welcomeSeed);
+  const welcomeIntent = useRef(entry);
+  const [keeping, setKeeping] = useState(false);
+  const savingFirst = useRef(false);
+  const pendingNote = useRef<
+    Partial<Record<"welcome" | "voice", { id: string; text: string }>>
+  >({});
+  const keepPrivateNote = async (
+    source: "welcome" | "voice",
+    seed: WelcomeSeed,
+    setup = false,
+  ) => {
+    if (savingFirst.current) return;
+    savingFirst.current = true;
+    setKeeping(true);
+    const ticket = openTicket.current;
+    try {
+      const saved = pendingNote.current[source];
+      const { id } =
+        saved && saved.text === seed.text
+          ? saved
+          : await api.prepare(
+              setup ? "" : t("a1.untitled", "Untitled note"),
+              null,
+              null,
+              seed.text,
+            );
+      pendingNote.current[source] = { id, text: seed.text };
+      void refreshRef.current();
+      if (ticket !== openTicket.current) return;
+      if (!(await openDocument(id, null, undefined, undefined, "note"))) {
+        throw new Error(t("workspace.errors.openTranscript"));
+      }
+      delete pendingNote.current[source];
+      if (source === "welcome") setFirstDraft(undefined);
+      setFirstCaret(seed.caret);
+      if (setup && !feed.document()) {
+        setFromNote(id);
+        setPreparedId(id);
+        setTargetApp("");
+        setEventId("");
+        setCreate("meeting");
+      }
+    } finally {
+      setKeeping(false);
+      savingFirst.current = false;
+    }
+  };
+  const keepWelcome = () => {
+    if (!firstDraft) return;
+    void keepPrivateNote(
+      "welcome",
+      firstDraft,
+      welcomeIntent.current === "record",
+    ).catch((error) =>
+      toastError(
+        t("a1.saveFailed", "Couldn’t open your note. Try again."),
+        error,
+      ),
+    );
+  };
+  const openedWelcome = useRef(false);
+  useEffect(() => {
+    if (openedWelcome.current || !firstDraft) return;
+    openedWelcome.current = true;
+    if (entry === "note" || (entry === "record" && firstDraft.text.trim()))
+      keepWelcome();
+  }, [entry, firstDraft]);
+  const continueWelcomeNote =
+    firstDraft?.text.trim() || (firstDraft && entry === "note") ? (
+      <button
+        type="button"
+        className="a1-continue"
+        onClick={keepWelcome}
+        disabled={keeping}
+      >
+        <PenLine size={16} aria-hidden />
+        {keeping
+          ? t("a1.opening", "Opening your note…")
+          : t("a1.continuePrivate", "Continue your private note")}
+        <ArrowRight size={15} aria-hidden />
+      </button>
+    ) : null;
   const findMeeting = () =>
     void navigateRef
       .current("library", false)
@@ -1511,7 +1643,7 @@ export default function Workspace({
                 )}
               </span>
               <span className="ws-document-title">
-                <strong>{doc.title}</strong>
+                <strong dir="auto">{doc.title}</strong>
                 {isHistory ? (
                   <span className="ss-row-context">
                     {doc.speaker_preview?.length
@@ -1904,7 +2036,9 @@ export default function Workspace({
             </button>
           )}
           <button
-            onClick={() => {
+            onClick={async () => {
+              if (saveBarrier.current && !(await saveBarrier.current())) return;
+              setSelected(null);
               setReturnToSetup(create);
               setPage("settings");
               setSettingsPage("models");
@@ -1930,6 +2064,252 @@ export default function Workspace({
       )}
     </>
   ) : null;
+  const inlineSetup =
+    !!fromNote && selected?.id === fromNote && create === "meeting";
+  const closeSetup = () => {
+    if (submitLock.current) return;
+    setCreate(null);
+    setFromNote(null);
+    setPreparedId(null);
+    setEventId("");
+    setTargetApp("");
+  };
+  const captureSection = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (create !== "meeting") return;
+    captureSection.current?.focus({ preventScroll: true });
+  }, [create, inlineSetup]);
+  const capturePane =
+    create === "meeting" ? (
+      <section
+        ref={captureSection}
+        tabIndex={-1}
+        aria-label={t("workspace.recordMeeting")}
+        className={`ws-creation capture-page${inlineSetup ? " a1-recording-setup" : ""}`}
+        onKeyDown={(event) => {
+          if (
+            event.key === "Escape" &&
+            !event.defaultPrevented &&
+            !event.nativeEvent.isComposing &&
+            !(event.target as HTMLElement).closest(
+              '[aria-expanded="true"],[role="listbox"]',
+            )
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeSetup();
+          }
+        }}
+      >
+        <button
+          type="button"
+          className="ws-text-button"
+          disabled={working}
+          onClick={closeSetup}
+        >
+          <ArrowLeft size={16} aria-hidden />
+          {inlineSetup
+            ? t("a1.keepWriting", "Keep writing")
+            : t("workspace.back")}
+        </button>
+        {inlineSetup ? (
+          <h2>{t("a1.source", "What should we record?")}</h2>
+        ) : (
+          <div className="capture-hero">
+            <Scenery scene={9} />
+            <h1>{t("workspace.recordMeeting")}</h1>
+            <input
+              aria-label={t("workspace.title")}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t("workspace.meetingTitle")}
+            />
+          </div>
+        )}
+        <div
+          className="a1-audio-source"
+          role="group"
+          aria-label={t("a1.audioSource", "Audio source")}
+        >
+          <button
+            type="button"
+            aria-pressed={!system}
+            disabled={working}
+            onClick={() => setSystem(false)}
+          >
+            <Mic size={16} aria-hidden />
+            {t("capture.mic", "Mic only")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={system}
+            disabled={working}
+            onClick={() => setSystem(true)}
+          >
+            <AudioLines size={16} aria-hidden />
+            {t("capture.both", "Mic + computer")}
+          </button>
+        </div>
+        <div className="capture-lines">
+          <WsSelect
+            label={t("workspace.microphone")}
+            value={device}
+            onChange={setDevice}
+            options={[
+              { value: "", label: t("workspace.defaultMicrophone") },
+              ...devices.map((d) => ({ value: d.id, label: d.name })),
+            ]}
+          />
+          {captureCheckError ? (
+            <div role="alert">
+              <WsErrorDetail
+                message={t("workspace.errors.captureCheck")}
+                detail={captureCheckError}
+              />
+              <button onClick={() => setCaptureAttempt((v) => v + 1)}>
+                {t("workspace.retry")}
+              </button>
+            </div>
+          ) : !captureReadiness ? (
+            <p role="status">{t("capture.checking", "Checking microphone…")}</p>
+          ) : !captureReadiness.supported ? (
+            <p role="alert">{t("workspace.captureUnsupported")}</p>
+          ) : !captureReadiness.microphone ? (
+            <button
+              className="capture-allow"
+              onClick={() => void requestInput("microphone")}
+            >
+              {requested.microphone
+                ? t("capture.openMicrophone", "Open Microphone settings")
+                : t("workspace.allowMicrophone")}
+            </button>
+          ) : missingInput ? (
+            <p role="alert">
+              {t("workspace.microphoneUnavailable")}{" "}
+              <button onClick={() => setCaptureAttempt((v) => v + 1)}>
+                {t("workspace.retry")}
+              </button>
+            </p>
+          ) : null}
+          {system && captureReadiness?.supported && !captureReadiness.system ? (
+            <div className="capture-missing">
+              <span>{t("capture.noMac", "Computer audio is off")}</span>
+              <button
+                className="capture-allow"
+                onClick={() => void requestInput("system")}
+              >
+                {requested.system
+                  ? t(
+                      "capture.openComputer",
+                      "Open Screen & System Audio settings",
+                    )
+                  : t("workspace.allowComputerAudio")}
+              </button>
+            </div>
+          ) : null}
+          {useMac && (callApps.length > 0 || targetApp) && (
+            <WsSelect
+              label={t("workspace.captureFrom.label")}
+              value={targetApp}
+              onChange={setTargetApp}
+              options={[
+                {
+                  value: "",
+                  label: t("workspace.captureFrom.allApps"),
+                },
+                ...callApps.map((app) => ({
+                  value: app.bundle_id,
+                  label: app.name,
+                })),
+              ]}
+            />
+          )}
+        </div>
+        <div className="capture-action">
+          <button
+            className="ws-primary"
+            disabled={working || !micReady || !!recordingId}
+            onClick={() => void submit()}
+          >
+            {working ? (
+              <>
+                <GlowOrb state="idle" level={0} size={22} />
+                {t("meetingOrb.starting", "Starting…")}
+              </>
+            ) : (
+              <>
+                <Mic size={17} aria-hidden />
+                {micReady && !useMac
+                  ? t("capture.only", "Record mic only")
+                  : assessment && !assessment.can_process
+                    ? t("workspace.recordForLater")
+                    : t("workspace.startRecording")}
+              </>
+            )}
+          </button>
+          <span>
+            {assessment && !assessment.can_process
+              ? t("workspace.setupNeeded")
+              : t("capture.after", "Transcribes when you stop.")}
+          </span>
+        </div>
+        {captureError && <p role="alert">{captureError}</p>}
+        <details className="capture-options">
+          <summary>
+            <SlidersHorizontal size={15} />
+            {t("capture.options", "Recording options")}{" "}
+            {screenEnabled && (
+              <span>{t("capture.context", "Screen context on")}</span>
+            )}
+          </summary>
+          {!preparedId && agenda.length > 0 && (
+            <WsSelect
+              label={meetingI18n.t("workspace.personal.calendarEvent")}
+              value={eventId}
+              onChange={(id) => {
+                setEventId(id);
+                setTitle(agenda.find((e) => e.id === id)?.title ?? "");
+              }}
+              options={[
+                { value: "", label: "No event" },
+                ...agenda.map((e) => ({
+                  value: e.id,
+                  label:
+                    day(e.start) + " · " + clock(e.start) + " · " + e.title,
+                })),
+              ]}
+            />
+          )}
+          <ScreenSetup onEnabled={setScreenEnabled} />
+          <button className="ws-text-button" onClick={copyConsentMessage}>
+            {t("workspace.consent.copy")}
+          </button>
+          {processingChoices}
+        </details>
+      </section>
+    ) : null;
+  // Returning users can revisit the first page without re-running onboarding,
+  // losing a voice draft, or changing the next launch destination.
+  if (page === "welcome" && !selected && !create && !recordingId) {
+    return (
+      <Welcome
+        initial={firstDraft}
+        onStart={async (action, seed) => {
+          welcomeIntent.current = action;
+          if (action === "note" || (action === "record" && seed.text.trim())) {
+            await keepPrivateNote("welcome", seed, action === "record");
+            setPage("home");
+            return;
+          }
+          setFirstDraft(seed.text.trim() ? seed : undefined);
+          await navigate(action === "voice" ? "voice" : "home");
+          if (action === "voice") setSetupVoice(true);
+          if (action === "record") await beginMeeting();
+          if (action === "import") await chooseFiles();
+        }}
+      />
+    );
+  }
   return (
     <div
       className="ws-shell"
@@ -1971,7 +2351,11 @@ export default function Workspace({
           className="ss-quick-search"
           aria-keyshortcuts="Meta+J Control+J"
           aria-label={t("workspace.personal.searchMeetings")}
-          onClick={() => setFinding(true)}
+          onClick={(event) => {
+            // Safari doesn't focus the clicked button before showModal.
+            event.currentTarget.focus({ preventScroll: true });
+            setFinding(true);
+          }}
         >
           <Search size={16} />
           {t("workspace.personal.search")}
@@ -2000,6 +2384,11 @@ export default function Workspace({
         <nav aria-label={t("workspace.navigation")}>
           {[
             { id: "home", icon: Home },
+            {
+              id: "voice",
+              icon: AudioLines,
+              label: t("workspace.personal.voiceTyping"),
+            },
             { id: "library", icon: Library },
             {
               id: "chat",
@@ -2010,11 +2399,6 @@ export default function Workspace({
               id: "recipes",
               icon: BookOpen,
               label: t("workspace.personal.recipes"),
-            },
-            {
-              id: "voice",
-              icon: AudioLines,
-              label: t("workspace.personal.voiceTyping"),
             },
           ].map(({ id, icon: Icon, label }) => (
             <button
@@ -2108,10 +2492,21 @@ export default function Workspace({
             </button>
           )}
           <p>
-            {cloudProvider ? <Cloud size={15} /> : <ShieldCheck size={15} />}
-            {cloudProvider
-              ? t("workspace.cleanupUses", { provider: cloudProvider })
-              : t("workspace.localOnly")}
+            {cloudProvider || settings?.mcp_enabled ? (
+              <Cloud size={15} />
+            ) : (
+              <ShieldCheck size={15} />
+            )}
+            <span>
+              {cloudProvider
+                ? t("workspace.cleanupUses", { provider: cloudProvider })
+                : !settings?.mcp_enabled && t("workspace.localOnly")}
+              {settings?.mcp_enabled && (
+                <span className="a1-access">
+                  {t("a1Home.libraryAccess", "AI apps can read your library")}
+                </span>
+              )}
+            </span>
           </p>
           {/* Checks at launch and handles the tray's "Check for Updates…". */}
           <UpdateChecker className="ws-update-checker" />
@@ -2265,41 +2660,6 @@ export default function Workspace({
         {recordingId && selected?.id !== recordingId && (
           <ScreenContext documentId={recordingId} live />
         )}
-        {!selected && !create && home && (
-          <header className="personal-top">
-            <h1 className="sr-only">{t("desktop.meetings")}</h1>
-            {sidebarHidden && (
-              <button
-                type="button"
-                aria-label={t("workspace.personal.searchMeetings")}
-                onClick={() => setFinding(true)}
-              >
-                <Search size={16} />
-              </button>
-            )}
-            {!cloudProvider && (
-              <span className="sr-only">{t("workspace.onDevice")}</span>
-            )}
-            <button
-              ref={pasteToggle}
-              aria-expanded={showPaste}
-              aria-controls={showPaste ? "paste-panel" : undefined}
-              onClick={() => setShowPaste((v) => !v)}
-            >
-              <NotebookPen size={15} />
-              {t("workspace.personal.pasteTranscript")}
-            </button>
-            <button
-              className="ws-primary"
-              aria-keyshortcuts="Meta+N Control+N"
-              title={osType === "macos" ? "⌘N" : "Ctrl+N"}
-              onClick={() => void openNote()}
-            >
-              <Plus size={16} />
-              {t("workspace.personal.newNote")}
-            </button>
-          </header>
-        )}
         <div
           className={`ws-content ${selected ? "ss-review-view" : create ? "ss-create-view" : home ? "personal-home" : inLibrary || page === "trash" ? "ss-library-view" : ""}`}
         >
@@ -2422,6 +2782,12 @@ export default function Workspace({
           )}
           {selected ? (
             <Transcript
+              recordingFeed={feed}
+              initialCaret={firstCaret}
+              recordingSetup={fromNote === selected.id ? capturePane : null}
+              onVoiceSetup={() =>
+                void navigate("voice").then(() => setSetupVoice(true))
+              }
               onScene={setReadingScene}
               onVersionChanged={(next) =>
                 setSelected((current) =>
@@ -2507,6 +2873,9 @@ export default function Workspace({
               openToken={openToken}
               openFiling={openFiling}
               onBack={() => {
+                setFromNote(null);
+                setCreate(null);
+                setPreparedId(null);
                 returning.current = true;
                 setSelected(null);
                 void refresh();
@@ -2517,181 +2886,7 @@ export default function Workspace({
               }}
             />
           ) : create === "meeting" ? (
-            <section className="ws-creation capture-page">
-              <button
-                className="ws-text-button"
-                disabled={working}
-                onClick={() => {
-                  if (fromNote && fromNote === preparedId)
-                    void openDocument(fromNote);
-                  else setCreate(null);
-                  setFromNote(null);
-                }}
-              >
-                <ArrowLeft size={16} />
-                {t("workspace.back")}
-              </button>
-              <div className="capture-hero">
-                <Scenery scene={9} />
-                <h1>{t("workspace.recordMeeting")}</h1>
-                <input
-                  aria-label={t("workspace.title")}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t("workspace.meetingTitle")}
-                />
-              </div>
-              <div className="capture-lines">
-                <WsSelect
-                  label={t("workspace.microphone")}
-                  value={device}
-                  onChange={setDevice}
-                  options={[
-                    { value: "", label: t("workspace.defaultMicrophone") },
-                    ...devices.map((d) => ({ value: d.id, label: d.name })),
-                  ]}
-                />
-                {captureCheckError ? (
-                  <div role="alert">
-                    <WsErrorDetail
-                      message={t("workspace.errors.captureCheck")}
-                      detail={captureCheckError}
-                    />
-                    <button onClick={() => setCaptureAttempt((v) => v + 1)}>
-                      {t("workspace.retry")}
-                    </button>
-                  </div>
-                ) : !captureReadiness ? (
-                  <p role="status">
-                    {t("capture.checking", "Checking microphone…")}
-                  </p>
-                ) : !captureReadiness.supported ? (
-                  <p role="alert">{t("workspace.captureUnsupported")}</p>
-                ) : !captureReadiness.microphone ? (
-                  <button
-                    className="capture-allow"
-                    onClick={() => void requestInput("microphone")}
-                  >
-                    {requested.microphone
-                      ? t("capture.openMicrophone", "Open Microphone settings")
-                      : t("workspace.allowMicrophone")}
-                  </button>
-                ) : missingInput ? (
-                  <p role="alert">
-                    {t("workspace.microphoneUnavailable")}{" "}
-                    <button onClick={() => setCaptureAttempt((v) => v + 1)}>
-                      {t("workspace.retry")}
-                    </button>
-                  </p>
-                ) : null}
-                {system &&
-                captureReadiness?.supported &&
-                !captureReadiness.system ? (
-                  <div className="capture-missing">
-                    <span>{t("capture.noMac", "Computer audio is off")}</span>
-                    <button
-                      className="capture-allow"
-                      onClick={() => void requestInput("system")}
-                    >
-                      {requested.system
-                        ? t(
-                            "capture.openComputer",
-                            "Open Screen & System Audio settings",
-                          )
-                        : t("workspace.allowComputerAudio")}
-                    </button>
-                  </div>
-                ) : (
-                  <WsToggle
-                    checked={system}
-                    onChange={setSystem}
-                    label={t("workspace.computerAudio")}
-                  />
-                )}
-                {useMac && (callApps.length > 0 || targetApp) && (
-                  <WsSelect
-                    label={t("workspace.captureFrom.label")}
-                    value={targetApp}
-                    onChange={setTargetApp}
-                    options={[
-                      {
-                        value: "",
-                        label: t("workspace.captureFrom.allApps"),
-                      },
-                      ...callApps.map((app) => ({
-                        value: app.bundle_id,
-                        label: app.name,
-                      })),
-                    ]}
-                  />
-                )}
-              </div>
-              <div className="capture-action">
-                <button
-                  className="ws-primary"
-                  disabled={working || !micReady || !!recordingId}
-                  onClick={() => void submit()}
-                >
-                  {working ? (
-                    <>
-                      <GlowOrb state="idle" level={0} size={22} />
-                      {t("meetingOrb.starting", "Starting…")}
-                    </>
-                  ) : (
-                    <>
-                      <Mic size={17} aria-hidden />
-                      {micReady && !useMac
-                        ? t("capture.only", "Record mic only")
-                        : assessment && !assessment.can_process
-                          ? t("workspace.recordForLater")
-                          : t("workspace.startRecording")}
-                    </>
-                  )}
-                </button>
-                <span>
-                  {assessment && !assessment.can_process
-                    ? t("workspace.setupNeeded")
-                    : t("capture.after", "Transcribes when you stop.")}
-                </span>
-              </div>
-              {captureError && <p role="alert">{captureError}</p>}
-              <details className="capture-options">
-                <summary>
-                  <SlidersHorizontal size={15} />
-                  {t("capture.options", "Recording options")}{" "}
-                  {screenEnabled && (
-                    <span>{t("capture.context", "Screen context on")}</span>
-                  )}
-                </summary>
-                {!preparedId && agenda.length > 0 && (
-                  <WsSelect
-                    label={meetingI18n.t("workspace.personal.calendarEvent")}
-                    value={eventId}
-                    onChange={(id) => {
-                      setEventId(id);
-                      setTitle(agenda.find((e) => e.id === id)?.title ?? "");
-                    }}
-                    options={[
-                      { value: "", label: "No event" },
-                      ...agenda.map((e) => ({
-                        value: e.id,
-                        label:
-                          day(e.start) +
-                          " · " +
-                          clock(e.start) +
-                          " · " +
-                          e.title,
-                      })),
-                    ]}
-                  />
-                )}
-                <ScreenSetup onEnabled={setScreenEnabled} />
-                <button className="ws-text-button" onClick={copyConsentMessage}>
-                  {t("workspace.consent.copy")}
-                </button>
-                {processingChoices}
-              </details>
-            </section>
+            capturePane
           ) : create === "import" ? (
             <section className="ws-creation">
               <button
@@ -2850,7 +3045,21 @@ export default function Workspace({
                   {returnToSetup && (
                     <button
                       className="ws-secondary"
-                      onClick={() => {
+                      onClick={async () => {
+                        if (fromNote && returnToSetup === "meeting") {
+                          if (
+                            !(await openDocument(
+                              fromNote,
+                              null,
+                              undefined,
+                              undefined,
+                              "note",
+                            ))
+                          )
+                            return;
+                          setPreparedId(fromNote);
+                          setFromNote(fromNote);
+                        }
                         setCreate(returnToSetup);
                         setReturnToSetup(null);
                         void loadPacks();
@@ -3175,6 +3384,16 @@ export default function Workspace({
                           ))}
                         </div>
                       )}
+                      {settingsPage === "general" && !recordingId && (
+                        <button
+                          type="button"
+                          className="ws-text-button"
+                          onClick={() => void navigate("welcome")}
+                        >
+                          <PenLine size={16} aria-hidden />
+                          {t("a1.revisit", "Open Welcome")}
+                        </button>
+                      )}
                       <Preferences
                         page={settingsPage}
                         onVoice={() =>
@@ -3231,6 +3450,9 @@ export default function Workspace({
                 />
               ) : page === "voice" ? (
                 <VoicePage
+                  onKeepNote={(text) =>
+                    keepPrivateNote("voice", { text, caret: text.length })
+                  }
                   startSetup={setupVoice}
                   postcard={{
                     text: postcard,
@@ -3256,6 +3478,68 @@ export default function Workspace({
                   {home ? (
                     <>
                       <Agenda
+                        welcomeNote={continueWelcomeNote}
+                        primary={
+                          <button
+                            className="ws-primary"
+                            aria-keyshortcuts="Meta+N Control+N"
+                            title={osType === "macos" ? "⌘N" : "Ctrl+N"}
+                            onClick={() => void openNote()}
+                          >
+                            <Plus size={16} />
+                            {t("workspace.personal.newNote")}
+                          </button>
+                        }
+                        onPractice={() =>
+                          void navigate("voice").then(() => setSetupVoice(true))
+                        }
+                        onRecord={
+                          recordingId ? undefined : () => void beginMeeting()
+                        }
+                        utilities={
+                          <>
+                            {sidebarHidden && (
+                              <button
+                                type="button"
+                                aria-label={t(
+                                  "workspace.personal.searchMeetings",
+                                )}
+                                onClick={(event) => {
+                                  // Safari doesn't focus the clicked button before showModal.
+                                  event.currentTarget.focus({
+                                    preventScroll: true,
+                                  });
+                                  setFinding(true);
+                                }}
+                              >
+                                <Search size={16} />
+                              </button>
+                            )}
+                            {!cloudProvider && !settings?.mcp_enabled && (
+                              <span className="sr-only">
+                                {t("workspace.onDevice")}
+                              </span>
+                            )}
+                            <button
+                              ref={pasteToggle}
+                              title={t("workspace.personal.pasteTranscript")}
+                              aria-expanded={showPaste}
+                              aria-controls={
+                                showPaste ? "paste-panel" : undefined
+                              }
+                              onClick={() => setShowPaste((v) => !v)}
+                            >
+                              <NotebookPen size={15} />
+                              <span className="a1-paste-label">
+                                {t("workspace.personal.pasteTranscript")}
+                              </span>
+                            </button>
+                            <button onClick={() => void chooseFiles()}>
+                              <Upload size={16} />
+                              {t("a1Home.import", "Import")}
+                            </button>
+                          </>
+                        }
                         events={upcoming}
                         connected={!!calendar?.connected}
                         reminders={settings?.calendar_reminders ?? true}
@@ -3268,12 +3552,6 @@ export default function Workspace({
                         onOpen={(e) => void openNote(e.id, e.title)}
                       />
                       <div className="fn-hints">
-                        <button
-                          className="ws-text-button postcard-lessons"
-                          onClick={() => void navigate("lessons")}
-                        >
-                          {t("postcard.guide", "Illustrated lessons")} →
-                        </button>
                         {calendar?.connected &&
                           settings?.calendar_reminders &&
                           upcoming.some(
@@ -3296,19 +3574,6 @@ export default function Workspace({
                             )
                           }
                         />
-                        {(folderError ||
-                          (foldersKnown &&
-                            !folders.length &&
-                            documents.some(
-                              (d) => d.source !== "dictation",
-                            ))) && (
-                          <FolderHint
-                            error={folderError}
-                            retry={retryFolders}
-                            home
-                            onOpen={() => void navigate("folder")}
-                          />
-                        )}
                       </div>
                       {active.length > 0 && (
                         <section className="ws-active-jobs">
@@ -3359,7 +3624,7 @@ export default function Workspace({
                     </h1>
                   )}
                   <div className="ws-section-heading">
-                    <h2>
+                    <h2 className={home ? undefined : "sr-only"}>
                       {t(
                         page === "home"
                           ? "workspace.recent"
@@ -3506,15 +3771,6 @@ export default function Workspace({
                         </button>
                         <button
                           className="ws-secondary"
-                          onClick={() => {
-                            setShowPaste(true);
-                            pasteToggle.current?.focus();
-                          }}
-                        >
-                          {t("setupFix.paste", "Paste a transcript")}
-                        </button>
-                        <button
-                          className="ws-secondary"
                           onClick={() =>
                             void openNote(
                               "new",
@@ -3524,12 +3780,6 @@ export default function Workspace({
                           }
                         >
                           {t("setupFix.demo", "Create sample meeting")}
-                        </button>
-                        <button
-                          className="ws-text-button"
-                          onClick={() => void chooseFiles()}
-                        >
-                          {t("workspace.importAudio")}
                         </button>
                       </div>
                     </div>
@@ -3556,6 +3806,30 @@ export default function Workspace({
                             : "workspace.emptyDescription",
                         )}
                       </p>
+                      {inLibrary &&
+                        (query ||
+                          filter !== "all" ||
+                          dates.from ||
+                          dates.through) && (
+                          <button
+                            className="ws-secondary"
+                            onClick={() => {
+                              setQuery("");
+                              setFilter("all");
+                              setDates(noDates);
+                              document
+                                .querySelector<HTMLInputElement>(
+                                  ".ss-library-view .ws-search input",
+                                )
+                                ?.focus();
+                            }}
+                          >
+                            {t(
+                              "a1Home.clearFilters",
+                              "Clear search and filters",
+                            )}
+                          </button>
+                        )}
                       {!query &&
                         filter === "all" &&
                         !dates.from &&
@@ -3567,6 +3841,27 @@ export default function Workspace({
                             {t("workspace.importAudio")}
                           </button>
                         )}
+                    </div>
+                  )}
+                  {home && (
+                    <div className="fn-hints a1-resources">
+                      {(folderError ||
+                        (foldersKnown &&
+                          !folders.length &&
+                          documents.some((d) => d.source !== "dictation"))) && (
+                        <FolderHint
+                          error={folderError}
+                          retry={retryFolders}
+                          home
+                          onOpen={() => void navigate("folder")}
+                        />
+                      )}
+                      <button
+                        className="ws-text-button postcard-lessons"
+                        onClick={() => void navigate("lessons")}
+                      >
+                        {t("postcard.guide", "Illustrated lessons")} →
+                      </button>
                     </div>
                   )}
                   {!home && more && (

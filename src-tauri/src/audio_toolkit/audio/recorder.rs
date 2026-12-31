@@ -156,7 +156,8 @@ impl AudioRecorder {
         };
 
         let device_name = device
-            .name()
+            .description()
+            .map(|info| info.name().to_owned())
             .unwrap_or_else(|_| "<unavailable>".to_string());
         let thread_device = device.clone();
         let vad = self.vad.clone();

@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.4.0] — From a first line to a follow-up
+
+- Write a private note on Welcome and press Return to keep writing at the same cursor position. Explore the sample meeting and pick up an unfinished line from Home.
+- Browse the week, upcoming meetings and recent notes on the illustrated Home screen. See your shortcut there when voice typing is ready.
+- Keep your place in the note while choosing recording options. Use **Dictate here** to return to your cursor during a meeting.
+- Check a follow-up against the speaker’s words, edit a draft and choose whether to copy it or keep it in your notes.
+- Fix a Mac startup crash when Core Audio lists microphones and speakers.
+- Keep the original line breaks in the dictation bar, including short lists.
+
+[Release notes](docs/releases/1.4.0.md)
+
 ## [1.3.8] — A quieter way to dictate
 
 - Simplify the Fn overlay to a recording dot and measured waveform. Keep the meeting timer and pause controls in the separate meeting panel.

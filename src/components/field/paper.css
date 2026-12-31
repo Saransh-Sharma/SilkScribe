@@ -1,37 +1,52 @@
 @import "@fontsource/instrument-serif/latin-400.css";
 
+:root {
+  --a1-valley: url("../../assets/field/a1-valley.webp");
+  --a1-sky: #fff0d4;
+}
+:root[data-theme="dark"] {
+  --a1-valley: url("../../assets/field/a1-dusk.webp");
+  --a1-sky: #09203b;
+}
 :root:not([data-theme="dark"])
-  :is(.ws-shell, .ss-onboarding-card, .cal-onboarding) {
-  --ss-bg-canvas: #faf8f1;
-  --ss-bg-surface: #fffdf8;
+  :is(.ws-shell, .ss-onboarding-card, .cal-onboarding, .a1-welcome) {
+  --ss-bg-canvas: #fffbf3;
+  --ss-bg-surface: #fffefb;
   --ss-bg-elevated: #fffefa;
-  --ss-bg-surface-alt: #f4efe5;
-  --ss-sidebar: #f0ecdf;
-  --ss-text-primary: #302a23;
-  --ss-text-secondary: #625c52;
-  --ss-text-tertiary: #746b5e;
-  --ss-brand-primary: #ad4328;
-  --ss-action-primary: #322b22;
-  --ss-border-default: #dfd9cb;
-  --ss-border-subtle: #e5dfd2;
+  --ss-bg-surface-alt: #f7efe5;
+  --ss-sidebar: #faf2e9;
+  --ss-text-primary: #2c261f;
+  --ss-text-secondary: #6d6155;
+  --ss-text-tertiary: #73665b;
+  --ss-brand-primary: #9a4025;
+  --ss-brand-on-primary: #fffaf4;
+  --ss-action-primary: #9a4025;
+  --ss-border-default: #dfd8ce;
+  --ss-border-subtle: #e8dfd4;
 }
-:root[data-theme="dark"] :is(.ws-shell, .ss-onboarding-card, .cal-onboarding) {
-  --ss-bg-canvas: #22221f;
-  --ss-bg-surface: #2d2b27;
-  --ss-bg-elevated: #393630;
-  --ss-bg-surface-alt: #32312a;
-  --ss-sidebar: #2b2924;
-  --ss-brand-primary: #ffac86;
-  --ss-text-primary: #faf3df;
-  --ss-text-secondary: #d9cfbe;
-  --ss-border-default: #514a40;
-  --ss-border-subtle: #464137;
+:root[data-theme="dark"]
+  :is(.ws-shell, .ss-onboarding-card, .cal-onboarding, .a1-welcome) {
+  --ss-bg-canvas: #101e32;
+  --ss-bg-surface: #192b42;
+  --ss-bg-elevated: #203550;
+  --ss-bg-surface-alt: #16263d;
+  --ss-sidebar: #132137;
+  --ss-brand-primary: #ffb78d;
+  --ss-brand-on-primary: #2d1a15;
+  --ss-action-primary: #ffb78d;
+  --ss-text-primary: #fff8ec;
+  --ss-text-secondary: #c0cbd8;
+  --ss-text-tertiary: #abb8ca;
+  --ss-border-default: #3f5168;
+  --ss-border-subtle: #304157;
 }
+.a1-welcome,
 .ws-shell,
 .cal-onboarding,
 .ss-onboarding-card {
   --ss-heading: "Instrument Serif", Georgia, serif;
-  --fn-accent: #ae4328;
+  --fn-accent: var(--ss-brand-primary);
+  --ss-brand-primary-ink: var(--ss-brand-on-primary);
 }
 .ws-shell .ws-sidebar nav button.is-active {
   color: var(--ss-brand-primary);
@@ -158,7 +173,7 @@
 }
 .ws-shell .ss-week.ss-week > button[aria-pressed="true"] {
   background: var(--fn-accent);
-  color: white;
+  color: var(--ss-brand-on-primary);
 }
 .ws-shell .personal-home .personal-agenda .ss-agenda-days {
   border: 0;

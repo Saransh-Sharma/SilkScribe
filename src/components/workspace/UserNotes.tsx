@@ -12,6 +12,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import {
   LockKeyhole,
+  Mic,
   Heading2,
   List,
   ListTodo,
@@ -41,6 +42,11 @@ import {
 } from "./api";
 import { toast } from "sonner";
 import { useChats } from "./recipeLibrary";
+import { useFirstLight } from "./FirstLight";
+import { useOsType } from "@/hooks/useOsType";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { formatKeyCombination } from "@/lib/utils/keyboard";
+import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { SaveQueue } from "./saveQueue";
 import { toastError } from "@/lib/utils/toastError";
 import {
@@ -380,17 +386,115 @@ function selection(el: HTMLTextAreaElement) {
 type Props = {
   documentId: string;
   autoFocus?: boolean;
+  initialCaret?: number;
   quiet?: boolean;
+  recording?: boolean;
+  onVoiceSetup?: () => void;
+  onSaveState?: (state: "saving" | "saved" | "saveFailed") => void;
   onContentChange?: (hasContent: boolean) => void;
 };
 export function UserNotes(props: Props) {
   return <Editor key={props.documentId} {...props} />;
 }
 
+/** Focusing the field doesn't start capture. The registered native shortcut
+ * handles insertion here exactly as it does in any other Mac text field. */
+function DictateHere({
+  recording,
+  focus,
+  setup,
+}: {
+  recording: boolean;
+  focus: () => void;
+  setup: () => void;
+}) {
+  const { t } = useTranslation();
+  const settings = useSettingsStore((s) => s.settings);
+  const os = useOsType();
+  const { access, signature } = useFirstLight();
+  const [help, showHelp] = useState(false);
+  const hint = useId();
+  if (!settings || !access?.inventoryChecked || access.status === "checking")
+    return null;
+  const binding = settings.bindings?.transcribe?.current_binding?.trim();
+  if (!binding || signature || access.status !== "ready")
+    return (
+      <button type="button" className="a1-dictate" onClick={setup}>
+        <Mic size={14} aria-hidden />
+        {t("a1Review.setup", "Set up voice typing")}
+      </button>
+    );
+  const key = formatKeyCombination(binding, os);
+  const hold = settings.push_to_talk !== false;
+  const provider = cloudCleanupProvider(settings);
+  return (
+    <>
+      <button
+        type="button"
+        className="a1-dictate"
+        aria-expanded={help}
+        aria-describedby={hint}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => {
+          focus();
+          showHelp(!help);
+        }}
+      >
+        <Mic size={14} aria-hidden />
+        {t("a1Review.dictate", "Dictate here")}
+        <kbd>
+          {hold
+            ? t("a1Review.holdKey", "Hold {{key}}", { key })
+            : t("a1Review.pressKey", "Press {{key}}", { key })}
+        </kbd>
+      </button>
+      <div
+        className="a1-dictate-hint"
+        id={hint}
+        data-open={help || recording || !!provider}
+        role="status"
+      >
+        {hold
+          ? t("a1Review.hold", "Hold {{key}} to speak. Release to insert.", {
+              key,
+            })
+          : t(
+              "a1Review.press",
+              "Press {{key}} to speak. Press again to insert.",
+              { key },
+            )}
+        {recording && (
+          <>
+            {" "}
+            {t(
+              "a1Review.gate",
+              "Dictation leaves your mic out of the recording. People on the call can still hear you unless you mute yourself there.",
+            )}
+          </>
+        )}
+        {provider && (
+          <>
+            {" "}
+            {t(
+              "a1Review.cloud",
+              "Voice cleanup can send dictated text to {{provider}}.",
+              { provider },
+            )}
+          </>
+        )}
+      </div>
+    </>
+  );
+}
+
 function Editor({
   documentId,
   autoFocus = false,
+  initialCaret,
   quiet = false,
+  recording = false,
+  onVoiceSetup,
+  onSaveState,
   onContentChange,
 }: Props) {
   const { t } = useTranslation();
@@ -455,10 +559,12 @@ function Editor({
       await queue.flush();
       session.failed = false;
       setFailed(false);
+      if (!queue.dirty) onSaveState?.("saved");
       return session.savedRevision();
     } catch (error) {
       session.failed = true;
       setFailed(true);
+      onSaveState?.("saveFailed");
       throw error;
     }
   }
@@ -495,9 +601,23 @@ function Editor({
     const el = textarea.current;
     if (!el || !loaded || !restore.current) return;
     restore.current = false;
-    if (autoFocus && !session.focused) {
+    const firstFocus = autoFocus && !session.focused;
+    // Setup can own focus when this page first loads. Seed the selection
+    // now without moving focus out of the audio controls.
+    if (!session.focused && initialCaret !== undefined) {
       session.focused = true;
-      el.focus();
+      const caret = Math.max(0, Math.min(initialCaret, el.value.length));
+      history.select({ start: caret, end: caret, scroll: 0 });
+      revealInsertion.current = true;
+    }
+    if (firstFocus) {
+      session.focused = true;
+      // A slow read must not steal the cursor from a title or setup control.
+      if (
+        document.activeElement === document.body ||
+        document.activeElement === el.closest(".ws-transcript")
+      )
+        el.focus();
     }
     const { start, end, scroll } = history.current;
     el.setSelectionRange(start, end);
@@ -530,6 +650,7 @@ function Editor({
     restore.current = reposition;
     setEntry(history.current);
     queue.enqueue(history.current);
+    onSaveState?.("saving");
     clearTimeout(timer.current);
     timer.current = setTimeout(() => void save(), SAVE_DELAY_MS);
   }
@@ -810,6 +931,23 @@ function Editor({
           <LockKeyhole size={12} aria-hidden />
           {t("workspace.personal.privateOnThisDevice")}
         </span>
+        {onVoiceSetup && loaded && !preview && (
+          <DictateHere
+            recording={recording}
+            setup={onVoiceSetup}
+            focus={() => {
+              const field = textarea.current;
+              if (!field) return;
+              // A pointer selection may blur before React receives "select".
+              // Read the native offsets before focus is transferred back.
+              const { start, end, scroll } = selection(field);
+              field.focus();
+              field.setSelectionRange(start, end);
+              field.scrollTop = scroll;
+              history.select({ start, end, scroll });
+            }}
+          />
+        )}
         {quiet ? (
           <details className="note-format">
             <summary
@@ -919,12 +1057,12 @@ function Editor({
           placeholder={
             quiet
               ? t("capture.write", "Start writing…")
-              : t(
-                  "workspace.editor.slash.placeholder",
-                  "Type your notes or start a line with / for formatting and meeting outlines.",
-                )
+              : t("a1Review.write", "Add a private note…")
           }
-          onBlur={() => setSlash(undefined)}
+          onBlur={(event) => {
+            history.select(selection(event.currentTarget));
+            setSlash(undefined);
+          }}
           onCompositionStart={() => setSlash(undefined)}
           value={body}
           disabled={!loaded}

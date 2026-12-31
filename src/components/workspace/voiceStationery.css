@@ -1,0 +1,565 @@
+/* Voice setup, practice and the silent lesson share the same horizon. The
+   separate speaker setup embedded in a meeting keeps its own composition. */
+.ws-shell .first-light.voice-valley,
+.ss-story.voice-lessons {
+  --paper: var(--ss-bg-canvas, #fffbf3);
+  --ink: var(--ss-text-primary, #302a23);
+  --sub: var(--ss-text-secondary, #665849);
+  --accent: var(--ss-brand-primary, #9a4025);
+  --line: color-mix(in srgb, var(--ink) 17%, transparent);
+  --v-landscape: var(--a1-valley, url("../../assets/field/a1-valley.webp"));
+  --v-rule: color-mix(in srgb, var(--ink) 14%, transparent);
+  --v-horizon: clamp(186px, min(35cqi, 38dvh), 385px);
+  --v-type: var(--ss-heading, "Instrument Serif", Georgia, serif);
+  --v-inset: clamp(16px, 5cqi, 52px);
+  container: stationery / inline-size;
+}
+:root[data-theme="dark"] .ss-story.voice-lessons,
+:root[data-theme="dark"] .ws-shell .voice-valley {
+  --v-landscape: var(--a1-valley, url("../../assets/field/a1-dusk.webp"));
+  --paper: var(--ss-bg-canvas, #142033);
+  --ink: var(--ss-text-primary, #fff7e6);
+  --sub: var(--ss-text-secondary, #ded6c7);
+  --accent: var(--ss-brand-primary, #ffb486);
+}
+.ws-shell .morning .first-light.voice-valley,
+.ws-shell .first-light.voice-valley {
+  --fl-paper: var(--paper);
+  --fl-strong: var(--accent);
+  --fl-muted: var(--sub);
+  --fl-ink: var(--ink);
+  --fl-quiet: var(--ss-bg-surface-alt);
+  --fl-line: var(--v-rule);
+}
+.ws-shell
+  .ws-content:not(.personal-home)
+  > .voice-valley.first-light
+  .fl-valley,
+.ws-shell .morning:not(.editing) .voice-valley .fl-valley,
+.ss-story.voice-lessons .setting {
+  min-height: 0;
+  height: var(--v-horizon);
+  place-items: end center;
+  padding: 0;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.ws-shell .voice-valley.first-light .fl-valley::before,
+.ss-story.voice-lessons.style0 .terrain {
+  inset: 0;
+  background: var(--v-landscape) center 58% / cover;
+  mask-image: linear-gradient(#000 0% 61%, #000e 67%, #0004 91%, transparent);
+  filter: none;
+  animation: none;
+}
+.ws-shell .voice-valley .fl-birds,
+.ws-shell .voice-valley .fl-valley::after,
+.ss-story.voice-lessons .land :is(.sun, .petals, .swallows) {
+  display: none;
+}
+.ws-shell .voice-valley .fl-orbit {
+  margin-bottom: -4px;
+}
+.ws-shell
+  .ws-content:not(.personal-home)
+  > .voice-valley.first-light
+  .fl-content,
+.ws-shell .morning .voice-valley .ml-main {
+  max-width: calc(632px + 2 * var(--v-inset));
+  padding: 0 var(--v-inset) 24px;
+  margin: 16px auto 0;
+}
+.ws-shell .voice-valley.first-light .fl-content h1,
+.ws-shell .morning .voice-valley h1,
+.ss-story.voice-lessons .invitation h1 {
+  font: 400 clamp(40px, 5.8cqi, 63px) / 1.05 var(--v-type);
+  letter-spacing: -0.025em;
+  margin: 0 0 12px;
+  text-wrap: balance;
+}
+.ws-shell .voice-valley .fl-content > div[aria-live] > p {
+  max-width: 510px;
+}
+.ws-shell .first-light.voice-valley .fl-nav {
+  width: 100%;
+  margin: 0 0 24px;
+  border: 0;
+  padding: 0;
+  gap: 9px;
+  align-items: stretch;
+}
+.ws-shell .first-light.voice-valley .fl-nav button {
+  flex: 1;
+  min-width: 0;
+  gap: 5px;
+  padding: 8px 2px;
+  border-radius: 3px;
+  border-block-start: 3px solid var(--line);
+  font-size: 12px;
+}
+.ws-shell .first-light.voice-valley .fl-nav button[data-complete="true"] {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.ws-shell .first-light.voice-valley .fl-nav button[aria-current] {
+  border-color: var(--accent);
+}
+.voice-valley .fl-nav button span {
+  background: transparent;
+  width: 14px;
+  height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ws-shell .voice-valley.first-light .fl-actions {
+  gap: 14px;
+  margin-top: 24px;
+}
+.ws-shell .voice-valley .fl-exits,
+.ss-story.voice-lessons .a1-guide-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  border-top: 1px solid var(--line);
+  margin: 24px auto 0;
+  padding-top: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-shell .voice-valley.first-light .fl-content button.fl-cta,
+.ss-story.voice-lessons button.primary {
+  color: var(--paper);
+  background: var(--accent);
+  border-radius: 10px;
+  padding: 12px 21px;
+  font-size: 14px;
+  min-height: 43px;
+}
+.ws-shell
+  .voice-valley.first-light
+  .fl-content
+  button.fl-cta:not(:disabled):hover,
+.ss-story.voice-lessons button.primary:not(:disabled):hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+  color: var(--paper);
+}
+.ws-shell .voice-valley.first-light .fl-content button.fl-link {
+  font-size: 13px;
+  border-radius: 8px;
+}
+.ws-shell .voice-valley .ss-model-card {
+  border-radius: 14px;
+  gap: 10px;
+  padding: 15px 18px;
+  box-shadow: none;
+}
+.ws-shell .voice-valley .ss-model-card > p {
+  min-height: 0;
+  text-align: start;
+}
+.ws-shell .voice-valley .ss-model-card[data-status="downloadable"] button {
+  border-radius: 10px;
+  color: var(--paper);
+  background: var(--accent);
+}
+/* Legible controls over the sky and a visible keyboard focus ring. */
+.ws-shell[data-collapsed="true"] .ws-main > .ws-content:has(> .voice-lessons) {
+  padding-block-start: 0;
+}
+.ws-shell[data-collapsed="true"] .voice-lessons .storyBody > header {
+  padding-inline-start: 66px;
+}
+.ws-shell[data-collapsed="true"]:has(.voice-lessons) .ss-sidebar-toggle {
+  z-index: 6;
+  color: var(--ss-text-primary);
+}
+.ws-shell .voice-valley .ml-bar,
+.ss-story.voice-lessons .storyBody > header {
+  padding: 15px max(20px, 3%);
+  color: var(--ink);
+  background: linear-gradient(
+    color-mix(in srgb, var(--paper) 87%, transparent),
+    transparent
+  );
+}
+.ws-shell .voice-valley .ml-bar > button span {
+  font-size: 26px;
+}
+.ws-shell .voice-valley .ml-bar > div {
+  gap: 14px;
+}
+.ws-shell .morning .voice-valley .ml-bar button,
+.ss-story.voice-lessons .storyBody > header button {
+  min-height: 33px;
+  font-size: 13px;
+  font-weight: 650;
+  padding: 5px 7px;
+  gap: 6px;
+  text-shadow: none;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--paper) 73%, transparent);
+}
+.ws-shell .voice-valley .ml-bar button:not(:disabled):hover,
+.ss-story.voice-lessons .storyBody > header button:not(:disabled):hover {
+  background: var(--paper);
+  color: var(--accent);
+}
+.ws-shell .voice-valley .ml-hint {
+  min-height: 42px;
+  gap: 9px;
+  margin: 16px 0 19px;
+  font-size: 15px;
+}
+.ws-shell .voice-valley .ml-hint kbd {
+  min-width: 38px;
+  padding: 6px 12px;
+  font-size: 14px;
+  background: var(--ss-bg-surface);
+  color: var(--ink);
+  border-color: var(--line);
+  border-radius: 7px;
+  box-shadow:
+    0 3px var(--line),
+    0 4px 6px #3825120a;
+}
+.ws-shell .morning .voice-valley .voice-practice {
+  width: 100%;
+  padding: 0;
+}
+.ws-shell .morning .voice-valley .voice-practice #ml-field,
+.ss-story.voice-lessons .a1-letter .own {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  height: 2.92em;
+  min-height: 2.92em;
+  max-height: 40dvh;
+  font: italic 400 clamp(25px, 3.7cqi, 33px) / 1.46 var(--v-type);
+  text-wrap: wrap;
+  text-align: start;
+  color: var(--ink);
+  letter-spacing: -0.008em;
+  border: 0;
+  border-radius: 0;
+  padding: 0 4px;
+  margin: 0;
+  background: repeating-linear-gradient(
+    transparent 0 calc(1.46em - 1px),
+    var(--v-rule) calc(1.46em - 1px) 1.46em
+  );
+}
+.ws-shell .morning .voice-valley .voice-practice #ml-field:focus,
+.ss-story.voice-lessons .a1-letter .own:focus {
+  border: 0;
+  outline: none;
+  box-shadow: 0 2px var(--accent);
+}
+@media (forced-colors: active) {
+  .ss-story.voice-lessons .a1-letter .own:focus {
+    outline: 2px solid Highlight;
+  }
+}
+.ws-shell .voice-valley .ml-foot {
+  margin-top: 9px;
+  min-height: 32px;
+  height: auto;
+  flex-wrap: wrap;
+}
+.ws-shell .voice-valley .ml-foot span:not(:empty) {
+  flex: 1 1 210px;
+  justify-content: end;
+}
+.ws-shell .voice-valley .ml-tools {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted, var(--sub));
+  gap: 6px 18px;
+}
+.ws-shell .morning.editing .voice-valley .fl-valley {
+  height: clamp(120px, 23dvh, 215px);
+  padding: 30px 0 0;
+}
+.ws-shell .voice-page .voice-foot .a1-mail {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ss-brand-primary);
+}
+.ws-shell .voice-page .voice-foot {
+  row-gap: 5px;
+}
+.ws-shell .voice-page .voice-heading .fn-voice {
+  font: 400 clamp(35px, 5.5cqi, 48px) / 1.1 var(--ss-heading);
+}
+.ws-shell .voice-page .voice-panel {
+  border-radius: 12px;
+  border-color: var(--ss-border-default);
+}
+.ws-shell .voice-page .voice-trigger {
+  padding: 18px 22px;
+}
+.ws-shell .voice-page .voice-shortcut kbd {
+  font-size: 14px;
+}
+/* The editable practice line is the keepsake. The silent example stays separate. */
+.ss-story.voice-lessons .storyBody section {
+  padding: 20px var(--v-inset) 26px;
+  margin: 0 auto;
+}
+.ss-story.voice-lessons .storyBody section > .invitation {
+  width: min(100%, 632px);
+}
+.ss-story.voice-lessons .a1-letter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px;
+  align-items: center;
+  gap: 20px;
+  margin-block: 23px 19px;
+}
+.ss-story.voice-lessons .a1-postmark {
+  width: 104px;
+  height: 88px;
+  position: relative;
+  transform: rotate(6deg);
+  pointer-events: none;
+}
+.ss-story.voice-lessons .a1-postmark span {
+  position: absolute;
+  inset-block-start: 0;
+  right: 0;
+  width: 72px;
+  height: 88px;
+  background: color-mix(in srgb, var(--paper) 78%, var(--accent));
+  mask:
+    radial-gradient(
+        circle at 4px 4px,
+        transparent 2px,
+        #000 2.4px
+      ) -4px -4px/8px
+      8px,
+    linear-gradient(#000 0 0) center / calc(100% - 8px) calc(100% - 8px)
+      no-repeat;
+}
+.ss-story.voice-lessons .a1-postmark span:before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  background: var(--v-landscape) 86% 60% / auto 123%;
+  outline: 3px solid var(--ss-bg-surface, var(--paper));
+}
+.ss-story.voice-lessons .a1-postmark .mark {
+  width: 86px;
+  top: 32%;
+  left: -6px;
+  right: auto;
+  color: var(--accent);
+  transform: rotate(-17deg);
+}
+.ss-story.voice-lessons .a1-card-actions {
+  gap: 10px 24px;
+  margin-top: 18px;
+}
+.ss-story.voice-lessons .a1-mail svg {
+  fill: none;
+}
+.ss-story.voice-lessons .a1-guide-links button.link {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ss-story.voice-lessons button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.ss-story.voice-lessons .a1-handoff {
+  font-size: 14px;
+}
+.a1-mail-error {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--ss-text-secondary);
+}
+.ss-story.voice-lessons .setting {
+  place-items: center;
+  padding-top: 26px;
+}
+.ss-story.voice-lessons.page0 .actors {
+  margin-bottom: 5px;
+  gap: clamp(14px, 4cqi, 38px);
+}
+.ss-story.voice-lessons.page0 .figure {
+  transform: scale(0.51);
+}
+.ss-story.voice-lessons.page0 .active .figure {
+  transform: scale(0.78);
+}
+.ss-story.voice-lessons.page0 .who {
+  top: 79%;
+}
+.ss-story.voice-lessons.personal-card .setting {
+  place-items: end center;
+  padding: 0;
+}
+.ss-story.voice-lessons.personal-card .actors {
+  margin-bottom: 0;
+}
+.ss-story.voice-lessons.personal-card .active .figure {
+  transform: none;
+  width: 90px;
+  height: 90px;
+}
+.ss-story.voice-lessons.personal-card .figure .fn-face svg {
+  width: 90px;
+  height: 90px;
+}
+.ss-story.voice-lessons.page1 .setting {
+  height: clamp(216px, 42dvh, 408px);
+}
+.ss-story.voice-lessons.page1 blockquote {
+  font-size: clamp(31px, 5.4cqi, 52px);
+  max-width: 700px;
+}
+.ss-story.voice-lessons .meeting .seek button:hover:before {
+  height: 7px;
+}
+.ss-story.voice-lessons:is(.page2, .page3) .setting {
+  height: clamp(148px, 27dvh, 270px);
+  padding-top: 15px;
+}
+.ss-story.voice-lessons .questions button:hover,
+.ss-story.voice-lessons .lessons button:hover,
+.ss-story.voice-lessons .citation:hover {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+.ss-story.voice-lessons .quote mark {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  color: var(--ink);
+}
+.ss-story.voice-lessons .stamp0 svg {
+  color: var(--ink);
+  background: var(--paper);
+  width: 26px;
+  height: 26px;
+  padding: 4px;
+  border-radius: 6px;
+}
+.ss-story.voice-lessons .holdDemo {
+  flex-wrap: wrap;
+}
+.ss-story.voice-lessons .holdDemo .key {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.ss-story.voice-lessons :is(.macNotice, .directJoin) {
+  animation: none;
+  transform: none;
+}
+@container stationery (max-width:615px) {
+  .ws-shell .voice-valley .ml-bar {
+    padding-inline: 9px;
+    gap: 6px;
+  }
+  .ws-shell .voice-valley .ml-bar > div {
+    gap: 3px;
+  }
+  .ws-shell .voice-valley .ml-bar > button span {
+    font-size: 19px;
+  }
+  .ws-shell .voice-valley .ml-bar button {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .ss-story.voice-lessons .a1-letter {
+    grid-template-columns: minmax(0, 1fr) 84px;
+    gap: 10px;
+  }
+  .ss-story.voice-lessons .a1-postmark {
+    transform: rotate(6deg) scale(0.78);
+    transform-origin: left center;
+  }
+  .ss-story.voice-lessons .a1-card-actions {
+    gap: 8px 14px;
+  }
+  .ws-shell .voice-valley.first-light .fl-nav button {
+    font-size: 11px;
+    flex-wrap: wrap;
+  }
+}
+@container stationery (max-width:500px) {
+  .ws-shell .voice-valley .ml-bar > button span {
+    display: none;
+  }
+  .ws-shell .voice-valley .ml-bar > div {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .ss-story.voice-lessons .a1-guide-links {
+    justify-content: center;
+  }
+}
+@media (max-height: 730px) {
+  .ws-shell .first-light.voice-valley:has(.voice-engine) {
+    --v-horizon: clamp(140px, 26dvh, 182px);
+  }
+  .ws-shell .first-light.voice-valley,
+  .ss-story.voice-lessons {
+    --v-horizon: clamp(162px, min(31cqi, 33dvh), 200px);
+  }
+  .ws-shell
+    .ws-content:not(.personal-home)
+    > .voice-valley.first-light
+    .fl-content,
+  .ws-shell .morning .voice-valley .ml-main {
+    margin-top: 9px;
+    padding-bottom: 16px;
+  }
+  .ws-shell .voice-valley.first-light .fl-nav {
+    margin-bottom: 14px;
+    padding-top: 0;
+  }
+  .ws-shell .voice-valley.first-light .fl-actions {
+    margin-top: 14px;
+  }
+  .ws-shell .voice-valley.first-light .fl-content h1,
+  .ws-shell .morning .voice-valley h1,
+  .ss-story.voice-lessons .invitation h1 {
+    font-size: clamp(35px, 5.4cqi, 46px);
+    margin-bottom: 9px;
+  }
+  .ws-shell .voice-valley .ml-hint {
+    margin-block: 8px 14px;
+  }
+  .ws-shell .voice-valley .ml-tools {
+    margin-top: 7px;
+    padding-top: 8px;
+    gap: 4px 14px;
+  }
+  .ws-shell .voice-valley .fl-exits {
+    margin-top: 15px;
+    padding-top: 8px;
+  }
+  .ss-story.voice-lessons .storyBody section {
+    padding-block: 16px;
+  }
+  .ss-story.voice-lessons .a1-letter {
+    margin-block: 12px;
+  }
+  .ss-story.voice-lessons .a1-guide-links {
+    margin-top: 12px;
+    padding-top: 8px;
+  }
+  .ss-story.voice-lessons .meeting blockquote {
+    margin-block: 14px;
+  }
+  .ss-story.voice-lessons.page2 .setting,
+  .ss-story.voice-lessons.page3 .setting {
+    height: 145px;
+  }
+  .ss-story.voice-lessons.page2 .questions button,
+  .ss-story.voice-lessons.page3 .lessons button {
+    padding-block: 8px;
+  }
+  .ss-story.voice-lessons .onward {
+    margin-top: 14px;
+  }
+}

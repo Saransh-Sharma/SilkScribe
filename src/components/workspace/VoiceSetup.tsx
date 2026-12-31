@@ -124,7 +124,10 @@ function PermissionRow({
 
 // Preserve the selected engine when access alone needs attention. Downloads
 // and switching engines require a deliberate click, even on a clean profile.
-export function VoiceEngine({ onEngines }: Pick<SetupProps, "onEngines">) {
+export function VoiceEngine({
+  onEngines,
+  firstRun = false,
+}: Pick<SetupProps, "onEngines"> & { firstRun?: boolean }) {
   const { t } = useTranslation();
   const { settings, refreshSettings } = useSettings();
   const osType = useOsType();
@@ -164,12 +167,14 @@ export function VoiceEngine({ onEngines }: Pick<SetupProps, "onEngines">) {
 
   return (
     <section className="voice-engine">
-      <header className="voice-heading">
-        <h2>{t("voice.engine", "Dictation engine")}</h2>
-        <button className="ws-text-button" onClick={onEngines}>
-          {t("voice.allEngines", "All engines")}
-        </button>
-      </header>
+      {!firstRun && (
+        <header className="voice-heading">
+          <h2>{t("voice.engine", "Dictation engine")}</h2>
+          <button className="ws-text-button" onClick={onEngines}>
+            {t("voice.allEngines", "All engines")}
+          </button>
+        </header>
+      )}
       {model?.is_downloaded &&
       !extractingModels[model.id] &&
       !downloadingModels[model.id] ? (
@@ -197,6 +202,10 @@ export function VoiceEngine({ onEngines }: Pick<SetupProps, "onEngines">) {
       ) : model ? (
         <ModelCard
           model={model}
+          layout={
+            firstRun && !downloadErrors[model.id] ? "onboarding" : "settings"
+          }
+          showRecommended={!firstRun}
           status={
             extractingModels[model.id]
               ? "extracting"

@@ -475,14 +475,15 @@ test("bulk speaker corrections and explicit notes review are available", async (
 test("denied capture permissions block recording but do not block imports", async ({
   page,
 }) => {
-  await page.goto(fixture + "?deniedCapture=1");
-  await page.evaluate(() =>
+  // Seed the queued import before React's first effect persists the queue.
+  // A write between mount and the first paint can otherwise lose the fixture.
+  await page.addInitScript(() =>
     localStorage.setItem(
       "workspace-pending-files",
       JSON.stringify(["/fixtures/import.wav"]),
     ),
   );
-  await page.reload();
+  await page.goto(fixture + "?deniedCapture=1");
   await page
     .getByRole("button", { name: "Record meeting", exact: true })
     .click();

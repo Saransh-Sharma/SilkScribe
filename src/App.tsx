@@ -12,6 +12,7 @@ import Workspace from "./components/workspace/Workspace";
 import {
   Welcome,
   type WelcomeAction,
+  type WelcomeSeed,
 } from "./components/workspace/IllustratedLessons";
 import { SETTINGS_SECTIONS } from "./components/settings/sections";
 import { ErrorBoundary } from "./components/ui";
@@ -50,11 +51,21 @@ function App() {
     null,
   );
   const [entry, setEntry] = useState<WelcomeAction>("home");
+  const [welcomeSeed, setWelcomeSeed] = useState<WelcomeSeed>();
   const access = useVoiceAccess(onboardingStep === "done");
   const { settings, updateSetting } = useSettings();
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(getSystemTheme);
   const direction = getLanguageDirection(i18n.language);
-  const themePreference = settings?.theme ?? "system";
+  const [startupTheme] = useState<ResolvedTheme | "system">(() => {
+    try {
+      const saved = window.localStorage.getItem("ss-theme-preference");
+      if (saved === "light" || saved === "dark") return saved;
+    } catch {
+      /* The system appearance is still available. */
+    }
+    return "system";
+  });
+  const themePreference = settings?.theme ?? startupTheme;
   const resolvedTheme: ResolvedTheme =
     themePreference === "system" ? systemTheme : themePreference;
 
@@ -221,9 +232,10 @@ function App() {
       <>
         {toaster}
         <Welcome
-          onStart={async (action) => {
+          onStart={async (action, seed) => {
             const result = await commands.completeOnboarding();
             if (result.status !== "ok") throw Error(String(result.error));
+            setWelcomeSeed(seed);
             setEntry(action);
             setOnboardingStep("done");
           }}
@@ -240,6 +252,7 @@ function App() {
           <VoiceAccess.Provider value={access}>
             <Workspace
               entry={entry}
+              welcomeSeed={welcomeSeed}
               renderSettings={(section) => {
                 const Section = SETTINGS_SECTIONS[section];
                 return <Section />;

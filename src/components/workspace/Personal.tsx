@@ -1,8 +1,23 @@
 import meetingI18n from "i18next";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useSettings } from "@/hooks/useSettings";
+import { useOsType } from "@/hooks/useOsType";
+import { useModelStore } from "@/stores/modelStore";
+import { formatKeyCombination } from "@/lib/utils/keyboard";
+import { VoiceAccess } from "./voiceAccess";
 import { Portrait } from "../field/Portrait";
 import { Scenery } from "../field/Scenery";
 import {
+  AudioLines,
+  Mic,
   Bell,
   BellOff,
   Building2,
@@ -78,7 +93,55 @@ function agendaFormats(locale: string) {
   };
 }
 
+// Use the shared readiness state. Visiting Home must never request a grant,
+// start a download or launch a second probe of the speech engine.
+function VoiceShortcut({ onOpen }: { onOpen: () => void }) {
+  const { settings } = useSettings();
+  const os = useOsType();
+  const access = useContext(VoiceAccess);
+  const binding = settings?.bindings?.transcribe?.current_binding?.trim();
+  const model =
+    useModelStore((s) => s.currentModel) || settings?.selected_model;
+  const installed = useModelStore(
+    (s) => s.models.find((m) => m.id === model)?.is_downloaded,
+  );
+  const shortcut = binding ? formatKeyCombination(binding, os) : "";
+  const available =
+    shortcut &&
+    installed &&
+    (!access || (access.status === "ready" && !access.modelError));
+  const instruction = meetingI18n.t(
+    settings?.push_to_talk === false
+      ? "workspace.pressToTalk"
+      : settings?.tap_to_lock
+        ? "workspace.holdOrTap"
+        : "workspace.holdToTalk",
+  );
+  return (
+    <button
+      type="button"
+      className="ws-secondary a1-voice"
+      onClick={onOpen}
+      title={available ? instruction + " · " + shortcut : undefined}
+    >
+      <AudioLines size={16} />
+      {meetingI18n.t("a1Home.tryVoice", "Try voice typing")}
+      {available && (
+        <>
+          <kbd>{shortcut}</kbd>
+          <span className="sr-only">{instruction}</span>
+        </>
+      )}
+    </button>
+  );
+}
+
 export function Agenda({
+  primary,
+  utilities,
+  welcomeNote,
+  onPractice,
+  onRecord,
   events,
   onOpen,
   onFile,
@@ -90,6 +153,11 @@ export function Agenda({
   loadedAt,
   calendarFailed,
 }: {
+  primary: ReactNode;
+  utilities: ReactNode;
+  welcomeNote?: ReactNode;
+  onPractice: () => void;
+  onRecord?: () => void;
   events: CalendarEvent[];
   onOpen: (e: CalendarEvent) => void;
   onFile?: (event: CalendarEvent) => void;
@@ -101,7 +169,8 @@ export function Agenda({
   loadedAt: number;
   calendarFailed: boolean;
 }) {
-  const locale = meetingI18n.resolvedLanguage || meetingI18n.language || "en";
+  const { i18n, t } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language || "en";
   const formats = useMemo(() => agendaFormats(locale), [locale]);
   const [expanded, setExpanded] = useState(false);
   const [joining, setJoining] = useState<string | null>(null);
@@ -178,10 +247,55 @@ export function Agenda({
   return (
     <section
       className="personal-agenda"
-      aria-label={meetingI18n.t("workspace.personal.comingUp")}
+      aria-label={t("workspace.personal.comingUp")}
     >
+      <div className="fn-postcard a1-horizon">
+        <Scenery />
+        <div>
+          <h1 className="sr-only">{t("desktop.meetings")}</h1>
+          <p className="a1-greeting">
+            {now.getHours() < 5 || now.getHours() >= 18
+              ? t("a1Home.evening", "Good evening.")
+              : now.getHours() < 12
+                ? t("a1Home.morning", "Good morning.")
+                : t("a1Home.afternoon", "Good afternoon.")}
+          </p>
+          <time dateTime={dateKey(now)}>
+            {now.toLocaleDateString(locale, {
+              weekday: "long",
+              month: "long",
+              day: "numeric",
+            })}
+          </time>
+        </div>
+      </div>
+      <div className="a1-tools">
+        {primary}
+        <VoiceShortcut onOpen={onPractice} />
+        {!connected && onRecord && (
+          <button type="button" className="ws-secondary" onClick={onRecord}>
+            <Mic size={16} />
+            {t("a1Home.record", "Set up recording")}
+          </button>
+        )}
+        <div className="a1-utilities">{utilities}</div>
+      </div>
+      {welcomeNote}
+      {connected && (showing || compact) && !calendarFailed && (
+        <AgendaWeek
+          compact={!showing}
+          groups={groups}
+          now={now}
+          selected={showing ? selected : featuredDate}
+          through={through}
+          onSelect={(date) => {
+            setChoice(date);
+            if (dateKey(date) === dateKey(now)) moveTo(0);
+          }}
+        />
+      )}
       <header>
-        <h2>{meetingI18n.t("workspace.personal.comingUp")}</h2>
+        <h2>{t("workspace.personal.comingUp")}</h2>
         <div className="ss-calendar-tools">
           {connected && !showing && dates.length > 0 && (
             <div className="ss-agenda-pagination">
@@ -189,10 +303,7 @@ export function Agenda({
                 type="button"
                 className="ws-text-button"
                 disabled={start === 0}
-                aria-label={meetingI18n.t(
-                  "calendarFlow.previousDay",
-                  "Previous day",
-                )}
+                aria-label={t("calendarFlow.previousDay", "Previous day")}
                 onClick={() => moveTo(start - 1)}
               >
                 <ChevronLeft size={16} aria-hidden="true" />
@@ -203,13 +314,13 @@ export function Agenda({
                 onClick={() => moveTo(0)}
                 disabled={!anchor && !expanded}
               >
-                {meetingI18n.t("calendarFlow.today", "Today")}
+                {t("calendarFlow.today", "Today")}
               </button>
               <button
                 type="button"
                 className="ws-text-button"
                 disabled={start + 1 >= dates.length}
-                aria-label={meetingI18n.t("calendarFlow.nextDay", "Next day")}
+                aria-label={t("calendarFlow.nextDay", "Next day")}
                 onClick={() => moveTo(start + 1)}
               >
                 <ChevronRight size={16} aria-hidden="true" />
@@ -233,14 +344,14 @@ export function Agenda({
               }}
             >
               <CalendarDays size={15} />
-              {meetingI18n.t("calendarFlow.week", "Week")}
+              {t("calendarFlow.week", "Week")}
             </button>
           )}
           <button className="ws-text-button" onClick={onConnect}>
             {!connected && <CalendarDays size={15} />}
             {connected
-              ? meetingI18n.t("calendarFlow.calendars", "Calendars")
-              : meetingI18n.t("calendarFlow.addCalendar", "Add calendar")}
+              ? t("calendarFlow.calendars", "Calendars")
+              : t("calendarFlow.addCalendar", "Add calendar")}
           </button>
           {connected && (
             <button
@@ -248,11 +359,11 @@ export function Agenda({
               onClick={onConnect}
               aria-label={
                 reminders
-                  ? meetingI18n.t(
+                  ? t(
                       "calendarFlow.bellOn",
                       "Calendar reminders on · Manage reminders",
                     )
-                  : meetingI18n.t(
+                  : t(
                       "calendarFlow.bellOff",
                       "Calendar reminders off · Manage reminders",
                     )
@@ -263,103 +374,30 @@ export function Agenda({
           )}
         </div>
       </header>
-      <div className="fn-postcard">
-        <Scenery />
-        {featured && !calendarFailed && (
-          <div className="fn-feature">
-            <time>
-              <b>{formats.number.format(featuredDate.getDate())}</b>
-              <span>
-                {formats.month.format(featuredDate)}
-                <small>{formats.weekday.format(featuredDate)}</small>
-              </span>
-            </time>
-            <button
-              type="button"
-              className="fn-title"
-              aria-label={
-                meetingI18n.t("workspace.personal.openMeetingNote") +
-                " · " +
-                featured.title
-              }
-              onClick={() => {
-                rememberEvent(dateKey(featuredDate));
-                onOpen(featured);
-              }}
-            >
-              <strong dir="auto">{featured.title}</strong>
-              <small>
-                {featured.all_day
-                  ? day(featured.start)
-                  : formats.range(featured.start, featured.end)}
-              </small>
-            </button>
-            <div className="fn-guests">
-              {featured.attendees ? (
-                Array.from(
-                  { length: Math.min(3, featured.attendees) },
-                  (_, i) => (
-                    <Portrait
-                      preview={i}
-                      key={i}
-                      identity={"guest" + i}
-                      size={55}
-                      interactive
-                      label={meetingI18n.t("field.guest", { number: i + 1 })}
-                    />
-                  ),
-                )
-              ) : (
-                <CalendarDays aria-hidden="true" />
-              )}
-              {(featured.attendees ?? 0) > 3 && (
-                <small>+{featured.attendees! - 3}</small>
-              )}
-            </div>
-          </div>
-        )}
-      </div>
       {calendarFailed && (
         <p role="status">
-          {meetingI18n.t(
+          {t(
             "calendarFlow.refreshFailed",
             "Calendar refresh failed. Check your calendar connection.",
           )}
         </p>
       )}
-      {connected && (showing || compact) && !calendarFailed && (
-        <AgendaWeek
-          compact={!showing}
-          groups={groups}
-          now={now}
-          selected={showing ? selected : featuredDate}
-          through={through}
-          onSelect={(date) => {
-            setChoice(date);
-            if (dateKey(date) === dateKey(now)) moveTo(0);
-          }}
-        />
-      )}
       {calendarFailed ? null : !days.length ? (
         <div className="agenda-empty">
           {showing
-            ? meetingI18n.t(
-                "calendarFlow.emptyDay",
-                "No upcoming meetings for this day.",
-              )
+            ? t("calendarFlow.emptyDay", "No upcoming meetings for this day.")
             : connected
-              ? meetingI18n.t(
+              ? t(
                   "workspace.collection.noAgenda",
                   "No upcoming meetings. Start a note whenever you like.",
                 )
-              : meetingI18n.t(
+              : t(
                   "workspace.collection.connectCalendar",
                   "Connect a calendar to prepare notes before a call.",
                 )}
         </div>
       ) : (
         <div className="agenda-list ss-agenda-days">
-          <h3 className="fn-next">{meetingI18n.t("field.next")}</h3>
           {days.slice(0, expanded ? undefined : 2).map((key) => {
             const meetings = groups.get(key)!;
             // Match agendaDays when an ongoing meeting started yesterday.
@@ -367,7 +405,11 @@ export function Agenda({
             const label = day(date.getTime() / 1000);
             return (
               <section className="ss-agenda-day" key={key}>
-                <h3 aria-label={label} title={label}>
+                <h3
+                  className={key === dateKey(now) ? "sr-only" : undefined}
+                  aria-label={label}
+                  title={label}
+                >
                   <time
                     dateTime={key}
                     aria-current={
@@ -390,7 +432,11 @@ export function Agenda({
                       data-featured={featured === event}
                     >
                       <button
-                        className="ss-open-event"
+                        className={
+                          featured === event
+                            ? "ss-open-event fn-title"
+                            : "ss-open-event"
+                        }
                         data-agenda-id={event.id}
                         style={{
                           borderInlineStartColor: event.color || undefined,
@@ -400,19 +446,15 @@ export function Agenda({
                           rememberEvent(key);
                           onOpen(event);
                         }}
-                        title={meetingI18n.t(
-                          "workspace.personal.openMeetingNote",
-                        )}
+                        title={t("workspace.personal.openMeetingNote")}
                       >
                         <span dir="auto">{event.title}</span>
                         {event.start <= Date.now() / 1000 && (
-                          <small>
-                            {meetingI18n.t("workspace.personal.now")}
-                          </small>
+                          <small>{t("workspace.personal.now")}</small>
                         )}
                         <time>
                           {event.all_day
-                            ? "All day"
+                            ? t("a1Home.allDay", "All day")
                             : formats.range(event.start, event.end)}
                         </time>
                       </button>
@@ -420,11 +462,9 @@ export function Agenda({
                         <button
                           type="button"
                           className="ss-file-event"
-                          aria-label={meetingI18n.t(
-                            "workspace.libraryTools.add",
-                          )}
+                          aria-label={t("workspace.libraryTools.add")}
                           aria-description={event.title}
-                          title={meetingI18n.t(
+                          title={t(
                             "calendarFlow.fileEvent",
                             "Add to folder · {{title}}",
                             { title: event.title },
@@ -442,21 +482,40 @@ export function Agenda({
                         <button
                           className="ss-join-event"
                           aria-label={
-                            meetingI18n.t("workspace.personal.join") +
-                            " " +
-                            event.title
+                            t("workspace.personal.join") + " " + event.title
                           }
                           disabled={joining !== null}
                           aria-busy={joining === event.id}
                           onClick={() => void join(event.id)}
                         >
-                          {meetingI18n.t("workspace.personal.join")}
+                          {t("workspace.personal.join")}
                           <ArrowUpRight size={13} aria-hidden="true" />
                         </button>
                       )}
+                      {featured === event && !!event.attendees && (
+                        <div className="fn-guests">
+                          {Array.from(
+                            { length: Math.min(3, event.attendees) },
+                            (_, i) => (
+                              <Portrait
+                                key={i}
+                                identity={event.id + "-guest-" + i}
+                                size={42}
+                                interactive
+                                label={t("field.guest", {
+                                  number: i + 1,
+                                })}
+                              />
+                            ),
+                          )}
+                          {event.attendees > 3 && (
+                            <small>+{event.attendees - 3}</small>
+                          )}
+                        </div>
+                      )}
                       <button
                         className="fn-select"
-                        aria-label={meetingI18n.t("field.feature", {
+                        aria-label={t("field.feature", {
                           title: event.title,
                         })}
                         aria-pressed={featured === event}
@@ -478,8 +537,8 @@ export function Agenda({
             >
               <ChevronDown size={13} />
               {expanded
-                ? meetingI18n.t("desktop.showLess")
-                : meetingI18n.t("desktop.moreDates", {
+                ? t("desktop.showLess")
+                : t("desktop.moreDates", {
                     count: days.length - 2,
                   })}
             </button>

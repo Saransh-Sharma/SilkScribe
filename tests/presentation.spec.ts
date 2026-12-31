@@ -126,7 +126,10 @@ test.describe("portalled interactions", () => {
     const dialog = page.getByRole("alertdialog", {
       name: "Delete this local model?",
     });
-    await page.getByRole("button", { name: "Open dialog" }).click();
+    // Use the keyboard to give the trigger focus in Safari as well.
+    const trigger = page.getByRole("button", { name: "Open dialog" });
+    await trigger.focus();
+    await trigger.press("Enter");
     await expect(dialog).toBeVisible();
     await expect(page.getByRole("button", { name: "Cancel" })).toBeFocused();
     await page.keyboard.press("Escape");
@@ -387,7 +390,7 @@ test.describe("deterministic product states", () => {
     await expect(status.locator("svg, .overlay-label, time")).toHaveCount(0);
     await expect(status.locator(".overlay-result")).toHaveCSS(
       "white-space",
-      "pre-line",
+      "pre-wrap",
     );
   });
 

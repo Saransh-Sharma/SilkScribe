@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 
 test("the agenda can step through event dates, return to Today and reveal filing from the keyboard", async ({
   page,
+  browserName,
 }) => {
   // The fixture's second meeting starts an hour later. Pin local time so it
   // falls on the next calendar day regardless of the machine's timezone.
@@ -41,10 +42,15 @@ test("the agenda can step through event dates, return to Today and reveal filing
   await button("Today").click();
   await expect(button("Previous day")).toBeDisabled();
   await first.focus();
-  await page.keyboard.press("Tab");
+  // With default macOS WebKit keyboard access, Option-Tab includes buttons.
+  const nextControl =
+    browserName === "webkit" && process.platform === "darwin"
+      ? "Alt+Tab"
+      : "Tab";
+  await page.keyboard.press(nextControl);
   const file = button("Add to folder").first();
   await expect(file).toBeFocused();
   await expect(file).toHaveCSS("opacity", "1");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(nextControl);
   await expect(button("Join Team standup")).toBeFocused();
 });

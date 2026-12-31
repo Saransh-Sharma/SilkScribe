@@ -323,7 +323,8 @@ impl AudioRecordingManager {
         let selected_device = self.get_effective_microphone_device(&settings);
         let selected_device_name = selected_device
             .as_ref()
-            .and_then(|device| device.name().ok())
+            .and_then(|device| device.description().ok())
+            .map(|info| info.name().to_owned())
             .unwrap_or_else(|| "default device".to_string());
 
         if selected_device.is_none() {

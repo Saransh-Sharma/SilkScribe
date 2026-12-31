@@ -6,6 +6,12 @@ Use motion to answer three questions in order. What changed? Who is involved? Wh
 
 The values below describe working examples in 1.3.5. They are reference points for related work. New timings should follow the content, input and cost of the interaction.
 
+## Refined Field Notes on Mac
+
+The [Welcome valley](field-notes/a1-welcome.jpg) stays fixed. The saved portrait tilts toward the writing line on focus and settles on blur. Opening a lesson removes the portrait and stops the movement. A paused profile or Reduce Motion keeps a still pose and the focused underline. The sample and postcard use scripted timing. Only a verified insertion into the practice field can open the first postcard automatically.
+
+Compare the [voice walkthrough](field-notes/a1-voice.mp4) and [recording walkthrough](field-notes/a1-setup.mp4) with motion off. Both clips use fictional browser fixtures. During a meeting, pause interrupts the live preview and meters. Resume needs new samples. The editor and its cursor stay in place when the audio source changes.
+
 ## Choose the clock
 
 | Change | Source of truth | Shape of the movement | How it stops |
@@ -143,12 +149,12 @@ Reserve the portrait for onboarding, practice and the notebook. The [Fn overlay]
 
 ### Reproduce the design review
 
-Run the following from the repository root. A running Vite instance can serve the browser fixture on port 1420. Use one server per port.
+Run the following from the repository root. A running Vite instance can serve the browser fixture on port 1420. Use one server per port. To run the whole desktop suite against a separate fixture on port 1439 in Chromium and WebKit, run `bunx playwright test --config=playwright.mac.config.ts --workers=2`.
 
 ```sh
 bun run dev
 # In another terminal
-bunx playwright test tests/field.spec.ts tests/postcard.spec.ts tests/workspace.spec.ts tests/calendarJoin.spec.ts --workers=1
+bunx playwright test tests/a1Home.spec.ts tests/a1Integration.spec.ts tests/a1Review.spec.ts tests/field.spec.ts tests/postcard.spec.ts tests/workspace.spec.ts tests/calendarJoin.spec.ts --workers=1
 bun run lint
 bun run build
 bun run check:translations

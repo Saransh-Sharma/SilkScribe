@@ -6,6 +6,7 @@ import { VoiceAccess } from "./voiceAccess";
 import { useContext, useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ArrowUpRight,
   BookOpen,
@@ -15,7 +16,9 @@ import {
   Copy,
   History,
   Keyboard,
+  Mail,
   Mic,
+  NotebookPen,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -47,10 +50,52 @@ interface VoicePageProps {
   };
   startSetup?: boolean;
   onDictationEnabled?: () => void;
+  onKeepNote?: (text: string) => Promise<void>;
   onHome: () => void;
   onOpen: (id: string) => void;
   onHistory?: () => void;
   onSettings: (tab: VoiceTab) => void;
+}
+
+// Opening a draft is separate from dictation. Keep the address, subject and
+// body empty. Only the user's normal shortcut can start a take in another app.
+function MailDraft({ primary = false }: { primary?: boolean }) {
+  const { t } = useTranslation();
+  const [opening, setOpening] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const open = async () => {
+    if (opening) return;
+    setOpening(true);
+    setFailed(false);
+    try {
+      await openUrl("mailto:");
+    } catch {
+      setFailed(true);
+    } finally {
+      setOpening(false);
+    }
+  };
+  return (
+    <>
+      <button
+        className={primary ? "primary a1-mail" : "ws-text-button a1-mail"}
+        onClick={() => void open()}
+        disabled={opening}
+      >
+        <Mail size={16} aria-hidden />
+        {t("a1Voice.mail", "Open blank email")}
+        <ArrowUpRight size={14} aria-hidden />
+      </button>
+      {failed && (
+        <span role="alert" className="a1-mail-error">
+          {t(
+            "a1Voice.mailError",
+            "Couldn’t open your mail app. Start a draft there or use any text field.",
+          )}
+        </span>
+      )}
+    </>
+  );
 }
 
 // Subscribe only while Voice typing is open. Opening the meeting notebook
@@ -287,6 +332,7 @@ function RecentDictation({
 export function VoicePage({
   startSetup = false,
   postcard,
+  onKeepNote,
   onDictationEnabled,
   onHome,
   onSettings,
@@ -307,6 +353,10 @@ export function VoicePage({
   const [setup, setSetup] = useState(startSetup);
   const [story, showStory] = useState<LessonStart | null>(null);
   const [celebrate, cheer] = useState(false);
+  const [repairing, setRepairing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const caret = useRef<{ start: number; end: number } | null>(null);
   const practice = guide.justReady;
   useEffect(() => {
     if (practice) {
@@ -349,18 +399,103 @@ export function VoicePage({
     downloaded !== false &&
     !access?.modelError &&
     !!shortcut &&
-    (!access || access.status === "ready");
+    (!access || (access.status === "ready" && !guide.signature));
+  useEffect(() => {
+    if (repairing && active) setRepairing(false);
+  }, [repairing, active]);
+  const keep = async () => {
+    if (!onKeepNote || saving || !postcard.text.trim()) return;
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await onKeepNote(postcard.text);
+      postcard.setOpen(false);
+      cheer(false);
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  };
+  const handoff =
+    settings?.push_to_talk === false
+      ? t(
+          "a1Voice.pressInApp",
+          "Click in the email body. Press {{key}} to start and again to finish.",
+          { key: shortcut },
+        )
+      : settings?.tap_to_lock
+        ? t(
+            "a1Voice.lockInApp",
+            "Click in the email body. Hold {{key}} to speak or tap for hands-free.",
+            { key: shortcut },
+          )
+        : t(
+            "a1Voice.holdInApp",
+            "Click in the email body. Hold {{key}} to speak. Release to type.",
+            { key: shortcut },
+          );
   const closeSetup = () => {
     setSetup(false);
     requestAnimationFrame(() => trigger.current?.focus());
   };
-  const show = story ?? (postcard.open && setup ? "postcard" : null);
+  const show =
+    story ?? (postcard.open && setup && !repairing ? "postcard" : null);
   if (show)
     return (
       <IllustratedLessons
         start={show}
         words={postcard.text}
-        write={postcard.write}
+        write={(value) => {
+          setSaveFailed(false);
+          postcard.write(value);
+        }}
+        caret={caret}
+        saving={saving}
+        cardActions={
+          show === "postcard" && (
+            <>
+              {active && <p className="a1-handoff">{handoff}</p>}
+              <div className="choices a1-card-actions">
+                {active ? (
+                  <MailDraft primary />
+                ) : (
+                  <button
+                    className="primary"
+                    onClick={() => {
+                      cheer(false);
+                      setRepairing(true);
+                      guide.reopen();
+                      recheck();
+                    }}
+                  >
+                    {t("setupFix.voiceButton", "Review setup")}
+                  </button>
+                )}
+                {onKeepNote && (
+                  <button
+                    className="link"
+                    disabled={saving || !postcard.text.trim()}
+                    onClick={() => void keep()}
+                  >
+                    <NotebookPen aria-hidden />
+                    {saving
+                      ? t("a1Voice.saving", "Saving…")
+                      : t("a1Voice.keep", "Keep as note")}
+                  </button>
+                )}
+                {saveFailed && (
+                  <span role="alert" className="a1-mail-error">
+                    {t(
+                      "a1Voice.keepError",
+                      "Couldn’t save the note. Your words are still here.",
+                    )}
+                  </span>
+                )}
+              </div>
+            </>
+          )
+        }
         celebrate={celebrate}
         finish={onHome}
         back={() => {
@@ -404,8 +539,18 @@ export function VoicePage({
         shortcut={shortcut}
         text={postcard.text}
         write={postcard.write}
+        caret={caret}
+        onShowCard={
+          postcard.written
+            ? () => {
+                cheer(false);
+                postcard.setOpen(true);
+              }
+            : undefined
+        }
         onSuccess={() => {
-          cheer(!postcard.written);
+          if (postcard.written) return;
+          cheer(true);
           postcard.setWritten(true);
           postcard.setOpen(true);
         }}
@@ -520,6 +665,20 @@ export function VoicePage({
               <button className="ws-text-button" onClick={() => setSetup(true)}>
                 <Keyboard size={15} aria-hidden />
                 {t("voice.practice", "Try your shortcut")}
+              </button>
+            )}
+            {active && !setup && <MailDraft />}
+            {postcard.written && !setup && postcard.text.trim() && (
+              <button
+                className="ws-text-button"
+                onClick={() => {
+                  cheer(false);
+                  setSetup(true);
+                  postcard.setOpen(true);
+                }}
+              >
+                <NotebookPen size={15} aria-hidden />
+                {t("postcard.card", "My postcard")}
               </button>
             )}
           </div>

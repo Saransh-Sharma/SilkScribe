@@ -16,7 +16,7 @@ for (const theme of ["dark", "light"]) {
     await expect(pin).toBeVisible();
     await expect(page.locator(".ws-shell")).toHaveCSS(
       "background-color",
-      theme === "dark" ? "rgb(34, 34, 31)" : "rgb(250, 248, 241)",
+      theme === "dark" ? "rgb(16, 30, 50)" : "rgb(255, 251, 243)",
     );
     await expect(page.locator(".ss-agenda-event").first()).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

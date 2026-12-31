@@ -189,7 +189,10 @@ function BarContents({
       {signal.noMicSignal && <p role="alert">{t("meetingOrb.noSignal")}</p>}
       {gated && (
         <p className="ws-consent" role="status">
-          {t("meetingOrb.micGated")}
+          {t(
+            "a1Review.dictating",
+            "Dictating · Meeting mic track paused. Your call mic is unchanged.",
+          )}
         </p>
       )}
       {copyConsent && status.seconds < 60 && !status.paused && (

@@ -188,8 +188,9 @@ html:has(body.ss-overlay-document) {
 .overlay-result {
   font-size: 14px;
   line-height: 20px;
-  text-wrap: pretty;
-  white-space: pre-line;
+  /* Keep dictated newlines and indentation. WebKit's pretty wrapping can
+     otherwise split two short list items into more than three lines. */
+  white-space: pre-wrap;
   -webkit-line-clamp: 3;
 }
 .overlay-copy[data-notice="true"] .overlay-result {

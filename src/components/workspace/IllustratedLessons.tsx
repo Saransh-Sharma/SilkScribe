@@ -1,10 +1,21 @@
-import { useState, useEffect, useRef, type CSSProperties } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  type CSSProperties,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import { type Gesture, type State } from "botijo-site/react";
 import { Portrait } from "../field/Portrait";
 import { useMovement } from "../field/movement";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { useOsType } from "@/hooks/useOsType";
+import { formatKeyCombination } from "@/lib/utils/keyboard";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import "./illustrations.css";
+import "./voiceStationery.css";
 import {
   Users,
   Slack,
@@ -21,7 +32,12 @@ import {
   ChevronRight,
   CalendarDays,
   AudioLines,
+  Mic,
+  Radio,
+  PenLine,
+  FileAudio,
 } from "lucide-react";
+import "./welcome.css";
 const speech = [
   ["Mira", "Can we send the launch draft on Friday?", "0:00"],
   ["Devin", "Legal reviews it Friday. I’ll check with them.", "0:05"],
@@ -62,13 +78,6 @@ const topics = [
 
 const roles = ["Your guide", "Mira", "Devin"];
 const lessons = ["Voice typing", "Transcription", "Meeting notes", "Calendar"];
-const desc = [
-  "Hold fn to write a reply.",
-  "Find the speaker in a recording.",
-  "Ask about a decision.",
-  "Join a Teams call or Slack huddle.",
-];
-
 const tasks = [
   "",
   "Check with Legal about Friday’s review.",
@@ -174,14 +183,14 @@ function Voice({ on }: { on: boolean }) {
     </span>
   );
 }
-const clips = [
+const clips = (t: TFunction) => [
   {
     name: "Voice typing",
     length: 8100,
     phrases: [
-      "Put the cursor in a reply.",
-      "Hold fn and speak.",
-      "Release to insert your words.",
+      t("a1Voice.demoStart", "Put the cursor in a reply."),
+      t("a1Voice.demoTry", "Try the sample key."),
+      t("a1Voice.demoEnd", "Check the reply."),
     ],
     captions: [
       "This reply stays unsent.",
@@ -221,19 +230,24 @@ function Lesson({
   signal,
   complete,
   quiet,
+  shortcut,
+  toggleMode,
 }: {
   id: number;
   signal: Signal;
   complete: (id: number) => void;
   quiet: boolean;
+  shortcut: string;
+  toggleMode: boolean;
 }) {
   const { t: translate } = useTranslation();
-  const clip = clips[id]!;
+  const clip = clips(translate)[id]!;
   const [elapsed, clock] = useState(0),
     [running, run] = useState(!quiet),
     [chosen, highlight] = useState(-1),
     [joined, join] = useState(false),
-    [trying, tryIt] = useState(false);
+    [trying, tryIt] = useState(false),
+    [holding, hold] = useState(false);
   const position = elapsed / clip.length;
   const done = position >= 1;
   const part = Math.min(2, Math.floor(position * 3));
@@ -275,6 +289,7 @@ function Lesson({
   function seek(n: number, go = true) {
     highlight(-1);
     join(false);
+    hold(false);
     tryIt(false);
     clock((clip.length * n) / 3);
     run(go);
@@ -285,9 +300,13 @@ function Lesson({
     signal(0, "nod");
   };
   const voiceMessage = "Monday works for me.";
-  const stepText = trying ? "Hold the sample key." : clip.phrases[part];
-  const [holding, hold] = useState(false);
+  const prompt = toggleMode
+    ? translate("a1Voice.tapDemo", "Tap the sample key twice.")
+    : translate("a1Voice.holdDemo", "Hold the sample key.");
+  const stepText =
+    trying || (id === 0 && part === 1) ? prompt : clip.phrases[part];
   function begin() {
+    seek(1, false);
     hold(true);
     signal(0, "stretch");
   }
@@ -322,37 +341,53 @@ function Lesson({
       <div className="holdDemo">
         <button
           ref={at}
-          aria-label="Hold sample fn key"
+          aria-label={translate("a1Voice.demoKey", "Sample key {{key}}", {
+            key: shortcut,
+          })}
           className={(part === 1 && !trying) || holding ? "key pressed" : "key"}
           onPointerDown={(e) => {
+            if (toggleMode || !e.isPrimary || e.button !== 0) return;
             e.preventDefault();
             e.currentTarget.setPointerCapture(e.pointerId);
-            seek(1, false);
             begin();
           }}
-          onPointerUp={end}
+          onPointerUp={
+            toggleMode
+              ? undefined
+              : (e) => {
+                  if (e.isPrimary && holding) end();
+                }
+          }
           onPointerCancel={() => {
-            hold(false);
             seek(0, false);
           }}
+          onBlur={() => {
+            if (holding) seek(0, false);
+          }}
           onKeyDown={(e) => {
-            if (["Enter", "Space"].includes(e.code) && !e.repeat) {
+            if (
+              !toggleMode &&
+              ["Enter", "Space"].includes(e.code) &&
+              !e.repeat
+            ) {
               e.preventDefault();
-              seek(1, false);
               begin();
             }
           }}
           onKeyUp={(e) => {
-            if (["Space", "Enter"].includes(e.code)) {
+            if (!toggleMode && ["Space", "Enter"].includes(e.code)) {
               e.preventDefault();
               end();
             }
           }}
           onClick={(e) => {
-            if (!e.detail) end();
+            if (toggleMode) {
+              if (holding) end();
+              else begin();
+            } else if (!e.detail) end();
           }}
         >
-          {"fn"}
+          {shortcut}
         </button>
         {(part === 1 && !trying) || holding ? (
           <>
@@ -367,10 +402,12 @@ function Lesson({
               at.current?.focus();
             }}
           >
-            {translate("postcard.holdFn")}
+            {translate("a1Voice.trySample", "Try it yourself")}
           </button>
         ) : (
-          <span>{part === 0 ? "Hold to talk" : "Inserted"}</span>
+          <span>
+            {part === 0 ? prompt : translate("a1Voice.inserted", "Inserted")}
+          </span>
         )}
       </div>
     </div>
@@ -571,7 +608,9 @@ function Lesson({
       <h1 key={stepText}>{stepText}</h1>
       {id !== 3 && (
         <p aria-live="polite">
-          {trying ? "Release it to insert the example." : clip.captions[part]}
+          {trying
+            ? translate("a1Voice.silent", "The sample leaves your mic off.")
+            : clip.captions[part]}
         </p>
       )}
       <div className="performance">
@@ -589,7 +628,7 @@ function Lesson({
                   : "Play lesson"
           }
           onClick={() => {
-            if (done || trying || waiting) seek(0);
+            if (done || trying || waiting || holding) seek(0);
             else {
               highlight(-1);
               run((v) => !v);
@@ -630,6 +669,9 @@ interface Props {
   words?: string;
   write?: (text: string) => void;
   celebrate?: boolean;
+  cardActions?: ReactNode;
+  saving?: boolean;
+  caret?: MutableRefObject<{ start: number; end: number } | null>;
 }
 export function IllustratedLessons({
   start,
@@ -638,8 +680,27 @@ export function IllustratedLessons({
   words = "",
   write,
   celebrate = false,
+  cardActions,
+  saving = false,
+  caret,
 }: Props) {
   const { t: translate } = useTranslation();
+  const desc = [
+    translate("a1Voice.demoReply", "Write a sample reply."),
+    "Find the speaker in a recording.",
+    "Ask about a decision.",
+    "Join a Teams call or Slack huddle.",
+  ];
+  const os = useOsType();
+  const binding = useSettingsStore((state) =>
+    state.settings?.bindings?.transcribe?.current_binding?.trim(),
+  );
+  const shortcut = binding
+    ? formatKeyCombination(binding, os)
+    : translate("a1Voice.sampleKey", "Sample key");
+  const toggleMode = useSettingsStore(
+    (state) => state.settings?.push_to_talk === false,
+  );
   const host = useRef<HTMLDivElement>(null);
   const moving = useMovement(host);
   const paused = useSettingsStore((s) => s.settings?.field_profile?.paused);
@@ -674,11 +735,7 @@ export function IllustratedLessons({
     if (s !== 0 || !celebrateOnce.current) return;
     const timer = window.setTimeout(() => {
       celebrateOnce.current = false;
-      setReactions({
-        0: { gesture: "cheer", dance: true },
-        1: { gesture: "hop" },
-        2: { gesture: "hop" },
-      });
+      setReactions({ 0: { gesture: "cheer", dance: true } });
     }, 180);
     return () => window.clearTimeout(timer);
   }, [s]);
@@ -769,9 +826,11 @@ export function IllustratedLessons({
   const face = (n: number, size: number, pose: State) => (
     <Cast who={n} size={size} reaction={reactions[n]} pose={pose} />
   );
+  const personalCard = s === 0 && start === "postcard";
+  const cast = s === 1 ? [1, 2] : s === 3 || personalCard ? [0] : [1, 0, 2];
   const actors = (
     <div key={s} className="actors">
-      {(s === 1 ? [1, 2] : s === 3 ? [0] : [1, 0, 2]).map((n) => {
+      {cast.map((n) => {
         const endorser = source >= 0 ? source : (ans?.sources[0] ?? 0);
         const active =
           s === 1
@@ -803,7 +862,7 @@ export function IllustratedLessons({
             <span className="figure">
               {face(
                 n,
-                160,
+                personalCard ? 90 : 160,
                 talking
                   ? "speaking"
                   : s === 1 && !active
@@ -831,33 +890,56 @@ export function IllustratedLessons({
 
   const invitation = (
     <div className="invitation">
-      <div className="kicker">
-        {start === "sample" ? (
-          "Sample postcard"
-        ) : (
-          <>
-            <Check />
-            {translate("postcard.first")}
-          </>
-        )}
-      </div>
       {start === "sample" ? (
-        <h1>{translate("postcard.words")}</h1>
+        <>
+          <div className="kicker">
+            {translate("a1Voice.sampleCard", "Sample postcard")}
+          </div>
+          <h1>{translate("postcard.words")}</h1>
+          <div className="address">
+            <h2>{translate("postcard.meet")}</h2>
+            <p>{translate("postcard.deadline")}</p>
+          </div>
+        </>
       ) : (
-        <textarea
-          className="own"
-          aria-label="Your postcard"
-          rows={2}
-          value={words}
-          onChange={(e) => write?.(e.target.value)}
-        />
+        <>
+          <h1>
+            {celebrate
+              ? translate("postcard.first")
+              : translate("postcard.card")}
+          </h1>
+          <div className="a1-letter">
+            <textarea
+              className="own"
+              aria-label={translate("a1Voice.cardLabel", "Your postcard")}
+              dir="auto"
+              rows={2}
+              readOnly={saving}
+              value={words}
+              placeholder={translate("a1Voice.cardPrompt", "Add a line…")}
+              onSelect={(event) => {
+                const field = event.currentTarget;
+                if (caret)
+                  caret.current = {
+                    start: field.selectionStart,
+                    end: field.selectionEnd,
+                  };
+              }}
+              onChange={(e) => write?.(e.target.value)}
+            />
+            <div className="a1-postmark" aria-hidden="true">
+              <span />
+              <Postmark />
+            </div>
+          </div>
+          {cardActions}
+        </>
       )}
-      <div className="address">
-        <h2>{translate("postcard.meet")}</h2>
-        <p>{translate("postcard.deadline")}</p>
-      </div>
-      <div className="choices">
-        <button className="primary" onClick={() => change(1)}>
+      <div className="choices a1-guide-links">
+        <button
+          className={start === "sample" ? "primary" : "link"}
+          onClick={() => change(1)}
+        >
           <Play />
           {translate("postcard.watch")}
         </button>
@@ -1102,7 +1184,7 @@ export function IllustratedLessons({
               <button key={i} onClick={() => openLesson(i)}>
                 <span className={"stamp stamp" + i}>
                   {i === 0 ? (
-                    "fn"
+                    <AudioLines />
                   ) : i === 1 ? (
                     <Voice on />
                   ) : i === 2 ? (
@@ -1140,6 +1222,8 @@ export function IllustratedLessons({
             key={lesson}
             id={lesson}
             quiet={quiet}
+            shortcut={shortcut}
+            toggleMode={toggleMode}
             signal={react}
             complete={record}
           />
@@ -1154,8 +1238,9 @@ export function IllustratedLessons({
       ref={host}
       tabIndex={-1}
       className={
-        "ss-story style0 page" +
+        "ss-story style0 voice-lessons page" +
         s +
+        (personalCard ? " personal-card" : "") +
         (q >= 0 && s === 2 ? " showing" : "") +
         (s === 3 && lesson >= 0 ? " animLesson lesson" + lesson : "") +
         (!moving ? " still" : "")
@@ -1192,7 +1277,7 @@ export function IllustratedLessons({
         </header>
         <div className="setting">
           <Scene />
-          {s === 0 && <Postmark />}
+          {s === 0 && start === "sample" && <Postmark />}
           {actors}
         </div>
         <section>{[invitation, meeting, qa, guide][s]}</section>
@@ -1201,13 +1286,19 @@ export function IllustratedLessons({
   );
 }
 
-export type WelcomeAction = "home" | "voice" | "import";
+export type WelcomeAction = "home" | "voice" | "import" | "note" | "record";
+export type WelcomeSeed = { text: string; caret: number };
 export function Welcome({
   onStart,
+  initial,
 }: {
-  onStart: (action: WelcomeAction) => Promise<void>;
+  initial?: WelcomeSeed;
+  onStart: (action: WelcomeAction, seed: WelcomeSeed) => Promise<void>;
 }) {
   const { t } = useTranslation();
+  const [line, setLine] = useState(initial?.text ?? "");
+  const [writing, setWriting] = useState(false);
+  const caret = useRef(initial?.caret ?? 0);
   const [demo, show] = useState(false);
   const [busy, wait] = useState(false);
   const [error, fail] = useState(false);
@@ -1220,7 +1311,7 @@ export function Welcome({
     fail(false);
     react({ gesture: "nod" });
     try {
-      await onStart(action);
+      await onStart(action, { text: line, caret: caret.current });
     } catch {
       show(false);
       fail(true);
@@ -1240,78 +1331,118 @@ export function Welcome({
       </div>
     );
   return (
-    <div ref={host} className={"ss-story welcome" + (moving ? "" : " still")}>
-      <div className="storyBody">
+    <div className="a1-welcome-scroll">
+      <div ref={host} className="a1-welcome" data-moving={moving}>
         <header>
-          <span className="brand">
-            <span className="silkIcon" />
+          <strong>
+            <AudioLines size={20} aria-hidden />
             {"SilkScribe"}
-          </span>
+          </strong>
+          <button disabled={busy} onClick={() => void begin("import")}>
+            <FileAudio size={16} aria-hidden />
+            {t("postcard.import", "Import audio")}
+          </button>
           <button disabled={busy} onClick={() => void begin("home")}>
             {t("firstLight.home", "Open Home")}
-            <ArrowRight />
+            <ArrowUpRight size={16} aria-hidden />
           </button>
         </header>
-        <div className="setting">
-          <Scene />
-          <div className="welcomeAvatar">
+        <main>
+          <div className="welcomeAvatar" data-writing={writing}>
             <Portrait
               identity="self"
-              size={158}
+              size={82}
               mine
               interactive
               label={t("field.avatar")}
-              pose={error ? "confused" : busy ? "thinking" : "happy"}
+              pose={
+                error
+                  ? "confused"
+                  : busy
+                    ? "thinking"
+                    : writing
+                      ? "happy"
+                      : "idle"
+              }
               reaction={reaction}
               onClick={() => react({ gesture: "spin" })}
             />
           </div>
-        </div>
-        <section>
-          <div>
-            <h1>{t("postcard.welcome", "Welcome to SilkScribe.")}</h1>
-            <p className="welcomeLine">
+          <h1>{t("a1.welcome", "What’s on your mind?")}</h1>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!busy) void begin("note");
+            }}
+          >
+            <PenLine size={18} strokeWidth={1.6} aria-hidden />
+            <input
+              type="text"
+              dir="auto"
+              autoComplete="off"
+              disabled={busy}
+              placeholder={t("a1.firstLine", "Start a private note…")}
+              aria-label={t("a1.privateNote", "Private note")}
+              value={line}
+              onChange={(event) => {
+                setLine(event.currentTarget.value);
+                caret.current = event.currentTarget.selectionStart ?? 0;
+              }}
+              onSelect={(event) => {
+                caret.current = event.currentTarget.selectionStart ?? 0;
+              }}
+              onFocus={() => setWriting(true)}
+              onBlur={(event) => {
+                caret.current =
+                  event.currentTarget.selectionStart ?? caret.current;
+                setWriting(false);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && event.nativeEvent.isComposing)
+                  event.preventDefault();
+              }}
+            />
+            <button
+              disabled={busy}
+              type="submit"
+              aria-label={t("a1.continue", "Continue writing")}
+            >
+              <ArrowRight size={18} aria-hidden />
+            </button>
+          </form>
+          <div className="welcome-choices">
+            <button disabled={busy} onClick={() => void begin("voice")}>
+              <Mic size={17} aria-hidden />
+              {t("postcard.try", "Try voice typing")}
+            </button>
+            <button disabled={busy} onClick={() => void begin("record")}>
+              <Radio size={17} aria-hidden />
+              {t("capture.setup", "Set up recording")}
+            </button>
+          </div>
+          {error && (
+            <p role="alert">
               {t(
-                "postcard.intro",
-                "Write with your voice or see how a meeting becomes notes.",
+                "postcard.retry",
+                "Couldn’t save setup. Try again or explore the sample.",
               )}
             </p>
-            <div className="choices">
-              <button
-                disabled={busy}
-                className="primary"
-                onClick={() => void begin("voice")}
-              >
-                <AudioLines />
-                {t("postcard.try", "Try voice typing")}
-              </button>
-              <button
-                className="link"
-                disabled={busy}
-                onClick={() => show(true)}
-              >
-                <Play />
-                {t("postcard.explore", "Explore a meeting")}
-              </button>
-            </div>
-            <button
-              className="welcomeLink"
-              disabled={busy}
-              onClick={() => void begin("import")}
-            >
-              {t("postcard.import", "Import audio")}
-              <ArrowUpRight />
-            </button>
-            {error && (
-              <p role="alert" className="welcomeError">
-                {t(
-                  "postcard.retry",
-                  "Couldn’t save setup. Try again or explore the sample.",
-                )}
-              </p>
-            )}
-          </div>
-        </section>
+          )}
+        </main>
+        <button
+          className="welcome-sample"
+          disabled={busy}
+          onClick={() => show(true)}
+        >
+          <span aria-hidden className="welcome-guests">
+            {["Mira", "Devin", "Sam"].map((name, i) => (
+              <Portrait key={name} identity={name} preview={i} size={27} />
+            ))}
+          </span>
+          {t("postcard.explore", "Explore a meeting")}
+          <Play size={12} fill="currentColor" aria-hidden />
+          <small aria-hidden>{t("a1.sampleTime", "15s")}</small>
+        </button>
       </div>
     </div>
   );

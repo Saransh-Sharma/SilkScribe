@@ -341,7 +341,12 @@ api.trash = async (id, remove = true) => {
   else trashed.delete(id);
   return null;
 };
-api.prepare = async (title, event, text) => {
+let failPrivate = params.has("failPrivate");
+api.prepare = async (title, event, text, privateText) => {
+  if (privateText != null && failPrivate) {
+    failPrivate = false;
+    throw new Error("Could not save this note.");
+  }
   const existing = docs.find((d) => d.id === identities.get(event ?? ""));
   if (existing) return structuredClone(existing);
   const id = "note-" + docs.length;
@@ -376,6 +381,10 @@ api.prepare = async (title, event, text) => {
     audio_path: null,
     live_segments: [],
   };
+  if (privateText != null) {
+    if (text != null || event != null) throw new Error("Mixed note sources");
+    localStorage.setItem(`fixture-notes-${id}`, privateText);
+  }
   docs.unshift(doc);
   return structuredClone(doc);
 };
@@ -765,12 +774,14 @@ api.start = async (options) => {
   localStorage.setItem("fixture-start", JSON.stringify(options));
   recordingPaused = false;
   recordingId = options.prepared_id || "live-meeting";
+  const existing = docs.find((doc) => doc.id === recordingId);
   docs = [
     {
       ...(docs[0] ?? documentTemplate),
+      ...existing,
       id: recordingId,
       audio_path: "/fixtures/recording.wav",
-      title: options.title || "New meeting",
+      title: options.title || existing?.title || "New meeting",
       created_at: Math.floor(Date.now() / 1000),
       stage: "recording",
       segments: [],
@@ -779,7 +790,7 @@ api.start = async (options) => {
       notes: null,
       live_segments: [],
     },
-    ...docs,
+    ...docs.filter((doc) => doc.id !== recordingId),
   ];
   return api.status();
 };

@@ -1,0 +1,404 @@
+/* The recording setup shares the private page. Only its width changes. */
+.ws-shell .ss-review-view .ws-transcript.personal-reading {
+  container: meeting-paper / inline-size;
+  max-width: 880px;
+}
+.ws-shell
+  .ss-review-view
+  .ws-transcript.personal-reading:is([data-setting-up], [data-live-note]) {
+  max-width: 1004px;
+}
+.personal-notebook.a1-recording-layout {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(345px, 43%, 405px);
+  align-items: start;
+  gap: 0 clamp(22px, 3cqi, 36px);
+}
+.personal-notebook.a1-recording-layout > * {
+  min-width: 0;
+}
+.personal-notebook.a1-recording-layout > .note-ask {
+  grid-column: 1;
+}
+.ws-shell .ws-transcript[data-setting-up] .personal-filing {
+  margin-bottom: 0;
+}
+.ws-shell .ws-transcript[data-setting-up] .ws-note-more {
+  margin-inline-start: auto;
+}
+@container meeting-paper (width < 760px) {
+  .personal-notebook.a1-recording-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .personal-notebook.a1-recording-layout > .capture-page {
+    grid-row: 1;
+  }
+  .personal-notebook.a1-recording-layout > .ws-user-notes {
+    grid-row: 2;
+  }
+}
+.a1-margin-valley {
+  display: block;
+  width: min(30%, 245px);
+  height: clamp(52px, 8cqi, 72px);
+  background: var(--a1-valley) 50% 67% / cover;
+  mask-image: radial-gradient(ellipse closest-side, black 35%, transparent);
+}
+.ws-shell .ws-transcript.personal-reading .ws-toolbar {
+  margin-bottom: 12px;
+}
+.ws-shell[data-collapsed="true"] .ws-transcript.personal-reading .ws-toolbar {
+  padding-inline-start: clamp(0px, calc(520px - 50vw), 46px);
+}
+.ws-shell .ws-transcript.personal-reading .fn-meeting-title .ws-title-input {
+  font-size: clamp(32px, 5.5cqi, 48px) !important;
+  line-height: 1.13;
+  padding-block: 3px;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+.ws-transcript.personal-reading .personal-filing {
+  margin-block: 5px 7px;
+}
+.ws-transcript.personal-reading .ws-detail-date,
+.ws-transcript.personal-reading .ws-folder-picker {
+  padding-inline: 1px;
+  background: transparent;
+}
+.ws-transcript.personal-reading .ws-view-switcher {
+  border-bottom: 1px solid var(--ss-border-default);
+  margin-block: 10px 16px;
+  padding-block-end: 4px;
+}
+.ws-transcript.personal-reading .ws-tabs {
+  background: none;
+  padding: 0;
+  gap: 12px;
+}
+.ws-transcript.personal-reading .ws-tabs button {
+  border-radius: 0;
+  font-size: 13px;
+  font-weight: 600;
+  padding-inline: 3px;
+}
+.ws-transcript.personal-reading .ws-tabs button[aria-selected="true"] {
+  background: transparent;
+  box-shadow:
+    0 4px var(--ss-bg-canvas),
+    0 6px var(--detail-accent);
+}
+.ws-transcript.personal-reading .ws-player {
+  background: var(--ss-bg-canvas);
+  box-shadow: none;
+  border-radius: 0;
+  border-inline: 0;
+}
+.ws-transcript.personal-reading .private-heading {
+  gap: 6px 12px;
+}
+.ws-transcript.personal-reading .private-heading h2 {
+  font: 400 23px/1.2 var(--ss-heading);
+}
+.ws-transcript .private-heading .a1-dictate {
+  display: inline-flex;
+  color: var(--detail-accent);
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px;
+  max-width: 100%;
+}
+.a1-dictate kbd {
+  font-family: inherit;
+  font-size: 11px;
+  padding: 1px 5px;
+  border: 1px solid var(--ss-border-default);
+  border-radius: 5px;
+  color: var(--ss-text-secondary);
+}
+.a1-dictate-hint {
+  order: 5;
+  flex: 1 0 100%;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.a1-dictate-hint[data-open="false"] {
+  display: none;
+}
+.ws-shell .ws-transcript.personal-reading .ws-user-notes {
+  min-width: 0;
+  margin: 8px 0;
+  gap: 9px;
+}
+.ws-shell .ws-transcript.personal-reading .ws-user-notes > textarea {
+  padding: 1px 3px 0;
+  background: repeating-linear-gradient(
+    transparent 0 29px,
+    var(--ss-border-subtle) 29px 30px
+  );
+  border: 0;
+  border-radius: 0;
+  font:
+    17px/30px Georgia,
+    serif;
+  caret-color: var(--detail-accent);
+  letter-spacing: 0;
+  min-height: 150px;
+}
+.ws-shell
+  .ws-transcript.personal-reading[data-notebook]
+  .ws-user-notes
+  > textarea {
+  min-height: clamp(180px, calc(100dvh - 360px), 690px);
+  font-size: 18px;
+}
+.ws-shell
+  .ws-transcript.personal-reading
+  .ws-user-notes
+  > textarea:focus-visible {
+  outline: 1px solid transparent;
+  box-shadow: inset 0 1px var(--detail-accent);
+}
+.ws-transcript.personal-reading .ws-user-notes > textarea::placeholder {
+  color: var(--ss-text-tertiary);
+}
+.a1-follow-up {
+  border-bottom: 1px solid var(--ss-border-default);
+  padding: 4px 0 18px;
+  margin-bottom: 14px;
+}
+.a1-follow-top,
+.a1-follow-actions,
+.a1-source-actions,
+.a1-source-head,
+.a1-quoted-speaker,
+.ws-transcript .a1-follow-actions button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 9px;
+  min-width: 0;
+}
+.a1-follow-top {
+  font-size: 12px;
+  color: var(--ss-text-secondary);
+}
+.a1-follow-top span:first-child {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--detail-accent);
+  font-weight: 700;
+}
+.a1-follow-top span + span::before {
+  content: "·";
+  margin-inline-end: 9px;
+}
+.ws-transcript.personal-reading .a1-follow-up h2 {
+  margin-block: 9px 16px;
+  font: 400 clamp(27px, 3.7cqi, 34px) / 1.18 var(--ss-heading);
+}
+.a1-follow-actions,
+.a1-source-actions {
+  justify-content: space-between;
+}
+.a1-quoted-speaker {
+  display: inline-flex;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ss-text-primary);
+}
+.ws-transcript .a1-follow-actions button.ws-text-button,
+.ws-transcript .a1-source-actions button.ws-text-button {
+  font-weight: 600;
+  font-size: 12px;
+  padding-inline: 1px;
+  color: var(--detail-accent);
+}
+.a1-follow-actions time {
+  color: var(--ss-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.ws-transcript.personal-reading .ws-evidence {
+  max-height: min(72dvh, 536px);
+  border: 1px solid var(--ss-border-default);
+  border-radius: 12px;
+  box-shadow: 0 8px 32px #3a200e1f;
+  background: var(--ss-bg-surface);
+  padding: clamp(12px, 2.3cqi, 24px);
+}
+.ws-transcript .a1-source-head h2 {
+  font: 400 23px/1.18 var(--ss-heading);
+  margin: 0;
+}
+.a1-source-head button {
+  margin-inline-start: auto;
+  color: var(--ss-text-secondary);
+}
+.ws-evidence .a1-quote {
+  margin-block: 10px 16px;
+  font: 400 clamp(22px, 3cqi, 28px) / 1.24 var(--ss-heading);
+  user-select: text;
+  max-height: 25dvh;
+  overflow: auto;
+}
+.ws-transcript .ws-evidence > button {
+  padding-inline: 0 16px;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+}
+.ws-transcript .ws-evidence > button:hover {
+  color: var(--detail-accent);
+}
+.ws-evidence .a1-source-draft {
+  min-width: 0;
+  margin-top: 12px;
+}
+.a1-source-draft textarea {
+  padding: 6px;
+  width: 100%;
+  resize: vertical;
+  line-height: 1.5;
+  font-size: 14px;
+  min-height: 196px;
+  color: var(--ss-text-primary);
+  background: transparent;
+}
+.a1-source-draft .ss-letter {
+  padding: 10px 12px 42px;
+}
+.a1-source-draft .ws-actions {
+  margin-top: 12px;
+  justify-content: end;
+}
+.ws-transcript .ws-segment[data-passage] {
+  background: var(--detail-wash);
+}
+.a1-passage-action {
+  float: inline-end;
+}
+.ws-transcript .ws-live-layout > * {
+  min-width: 0;
+}
+.ws-transcript.personal-reading .ws-live-note {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  background: transparent;
+  border-bottom: 1px solid var(--ss-border-default);
+  border-radius: 0;
+  padding: 0 0 10px;
+  margin-bottom: 0;
+}
+.ws-transcript.personal-reading .ws-live-note strong {
+  font: 400 24px/1.2 var(--ss-heading);
+}
+.ws-transcript .ws-live-transcript ol {
+  overflow-y: auto;
+  max-height: clamp(135px, 100dvh - 435px, 620px);
+  scroll-padding: 8px;
+  padding: 0 2px;
+}
+.ws-transcript .ws-live-transcript li {
+  padding-inline: 0;
+  font-size: 15px;
+}
+.ws-transcript .ws-live-transcript li:focus-visible {
+  outline-offset: -1px;
+  background: var(--detail-wash);
+}
+.ws-transcript .ws-live-transcript time {
+  margin-inline-start: auto;
+  color: var(--ss-text-secondary);
+}
+.ws-transcript .ws-notes .ws-note-item > button {
+  float: inline-end;
+  color: var(--ss-text-secondary);
+  font-size: 12px;
+  padding: 3px 0;
+}
+.ws-transcript .ws-notes .ws-note-item {
+  display: flow-root;
+}
+.ws-transcript .ws-notes .ws-note-item > button:hover {
+  color: var(--ss-state-danger);
+}
+.ws-transcript .ws-notes .ws-note-item textarea {
+  max-width: 100%;
+}
+.ws-transcript .ws-notes .ws-action-fields input {
+  min-width: 0;
+  max-width: 100%;
+}
+.ws-transcript .ws-notes .ws-actions > h2 {
+  font: 400 26px/1.2 var(--ss-heading);
+}
+@container meeting-paper (width >= 740px) {
+  .ws-transcript .ws-notes:has(> .ws-user-notes) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(282px, 34%);
+    align-items: start;
+    column-gap: clamp(18px, 3cqi, 26px);
+  }
+  .ws-transcript .ws-notes > .ws-user-notes {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    padding-inline-start: clamp(18px, 3cqi, 26px);
+    border-inline-start: 1px solid var(--ss-border-default);
+    border-bottom: 0;
+  }
+  .ws-shell .ws-transcript .ws-notes > .ws-user-notes textarea {
+    min-height: 240px;
+  }
+  .ws-transcript .ws-notes > .ws-user-notes [role="group"] {
+    margin-inline-start: 0;
+    gap: 1px;
+  }
+  .ws-transcript .ws-notes > .ws-user-notes [role="group"] button {
+    min-width: 25px;
+  }
+  .ws-transcript.personal-reading .ws-live-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 40%);
+  }
+  .ws-transcript .ws-live-layout > .ws-live-transcript {
+    border-inline-start: 1px solid var(--ss-border-default);
+    padding-inline-start: 20px;
+  }
+}
+@container meeting-paper (width >= 594px) {
+  .ws-evidence[data-drafting] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr);
+    grid-template-rows: auto auto auto auto 1fr;
+    align-items: start;
+    gap: 0 24px;
+  }
+  .ws-evidence[data-drafting] .a1-source-draft {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    margin-top: 0;
+  }
+}
+@container meeting-paper (width < 594px) {
+  .a1-source-draft .ws-actions {
+    position: sticky;
+    inset-block-end: -1px;
+    z-index: 2;
+    padding-block: 8px;
+    background: var(--ss-bg-surface);
+  }
+}
+@container meeting-paper (width < 740px) {
+  .ws-transcript.personal-reading .ws-live-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-shell
+    .ws-transcript.personal-reading[data-live-note]
+    .ws-user-notes
+    > textarea {
+    min-height: 120px;
+  }
+}

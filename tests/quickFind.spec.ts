@@ -49,7 +49,9 @@ test("sidebar disclosure keeps the shortcut when reopened", async ({
   await pins.click();
   await expect(pin).toBeVisible();
   await page.getByRole("button", { name: "Toggle sidebar" }).click();
-  await page.locator(".personal-top button:has(.lucide-search)").click();
+  await page
+    .getByRole("button", { name: "Search meetings", exact: true })
+    .click();
   await expect(
     page.getByRole("combobox", { name: "Quick search" }),
   ).toBeFocused();

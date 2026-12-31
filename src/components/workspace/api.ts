@@ -47,7 +47,8 @@ export const api = {
     title: string,
     event: string | null = null,
     text: string | null = null,
-  ) => unwrap(commands.workspacePrepare(title, event, text)),
+    privateText: string | null = null,
+  ) => unwrap(commands.workspacePrepare(title, event, text, privateText)),
   trash: (id: string, remove = true) =>
     unwrap(commands.workspaceTrash(id, remove)),
   labels: (

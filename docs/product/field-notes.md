@@ -4,7 +4,23 @@
 
 Field Notes is a personal notebook with an illustrated sense of place. Imagine opening the app at 7 am, glancing at a meeting at noon and looking for a promise late that evening. The light in the valley can move all day. The meeting title, its speaker and the place to find the promise should stay familiar.
 
-This is the design direction as of 1.3.5. The screenshots use fictional data. Sections marked **Next experiment** describe proposals. Check the linked code before copying any value into a new component.
+The Mac app uses the refined A1 direction in 1.4.0. The [design gallery](atelier/README.md) records the alternatives. The screenshots use fictional data. Sections marked **Next experiment** describe proposals. Check the linked code before copying any value into a new component.
+
+## A first line of your own
+
+![Welcome in daylight. The private writing line sits above the valley.](field-notes/a1-welcome.jpg)
+
+Open **Settings → General → Open Welcome** to revisit this page. Returning profiles still open Home. Writing a line and pressing Return saves the private text with its document. The cursor stays where you left it. Choosing **Set up recording** with text opens the same page beside the source controls. With no text it opens setup without creating a note.
+
+An unfinished line stays in memory while you explore a lesson, open voice typing, import audio or visit Home. **Continue your private note** opens it from Home. It disappears when this session ends. The voice practice field has a separate draft.
+
+| What to inspect | Desktop fixture |
+| --- | --- |
+| Opening and daily use | [Welcome at dusk](field-notes/a1-dusk.jpg) · [Agenda](field-notes/a1-agenda.jpg) · [Agenda at night](field-notes/a1-agenda-night.jpg) |
+| Voice typing | [Setup](field-notes/a1-voice.jpg) · [Editable postcard](field-notes/a1-postcard.jpg) · [Practice and delivery](field-notes/a1-voice.mp4) |
+| Recording and review | [Choose audio](field-notes/a1-setup.jpg) · [Live writing](field-notes/a1-live.jpg) · [Source and draft](field-notes/a1-source.jpg) · [First line through stop](field-notes/a1-setup.mp4) |
+
+These frames and clips use the React desktop views with fictional data, simulated audio and simulated permissions. The two valley illustrations are original generated artwork included locally. No screen depends on a remote image service.
 
 ## Decide what should move first
 
@@ -18,7 +34,7 @@ This is the design direction as of 1.3.5. The screenshots use fictional data. Se
 
 | Where | First useful thing | Illustration and response | Keep steady |
 | --- | --- | --- | --- |
-| Welcome | Try voice typing, explore a meeting, import audio or open Home | The saved guide floats over a wide valley. The local background can paint before settings arrive. | No surprise permission sheet. No empty white window while checking settings. |
+| Welcome | Write, try voice typing, choose audio, explore a meeting, import or open Home | The saved guide floats over a wide valley. The local background can paint before settings arrive. | No surprise permission sheet. No empty white window while checking settings. |
 | Home | A thin panorama, dates and the next meeting | Local light changes slowly. Larger participant portraits below the horizon acknowledge hover. Show only applicable setup help. | Calendar selection, event time, title and navigation. Keep the next meeting visible at compact heights. |
 | First light | One missing requirement and the action that fixes it | The same guide reacts to a check, waits during work and acknowledges a change. A step label stays readable without color. | Check again, sample and exit. Keep a failed check distinct from denied access. |
 | Morning light | Current key, hold or tap instruction and editable line | The landscape reaches the sidebar and fades into paper. The guide follows the actual dictation phase. | Cursor and draft. Avoid a second rectangular focus frame around the whole postcard. Preserve a visible writing line and high-contrast focus. |
@@ -30,6 +46,10 @@ This is the design direction as of 1.3.5. The screenshots use fictional data. Se
 | Public website | See how the app works, then download the verified build | Let scroll reveal a sequence of scenes. Use the real product previews and silent fictional examples. | Normal scroll, readable copy, direct navigation, a working download and a motion control. |
 
 ### Writing and recording
+
+**Keep writing** or Escape in the audio controls returns to the open editor. A prepared page stays mounted beside setup. At compact widths the audio controls move above it. Before starting capture, flush both private text and title changes. A microphone-only fallback is always explicit. Backing out, a failed start or a missing calendar must leave the writing available.
+
+For an open follow-up, show the speaker and timestamp. Recheck the quoted turn against the saved transcript. If it has changed or needs review, ask the writer to check it again. The draft starts with the source alone. The writer can copy or keep it privately.
 
 An empty note should invite typing. Give the title, paper and insertion point the most space. Keep one primary **Record** action beside the source, with filing and export under **More options**, formatting under **Aa** and questions collapsed. The source opens the recording setup for that same note. Keep the date visible and the illustration small enough to leave room for a long title.
 

@@ -108,6 +108,13 @@ fn parse_transcript(doc: &mut Document, body: &str) -> Result<()> {
     Ok(())
 }
 
+// A first line belongs to its author. Only imported transcripts go through
+// speaker parsing and become eligible evidence for generated meeting notes.
+enum NoteBody {
+    Transcript(String),
+    Private(String),
+}
+
 impl Store {
     pub fn available(&self, id: &str) -> Result<()> {
         ensure!(
@@ -124,9 +131,13 @@ impl Store {
         &self,
         title: String,
         event: Option<String>,
-        text: Option<String>,
+        body: Option<NoteBody>,
         occurrence: Option<&crate::calendar::CalendarEvent>,
     ) -> Result<Document> {
+        ensure!(
+            event.is_none() || !matches!(body, Some(NoteBody::Private(_))),
+            "Private writing needs a new note."
+        );
         let mut conn = self.conn()?;
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         if let Some(key) = &event {
@@ -145,7 +156,7 @@ impl Store {
         }
         let mut doc = Workspace::new_document(
             title.trim().chars().take(300).collect(),
-            if text.is_some() {
+            if matches!(body, Some(NoteBody::Transcript(_))) {
                 Source::File
             } else {
                 Source::Meeting
@@ -163,12 +174,12 @@ impl Store {
                 doc.meeting_date = Some(invitation.start as i64);
             }
         }
-        if let Some(body) = text {
+        if let Some(NoteBody::Transcript(body)) = &body {
             ensure!(
                 !body.trim().is_empty() && body.len() <= 2_000_000,
                 "Paste a transcript up to 2 MB."
             );
-            parse_transcript(&mut doc, &body)?;
+            parse_transcript(&mut doc, body)?;
             ensure!(
                 !doc.segments.is_empty() && doc.segments.len() < 65000,
                 "Check the transcript length."
@@ -178,6 +189,14 @@ impl Store {
             "INSERT INTO workspace_documents(id,created_at,body) VALUES(?1,?2,?3)",
             params![doc.id, doc.created_at, serde_json::to_string(&doc)?],
         )?;
+        // Both rows commit together so a failed first save never leaves a
+        // blank document behind. The normal private-note triggers still run.
+        if let Some(NoteBody::Private(text)) = body {
+            tx.execute(
+                "INSERT INTO workspace_user_notes(document_id,body,updated_at) VALUES(?1,?2,unixepoch())",
+                params![doc.id, text],
+            )?;
+        }
         if let Some(key) = event {
             tx.execute(
                 "INSERT INTO personal_events VALUES(?1,?2)",
@@ -227,7 +246,14 @@ pub async fn workspace_prepare(
     title: String,
     event: Option<String>,
     text: Option<String>,
+    private_text: Option<String>,
 ) -> Result<Document, String> {
+    let body = match (text, private_text) {
+        (Some(_), Some(_)) => return Err("Choose a transcript or a private note.".into()),
+        (Some(transcript), None) => Some(NoteBody::Transcript(transcript)),
+        (None, Some(line)) => Some(NoteBody::Private(line)),
+        (None, None) => None,
+    };
     tauri::async_runtime::spawn_blocking(move || {
         let ws = state(&app);
         let _guard = ws.lock.lock().unwrap();
@@ -236,7 +262,7 @@ pub async fn workspace_prepare(
             .and_then(|id| crate::calendar::event_by_id(&app, id));
         let doc = ws
             .store
-            .prepare_note(title, event, text, occurrence.as_ref())
+            .prepare_note(title, event, body, occurrence.as_ref())
             .map_err(|e| e.to_string())?;
         ws.emit(&app);
         Ok(doc)
@@ -404,13 +430,37 @@ pub async fn workspace_labels(
 mod tests {
     use super::*;
     #[test]
+    fn first_line_stays_private_and_commits_with_its_document() -> Result<()> {
+        let temp = tempfile::tempdir()?;
+        let db = Store::new(temp.path())?;
+        let line = "<v Sam>Check with Mira.</v> 🌼";
+        let first_line = || Some(NoteBody::Private(line.to_owned()));
+        let doc = db.prepare_note("Note".into(), None, first_line(), None)?;
+        assert!(doc.segments.is_empty() && doc.speakers.is_empty());
+        assert!(matches!(doc.source, Source::Meeting));
+        assert_eq!(db.user_notes(&doc.id)?, line);
+        assert!(!serde_json::to_string(&db.get(&doc.id)?)?.contains("Mira"));
+        db.conn()?.execute_batch(
+            "CREATE TRIGGER fail_first_line BEFORE INSERT ON workspace_user_notes
+             BEGIN SELECT RAISE(ABORT,'write failed'); END;",
+        )?;
+        assert!(db
+            .prepare_note("Retry".into(), None, first_line(), None)
+            .is_err());
+        assert_eq!(db.summaries(None, None, 10, 0)?.len(), 1);
+        Ok(())
+    }
+
+    #[test]
     fn caption_times_and_voice_labels_survive_import() -> Result<()> {
         let temp = tempfile::tempdir()?;
         let db = Store::new(temp.path())?;
         let doc = db.prepare_note(
             "Conversation".into(),
             None,
-            Some("WEBVTT\n\n1\n00:00:02,750 --> 00:00:06.120\n<v Sam>Ship on Monday.</v>".into()),
+            Some(NoteBody::Transcript(
+                "WEBVTT\n\n1\n00:00:02,750 --> 00:00:06.120\n<v Sam>Ship on Monday.</v>".into(),
+            )),
             None,
         )?;
         assert_eq!(doc.segments.len(), 1);
@@ -429,7 +479,7 @@ mod tests {
             db.prepare_note(
                 "Review".into(),
                 None,
-                Some("<v Sam>Ship on Monday.</v>".into()),
+                Some(NoteBody::Transcript("<v Sam>Ship on Monday.</v>".into())),
                 None,
             )
         };
@@ -507,8 +557,14 @@ mod tests {
     fn bulk_moves_change_only_the_requested_membership_and_preserve_search_scope() -> Result<()> {
         let root = tempfile::tempdir()?;
         let store = Store::new(root.path())?;
-        let prepare =
-            || store.prepare_note("Review".into(), None, Some("Scope needle".into()), None);
+        let prepare = || {
+            store.prepare_note(
+                "Review".into(),
+                None,
+                Some(NoteBody::Transcript("Scope needle".into())),
+                None,
+            )
+        };
         let first = prepare()?;
         let second = prepare()?;
         let ids = [first.id.clone(), second.id.clone()];

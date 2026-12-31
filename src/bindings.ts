@@ -1470,9 +1470,9 @@ async workspaceNoteImages(id: string, change: PrivateImageChange | null) : Promi
     else return { status: "error", error: e  as any };
 }
 },
-async workspacePrepare(title: string, event: string | null, text: string | null) : Promise<Result<Document, string>> {
+async workspacePrepare(title: string, event: string | null, text: string | null, privateText: string | null) : Promise<Result<Document, string>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("workspace_prepare", { title, event, text }) };
+    return { status: "ok", data: await TAURI_INVOKE("workspace_prepare", { title, event, text, privateText }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };

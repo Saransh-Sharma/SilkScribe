@@ -21,6 +21,8 @@ import { convertFileSrc } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import {
   ArrowLeft,
+  ArrowUpRight,
+  Mail,
   CalendarDays,
   Copy,
   Ellipsis,
@@ -60,6 +62,7 @@ import { SaveQueue } from "./saveQueue";
 import { drafts } from "./drafts";
 import { AudioPlayer } from "../ui/AudioPlayer";
 import { LiveTranscript } from "./LiveTranscript";
+import type { useRecordingFeed } from "./RecordingBar";
 import { UserNotes, flushPrivateNotes } from "./UserNotes";
 import { RecipePanel } from "./RecipePanel";
 import { speechEngines, mixed, selectEngine } from "./meetingModels";
@@ -81,6 +84,13 @@ import { FolderPicker, useFiling } from "./FolderPicker";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { cloudCleanupProvider } from "@/lib/utils/privacy";
 import { toastError } from "@/lib/utils/toastError";
+import {
+  canQuote,
+  nextAction,
+  SourceDraft,
+  type DraftText,
+} from "./SourceDraft";
+import "./meetingPaper.css";
 
 // Keep the other faces still when playback changes speaker or a search advances.
 const SpeakerAvatar = memo(Avatar);
@@ -140,6 +150,10 @@ export function Transcript({
   progress,
   progressDetail,
   recordingControls,
+  recordingSetup,
+  recordingFeed,
+  initialCaret,
+  onVoiceSetup,
   onVersionChanged,
   inTrash,
   onBack,
@@ -162,6 +176,11 @@ export function Transcript({
     flush: () => Promise<boolean>,
     locked: boolean,
   ) => React.ReactNode;
+  /** Preparing this note for recording keeps its editor and selection alive. */
+  recordingSetup?: React.ReactNode;
+  recordingFeed?: ReturnType<typeof useRecordingFeed>["feed"];
+  initialCaret?: number;
+  onVoiceSetup?: () => void;
   onVersionChanged: (doc: Document) => void;
   inTrash: boolean;
   /** Changes each time a document is opened, so focus moves into it once
@@ -188,9 +207,14 @@ export function Transcript({
     !initial.segments.length;
   const capturing = initial.stage === "recording" || initial.stage === "paused";
   const writing = notebook || capturing;
+  const setupOpen = notebook && !inTrash && !!recordingSetup;
+  const wasSettingUp = useRef(setupOpen);
   const focusEditor = !inTrash && !openFiling && (notebook || focusNotes);
   useEffect(() => {
-    if (openToken && focusedOpen === openToken) return;
+    const returning = wasSettingUp.current && !setupOpen;
+    wasSettingUp.current = setupOpen;
+    if (setupOpen || (!returning && openToken && focusedOpen === openToken))
+      return;
     if (openToken) focusedOpen = openToken;
     if (openFiling && !inTrash) {
       // Use the same dropdown as a direct click. It owns option selection,
@@ -209,9 +233,10 @@ export function Transcript({
       // already have a ready editor when it opens again.
       root.current
         ?.querySelector<HTMLTextAreaElement>(".ws-user-notes textarea:enabled")
-        ?.focus({ preventScroll: true });
-    } else if (openToken) root.current?.focus({ preventScroll: true });
-  }, [focusEditor, inTrash, openFiling, openToken]);
+        ?.focus({ preventScroll: !returning });
+    } else if (openToken && !root.current?.contains(document.activeElement))
+      root.current?.focus({ preventScroll: true });
+  }, [focusEditor, inTrash, openFiling, openToken, setupOpen]);
   const evidencePanel = useRef<HTMLElement>(null);
   const cloudProvider = cloudCleanupProvider(
     useSettingsStore((state) => state.settings),
@@ -360,6 +385,9 @@ export function Transcript({
     [screenSnapshot, doc.id, doc.revision],
   );
   const [opened, setEvidence] = useState<Source | null>(null);
+  const [composing, setComposing] = useState(false);
+  const followUps = useRef(new Map<string, DraftText>());
+  const [passage, highlight] = useState<string | null>(null);
   const evidence =
     opened && "kind" in opened && !sharedSources.includes(opened)
       ? null
@@ -370,16 +398,48 @@ export function Transcript({
     () => new Map((tab === "notes" ? doc.segments : []).map((s) => [s.id, s])),
     [doc.segments, tab],
   );
+  function jumpToSegment(id: string) {
+    const index = doc.segments.findIndex((s) => s.id === id);
+    if (index < 0) return;
+    setEvidence(null);
+    setComposing(false);
+    setFollow(false);
+    setSegmentPage(Math.floor(index / 100));
+    highlight(id);
+    setTab("transcript");
+    requestAnimationFrame(() => {
+      const row = document.getElementById(`${doc.id}-${id}`);
+      if (!row || !root.current?.contains(row)) return;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center" });
+    });
+  }
   useEffect(() => {
-    if (evidence) evidencePanel.current?.focus({ preventScroll: true });
-  }, [evidence]);
-  const openSource = (source: Source, button: HTMLButtonElement) => {
+    if (evidence && !composing)
+      evidencePanel.current?.focus({ preventScroll: true });
+  }, [evidence, composing]);
+  const compose = () => {
+    // This also mounts the meeting's private editor for an explicit append.
+    if (doc.source === "meeting") setTab("notes");
+    setComposing(true);
+  };
+  const openSource = (
+    source: Source,
+    button: HTMLButtonElement,
+    draft = false,
+  ) => {
     sourceButton.current = button;
     setEvidence(source);
+    if (draft) compose();
+    else setComposing(false);
   };
   const closeSource = () => {
     setEvidence(null);
-    sourceButton.current?.focus({ preventScroll: true });
+    setComposing(false);
+    if (sourceButton.current?.isConnected)
+      sourceButton.current.focus({ preventScroll: true });
+    else if (evidence && "segment_id" in evidence)
+      jumpToSegment(evidence.segment_id);
   };
   const citations = (item: Pick<NoteItem, "sources" | "evidence">) => (
     <NoteCitations
@@ -439,6 +499,12 @@ export function Transcript({
       ? doc.segments.map((segment) => segment.original_text).join("\n")
       : "";
   const [saveState, setSaveState] = useState("saved");
+  const [privateSave, setPrivateSave] = useState("saved");
+  const saving = [saveState, privateSave].includes("saveFailed")
+    ? "saveFailed"
+    : [saveState, privateSave].includes("saving")
+      ? "saving"
+      : "saved";
   const [exportFormat, setExportFormat] = useState<string | null>(null);
   const [exportContent, setExportContent] = useState({
     original_text: false,
@@ -483,7 +549,10 @@ export function Transcript({
     try {
       await queue.current!.flush();
       await flushPrivateNotes([initial.id]);
-      if (mounted.current) setSaveState("saved");
+      if (mounted.current) {
+        setSaveState("saved");
+        setPrivateSave("saved");
+      }
       return true;
     } catch (error) {
       if (mounted.current) setSaveState("saveFailed");
@@ -769,6 +838,41 @@ export function Transcript({
     };
   }, [doc.speakers, t]);
   const copySelection = editing && selectedTurns.size > 0;
+  const lead =
+    tab === "notes" && !locked && !inTrash && !conflict
+      ? nextAction(
+          doc,
+          sourceSegments,
+          self ? speakers.names.get(self) : undefined,
+        )
+      : undefined;
+  const cited =
+    evidence && "segment_id" in evidence
+      ? doc.segments.find((s) => s.id === evidence.segment_id)
+      : undefined;
+  const draftSource =
+    evidence &&
+    "segment_id" in evidence &&
+    !inTrash &&
+    !locked &&
+    !conflict &&
+    canQuote(doc, evidence, cited)
+      ? evidence
+      : null;
+  const byline = (id?: string | null) =>
+    id &&
+    speakers.names.has(id) && (
+      <span className="a1-quoted-speaker">
+        <SpeakerAvatar
+          identity={doc.id + ":" + id}
+          mine={self === id}
+          size={28}
+        />
+        {speakers.names.get(id)}
+      </span>
+    );
+  const draftLabel = t("a1Review.compose", "Draft follow-up");
+  const sourceLabel = t("a1Review.source", "Check source");
   const copyTranscript = async () => {
     if (copying) return;
     // Only use the visible revision of spoken text. Never include the raw
@@ -960,6 +1064,8 @@ export function Transcript({
   return (
     <article
       data-notebook={writing || undefined}
+      data-setting-up={setupOpen || undefined}
+      data-live-note={capturing || undefined}
       className={`ws-transcript ${doc.source !== "dictation" ? "personal-reading" : ""}`}
       ref={root}
       tabIndex={-1}
@@ -1027,9 +1133,9 @@ export function Transcript({
         >
           <ArrowLeft size={18} aria-hidden />
         </button>
-        <span className="ws-save-state" role="status" data-save={saveState}>
-          {saveState === "saved" && <Check aria-hidden size={13} />}
-          {t(`workspace.${saveState}`)}
+        <span className="ws-save-state" role="status" data-save={saving}>
+          {saving === "saved" && <Check aria-hidden size={13} />}
+          {t(`workspace.${saving}`)}
         </span>
         {saveState === "saveFailed" && (
           <button onClick={() => void flush()}>{t("workspace.retry")}</button>
@@ -1075,8 +1181,10 @@ export function Transcript({
               />
             ))}
           </div>
+        ) : writing ? (
+          <span className="a1-margin-valley" aria-hidden />
         ) : (
-          <Scenery scene={writing || tab === "notes" ? 3 : 2} />
+          <Scenery scene={tab === "notes" ? 3 : 2} />
         )}
       </div>
       {!writing && (
@@ -1104,6 +1212,7 @@ export function Transcript({
           <FolderPicker filing={filing} />
         )}
         {notebook &&
+          !setupOpen &&
           !inTrash &&
           recordingControls(() => latest.current, flush, locked)}
         {writing && (
@@ -1649,9 +1758,9 @@ export function Transcript({
                     else return;
                     e.preventDefault();
                     setTab(views[index]);
-                    requestAnimationFrame(() =>
-                      document.getElementById(`tab-${views[index]}`)?.focus(),
-                    );
+                    // Tab buttons persist between panels. Move synchronously
+                    // so an earlier keypress cannot take focus back next frame.
+                    document.getElementById(`tab-${views[index]}`)?.focus();
                   }}
                   onClick={() => setTab(view)}
                 >
@@ -1710,7 +1819,11 @@ export function Transcript({
           id="panel-transcript"
           role={doc.segments.length ? "tabpanel" : "region"}
           aria-labelledby={doc.segments.length ? "tab-transcript" : undefined}
-          aria-label={!doc.segments.length ? "Meeting notebook" : undefined}
+          aria-label={
+            !doc.segments.length
+              ? t("a1Review.notebook", "Meeting notebook")
+              : undefined
+          }
         >
           {!!doc.segments.length && (
             <div className="ws-transcript-tools">
@@ -1779,7 +1892,9 @@ export function Transcript({
               className={
                 doc.source === "meeting"
                   ? doc.stage === "complete"
-                    ? "personal-notebook"
+                    ? setupOpen
+                      ? "personal-notebook a1-recording-layout"
+                      : "personal-notebook"
                     : "ws-live-layout"
                   : undefined
               }
@@ -1787,16 +1902,23 @@ export function Transcript({
               {doc.source === "meeting" && (
                 <UserNotes
                   documentId={doc.id}
-                  autoFocus={focusEditor}
+                  autoFocus={focusEditor && !setupOpen}
+                  initialCaret={initialCaret}
+                  onSaveState={setPrivateSave}
+                  onVoiceSetup={inTrash ? undefined : onVoiceSetup}
+                  recording={capturing}
                   quiet={writing}
                 />
               )}
+              {setupOpen && recordingSetup}
               {!(doc.stage === "complete" && !doc.audio_path) && (
                 <LiveTranscript
                   onPreview={setPreview}
                   documentId={doc.id}
                   stored={doc.live_segments}
                   live={doc.stage === "recording" || doc.stage === "paused"}
+                  paused={doc.stage === "paused"}
+                  feed={capturing ? recordingFeed : undefined}
                 />
               )}
               {doc.stage === "complete" && !doc.audio_path && (
@@ -1870,8 +1992,13 @@ export function Transcript({
               <div
                 key={segment.id}
                 id={`${doc.id}-${segment.id}`}
-                tabIndex={segment.id === openSegment ? -1 : undefined}
+                tabIndex={
+                  segment.id === openSegment || segment.id === passage
+                    ? -1
+                    : undefined
+                }
                 data-library-match={segment.id === openSegment || undefined}
+                data-passage={segment.id === passage || undefined}
                 data-find-current={
                   doc.segments[matches[matchIndex]] === segment || undefined
                 }
@@ -1901,6 +2028,30 @@ export function Transcript({
                   <FileText size={14} />
                 </button>
                 <div className="ws-segment-content">
+                  {(segment.id === passage || segment.id === openSegment) &&
+                    !editing &&
+                    !locked &&
+                    !inTrash &&
+                    !conflict &&
+                    doc.source !== "dictation" && (
+                      <div className="a1-passage-action">
+                        <button
+                          type="button"
+                          className="ws-text-button"
+                          onClick={(event) => {
+                            const source = spokenSource(
+                              segment.id,
+                              segment,
+                              doc.history_id === null,
+                              doc.revision,
+                            );
+                            if (source) openSource(source, event.currentTarget);
+                          }}
+                        >
+                          {sourceLabel} <ArrowUpRight size={14} aria-hidden />
+                        </button>
+                      </div>
+                    )}
                   {editing && (
                     <label className="ws-turn-selection">
                       <input
@@ -2179,8 +2330,51 @@ export function Transcript({
           role="tabpanel"
           aria-labelledby="tab-notes"
         >
+          {lead && (
+            <section
+              className="a1-follow-up"
+              aria-label={t("a1Review.upNext", "Follow-up")}
+            >
+              <div className="a1-follow-top">
+                <span>{t("a1Review.upNext", "Follow-up")}</span>
+                {lead.action.owner && (
+                  <span dir="auto">{lead.action.owner}</span>
+                )}
+                {lead.action.due && <span dir="auto">{lead.action.due}</span>}
+              </div>
+              <h2 dir="auto">{lead.action.text}</h2>
+              <div className="a1-follow-actions">
+                <button
+                  type="button"
+                  className="ws-text-button"
+                  onClick={(e) => openSource(lead.source, e.currentTarget)}
+                >
+                  {byline(sourceSegments.get(lead.source.segment_id)?.speaker)}
+                  {lead.source.start !== null && (
+                    <time>{duration(lead.source.start)}</time>
+                  )}
+                  {sourceLabel} <ArrowUpRight size={14} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  className="ws-primary"
+                  onClick={(e) =>
+                    openSource(lead.source, e.currentTarget, true)
+                  }
+                >
+                  <Mail size={15} aria-hidden />
+                  {draftLabel}
+                </button>
+              </div>
+            </section>
+          )}
           {doc.source === "meeting" && (
-            <UserNotes documentId={doc.id} onContentChange={setHasUserNotes} />
+            <UserNotes
+              documentId={doc.id}
+              onSaveState={setPrivateSave}
+              onVoiceSetup={inTrash ? undefined : onVoiceSetup}
+              onContentChange={setHasUserNotes}
+            />
           )}
           <fieldset disabled={locked}>
             {!inTrash &&
@@ -2312,126 +2506,6 @@ export function Transcript({
             )}
             {doc.notes && doc.notes.transcript_revision !== doc.revision && (
               <p className="ws-alert">{t("workspace.notesStale")}</p>
-            )}
-            {doc.notes && (
-              <label className="ws-notes-reviewed">
-                <input
-                  type="checkbox"
-                  checked={
-                    doc.notes.reviewed &&
-                    doc.notes.transcript_revision === doc.revision
-                  }
-                  disabled={
-                    locked || doc.notes.transcript_revision !== doc.revision
-                  }
-                  onChange={(event) =>
-                    change({
-                      ...doc,
-                      notes: { ...doc.notes!, reviewed: event.target.checked },
-                    })
-                  }
-                />
-                {t("workspace.notesReviewed")}
-              </label>
-            )}
-            {!doc.notes && (
-              <p className="ws-empty-copy">{t("workspace.noNotes")}</p>
-            )}
-            {!locked && doc.segments.length > 0 && (
-              <div className="ws-actions ws-notes-actions">
-                {(generateError ||
-                  (!installed.includes(notesModel) &&
-                    installed.length > 0)) && (
-                  <div className="fn-start-note" role="status">
-                    <span>
-                      {installed.includes(notesModel)
-                        ? t("workspace.errors.generateNotes")
-                        : t(
-                            "setupFix.notesMissing",
-                            "This notes model isn’t installed.",
-                          )}
-                    </span>
-                    {installed.includes("qwen3.5-2b") &&
-                      notesModel !== "qwen3.5-2b" && (
-                        <button
-                          className="ws-secondary"
-                          onClick={() => {
-                            setNotesModel("qwen3.5-2b");
-                            setGenerateError(false);
-                          }}
-                        >
-                          {t("setupFix.useSmall", "Use 2B")}
-                        </button>
-                      )}
-                    <button
-                      className="ws-text-button"
-                      onClick={async () => {
-                        if (await flush()) onSetupModels(true);
-                      }}
-                    >
-                      {t("setupFix.notesSetup", "Settings → Meetings & notes")}
-                    </button>
-                  </div>
-                )}
-                {/* Writing or enhancing notes is the main thing to do here;
-                    regenerating notes you already have is secondary. */}
-                {(() => {
-                  const writes = hasUserNotes || !doc.notes;
-                  return (
-                    <button
-                      className={writes ? "ws-primary" : "ws-secondary"}
-                      disabled={!!doc.notes_candidate}
-                      onClick={() => void generateNotes()}
-                    >
-                      {writes ? (
-                        <Sparkles size={15} />
-                      ) : (
-                        <RotateCcw size={15} />
-                      )}
-                      {t(
-                        hasUserNotes
-                          ? "workspace.enhanceNotes"
-                          : doc.notes
-                            ? "workspace.regenerate"
-                            : "workspace.generateNotes",
-                      )}
-                    </button>
-                  );
-                })()}
-                <label className="ws-inline-field">
-                  <span>{t("workspace.notesEngine")}</span>
-                  <Dropdown
-                    ariaLabel={t("workspace.notesEngine")}
-                    selectedValue={notesModel}
-                    options={[
-                      compactNotes,
-                      {
-                        value: "qwen3.5-9b",
-                        label: t("workspace.notesModel9"),
-                      },
-                      {
-                        value: "qwen3.6-27b",
-                        label: t("workspace.notesModel27"),
-                      },
-                    ]}
-                    onSelect={setNotesModel}
-                  />
-                </label>
-                <label className="ws-inline-field">
-                  <span>{t("workspace.templates.label")}</span>
-                  <Dropdown
-                    ariaLabel={t("workspace.templates.label")}
-                    selectedValue={notesTemplate}
-                    options={NOTE_TEMPLATES.map((id) => ({
-                      value: id,
-                      label: t(`workspace.templates.names.${id}`),
-                    }))}
-                    onSelect={(value) =>
-                      setNotesTemplate(value as NoteTemplate)
-                    }
-                  />
-                </label>
-              </div>
             )}
             {doc.notes && (
               <>
@@ -2601,6 +2675,126 @@ export function Transcript({
                 ))}
               </>
             )}
+            {doc.notes && (
+              <label className="ws-notes-reviewed">
+                <input
+                  type="checkbox"
+                  checked={
+                    doc.notes.reviewed &&
+                    doc.notes.transcript_revision === doc.revision
+                  }
+                  disabled={
+                    locked || doc.notes.transcript_revision !== doc.revision
+                  }
+                  onChange={(event) =>
+                    change({
+                      ...doc,
+                      notes: { ...doc.notes!, reviewed: event.target.checked },
+                    })
+                  }
+                />
+                {t("workspace.notesReviewed")}
+              </label>
+            )}
+            {!doc.notes && (
+              <p className="ws-empty-copy">{t("workspace.noNotes")}</p>
+            )}
+            {!locked && doc.segments.length > 0 && (
+              <div className="ws-actions ws-notes-actions">
+                {(generateError ||
+                  (!installed.includes(notesModel) &&
+                    installed.length > 0)) && (
+                  <div className="fn-start-note" role="status">
+                    <span>
+                      {installed.includes(notesModel)
+                        ? t("workspace.errors.generateNotes")
+                        : t(
+                            "setupFix.notesMissing",
+                            "This notes model isn’t installed.",
+                          )}
+                    </span>
+                    {installed.includes("qwen3.5-2b") &&
+                      notesModel !== "qwen3.5-2b" && (
+                        <button
+                          className="ws-secondary"
+                          onClick={() => {
+                            setNotesModel("qwen3.5-2b");
+                            setGenerateError(false);
+                          }}
+                        >
+                          {t("setupFix.useSmall", "Use 2B")}
+                        </button>
+                      )}
+                    <button
+                      className="ws-text-button"
+                      onClick={async () => {
+                        if (await flush()) onSetupModels(true);
+                      }}
+                    >
+                      {t("setupFix.notesSetup", "Settings → Meetings & notes")}
+                    </button>
+                  </div>
+                )}
+                {/* Writing or enhancing notes is the main thing to do here;
+                    regenerating notes you already have is secondary. */}
+                {(() => {
+                  const writes = hasUserNotes || !doc.notes;
+                  return (
+                    <button
+                      className={writes ? "ws-primary" : "ws-secondary"}
+                      disabled={!!doc.notes_candidate}
+                      onClick={() => void generateNotes()}
+                    >
+                      {writes ? (
+                        <Sparkles size={15} />
+                      ) : (
+                        <RotateCcw size={15} />
+                      )}
+                      {t(
+                        hasUserNotes
+                          ? "workspace.enhanceNotes"
+                          : doc.notes
+                            ? "workspace.regenerate"
+                            : "workspace.generateNotes",
+                      )}
+                    </button>
+                  );
+                })()}
+                <label className="ws-inline-field">
+                  <span>{t("workspace.notesEngine")}</span>
+                  <Dropdown
+                    ariaLabel={t("workspace.notesEngine")}
+                    selectedValue={notesModel}
+                    options={[
+                      compactNotes,
+                      {
+                        value: "qwen3.5-9b",
+                        label: t("workspace.notesModel9"),
+                      },
+                      {
+                        value: "qwen3.6-27b",
+                        label: t("workspace.notesModel27"),
+                      },
+                    ]}
+                    onSelect={setNotesModel}
+                  />
+                </label>
+                <label className="ws-inline-field">
+                  <span>{t("workspace.templates.label")}</span>
+                  <Dropdown
+                    ariaLabel={t("workspace.templates.label")}
+                    selectedValue={notesTemplate}
+                    options={NOTE_TEMPLATES.map((id) => ({
+                      value: id,
+                      label: t(`workspace.templates.names.${id}`),
+                    }))}
+                    onSelect={(value) =>
+                      setNotesTemplate(value as NoteTemplate)
+                    }
+                  />
+                </label>
+              </div>
+            )}
           </fieldset>
         </section>
       )}
@@ -2619,20 +2813,39 @@ export function Transcript({
       {evidence && (
         <aside
           className="ws-evidence"
+          data-drafting={(!!draftSource && composing) || undefined}
           aria-label={labelSource(evidence)}
           ref={evidencePanel}
           tabIndex={-1}
           onKeyDown={(event) => {
-            if (event.key === "Escape") closeSource();
+            if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+              event.stopPropagation();
+              if (composing) setComposing(false);
+              else closeSource();
+            }
           }}
         >
-          <h2>{labelSource(evidence)}</h2>
+          <div className="a1-source-head">
+            <h2>{labelSource(evidence)}</h2>
+            {byline(cited?.speaker)}
+            <button
+              type="button"
+              aria-label={t("workspace.close")}
+              onClick={closeSource}
+            >
+              <X size={17} aria-hidden />
+            </button>
+          </div>
           <div className="ws-meta">
             {"kind" in evidence && <>{evidence.platform} · </>}
-            {evidence.start !== null && duration(evidence.start)}
-            {evidence.end !== null && <> – {duration(evidence.end)}</>}
+            <bdi dir="ltr">
+              {evidence.start !== null && duration(evidence.start)}
+              {evidence.end !== null && <> – {duration(evidence.end)}</>}
+            </bdi>
           </div>
-          <p dir="auto">{evidence.text}</p>
+          <p dir="auto" className="a1-quote">
+            {evidence.text}
+          </p>
           {"kind" in evidence ? (
             <p className="ws-meta">
               {t(
@@ -2654,42 +2867,83 @@ export function Transcript({
                   </p>
                 </details>
               )}
-              <button
-                disabled={locked}
-                onClick={() => {
-                  const notes = doc.notes ?? {
-                    summary: [],
-                    decisions: [],
-                    actions: [],
-                    transcript_revision: doc.revision,
-                    reviewed: false,
-                  };
-                  editNotes({
-                    ...notes,
-                    summary: [
-                      ...notes.summary,
-                      {
-                        text: evidence.text,
-                        sources: [evidence.segment_id],
-                        evidence: [evidence],
-                      },
-                    ],
-                  });
-                  setTab("notes");
-                  setEvidence(null);
-                }}
-              >
-                {t("workspace.addItem")}
-              </button>
+              <div className="a1-source-actions">
+                {cited && (
+                  <button
+                    className="ws-text-button"
+                    onClick={() => jumpToSegment(cited.id)}
+                  >
+                    {t("a1Review.inTranscript", "View in transcript")}{" "}
+                    <ArrowUpRight size={14} aria-hidden />
+                  </button>
+                )}
+                {draftSource && !composing && (
+                  <button className="ws-primary" onClick={compose}>
+                    <Mail size={15} aria-hidden /> {draftLabel}
+                  </button>
+                )}
+              </div>
+              {!composing && (
+                <button
+                  disabled={locked}
+                  onClick={() => {
+                    const notes = doc.notes ?? {
+                      summary: [],
+                      decisions: [],
+                      actions: [],
+                      transcript_revision: doc.revision,
+                      reviewed: false,
+                    };
+                    editNotes({
+                      ...notes,
+                      summary: [
+                        ...notes.summary,
+                        {
+                          text: evidence.text,
+                          sources: [evidence.segment_id],
+                          evidence: [evidence],
+                        },
+                      ],
+                    });
+                    setTab("notes");
+                    setEvidence(null);
+                  }}
+                >
+                  {t("workspace.addItem")}
+                </button>
+              )}
             </>
           )}
-          <button
-            disabled={!playbackPath || evidence.start === null}
-            onClick={() => seek(evidence.start ?? 0)}
-          >
-            {t("workspace.playEvidence")}
-          </button>
-          <button onClick={closeSource}>{t("workspace.close")}</button>
+          {playbackPath && evidence.start !== null && !composing && (
+            <button onClick={() => seek(evidence.start ?? 0)}>
+              {t("workspace.playEvidence")}
+            </button>
+          )}
+          {draftSource && composing && (
+            <SourceDraft
+              key={draftSource.segment_id}
+              doc={doc}
+              source={draftSource}
+              drafts={followUps.current}
+              flush={flush}
+              onAdded={
+                doc.source === "meeting" && tab === "notes"
+                  ? () => {
+                      setEvidence(null);
+                      setComposing(false);
+                      const field =
+                        root.current?.querySelector<HTMLElement>(
+                          ".ws-user-notes > textarea",
+                        ) ??
+                        root.current?.querySelector<HTMLElement>(
+                          ".ws-user-notes .private-heading button",
+                        );
+                      field?.focus();
+                    }
+                  : undefined
+              }
+            />
+          )}
         </aside>
       )}
       <ConfirmDialog

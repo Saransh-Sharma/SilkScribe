@@ -198,7 +198,7 @@ fn open_output(
     if let Some(name) = output_name(device) {
         let host = crate::audio_toolkit::get_cpal_host();
         for output in host.output_devices()? {
-            if output.name().is_ok_and(|s| s == name) {
+            if output.description().is_ok_and(|info| info.name() == name) {
                 return Ok(OutputStreamBuilder::from_device(output)?.open_stream()?);
             }
         }

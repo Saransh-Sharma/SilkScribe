@@ -30,28 +30,36 @@
       html,
       body {
         margin: 0;
-        background: #fff7e6;
+        background: #fffbf3;
       }
       html[data-theme="dark"],
       html[data-theme="dark"] body {
-        background: #272b2c;
+        background: #101e32;
       }
       .ss-paint {
         min-height: 100vh;
-        color: #412f23;
+        color: #2c261f;
         font:
-          italic 32px Georgia,
-          serif;
-        padding: 25px;
+          650 18px -apple-system,
+          sans-serif;
+        letter-spacing: -0.04em;
+        padding: 4vh 3.6vw;
         box-sizing: border-box;
-        background:
-          linear-gradient(transparent 28vh, #fff7e6 47vh),
-          url("/site/public/valley.webp") center top/100% 47vh no-repeat;
+        background: linear-gradient(#fffbf3 8%, #fff0d4 64%);
       }
       [data-theme="dark"] .ss-paint {
-        background:
-          linear-gradient(transparent 28vh, #272b2c 47vh),
-          url("/site/public/valley.webp") center top/100% 47vh no-repeat;
+        color: #fff8ec;
+        background: linear-gradient(#101e32, #09203b);
+      }
+      .ss-paint::before {
+        content: "";
+        position: fixed;
+        inset: 37% 0 0;
+        background: url("/src/assets/field/a1-valley.webp") center 22% / cover;
+        mask-image: linear-gradient(transparent, #000 36%);
+      }
+      [data-theme="dark"] .ss-paint::before {
+        background-image: url("/src/assets/field/a1-dusk.webp");
       }
     </style>
     <div id="root"><div class="ss-paint">SilkScribe</div></div>

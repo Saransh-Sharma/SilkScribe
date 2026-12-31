@@ -8,7 +8,7 @@ Read [the illustrated screen guide](docs/product/field-notes.md) and [the motion
 
 ### Start from the journey
 
-- New profiles see Welcome. Let people try voice typing, explore the sample meeting, import or go Home. Returning profiles open Home. Paint the local artwork while settings load. Test a delayed or rejected settings read. Startup, resume and focus may check readiness silently. Opening Privacy settings or a prompt takes a deliberate user action.
+- New profiles see Welcome. Let people start a private note, try voice typing, set up recording, explore the sample meeting, import or go Home. Open Welcome again from Settings → General without resetting onboarding. Returning profiles open Home. Paint the local artwork while settings load. Test a delayed or rejected settings read. Startup, resume and focus may check readiness silently. Opening Privacy settings or a prompt takes a deliberate user action.
 - Protect the distinction between the **Home agenda** and the **voice postcard**. Home has a contained panorama, horizontal week, upcoming events and recent work. First light, practice and the guide fill the available pane. Keep the sidebar usable. No white surround, nested postcard, duplicate setup summary or automatic new note.
 - A saved shortcut is part of the instruction. Show its actual binding and mode. Keep the active document and cursor intact. Only a take that started in the practice field and inserted new text there earns the first-sentence celebration. Preserve the session draft through recovery, the optional guide and Home.
 - The silent lesson uses scripted words, timestamps and examples. Retain all four questions, six source reveals, clear next steps and Finish to Home. Slack is a demo choice. Real reminder actions support validated Teams and Zoom invitations and prepare transcription. Never begin recording from a reminder or lesson.
@@ -18,6 +18,8 @@ Read [the illustrated screen guide](docs/product/field-notes.md) and [the motion
 
 | Work | Start in | Verify |
 | --- | --- | --- |
+| Welcome and the first line | `src/components/workspace/{IllustratedLessons.tsx,welcome.css,Workspace.tsx}`, `src-tauri/src/workspace/personal.rs` | Return keeps the cursor. The first line and document commit together. A detour through the sample retains an unsaved line in memory. |
+| Recording setup and review | `src/components/workspace/{Workspace.tsx,Transcript.tsx,UserNotes.tsx,SourceDraft.tsx,capture.css,meetingPaper.css}` | Keep writing during setup, retry, pause, dismiss, check source validity before copying or appending. |
 | Paper, art and type | `src/components/field/paper.css`, `scenery.css`, `Scenery.tsx`, `light.ts` | Local time across midnight, narrow crop, unobstructed sidebar, both themes |
 | Identity and expression | `src/components/field/Portrait.tsx`, `speaker.ts`, `movement.ts` | Stable self, rename, reversible speaker assignment, pause, seek, gap and overlap |
 | Permission repair and practice | `src/App.tsx`, `src/components/workspace/{voiceAccess.ts,FirstLight.tsx,MorningLight.tsx,VoicePage.tsx}` | Revoked grants, model missing, conflict, failed insertion, focus outside the app |
