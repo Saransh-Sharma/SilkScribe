@@ -13,8 +13,9 @@ const sections = [
     id: "start",
     title: "Try a first meeting",
     paragraphs: [
-      "Choose Explore a meeting on Welcome, or Illustrated lessons on Home. Follow Mira and Devin, ask about the deadline and select a timestamp to check their words. Finish takes you Home. You can explore without a calendar, microphone or AI model.",
-      "Open a new note and let everyone know before recording. Check the source next to Record. Choose Mic only for people in the room or Mic + computer to include the call. Select Record and keep writing.",
+      "On Welcome, write a question and press Return. It’s now the first line of a private note. To see Welcome again, go to Settings → General → Open Welcome.",
+      "Choose Explore a meeting for a silent example. Ask Mira and Devin about the deadline, then select a timestamp to check their words. Finish takes you Home. Choose Continue your private note to pick up a line you left on Welcome during this session.",
+      "Before you record, ask everyone first. Check the source next to Record. Choose Mic only for people in the room or Mic + computer to include the call. You can keep writing while SilkScribe records.",
       "Look for Recording, elapsed time and input levels. Switch apps and expand the floating orb to pause or resume. Paused audio stays out of the file. Choose Stop and transcribe to finish, or Stop and save audio to transcribe later.",
       "In a meeting with speaker labels, open Speakers. Listen to a turn or read the transcript, then choose This is me. Your portrait follows that voice in this meeting. Choose Manage speakers to name the others.",
       "To test without recording, choose Paste transcript, paste a short exchange and select Import transcript. Use Import audio if you have a recording. Text alone has no audio to replay.",
@@ -86,7 +87,8 @@ const sections = [
     id: "accessibility",
     title: "Voice typing and shortcuts",
     paragraphs: [
-      "Choose Try voice typing on Welcome or Review setup on Home. Follow the steps for Microphone, Accessibility, a voice model and a shortcut. Hold fn or your saved shortcut, speak and release. Your words appear on an editable postcard. Open Shortcut & mic to change keys or switch to tap mode.",
+      "Choose Try voice typing on Welcome or Home. Check Microphone, Accessibility, your voice model and your shortcut. To practice with the mic off, choose Use a sample.",
+      "Follow the shortcut shown above the writing line. With hold mode, speak while holding the key and release to finish. In tap mode, press once to start and again to stop. Edit your words and choose Keep as note to save them.",
       "In another app, place your cursor in a text field. The waveform follows your voice while you hold the shortcut. Release to see an ink stroke during transcription, then a brief preview of the inserted text. With motion paused, a label replaces the ink stroke.",
       "Open Settings → Audio → Refresh devices to rescan. The arrow beside a device restores its default. If you unplugged a microphone, reconnect it or choose another one.",
       "Keep the destination focused until the result appears. If the shortcut never starts, choose another combination that your system or launcher does not already use.",
@@ -96,7 +98,7 @@ const sections = [
     id: "faq",
     title: "Drafts and private notes",
     paragraphs: [
-      "To write a follow-up, open Recipes, choose Draft a follow-up email and check its sources. If the answer lacks evidence, check that you selected the right meetings and that the relevant turns have been reviewed.",
+      "In a meeting with a follow-up, choose Check source to read the speaker’s words. Choose Draft follow-up and edit the message before copying it. On a meeting’s Notes tab, Keep in my notes saves a private copy.",
       "SilkScribe prepares text for you to review. It does not send mail or create a ticket for you. Preview the export and check for sensitive details before sharing.",
     ],
   },

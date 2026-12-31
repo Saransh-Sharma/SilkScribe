@@ -6,9 +6,10 @@ Dictate a reply while your cursor is in Mail, turn a spoken shortcut into a save
 
 1. Choose **Try voice typing** on Welcome or **Voice typing** in the sidebar. First light shows incomplete steps. Select a step to work on it or choose **All voice controls and history**. Select a speech model for your languages. Download it while online. Try a smaller model first if memory is limited.
 2. Select your input device. Allow microphone access. On macOS, enable **System Settings → Privacy & Security → Accessibility** for the copy you actually launched so SilkScribe can insert text. Reopen the app if prompted.
-3. On the postcard, try **fn** or the keys shown. Release to see your words. Choose **Shortcut & mic** to change your keys or microphone. Choose **Done** to return to the practice field. Choose a shortcut that is free in the apps you use. In hold mode, speak while holding the keys and release to finish. In toggle mode, press once to begin and once to finish.
-4. Put the cursor in a blank document, say “Send the revised launch plan by Thursday” and finish. Check that the words land at the cursor once. Try cancelling a second attempt.
-5. Add an unusual name to your dictionary. Try a replacement for a regularly misheard term and a snippet for a phrase you reuse. Retest in a plain text editor before using it in a form.
+3. Follow the shortcut shown above the line. In hold mode, speak while holding the keys and release to finish. In tap mode, press once to begin and again to finish. Change your keys or microphone in **Shortcut & mic**.
+4. Edit the postcard and choose **Keep as note** to save the line privately. To practice in Mail instead, choose **Open blank email**. Your postcard stays in SilkScribe.
+5. In a blank document, put the cursor where you want the words. Dictate “Send the revised launch plan by Thursday.” Check that the line appears once. Try cancelling a second take.
+6. Add an unusual name to your dictionary. Try a replacement for a regularly misheard term and a snippet for a phrase you reuse. Retest in a plain text editor before using it in a form.
 
 Watch the Signal indicator while holding the shortcut. The dots rise with incoming audio and the counter shows elapsed time. Release to transcribe. If the microphone stays quiet, check the input device before trying again. With Reduce Motion on, the listener uses a label and a light.
 

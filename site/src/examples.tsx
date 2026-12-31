@@ -235,24 +235,51 @@ export function LocalDiagram() {
   );
 }
 
+const appScreens = [
+  {
+    id: "welcome",
+    label: "Welcome",
+    alt: "Start a private note, try voice typing or explore a sample meeting.",
+  },
+  {
+    id: "home",
+    label: "Home",
+    alt: "Today’s agenda with a team standup and a design review.",
+  },
+  {
+    id: "setup",
+    label: "Setup",
+    alt: "Voice setup showing microphone access, Accessibility, the voice model and shortcut.",
+  },
+  {
+    id: "voice",
+    label: "Voice",
+    alt: "Practice holding fn to dictate a line into an editable postcard.",
+  },
+  {
+    id: "record",
+    label: "Recording",
+    alt: "Choose mic only or include computer audio beside a private note.",
+  },
+  {
+    id: "find",
+    label: "Search",
+    alt: "Search across recent notes and upcoming meetings.",
+  },
+] as const;
+
 export function DesktopPreview({ compact = false }: { compact?: boolean }) {
   const [dark, setDark] = useState(false);
-  const [screen, setScreen] = useState<"home" | "find" | "setup" | "voice">("home");
+  const [screen, setScreen] = useState<(typeof appScreens)[number]>(
+    compact ? appScreens[0] : appScreens[1],
+  );
   const [zoom, enlarge] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const open = () => dialog.current?.showModal();
   const preview = (
     <img
-      src={`./${screen}-${dark ? "dark" : "light"}.png`}
-      alt={
-        screen === "setup"
-          ? "First light showing which microphone, Accessibility, model and shortcut steps are complete"
-          : screen === "voice"
-            ? "Voice postcard with the fn key above an editable writing line"
-            : screen === "find"
-            ? "Search the sample calendar and recent meetings"
-            : "SilkScribe Home with an illustrated valley, participant portraits and sample meetings"
-      }
+      src={`./${screen.id}-${dark ? "dark" : "light"}.png`}
+      alt={screen.alt}
       width="1160"
       height="740"
       loading="lazy"
@@ -260,19 +287,16 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
   );
   const controls = (
     <div className="preview-choices">
-      <div role="group" aria-label="Sample screen">
-        <button aria-pressed={screen === "home"} onClick={() => setScreen("home")}>
-          Home
-        </button>
-        <button aria-pressed={screen === "setup"} onClick={() => setScreen("setup")}>
-          Setup
-        </button>
-        <button aria-pressed={screen === "voice"} onClick={() => setScreen("voice")}>
-          Voice
-        </button>
-        <button aria-pressed={screen === "find"} onClick={() => setScreen("find")}>
-          Search
-        </button>
+      <div className="preview-screens" role="group" aria-label="Sample screen">
+        {appScreens.map((item) => (
+          <button
+            key={item.id}
+            aria-pressed={screen.id === item.id}
+            onClick={() => setScreen(item)}
+          >
+            {item.label}
+          </button>
+        ))}
       </div>
       <div role="group" aria-label="Preview appearance">
         <button aria-pressed={!dark} onClick={() => setDark(false)}>
@@ -313,10 +337,7 @@ export function DesktopPreview({ compact = false }: { compact?: boolean }) {
       >
         <div className="viewer">
           <div className="viewer-bar">
-            <strong>
-              SilkScribe · Sample{" "}
-              {{ home: "calendar", find: "search", setup: "setup", voice: "voice practice" }[screen]}
-            </strong>
+            <strong>SilkScribe · {screen.label}</strong>
             <button
               aria-label="Close preview"
               onClick={() => dialog.current?.close()}

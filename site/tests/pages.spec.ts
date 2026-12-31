@@ -55,7 +55,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     for (const link of await downloads.all()) {
       await expect(link).toHaveAttribute(
         "href",
-        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.8/SilkScribe_1.3.8_aarch64.dmg",
+        "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.4.0/SilkScribe_1.4.0_aarch64.dmg",
       );
     }
     await expect(page.locator(".hero .release-line")).toContainText(
@@ -63,7 +63,7 @@ for (const width of [320, 375, 768, 1024, 1440]) {
     );
     await expect(page.locator(".hero .release-line a")).toHaveAttribute(
       "href",
-      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.8",
+      "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.4.0",
     );
     const preview = page.locator(".desktop-preview");
     await preview.scrollIntoViewIfNeeded();
@@ -76,17 +76,25 @@ for (const width of [320, 375, 768, 1024, 1440]) {
         "src",
         "./home-" + theme.toLowerCase() + ".png",
       );
-      await img.evaluate((el: HTMLImageElement) => el.decode());
-      await check();
-      await preview.getByRole("button", { name: "Setup" }).click();
-      await expect(img).toHaveAttribute("src", "./setup-" + theme.toLowerCase() + ".png");
-      await img.evaluate((el: HTMLImageElement) => el.decode());
-      await check();
-      await preview.getByRole("button", { name: "Voice" }).click();
-      await expect(img).toHaveAttribute("src", "./voice-" + theme.toLowerCase() + ".png");
-      await img.evaluate((el: HTMLImageElement) => el.decode());
-      await check();
-      await preview.getByRole("button", { name: "Home" }).click();
+      for (const [label, file] of [
+        ["Welcome", "welcome"],
+        ["Setup", "setup"],
+        ["Voice", "voice"],
+        ["Recording", "record"],
+        ["Search", "find"],
+        ["Home", "home"],
+      ]) {
+        const view = preview.getByRole("button", { name: label, exact: true });
+        await view.click();
+        await expect(view).toHaveAttribute("aria-pressed", "true");
+        await expect(img).toHaveAttribute(
+          "src",
+          `./${file}-${theme.toLowerCase()}.png`,
+        );
+        await expect(img).toHaveAttribute("alt", /.+/);
+        await img.evaluate((el: HTMLImageElement) => el.decode());
+        await check();
+      }
     }
     const openMenu = async () => {
       if (width <= 800)

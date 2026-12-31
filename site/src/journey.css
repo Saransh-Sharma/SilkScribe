@@ -612,6 +612,15 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 550px) {
+  .preview-choices .preview-screens[role="group"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .preview-choices .preview-screens button {
+    justify-content: center;
+    padding-inline: 2px;
+  }
   .scene-line {
     padding: 22px 2px;
   }

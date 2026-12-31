@@ -2,14 +2,15 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
-**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.3.8/SilkScribe_1.3.8_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.3.8](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.3.8)
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.4.0/SilkScribe_1.4.0_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.4.0](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.4.0)
 
-Open the 30.79 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
+Open the 31.74 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
 
-**New in 1.3.8**
-Hold **fn** or your saved shortcut and speak. A small waveform follows your voice. Release to see a stroke of ink while SilkScribe transcribes, then a preview of the words inserted at your cursor. Try it in **Voice typing → Try your shortcut**.
+**New in 1.4.0**
 
-If you’re still on 1.3.6, update before your next mic-only recording. Use **Recording options** for processing and screen context. If macOS blocks computer audio, you can still record the room with your microphone. Check the source before recording a remote call. [Read the release notes](docs/releases/1.3.8.md) · [Check push-to-talk](docs/voice-typing.md)
+Write a question on **Welcome** and press Return to start a private note. Choose the recording source beside your writing. After the meeting, open **Check source** to read the speaker’s words before drafting a follow-up.
+
+This update fixes a Mac startup crash when checking audio devices. Already using SilkScribe? Choose **Settings → General → Open Welcome** to revisit the first screen. [Release notes](docs/releases/1.4.0.md) · [What we tested](docs/releases/1.4.0-checks.md) · [Check push-to-talk](docs/voice-typing.md)
 
 [Try it locally](docs/product/local-testing.md) · [Explore the features](docs/product/personal-feature-map.md) · [Build from source](BUILD.md) · [Published releases](https://github.com/Saransh-Sharma/SilkScribe/releases)
 
@@ -34,7 +35,7 @@ Hover over a recent meeting or focus it with the keyboard to file it. Select sev
 
 Press **⌘J** for quick search across meetings, upcoming calls, people, companies and folders. Use the arrow keys and Return to open a result, or Escape to return to your work. **⇧⌘F** opens the full Library search. **⌘K** focuses the question bar.
 
-Graphite follows your Mac from a warm light page to charcoal after dark. Pin a meeting with the bookmark button or jump to a folder from the sidebar. Hold your voice shortcut in another app and a small Signal indicator shows how long you’ve been speaking and whether the microphone is picking up audio.
+Field Notes can follow your Mac’s appearance or stay in light or dark mode. Pin a meeting with the bookmark button or jump to a folder from the sidebar. Hold your voice shortcut in another app and a small Signal indicator shows how long you’ve been speaking and whether the microphone is picking up audio.
 
 | Before                                                                                                                 | During                                                                                                               | After                                                                                                                               |
 | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

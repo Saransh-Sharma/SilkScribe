@@ -6,7 +6,10 @@ The site lets someone walk through a fictional launch review before installing t
 
 The public site lives at [saransh-sharma.github.io/SilkScribe](https://saransh-sharma.github.io/SilkScribe/). Keep `macVersion` in `site/src/content.ts` pinned to the published DMG. Verify the download and the release notes before changing it. Update the URL checks in `site/tests/pages.spec.ts` with each installer release.
 
-The Home previews in `site/public/home-{light,dark}.png` show the fictional calendar fixture at 1160 × 740. To refresh them, open `/playwright/workspace-fixture.html?calendar&dictation=ready&theme=light` and its dark equivalent in the development server. Keep real calendar data out of screenshots.
+The six desktop previews in `site/public` use the app’s fictional fixture at 1160 × 740 in both themes. Set the clock to September 23, 2026, at 9:26 am for light and 6:32 pm for dark. Capture each screen with reduced motion after the fonts load. Keep real calendar data out of screenshots.
+
+- Start with `/playwright/workspace-fixture.html?startup=fresh&empty=1&dictation=ready&fn&theme=light` for Welcome. Choose **Try voice typing** for Setup. For Recording, start again, add a private line and choose **Set up recording** and **Mic only**.
+- Use `?calendar&recentMeeting&dictation=ready&fn&clipboard&theme=light` for Home and Search. Keep just the completed meeting in the fixture. Choose **Voice typing → Try your shortcut** for Voice. Repeat with `theme=dark`.
 
 ## Preview and test
 

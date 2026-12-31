@@ -17,6 +17,8 @@ This keeps the trial library and downloads in a different application data direc
 
 On a fresh launch, expect the illustrated welcome with no permission prompt. Choose **Explore a meeting**. Follow Mira and Devin, check each answer against the highlighted words and choose **Finish**. Home should open with **Coming up** and no new meeting in the library. Relaunch with microphone and Accessibility permissions off. Home should still open.
 
+To revisit the first screen, choose **Settings → General → Open Welcome**. Type “Can we move the launch?” and move the cursor before “launch”. Explore the sample and return. Choose **Continue your private note** on Home to open the same line. Try starting from Welcome again, this time pressing Return. Check the cursor position and reopen the note after a restart. Neither route should start recording.
+
 From **Voice typing**, check each missing permission. Open the relevant pane only by pressing its button. Return to the app and use the displayed shortcut to dictate a sentence. Check that the postcard celebrates once, keeps edits while you explore the lessons and returns to Home on **Finish**. A failed insertion should offer a retry. Typing by hand or using a sample should never count as a successful dictation.
 
 In **Settings → General**, switch between Light and Dark, then select System to follow the Mac. Open a saved meeting from **Pinned** and confirm that the bookmark and title survive a relaunch. The upload arrow next to **Record** opens **Import audio**.
