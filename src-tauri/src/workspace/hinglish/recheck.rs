@@ -39,8 +39,9 @@ fn suspect(line: &str) -> Option<&str> {
 // borrow a sample from a neighboring speaker or across a pause/edit.
 fn first_phrase(samples: &[f32]) -> Option<&[f32]> {
     const STEP: usize = RATE / 100;
-    let powers = samples
-        .chunks_exact(STEP)
+    let (blocks, _) = samples.as_chunks::<STEP>();
+    let powers = blocks
+        .iter()
         .map(|s| s.iter().map(|v| v * v).sum::<f32>())
         .collect::<Vec<_>>();
     let threshold = powers.iter().copied().fold(0., f32::max) * 0.001;
