@@ -2,17 +2,19 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
-**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.1/SilkScribe_1.5.1_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.5.1](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.1)
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.2/SilkScribe_1.5.2_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.5.2](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.2)
 
-Open the 32.02 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
+Open the 32.05 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
 
-**New in 1.5.1**
+**New in 1.5.2**
 
-Voice typing handles invalid microphone timing on Mac. Hinglish transcripts flag more changes to dates and decisions for review.
+Voice typing rechecks very quiet replies. Meetings adjust the levels of quiet voices on the copy used for recognition. Your original recording stays unchanged.
+
+Hinglish transcription checks dates, names, approvals and conditional decisions. When two readings disagree, review the marked passage against the audio.
 
 In **Settings → Dictionary**, review a suggested spelling after two independent corrections. Suggestions work without the Mac Keychain. Checking eligible insertions in TextEdit and Mail requires a separate opt-in and Accessibility access.
 
-[Release notes](docs/releases/1.5.1.md) · [What we tested](docs/releases/1.5.1-checks.md) · [Set up voice typing](docs/voice-typing.md)
+[Release notes](docs/releases/1.5.2.md) · [What we tested](docs/releases/1.5.2-checks.md) · [Set up voice typing](docs/voice-typing.md)
 
 [Try it locally](docs/product/local-testing.md) · [Explore the features](docs/product/personal-feature-map.md) · [Build from source](BUILD.md) · [Published releases](https://github.com/Saransh-Sharma/SilkScribe/releases)
 

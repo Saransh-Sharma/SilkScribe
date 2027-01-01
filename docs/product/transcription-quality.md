@@ -26,6 +26,8 @@ The signed Mac app uses the existing verified MeetingCore and optional engine do
 
 ## Quiet audio and Hinglish in 1.5.2
 
+[See 1.5.2 results for live dictation, a mic-only meeting and offline replays](../releases/1.5.2-checks.md)
+
 Voice typing keeps the ordinary 2× gain limit while you speak. A rejected interval of up to six seconds can get a second look. The detector checks sustained energy, zero crossings and changes in frequency content. It can use up to 96× gain for very faint, changing sound. This is a ceiling, and a separate Silero pass still has to detect speech. The app removes high detector gain before matching levels across a wholly quiet take. A loud sound immediately limits gain. Silence used to initialize the detector never enters the recording.
 
 Meetings use a rolling 480 ms estimate per channel on the recognition copy. Pauses reset the estimate. Capture and playback keep the original levels. For Flex, up to 100 ms of verified quiet lead-in can help preserve an initial consonant. It cannot overlap an existing turn or cross a known edit or pause. Saved timestamps stay unchanged.
