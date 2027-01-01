@@ -18,7 +18,9 @@ fn break_at(input: &[f32]) -> usize {
     const WIDTH: usize = RATE / 10;
     let energy = |frame: &[f32]| frame.windows(2).map(|w| (w[1] - w[0]).powi(2)).sum::<f32>();
     let (index, _) = input[9 * RATE..15 * RATE]
-        .chunks_exact(WIDTH)
+        .as_chunks::<WIDTH>()
+        .0
+        .iter()
         .enumerate()
         .map(|(i, frame)| (i, energy(frame)))
         .min_by(|a, b| a.1.total_cmp(&b.1))

@@ -88,7 +88,9 @@ fn filter(samples: &[f32]) -> Option<Filtered> {
     let speech = floor[8..166].iter().sum::<f32>();
     let rumble = bass > speech * 2.8 && bass < speech * 60.;
     let mut bands: Vec<[f32; BANDS]> = spectra[1..]
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .map(|pair| {
             std::array::from_fn(|b| {
                 (EDGES[b]..EDGES[b + 1])
@@ -156,7 +158,9 @@ pub(crate) fn recover(samples: &[f32], vad: &mut dyn VoiceActivityDetector) -> O
         return None;
     }
     let mut levels: Vec<_> = samples
-        .chunks_exact(FRAME)
+        .as_chunks::<FRAME>()
+        .0
+        .iter()
         .map(|f| f.iter().map(|v| v * v).sum::<f32>() / FRAME as f32)
         .collect();
     let rms = percentile(&mut levels, 90).sqrt();
@@ -188,7 +192,9 @@ pub(crate) fn recover(samples: &[f32], vad: &mut dyn VoiceActivityDetector) -> O
         };
     }
     let mut levels: Vec<_> = filtered
-        .chunks_exact(FRAME)
+        .as_chunks::<FRAME>()
+        .0
+        .iter()
         .map(|f| f.iter().map(|v| v * v).sum::<f32>() / FRAME as f32)
         .collect();
     let peak = filtered.iter().map(|v| v.abs()).fold(0f32, f32::max);
@@ -205,7 +211,7 @@ pub(crate) fn recover(samples: &[f32], vad: &mut dyn VoiceActivityDetector) -> O
         }
     }
     let mut votes = Vec::with_capacity(n);
-    for frame in filtered.chunks_exact_mut(FRAME) {
+    for frame in filtered.as_chunks_mut::<FRAME>().0 {
         for v in frame.iter_mut() {
             *v *= scale;
         }
@@ -334,7 +340,7 @@ pub(crate) fn level_meeting(
         return None;
     };
     let gain = (0.08 / peak).min(96.);
-    for (i, frame) in samples.chunks_exact_mut(FRAME).enumerate() {
+    for (i, frame) in samples.as_chunks_mut::<FRAME>().0.iter_mut().enumerate() {
         if !keep[i] {
             continue;
         }
