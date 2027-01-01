@@ -1,6 +1,9 @@
 # Changelog
 
-## [1.5.6] — Quiet voices in busy rooms
+## [1.5.7] — Quiet voices in busy rooms
+
+- Check long, faint dictations against the number of words recovered. Hold isolated words and sparse chatter for review when most audio came from the secondary detector.
+- Bound the size of each Parakeet dictation pass even when a long recording includes louder speech.
 
 - Check for a distant loudspeaker throughout a take. The microphone can change the balance of bass and treble compared with the source file. Send uncertain results to All dictations for review.
 - Buffer short bursts of small microphone callbacks while checking quiet speech. Retain the exact release boundary and report genuine gaps.

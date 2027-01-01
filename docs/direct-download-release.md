@@ -166,7 +166,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. For 1.5.6, use an annotated tag with the message `Stage SilkScribe v1.5.6 for signed hardware checks`. Keep the release in draft while verifying the downloaded installer, long dictation, a TV-only control and meeting imports on the Mac. Publish the verified draft manually and compare the public downloads with the tested files before changing the website. The workflow's explicit publication message bypasses the hardware step and must be avoided for this test.
+The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. For 1.5.7, use an annotated tag with the message `Stage SilkScribe v1.5.7 for signed hardware checks`. Keep the release in draft while verifying the downloaded installer, long dictation, a TV-only control and meeting imports on the Mac. Publish the verified draft manually and compare the public downloads with the tested files before changing the website. The workflow's explicit publication message bypasses the hardware step and must be avoided for this test.
 
 ## Verification
 

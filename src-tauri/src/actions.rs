@@ -525,7 +525,14 @@ impl ShortcutAction for TranscribeAction {
             // A sustained distant loudspeaker can produce perfectly fluent
             // words. Keep uncertain dictation available under the normal
             // history policy, without expansion, AI cleanup or insertion.
-            if audio.review_before_paste {
+            if audio.review_before_paste
+                || crate::audio_toolkit::audio::quiet::sparse_recovery(
+                    &transcription,
+                    attempt.source,
+                    attempt.retained,
+                    attempt.recovered,
+                )
+            {
                 let saved = hm
                     .save_transcription(id, samples, transcription, false, None, None, target)
                     .await

@@ -352,6 +352,34 @@ impl Room {
     }
 }
 
+/// Long stretches of overlapping chatter can trigger the secondary detector
+/// but yield only scattered words. Use the decoder as a second opinion before
+/// delivering the text. A slow speaker taking long pauses should still pass
+/// when there are enough words for the *retained* audio.
+pub(crate) fn sparse_recovery(text: &str, source: usize, kept: usize, recovered: usize) -> bool {
+    const RATE: usize = crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE as usize;
+    if source < 60 * RATE || kept == 0 || recovered < kept - kept / 5 {
+        return false;
+    }
+    let words = text
+        .split_whitespace()
+        .filter(|s| s.chars().any(char::is_alphanumeric))
+        .count();
+    if words == 0 {
+        return false;
+    }
+    // Don't interpret long compounds, identifiers or unspaced writing as a
+    // single short word. Neither the script nor any token leaves the device.
+    let units = words.max(
+        text.chars()
+            .filter(|c| c.is_alphanumeric())
+            .count()
+            .div_ceil(12),
+    );
+    (kept < source / 20 && units <= 2)
+        || (kept >= 16 * RATE && units.saturating_mul(4 * RATE) < kept)
+}
+
 /// Level a very quiet meeting interval only after corroboration. Keep the
 /// original timeline, silence and unresolved portions bit for bit. Ramps
 /// prevent a sudden gain step at an edit, pause or end of the window.
@@ -446,6 +474,22 @@ mod tests {
                 assert_eq!(x, y);
             }
         }
+    }
+
+    #[test]
+    fn sparse_decoding_checks_only_long_takes_dominated_by_recovered_audio() {
+        let check = |text: &str, duration: usize, retained: usize, recovered: usize| {
+            sparse_recovery(text, duration * 16000, retained * 16000, recovered * 16000)
+        };
+        assert!(check("Yes.", 300, 2, 2));
+        assert!(check("All the way to the other side.", 300, 90, 89));
+        assert!(!check("Yes.", 6, 2, 2));
+        assert!(!check("Yes.", 300, 2, 0));
+        assert!(!check("Call the office.", 300, 2, 2));
+        assert!(!check("CorrectTheTranscriptionEngine", 300, 2, 2));
+        assert!(!check("Please call the office at ten.", 300, 24, 22));
+        assert!(!check("Please call the office.", 300, 90, 40));
+        assert!(!check("", 300, 90, 90));
     }
 
     #[test]

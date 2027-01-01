@@ -8,6 +8,9 @@ use transcribe_rs::{
 
 const RATE: usize = 16_000;
 const LIMIT: usize = 16 * RATE;
+// Even clear dictation needs an upper bound on encoder memory. A long
+// alternating take can contain both bright whispers and normal speech.
+const SINGLE_PASS_LIMIT: usize = 120 * RATE;
 
 fn break_at(input: &[f32]) -> usize {
     if input.len() <= LIMIT {
@@ -54,7 +57,7 @@ fn decode(
     input: &[f32],
     mut transcribe: impl FnMut(&[f32]) -> Result<TranscriptionResult>,
 ) -> Result<TranscriptionResult> {
-    if input.len() <= LIMIT || has_normal_level(input) {
+    if input.len() <= LIMIT || (input.len() <= SINGLE_PASS_LIMIT && has_normal_level(input)) {
         return transcribe(input);
     }
     let mut text = Vec::new();
@@ -145,6 +148,20 @@ mod tests {
         assert_eq!(segments[1].start, 12.05);
         assert_eq!(segments[1].end, 13.05);
         assert_eq!(input, original);
+    }
+
+    #[test]
+    fn long_normal_dictation_cannot_bypass_the_encoder_budget() {
+        let input = vec![0.08; SINGLE_PASS_LIMIT + RATE];
+        let mut seen = 0;
+        decode(&input, |chunk| {
+            assert!(chunk.len() <= LIMIT);
+            assert_eq!(chunk, &input[seen..seen + chunk.len()]);
+            seen += chunk.len();
+            Ok(response("More."))
+        })
+        .unwrap();
+        assert_eq!(seen, input.len());
     }
 
     #[test]

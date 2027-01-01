@@ -68,13 +68,20 @@ fn replay_long_recordings() -> anyhow::Result<()> {
             &text,
             take.samples.len() as f64 / 16_000.,
         );
+        let review = take.review_before_paste
+            || crate::audio_toolkit::audio::quiet::sparse_recovery(
+                &text,
+                take.source_samples,
+                take.samples.len(),
+                take.recovered_samples,
+            );
         writeln!(
             output,
             "{}",
             serde_json::json!({
                 "name": name, "samples": samples.len(), "kept": take.samples.len(),
                 "ranges": take.retained, "recovered": take.recovered_samples,
-                "detector_ms": elapsed, "text": text, "review": take.review_before_paste, "retry": retry
+                "detector_ms": elapsed, "text": text, "review": review, "retry": retry
             })
         )?;
     }
