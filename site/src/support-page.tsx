@@ -103,7 +103,7 @@ const sections = [
       "In Settings → Dictionary, add a name or phrase under Saved words. Include the punctuation you want, as in O’Neil, C++ or AT&T. To always change one phrase into another, use Replacements.",
       "Turn on Suggest spellings from transcript edits to review repeated corrections. Correct the same spelling in two different passages and let each edit save. Open Dictionary to edit, approve or dismiss a suggestion. Approving a word leaves earlier transcripts alone.",
       "Include edits in other Mac apps is a separate option. It needs Accessibility access and only works in supported empty text areas in TextEdit or Mail. If you don’t see a suggestion, you can still add the word yourself.",
-      "If suggestions pause, unlock your Mac Keychain and try again. Turning suggestions off clears pending corrections. Your saved words stay until you remove them.",
+      "Spelling suggestions work without Keychain access. If suggestions pause, check that SilkScribe can read and save local files. Turning suggestions off clears pending corrections. Your saved words stay until you remove them.",
     ],
   },
   {

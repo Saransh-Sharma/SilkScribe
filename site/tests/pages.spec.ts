@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 const installer =
-  "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.0/SilkScribe_1.5.0_aarch64.dmg";
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.1/SilkScribe_1.5.1_aarch64.dmg";
 const releaseNotes =
-  "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.0";
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.1";
 for (const width of [320, 375, 768, 1024, 1440]) {
   test("Explore a meeting and draft at " + width, async ({ page }) => {
     const errors: string[] = [];
@@ -136,7 +136,7 @@ test("All three pages contain meaningful HTML without JavaScript", async ({
       for (const link of await downloads.all())
         await expect(link).toHaveAttribute("href", installer);
       await expect(
-        page.getByRole("link", { name: "What’s new in 1.5.0" }),
+        page.getByRole("link", { name: "What’s new in 1.5.1" }),
       ).toHaveAttribute("href", releaseNotes);
       await expect(page.locator("#get .release-line a")).toHaveAttribute(
         "href",
@@ -698,6 +698,9 @@ test("dictionary guides explain consent, review and clearing evidence", async ({
   await page.goto("/privacy/#dictionary");
   const explanation = page.locator("#dictionary");
   await expect(explanation).toContainText("separate opt-in");
+  await expect(explanation).toContainText(
+    "Spelling suggestions do not use the Keychain",
+  );
   await expect(explanation).toContainText("up to 30 days");
   await expect(explanation).toContainText("reset dismissals");
 });

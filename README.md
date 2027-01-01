@@ -2,17 +2,17 @@
 
 **Personal meeting notes you can check against the conversation.** Capture both sides of a call, write down what matters to you and come back to a searchable transcript. Open a source beside a decision to hear what was actually said. Your library lives on your Mac.
 
-**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.0/SilkScribe_1.5.0_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.5.0](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.0)
+**[Download for Apple silicon](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.1/SilkScribe_1.5.1_aarch64.dmg)** · [Try the interactive demo](https://saransh-sharma.github.io/SilkScribe/#meeting) · [What’s new in 1.5.1](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.1)
 
 Open the 32.02 MB DMG and drag SilkScribe into Applications. Use macOS 15 or later for the local meeting tools. Choose features in meeting setup to download their engines and models. Once set up, they run offline. SilkScribe supports Apple silicon only.
 
-**New in 1.5.0**
+**New in 1.5.1**
 
-Voice typing can pick up quieter replies and start a second take while the first finishes. Try “Meet Monday, sorry, Tuesday.” Dictation can use Tuesday. A meeting keeps the original exchange so you can check it against the recording.
+Voice typing handles invalid microphone timing on Mac. Hinglish transcripts flag more changes to dates and decisions for review.
 
-Open **Settings → Dictionary** to add a word or turn on spelling suggestions. After the same correction in two different passages, you decide whether to save it. Checking eligible insertions in TextEdit and Mail requires a separate opt-in.
+In **Settings → Dictionary**, review a suggested spelling after two independent corrections. Suggestions work without the Mac Keychain. Checking eligible insertions in TextEdit and Mail requires a separate opt-in and Accessibility access.
 
-[Release notes](docs/releases/1.5.0.md) · [What we tested](docs/releases/1.5.0-checks.md) · [Set up voice typing](docs/voice-typing.md)
+[Release notes](docs/releases/1.5.1.md) · [What we tested](docs/releases/1.5.1-checks.md) · [Set up voice typing](docs/voice-typing.md)
 
 [Try it locally](docs/product/local-testing.md) · [Explore the features](docs/product/personal-feature-map.md) · [Build from source](BUILD.md) · [Published releases](https://github.com/Saransh-Sharma/SilkScribe/releases)
 

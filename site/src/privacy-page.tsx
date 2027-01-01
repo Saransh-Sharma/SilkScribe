@@ -36,7 +36,7 @@ const sections = [
     id: "dictionary",
     title: "Dictionary and spelling suggestions",
     paragraphs: [
-      "Spelling suggestions start off. If you turn them on, a correction in a saved transcript leaves a coded fingerprint and a reference to that passage on your Mac. The key stays in the Mac Keychain. After the same correction in two passages, the dictionary shows both spellings for review.",
+      "Spelling suggestions start off. If you turn them on, a correction in a saved transcript leaves a coded fingerprint and a reference to that passage on your Mac. A separate private file on your Mac holds the key. Spelling suggestions do not use the Keychain. After the same correction in two passages, the dictionary shows both spellings for review.",
       "Edits in other Mac apps require a separate opt-in. For up to ten seconds after voice typing in an empty, supported TextEdit or Mail field, SilkScribe can use Accessibility to check the inserted text for a spelling change. It skips unsupported fields and stops if you switch away.",
       "Pending corrections stay local for up to 30 days. Deleting or redacting a source withdraws its correction. Turn suggestions off or clear pending corrections in Settings → Dictionary. A dismissal keeps a fingerprint until you reset dismissals. Approved words remain until you remove them.",
     ],
