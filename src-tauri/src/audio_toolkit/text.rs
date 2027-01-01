@@ -38,8 +38,13 @@ pub(crate) fn implausible_speech(text: &str, seconds: f64) -> bool {
                 continue;
             }
             matched += 1;
+            let run = matched + period;
+            // A decoder may recover and finish a plausible sentence on
+            // either side of a loop. Require eight cycles and a large share
+            // of the passage before interrupting that surrounding speech.
+            let embedded_loop = period > 1 && run >= 8 * period && run * 3 >= words.len();
             if matched >= (4 * period).max(9)
-                && (matched + period >= 24 || (matched + period) * 2 >= words.len())
+                && (run >= 24 || run * 2 >= words.len() || embedded_loop)
             {
                 return true;
             }
@@ -53,6 +58,14 @@ fn reject_decoder_cycles_but_keep_replies_numbers_and_spoken_revisions() {
     assert!(implausible_speech(&"Wind. WIND, ".repeat(55), 0.27));
     assert!(implausible_speech(&"कल हम बात करेंगे। ".repeat(10), 14.));
     assert!(implausible_speech(&"tick ".repeat(15), 10.));
+    let sentence = |count| {
+        format!(
+        "We need a map of the site and the schedule before we plan the trip. {} Please call the team at the office when you have a minute to discuss it.",
+        "Next week, ".repeat(count)
+    )
+    };
+    assert!(implausible_speech(&sentence(9), 13.));
+    assert!(!implausible_speech(&sentence(3), 13.));
     assert!(implausible_speech(
         "one two three four five six seven eight nine ten eleven twelve",
         0.25

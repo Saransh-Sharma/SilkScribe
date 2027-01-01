@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.5.4] — Quiet voices in busy rooms
+## [1.5.5] — Quiet voices in busy rooms
 
 - Listen again for soft syllables behind sustained noise. Require changing speech bands and independent detector confidence before recovering a missed interval.
 - Check for background playback and isolated false starts in long dictations. Keep uncertain text in All dictations for review before inserting it anywhere.

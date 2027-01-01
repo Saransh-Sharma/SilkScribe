@@ -252,7 +252,7 @@ jobs:
             assets+=("$RUNNER_TEMP/engines"/*.tar.gz)
           fi
           if [[ "$GITHUB_REF_NAME" == v1.5.2 ]]; then RELEASE_SUFFIX=" · Quiet speech and Hinglish"; fi
-          if [[ "$GITHUB_REF_NAME" == v1.5.4 ]]; then RELEASE_SUFFIX=" · Quiet voices in busy rooms"; fi
+          if [[ "$GITHUB_REF_NAME" == v1.5.5 ]]; then RELEASE_SUFFIX=" · Quiet voices in busy rooms"; fi
           notes=(--generate-notes)
           if [[ -f "docs/releases/${GITHUB_REF_NAME#v}.md" ]]; then
             notes=(--notes-file "docs/releases/${GITHUB_REF_NAME#v}.md")
@@ -279,7 +279,7 @@ jobs:
             --downloaded "$RUNNER_TEMP/downloaded" --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
 
       - name: Publish only when explicitly requested by the annotated release tag
-        if: github.ref_name == 'v1.5.4'
+        if: github.ref_name == 'v1.5.5'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

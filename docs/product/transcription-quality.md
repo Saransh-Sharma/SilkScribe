@@ -24,7 +24,7 @@ Meetings and imports keep separate preferences. A prepared Flex stack can serve 
 
 The signed Mac app uses the existing verified MeetingCore and optional engine downloads. The host checks also work with those pinned workers. The new Python implementation in this checkout requires a newly packaged worker to execute. Qwen weight reuse stays disabled in release builds pending [the separate worker trial](../../scripts/local-models/QUALIFICATION.md). No installed packs need replacing for the app update.
 
-## Quiet voices in busy rooms in 1.5.4
+## Quiet voices in busy rooms in 1.5.5
 
 Voice typing checks only the microphone audio captured during a take. It samples the room level before applying gain. A separate Silero state can revisit up to six seconds of rejected audio. Overlapping 30 ms windows estimate the noise floor across frequencies. Movement in several speech bands and sustained model confidence must agree. Spectral attenuation and the extra detector gain stay out of the recognized recording. Brief machine noise at onset and isolated clicks have additional checks.
 
