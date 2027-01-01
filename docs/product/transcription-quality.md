@@ -24,7 +24,7 @@ Meetings and imports keep separate preferences. A prepared Flex stack can serve 
 
 The signed Mac app uses the existing verified MeetingCore and optional engine downloads. The host checks also work with those pinned workers. The new Python implementation in this checkout requires a newly packaged worker to execute. Qwen weight reuse stays disabled in release builds pending [the separate worker trial](../../scripts/local-models/QUALIFICATION.md). No installed packs need replacing for the app update.
 
-## Quiet voices in busy rooms in 1.5.3
+## Quiet voices in busy rooms in 1.5.4
 
 Voice typing checks only the microphone audio captured during a take. It samples the room level before applying gain. A separate Silero state can revisit up to six seconds of rejected audio. Overlapping 30 ms windows estimate the noise floor across frequencies. Movement in several speech bands and sustained model confidence must agree. Spectral attenuation and the extra detector gain stay out of the recognized recording. Brief machine noise at onset and isolated clicks have additional checks.
 
@@ -32,7 +32,9 @@ Long quiet Parakeet dictations can split near low-energy pauses. The app rejoins
 
 If the app hears a sustained, faint, band-limited voice over room noise, or a few disconnected bursts in a long noisy take, the warning points to **Voice typing → All dictations**. The text follows the normal history policy. Review and copy it there. The app skips paste, snippets and remote cleanup for this result. The check cannot identify who spoke. A speakerphone or a distant person can sound like a TV. A clear TV voice, a person nearby or speech overlapping your own can still reach the cursor.
 
-Meeting previews revisit only missed microphone intervals, leaving room for the primary detector’s pre-roll. The final meeting and import pass levels very quiet, confirmed intervals on a temporary recognition copy, resetting at recording breaks and skipping blocks with detected echo. These paths keep the original audio and timeline. They allow distant speakers. No model, voice enrollment or always-on listening is required for the extra check beyond the existing local speech stack.
+Meeting previews revisit only missed microphone intervals, leaving room for the primary detector’s pre-roll. The final meeting and import pass levels very quiet, confirmed intervals on a temporary recognition copy, resetting at recording breaks and skipping blocks with detected echo. These paths keep the original audio and timeline. They allow distant speakers. The extra check uses the installed models. It needs neither voice enrollment nor always-on listening.
+
+The app also checks automatic recognition against the available time and looks for runaway repetitions. Voice typing offers the existing retry path. Affected meeting clips retain their speaker and timing with an audio review marker. Mixed-language turns are checked before translation and again afterward, so a loop cannot become evidence just because a translation looks fluent. User edits and approved snippets are outside these checks.
 
 ### Repeat the longer tests
 

@@ -1,11 +1,12 @@
 # Changelog
 
-## [1.5.3] — Quiet voices in busy rooms
+## [1.5.4] — Quiet voices in busy rooms
 
 - Listen again for soft syllables behind sustained noise. Require changing speech bands and independent detector confidence before recovering a missed interval.
 - Check for background playback and isolated false starts in long dictations. Keep uncertain text in All dictations for review before inserting it anywhere.
 - Split long, faint Parakeet dictations near pauses and join the timestamps. Preserve single-pass recognition for ordinary takes.
 - Extend quiet-speech recovery to meeting previews and the recognition copy of a meeting or import. Preserve the source recording.
+- Catch runaway word and phrase loops before insertion or translation. Keep the affected meeting passage available for review at its original timestamp.
 
 ## [1.5.2] — Quiet speech and Hinglish
 

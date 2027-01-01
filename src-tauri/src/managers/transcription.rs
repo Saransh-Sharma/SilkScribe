@@ -737,6 +737,7 @@ impl TranscriptionManager {
         let st = std::time::Instant::now();
 
         debug!("Audio vector length: {}", audio.len());
+        let duration = audio.len() as f64 / 16_000.;
 
         if audio.is_empty() {
             debug!("Empty audio vector");
@@ -964,10 +965,38 @@ impl TranscriptionManager {
         if let Some(probe) = self.memory_probe.lock().ok().and_then(|mut p| p.take()) {
             probe.finish();
         }
+        let mut result = result;
+        check_model_output(&mut result, duration, meeting)?;
         let result = finalize_result(result, &settings, meeting, english, prompt.as_deref());
         info!("Transcription completed in {}ms", st.elapsed().as_millis());
         result
     }
+}
+
+fn check_model_output(
+    result: &mut transcribe_rs::TranscriptionResult,
+    duration: f64,
+    meeting: bool,
+) -> Result<()> {
+    use crate::audio_toolkit::text::implausible_speech;
+    if !meeting {
+        // A failed take follows the existing audio retry path. Never paste
+        // or expand a phrase that appears to be a decoder loop.
+        anyhow::ensure!(
+            !implausible_speech(&result.text, duration),
+            "The speech engine repeated itself. Retry this take."
+        );
+    } else if let Some(segments) = result.segments.as_mut().filter(|s| !s.is_empty()) {
+        // finalize_result reconstructs text from these exact timed lines.
+        for segment in segments {
+            if implausible_speech(&segment.text, f64::from(segment.end - segment.start)) {
+                segment.text = "[Translation unclear. Check audio.]".into();
+            }
+        }
+    } else if implausible_speech(&result.text, duration) {
+        result.text = "[Translation unclear. Check audio.]".into();
+    }
+    Ok(())
 }
 
 /// A conservative byte budget also bounds byte-level BPE token count.
@@ -1074,6 +1103,17 @@ mod output_tests {
                 text: text.to_owned(),
             }]),
         }
+    }
+    #[test]
+    fn decoder_loop_is_retryable_for_typing_and_timed_for_review_in_meetings() {
+        let mut result = timed(&"echo ".repeat(90));
+        assert!(check_model_output(&mut result, 4.25, false).is_err());
+        check_model_output(&mut result, 4.25, true).unwrap();
+        let settings = crate::settings::get_default_settings();
+        let result = finalize_result(result, &settings, true, true, None).unwrap();
+        assert_eq!(result.text, "[Translation unclear. Check audio.]");
+        let segment = &result.segments.unwrap()[0];
+        assert_eq!((segment.start, segment.end), (0.5, 4.25));
     }
     #[test]
     fn dictation_and_meetings_share_spelling_but_keep_different_evidence() {

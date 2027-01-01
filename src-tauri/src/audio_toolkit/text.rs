@@ -14,6 +14,60 @@ fn spans(text: &str) -> Vec<regex::Match<'_>> {
     TOKEN.find_iter(text).collect()
 }
 
+/// Some decoders fill their entire token budget on a fragment of room
+/// noise. Check *model output* only, before spellings, snippets and edits.
+/// Allow a short burst, abbreviations and imprecise timestamp boundaries.
+pub(crate) fn implausible_speech(text: &str, seconds: f64) -> bool {
+    let duration = seconds.max(0.);
+    if text.chars().count() as f64 > 120. + (duration * 60.).ceil() {
+        return true;
+    }
+    let lower = text.to_lowercase();
+    let words = spans(&lower);
+    if words.len() as f64 > 8. + (duration * 8.).ceil() {
+        return true;
+    }
+    // Compare adjacent runs, ignoring differences in case and punctuation.
+    // This catches a single repeated word and cycles of several words while
+    // preserving ordinary hesitations, repeated names and short corrections.
+    for period in 1..=12.min(words.len() / 5) {
+        let mut matched = 0;
+        for (a, b) in words.iter().zip(&words[period..]) {
+            if a.as_str() != b.as_str() {
+                matched = 0;
+                continue;
+            }
+            matched += 1;
+            if matched >= (4 * period).max(9)
+                && (matched + period >= 24 || (matched + period) * 2 >= words.len())
+            {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+#[test]
+fn reject_decoder_cycles_but_keep_replies_numbers_and_spoken_revisions() {
+    assert!(implausible_speech(&"Wind. WIND, ".repeat(55), 0.27));
+    assert!(implausible_speech(&"कल हम बात करेंगे। ".repeat(10), 14.));
+    assert!(implausible_speech(&"tick ".repeat(15), 10.));
+    assert!(implausible_speech(
+        "one two three four five six seven eight nine ten eleven twelve",
+        0.25
+    ));
+    for text in [
+        "No, no, no.",
+        "Monday, sorry, Tuesday.",
+        "We won't launch on Friday.",
+        "हाँ हाँ ठीक है",
+        "one two one two one two",
+    ] {
+        assert!(!implausible_speech(text, 0.5));
+    }
+}
+
 fn can_join(text: &str, from: usize, to: usize) -> bool {
     text[from..to].chars().all(|c| c == ' ' || c == '\t')
 }

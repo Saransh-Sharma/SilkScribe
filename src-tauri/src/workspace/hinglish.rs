@@ -470,6 +470,40 @@ fn review_flags(stage: &Value, count: usize) -> Result<Vec<bool>> {
     Ok(disputed)
 }
 
+/// Quarantine implausible results at both model boundaries. Keep a slot for
+/// every clip so speaker assignment, source seeking and review still work.
+fn checked_turns(
+    mut decoded: Value,
+    clips: &[SpeakerTurn],
+    cancelled: &AtomicBool,
+    translate: impl FnOnce(&[&str]) -> Result<Value>,
+) -> Result<Vec<String>> {
+    use crate::audio_toolkit::text::implausible_speech;
+    let source = decoded["lines"]
+        .as_array_mut()
+        .filter(|s| s.len() == clips.len())
+        .ok_or_else(|| anyhow::anyhow!("Incomplete transcription"))?;
+    let mut held = Vec::with_capacity(clips.len());
+    for (raw, clip) in source.iter_mut().zip(clips) {
+        ensure!(!cancelled.load(Ordering::Relaxed), "Cancelled");
+        let text = raw
+            .as_str()
+            .ok_or_else(|| anyhow::anyhow!("Invalid transcription"))?;
+        let unsafe_turn = implausible_speech(text, clip.end - clip.start);
+        held.push(unsafe_turn);
+        if unsafe_turn {
+            *raw = Value::String(String::new());
+        }
+    }
+    let mut lines = checked_lines(&decoded, clips.len(), cancelled, translate)?;
+    for ((line, clip), held) in lines.iter_mut().zip(clips).zip(held) {
+        if held || implausible_speech(&line.replace(REVIEW, ""), clip.end - clip.start) {
+            *line = REVIEW.into();
+        }
+    }
+    Ok(lines)
+}
+
 /// Translation is independent per turn. Borrow exact, case-sensitive lines
 /// within this request only. ASR flags still refer to individual audio clips,
 /// while translator flags must follow each duplicate back to its own position.
@@ -697,7 +731,7 @@ impl Workspace {
             )?;
         }
         self.stage(app, doc, Stage::Transcribing, 0.75)?;
-        let lines = checked_lines(&decoded, clips.len(), &self.cancelled, |pending| {
+        let lines = checked_turns(decoded, &clips, &self.cancelled, |pending| {
             run(
                 json!({"protocol":1,"task":"translate","model_path":translation,"lines":pending,"progress_event":progress(doc,0.75,0.25)}),
             )
@@ -739,6 +773,25 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quarantine_repetition_without_moving_the_next_speaker_or_translating_garbage() -> Result<()>
+    {
+        let decoded = json!({"lines":["हाँ ".repeat(110),"We will meet on Monday.","मैं कल आऊँगा"]});
+        let clips = (0..3)
+            .map(|i| SpeakerTurn {
+                speaker: format!("speaker-{i}"),
+                start: i as f64 * 2.,
+                end: i as f64 * 2. + 0.9,
+            })
+            .collect::<Vec<_>>();
+        let lines = checked_turns(decoded, &clips, &AtomicBool::new(false), |pending| {
+            assert_eq!(pending.len(), 1);
+            Ok(json!({"lines":["Will arrive ".repeat(32)]}))
+        })?;
+        assert_eq!(lines, [REVIEW, "We will meet on Monday.", REVIEW]);
+        Ok(())
+    }
 
     #[test]
     fn mixed_decisions_are_checked_independently_and_never_change_segment_count() -> Result<()> {
@@ -1143,7 +1196,7 @@ mod tests {
                 println!("Second pass {}", result["lines"]);
                 Ok(result)
             })?;
-            let lines = checked_lines(&decoded, clips.len(), &cancel, |pending| {
+            let lines = checked_turns(decoded, &clips, &cancel, |pending| {
                 run(
                     &translator,
                     json!({"protocol":1,"task":"translate","model_path":models.join("indic-mt"),"lines":pending}),

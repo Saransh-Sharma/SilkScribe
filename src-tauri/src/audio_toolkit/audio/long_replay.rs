@@ -64,13 +64,17 @@ fn replay_long_recordings() -> anyhow::Result<()> {
             text =
                 crate::managers::transcription::passage::parakeet(model, &take.samples, true)?.text;
         }
+        let retry = crate::audio_toolkit::text::implausible_speech(
+            &text,
+            take.samples.len() as f64 / 16_000.,
+        );
         writeln!(
             output,
             "{}",
             serde_json::json!({
                 "name": name, "samples": samples.len(), "kept": take.samples.len(),
                 "ranges": take.retained, "recovered": take.recovered_samples,
-                "detector_ms": elapsed, "text": text, "review": take.review_before_paste
+                "detector_ms": elapsed, "text": text, "review": take.review_before_paste, "retry": retry
             })
         )?;
     }

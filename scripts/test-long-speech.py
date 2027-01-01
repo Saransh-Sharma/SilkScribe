@@ -211,11 +211,14 @@ def main():
             noise = name.startswith("only_")
             if decoding:
                 words = tokens(row["text"])
-                scores += f" words {len(words)} review {row['review']}"
+                scores += (
+                    f" words {len(words)} review {row['review']} retry {row['retry']}"
+                )
                 if not noise:
                     scores += f" script error {errors(target, words) / len(target):.1%}"
-                if (noise and row["text"].strip() and not row["review"]) or (
-                    not noise and (not words or row["review"])
+                held = row["review"] or row["retry"]
+                if (noise and row["text"].strip() and not held) or (
+                    not noise and (not words or held)
                 ):
                     failures.append(name)
             if not noise and not kept:
