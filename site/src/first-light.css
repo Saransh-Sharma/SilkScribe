@@ -209,6 +209,11 @@
 .install .install-requirements {
   font-size: 15px;
 }
+.install .install-requirements a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .homeward {
   width: 100%;
   display: block;

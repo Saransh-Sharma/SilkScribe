@@ -73,7 +73,7 @@ export function MarketingPage() {
               {installerBytes &&
                 ` · ${(installerBytes / 1_000_000).toFixed(2)} MB`}
               <br />
-              Add speech models when you need them.
+              <a href={links.models}>Compare models and Mac test results</a>
             </p>
             <div className="actions">
               <MacDownload />

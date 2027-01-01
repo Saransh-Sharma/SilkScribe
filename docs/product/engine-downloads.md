@@ -1,8 +1,10 @@
 # What downloads on your Mac
 
-[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.8/SilkScribe_1.5.8_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
+[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.10/SilkScribe_1.5.10_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
 
 On an Apple silicon Mac with macOS 15 or later, download just the **DMG**. Open it, drag SilkScribe to Applications, eject the image and launch the copy in Applications. The other files on GitHub are for the updater and meeting setup. You can leave them there. No Python installation, developer tools or model hosting account is required.
+
+[Compare models and Mac test results](model-guide.md)
 
 ## Start with the smallest setup that does the job
 
