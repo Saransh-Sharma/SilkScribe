@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 const installer =
-  "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.2/SilkScribe_1.5.2_aarch64.dmg";
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.8/SilkScribe_1.5.8_aarch64.dmg";
 const releaseNotes =
-  "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.2";
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.8";
 for (const width of [320, 375, 768, 1024, 1440]) {
   test("Explore a meeting and draft at " + width, async ({ page }) => {
     const errors: string[] = [];
@@ -136,7 +136,7 @@ test("All three pages contain meaningful HTML without JavaScript", async ({
       for (const link of await downloads.all())
         await expect(link).toHaveAttribute("href", installer);
       await expect(
-        page.getByRole("link", { name: "What’s new in 1.5.2" }),
+        page.getByRole("link", { name: "What’s new in 1.5.8" }),
       ).toHaveAttribute("href", releaseNotes);
       await expect(page.locator("#get .release-line a")).toHaveAttribute(
         "href",
