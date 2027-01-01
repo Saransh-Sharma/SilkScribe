@@ -2,7 +2,7 @@
   "name": "silkscribe-app",
   "private": true,
   "description": "Personal meeting notes, searchable transcripts and voice typing with on-device AI.",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "type": "module",
   "scripts": {
     "dev": "vite",

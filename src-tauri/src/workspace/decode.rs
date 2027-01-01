@@ -1,5 +1,5 @@
 //! Incremental decoder: bounded buffers, never load an entire imported file into RAM.
-use crate::audio_toolkit::audio::SpeechGain;
+use crate::audio_toolkit::audio::MeetingGain;
 use anyhow::{bail, Result};
 use std::{
     fs::File,
@@ -182,7 +182,7 @@ pub(super) fn speech_copy(
         .tempfile_in(dir)?;
     let (file, path) = tmp.into_parts();
     let mut output = hound::WavWriter::new(std::io::BufWriter::new(file), spec)?;
-    let mut gains = [SpeechGain::default(), SpeechGain::default()];
+    let mut gains = [MeetingGain::default(), MeetingGain::default()];
     let mut echo = EchoReference::default();
     let mut positions = breaks
         .unwrap_or_default()
@@ -200,7 +200,7 @@ pub(super) fn speech_copy(
         while positions.peek().is_some_and(|&at| at <= cursor) {
             positions.next();
             echo = EchoReference::default();
-            gains = [SpeechGain::default(), SpeechGain::default()];
+            gains = [MeetingGain::default(), MeetingGain::default()];
         }
         let n = 480.min(positions.peek().copied().unwrap_or(len).min(len) - cursor);
         for value in &mut input[..n] {
@@ -221,14 +221,14 @@ pub(super) fn speech_copy(
             }
             if !valid {
                 tracks = None;
-                gains = [SpeechGain::default(), SpeechGain::default()];
+                gains = [MeetingGain::default(), MeetingGain::default()];
             }
         }
         if tracks.is_none() {
             left[..n].copy_from_slice(&input[..n]);
         }
         if tracks.is_some() && echo.observe(&left[..n], &right[..n]) {
-            gains[0] = SpeechGain::default();
+            gains[0] = MeetingGain::default();
         } else {
             gains[0].process(&mut left[..n]);
         }

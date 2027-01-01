@@ -9,7 +9,7 @@
 use super::capture;
 use super::types::{LiveSegment, LiveSource, LiveTranscript};
 use super::Workspace;
-use crate::audio_toolkit::audio::SpeechGain;
+use crate::audio_toolkit::audio::MeetingGain;
 use crate::audio_toolkit::text::needs_english_review;
 use crate::audio_toolkit::vad::{SileroVad, SmoothedVad, VadFrame, VoiceActivityDetector};
 use crate::managers::model::ModelManager;
@@ -45,7 +45,7 @@ pub(crate) struct Utterance {
 /// Splits one source's audio into utterances.
 pub(crate) struct Segmenter {
     source: LiveSource,
-    gain: SpeechGain,
+    gain: MeetingGain,
     vad: Box<dyn VoiceActivityDetector>,
     /// Samples not yet making up a whole frame, starting at `pending_start`.
     pending: Vec<f32>,
@@ -58,7 +58,7 @@ impl Segmenter {
     pub(crate) fn new(source: LiveSource, vad: Box<dyn VoiceActivityDetector>) -> Self {
         Self {
             source,
-            gain: SpeechGain::default(),
+            gain: MeetingGain::default(),
             vad,
             pending: Vec::new(),
             pending_start: 0,
@@ -75,7 +75,7 @@ impl Segmenter {
                 // Samples were dropped upstream; don't join audio across the gap.
                 self.flush(out);
                 self.vad.reset();
-                self.gain = SpeechGain::default();
+                self.gain = MeetingGain::default();
             }
             self.pending.clear();
             self.pending_start = start_frame;

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.2] — Quiet speech and Hinglish
+
+- Recover quieter replies and clauses in voice typing. Check changes in frequency and level to distinguish speech from a steady or surging fan.
+- Level quiet microphone and call audio independently for meeting recognition. Keep playback and source timing intact.
+- Check Hinglish decisions one clause at a time. Recheck selected ambiguous dates and conditions against the audio, protect names and flag conflicting translations.
+- Retry malformed output once for independent local speech and translation stages. Respect cancellation and leave draft generation alone.
+
 ## [1.5.1] — Mac microphone and spelling fixes
 
 - Handle invalid device latency when starting voice typing.

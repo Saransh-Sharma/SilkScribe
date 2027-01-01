@@ -1,4 +1,4 @@
-use super::SpeechGain;
+use super::gain::{recovery_scale, SpeechGain};
 use crate::audio_toolkit::{vad::VadFrame, VoiceActivityDetector};
 use std::{
     collections::VecDeque,
@@ -209,7 +209,8 @@ impl Retention {
         if n == 0 {
             return;
         }
-        let scale = Self::short_reply(pending, n);
+        let scale = recovery_scale(pending.iter().take(n).map(|p| &p.samples[..p.valid]))
+            .or_else(|| Self::short_reply(pending, n));
         let mut frames = pending.drain(..n);
         let Some(rescue) = rescue else { return };
         let mut gain = SpeechGain::with_cap(4.);
@@ -246,7 +247,15 @@ impl Retention {
                 let valid = data.len() - (FRAME - p.valid);
                 let end = p.start + p.valid;
                 let actual = valid.min(end - from);
+                let saved = take.samples.len();
                 take.append(end - actual, &data[valid - actual..valid], true);
+                // High detector gain beside ordinary pre-roll can bury the
+                // rest of a sentence. Undo it before leveling the whole take.
+                if let Some(scale) = scale.filter(|&s| s > 4.) {
+                    for sample in &mut take.samples[saved..] {
+                        *sample /= scale;
+                    }
+                }
             }
         }
     }
@@ -257,6 +266,8 @@ impl Retention {
             self.take.samples.clear();
             self.take.retained.clear();
             self.take.recovered_samples = 0;
+        } else if self.detector.is_some() {
+            self.gain.level_take(&mut self.take.samples);
         }
         RecordedTake {
             samples: std::mem::take(&mut self.take.samples),
@@ -480,7 +491,7 @@ mod tests {
         };
         let main = detector()?;
         let rescue = detector()?;
-        for level in [0, -12, -24, -36, -42, -48, -54, -120] {
+        for level in [0, -12, -24, -36, -42, -48, -54, -60, -66, -120] {
             let scale = if level == -120 {
                 0.
             } else {
@@ -506,6 +517,12 @@ mod tests {
             let (before_ms, after_ms) = (before.len() / 16, after.samples.len() / 16);
             let before_text = decode(before)?;
             let after_text = decode(after.samples)?;
+            if std::env::var_os("SILKSCRIBE_EXPECT_SILENCE").is_some() {
+                assert!(
+                    after.retained.is_empty() && after_text.is_empty(),
+                    "False activation at {level} dB"
+                );
+            }
             if scale == 0. {
                 assert!(after.retained.is_empty() && after.recovered_samples == 0);
                 assert!(before_text.is_empty() && after_text.is_empty());

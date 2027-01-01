@@ -24,7 +24,17 @@ Meetings and imports keep separate preferences. A prepared Flex stack can serve 
 
 The signed Mac app uses the existing verified MeetingCore and optional engine downloads. The host checks also work with those pinned workers. The new Python implementation in this checkout requires a newly packaged worker to execute. Qwen weight reuse stays disabled in release builds pending [the separate worker trial](../../scripts/local-models/QUALIFICATION.md). No installed packs need replacing for the app update.
 
-## What was measured
+## Quiet audio and Hinglish in 1.5.2
+
+Voice typing keeps the ordinary 2× gain limit while you speak. A rejected interval of up to six seconds can get a second look. The detector checks sustained energy, zero crossings and changes in frequency content. It can use up to 96× gain for very faint, changing sound. This is a ceiling, and a separate Silero pass still has to detect speech. The app removes high detector gain before matching levels across a wholly quiet take. A loud sound immediately limits gain. Silence used to initialize the detector never enters the recording.
+
+Meetings use a rolling 480 ms estimate per channel on the recognition copy. Pauses reset the estimate. Capture and playback keep the original levels. For Flex, up to 100 ms of verified quiet lead-in can help preserve an initial consonant. It cannot overlap an existing turn or cross a known edit or pause. Saved timestamps stay unchanged.
+
+The English translator sees complete clauses and normalized spellings of common meeting terms. The app checks days, time, conditional actions, names and negations for each clause. Flex can recheck an ambiguous weekday before a second dated decision, or the actor in an explicit Hindi condition. Up to eight passages get two alternate alignments in one extra worker request. Both readings must agree on the correction and preserve the surrounding words. A disagreement leaves the passage marked for review. Uncertainty in one clause keeps the whole timed passage out of generated notes until confirmed. Local speech and translation stages can retry once on malformed worker output. Cancelling stops the retry.
+
+Neither extra gain nor agreement between runs guarantees accuracy. Check proper names, short answers and deadlines against the audio. A whisper mixed with loud background noise may contain too little information for the model.
+
+## Earlier measurements through 1.5.1
 
 On Apple silicon, the [fixture replay](../../scripts/test-quiet-speech.sh) used synthesized Mac speech, the bundled Silero detector and local Parakeet v3 INT8. Each row compares the same PCM input through the earlier retention logic and the revised logic. Negative dB values are digital attenuation relative to the source file.
 
@@ -36,7 +46,7 @@ On Apple silicon, the [fixture replay](../../scripts/test-quiet-speech.sh) used 
 | “No, the budget was not approved”, −54 dB | Stopped after “No” | Kept the full clause |
 | Silence, simulated typing, white noise and a modulated test tone | Some clicks reached the decoder | No retained speech or text across the tested levels |
 
-The normal gain cap is 2×. A single recheck of eligible rejected speech can use up to 4×. No detector-only padding becomes recorded speech. The meeting path can adjust separate microphone and call channels on a temporary processing copy. It avoids extra gain on strongly correlated call bleed. Dictation history stores the decoder input for retries. The meeting recording remains available for playback.
+In 1.5.1 the normal gain cap was 2×. A single recheck of eligible rejected speech could use up to 4×. No detector-only padding becomes recorded speech. The meeting path can adjust separate microphone and call channels on a temporary processing copy. It avoids extra gain on strongly correlated call bleed. Dictation history stores the decoder input for retries. The meeting recording remains available for playback.
 
 An isolated optimized Rust comparison used the matcher from commit `c5bcff1` and the new matcher. Both produced “send the SilkScribe build to Robin on Tuesday and ask for approval” from “Silk Scribe” in that sentence. The test used 999 numbered Product terms and SilkScribe, threshold 0.18, one cold call and 21 warm calls. On two runs the median warm lookup was 15–29 ms before and 7–8 µs after. The new cold lookup took 0.5–0.7 ms. This measures dictionary matching alone. It excludes model startup, inference, alias-heavy lists, other cleanup and insertion.
 
@@ -46,6 +56,8 @@ Run from the repository root on a Mac with the Rust dependencies already cached.
 
 ```sh
 bash scripts/test-quiet-speech.sh
+# With ffmpeg, the installed app and its Flex, Nemotron and translation packs
+bash scripts/test-hinglish.sh
 bash scripts/test-meeting-capture.sh
 work=$(mktemp -d)
 xcrun swiftc src-tauri/swift/edit_observation.swift tests/native/spelling_ranges.swift -o "$work/ranges"

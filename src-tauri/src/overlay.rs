@@ -92,30 +92,6 @@ fn preview_dwell_ms(text: &str) -> u64 {
     (1100 + count * 26).clamp(1500, 3600)
 }
 
-#[cfg(test)]
-mod preview_tests {
-    use super::*;
-
-    #[test]
-    fn keeps_short_formatted_results_and_omits_blanks() {
-        assert_eq!(
-            build_preview("  • One.\n• Two!  ").as_deref(),
-            Some("• One.\n• Two!")
-        );
-        assert_eq!(build_preview("  \n "), None);
-    }
-
-    #[test]
-    fn bounds_display_without_splitting_graphemes() {
-        let word = "👩🏽‍💻";
-        let long = word.repeat(121);
-        assert_eq!(build_preview(&long), Some(format!("{}…", word.repeat(120))));
-        assert_eq!(preview_dwell_ms("Short."), 1500);
-        assert_eq!(preview_dwell_ms(&long), 3600);
-        assert!(preview_dwell_ms(&"test ".repeat(11)) > 1500);
-    }
-}
-
 /// Resolve which theme preference to hand the overlay webview.
 ///
 /// `OverlayAppearance::Auto` defers to the app-wide theme preference; the other
@@ -638,5 +614,29 @@ pub fn emit_levels(app_handle: &AppHandle, levels: &Vec<f32>) {
     // also emit to the recording overlay if it's open
     if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
         let _ = overlay_window.emit("mic-level", levels);
+    }
+}
+
+#[cfg(test)]
+mod preview_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_short_formatted_results_and_omits_blanks() {
+        assert_eq!(
+            build_preview("  • One.\n• Two!  ").as_deref(),
+            Some("• One.\n• Two!")
+        );
+        assert_eq!(build_preview("  \n "), None);
+    }
+
+    #[test]
+    fn bounds_display_without_splitting_graphemes() {
+        let word = "👩🏽‍💻";
+        let long = word.repeat(121);
+        assert_eq!(build_preview(&long), Some(format!("{}…", word.repeat(120))));
+        assert_eq!(preview_dwell_ms("Short."), 1500);
+        assert_eq!(preview_dwell_ms(&long), 3600);
+        assert!(preview_dwell_ms(&"test ".repeat(11)) > 1500);
     }
 }

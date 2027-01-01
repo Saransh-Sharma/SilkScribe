@@ -158,7 +158,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. Ordinary tags leave it unpublished. For the approved 1.5.1 release only, use an annotated tag with the exact message `Publish verified SilkScribe v1.5.1` in place of the lightweight tag above. The workflow publishes only after confirming the tag points to the verified commit on main and the draft download matches every staged file.
+The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. Ordinary tags leave it unpublished. For the approved 1.5.2 release only, use an annotated tag with the exact message `Publish verified SilkScribe v1.5.2` in place of the lightweight tag above. The workflow publishes only after confirming the tag points to the verified commit on main and the draft download matches every staged file.
 
 ## Verification
 

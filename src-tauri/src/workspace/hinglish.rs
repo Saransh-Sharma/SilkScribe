@@ -1,5 +1,6 @@
 //! Diarization precedes ASR. A worker owns its weights for a whole stage.
 //! Mixed-script text travels only through pipes, never the document store.
+mod recheck;
 use super::{packs, types::*, worker, Workspace};
 use crate::audio_toolkit::{SileroVad, VoiceActivityDetector};
 use anyhow::{bail, ensure, Result};
@@ -410,6 +411,47 @@ fn fill_uncovered(
     Ok(())
 }
 
+/// Flex benefits from a little quiet lead-in when the diarizer placed a
+/// boundary at the first consonant. Limit it to verified, unclaimed quiet
+/// audio. Only worker offsets change, never the saved playback ranges.
+fn with_lead_in(
+    audio: &Path,
+    clips: &[SpeakerTurn],
+    breaks: &[f64],
+    cancel: &AtomicBool,
+) -> Result<Vec<SpeakerTurn>> {
+    let mut input = hound::WavReader::open(audio)?;
+    let mut output = clips.to_vec();
+    let sample = |s: f64| (s * 16000.).round() as usize;
+    let mut barriers: Vec<_> = breaks.iter().copied().map(sample).collect();
+    barriers.sort_unstable();
+    let mut previous = 0;
+    for clip in &mut output {
+        ensure!(!cancel.load(Ordering::Relaxed), "Cancelled");
+        let start = sample(clip.start);
+        let end = sample(clip.end);
+        let from = start.saturating_sub(1600).max(previous);
+        previous = end;
+        let barrier = barriers.partition_point(|&s| s <= from);
+        if from >= start
+            || end - from > 240000
+            || barriers.get(barrier).is_some_and(|&s| s <= start)
+        {
+            continue;
+        }
+        // Use only near-silence, with a peak veto even for a brief sound.
+        input.seek(u32::try_from(from)?)?;
+        let mut peak = 0f32;
+        for sample in input.samples::<f32>().take(start - from) {
+            peak = peak.max(sample?.abs());
+        }
+        if peak < 0.0018 {
+            clip.start = from as f64 / 16000.;
+        }
+    }
+    Ok(output)
+}
+
 fn review_flags(stage: &Value, count: usize) -> Result<Vec<bool>> {
     let mut disputed = vec![false; count];
     for key in ["unclear_indices", "truncated_indices"] {
@@ -443,7 +485,7 @@ fn checked_lines(
         .filter(|lines| lines.len() == count)
         .ok_or_else(|| anyhow::anyhow!("Incomplete transcription"))?;
     let disputed = review_flags(decoded, count)?;
-    let mut pending = Vec::new();
+    let mut pending = Vec::<String>::new();
     let mut turns = Vec::with_capacity(count);
     let mut seen = std::collections::HashMap::new();
     for line in source {
@@ -452,20 +494,26 @@ fn checked_lines(
             .as_str()
             .ok_or_else(|| anyhow::anyhow!("Invalid transcription"))?
             .trim();
-        let index = if text.is_empty() || translation::clear_english(text) {
-            None
-        } else {
-            Some(*seen.entry(text).or_insert_with(|| {
-                pending.push(text);
-                pending.len() - 1
-            }))
-        };
-        turns.push((text, index));
+        let mut clauses = Vec::new();
+        for clause in translation::clauses(text) {
+            let index = if clause.is_empty() || translation::clear_english(clause) {
+                None
+            } else {
+                let prepared = translation::prepare(clause);
+                Some(*seen.entry(prepared.clone()).or_insert_with(|| {
+                    pending.push(prepared);
+                    pending.len() - 1
+                }))
+            };
+            clauses.push((clause, index));
+        }
+        turns.push(clauses);
     }
     let (targets, flags) = if pending.is_empty() {
         (Vec::new(), Vec::new())
     } else {
-        let mut response = translate(&pending)?;
+        let request: Vec<_> = pending.iter().map(String::as_str).collect();
+        let mut response = translate(&request)?;
         let targets: Vec<String> = serde_json::from_value(response["lines"].take())?;
         ensure!(
             targets.len() == pending.len(),
@@ -475,17 +523,40 @@ fn checked_lines(
         (targets, flags)
     };
     let mut lines = Vec::with_capacity(count);
-    for ((original, index), flagged) in turns.into_iter().zip(disputed) {
+    for (clauses, flagged) in turns.into_iter().zip(disputed) {
         ensure!(!cancelled.load(Ordering::Relaxed), "Cancelled");
-        let mut text = index.map_or_else(|| original.to_owned(), |i| targets[i].clone());
-        let changed_fact =
-            index.is_some() && !text.contains(REVIEW) && !translation::consistent(original, &text);
-        if text.trim().is_empty()
-            || changed_fact
-            || translation::unresolved(&text.replace(REVIEW, " "))
-        {
-            text = REVIEW.into();
-        } else if (flagged || index.is_some_and(|i| flags[i])) && !text.contains(REVIEW) {
+        let mut text = String::new();
+        for (original, index) in clauses {
+            let restored;
+            let candidate = if let Some(i) = index {
+                restored = translation::restore_subject(original, targets[i].trim());
+                restored.as_deref().unwrap_or(REVIEW)
+            } else {
+                original
+            };
+            let changed_fact = index.is_some_and(|i| {
+                !candidate.contains(REVIEW) && !translation::consistent(&pending[i], candidate)
+            });
+            if !text.is_empty() {
+                if !text.ends_with(['.', '?', '!', ']']) {
+                    text.push('.');
+                }
+                text.push(' ');
+            }
+            if candidate.is_empty()
+                || changed_fact
+                || translation::unresolved(&candidate.replace(REVIEW, " "))
+            {
+                text.push_str(REVIEW);
+            } else {
+                text.push_str(candidate);
+                if index.is_some_and(|i| flags[i]) && !candidate.contains(REVIEW) {
+                    text.push(' ');
+                    text.push_str(REVIEW);
+                }
+            }
+        }
+        if flagged && !text.contains(REVIEW) {
             text.push(' ');
             text.push_str(REVIEW);
         }
@@ -596,11 +667,35 @@ impl Workspace {
                 let _ = std::fs::remove_file(checkpoint.with_extension("turns-partial"));
             }
         }
+        let aligned = if flex && breaks.is_some() {
+            Some(with_lead_in(
+                audio,
+                &clips,
+                breaks.unwrap_or_default(),
+                &self.cancelled,
+            )?)
+        } else {
+            None
+        };
         self.stage(app, doc, Stage::Transcribing, 0.)?;
         let decoder = flex.then(|| pack("indic-flex-kv").ok()).flatten();
-        let decoded = run(
-            json!({"protocol":1,"task":if flex{"flex"}else{engine.as_str()},"model_path":asr,"decoder_path":decoder,"audio_path":audio,"clips":clips,"progress_event":progress(doc,0.,0.75)}),
+        let mut decoded = run(
+            json!({"protocol":1,"task":if flex{"flex"}else{engine.as_str()},"model_path":asr,"decoder_path":decoder,"audio_path":audio,"clips":aligned.as_deref().unwrap_or(&clips),"progress_event":progress(doc,0.,0.75)}),
         )?;
+        if flex {
+            recheck::check(
+                audio,
+                &clips,
+                &mut decoded,
+                &self.cancelled,
+                |path, spans| {
+                    run(
+                        json!({"protocol":1, "task":"flex", "model_path":asr, "decoder_path": decoder,
+                    "audio_path":path, "clips":spans}),
+                    )
+                },
+            )?;
+        }
         self.stage(app, doc, Stage::Transcribing, 0.75)?;
         let lines = checked_lines(&decoded, clips.len(), &self.cancelled, |pending| {
             run(
@@ -644,6 +739,66 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mixed_decisions_are_checked_independently_and_never_change_segment_count() -> Result<()> {
+        let decoded = json!({"lines":["Friday को launch नहीं करेंगे Monday को testing के बाद करेंगे","Monday को testing के बाद करेंगे", "Meera कल report भेजेगी"]});
+        let lines = checked_lines(&decoded, 3, &AtomicBool::new(false), |pending| {
+            assert_eq!(
+                pending,
+                &[
+                    "Friday को launch नहीं करेंगे।",
+                    "Monday को testing के बाद करेंगे।",
+                    "\"Meera\" कल report भेजेगी।"
+                ]
+            );
+            Ok(
+                json!({"lines":["We will launch on Friday.", "We'll do it after testing on Monday.", "\"Meera\" will send the report tomorrow."]}),
+            )
+        })?;
+        assert_eq!(
+            lines,
+            [
+                format!("{REVIEW} We'll do it after testing on Monday."),
+                "We'll do it after testing on Monday.".to_string(),
+                "Meera will send the report tomorrow.".to_string()
+            ]
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn lead_in_cannot_cross_another_speaker_edit_or_sound() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("lead.wav");
+        let mut out = hound::WavWriter::create(
+            &path,
+            hound::WavSpec {
+                channels: 1,
+                sample_rate: 16000,
+                bits_per_sample: 32,
+                sample_format: hound::SampleFormat::Float,
+            },
+        )?;
+        for i in 0..64000 {
+            out.write_sample(if i == 31500 { 0.02f32 } else { 0. })?;
+        }
+        out.finalize()?;
+        let clips = [
+            turn(0., 0.95, "A"),
+            turn(1., 1.5, "B"),
+            turn(2., 2.5, "C"),
+            turn(3., 3.5, "D"),
+        ];
+        let worker = with_lead_in(&path, &clips, &[3.], &AtomicBool::new(false))?;
+        assert_eq!(
+            worker.iter().map(|c| c.start).collect::<Vec<_>>(),
+            [0., 0.95, 2., 3.]
+        );
+        assert_eq!(clips[1].start, 1.);
+        assert!(with_lead_in(&path, &clips, &[], &AtomicBool::new(true)).is_err());
+        Ok(())
+    }
 
     #[test]
     fn duplicate_turns_keep_timing_order_and_independent_review_flags() -> Result<()> {
@@ -912,6 +1067,86 @@ mod tests {
             clips(&[turn(0., 2., "a"), turn(1., 1.02, "b")], Some(&[]))?.len(),
             3
         );
+        Ok(())
+    }
+
+    /// Only synthetic audio from the local fixture script. Exercise the
+    /// actual installed workers with network access denied.
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "Requires the signed app and downloaded Flex, Nemotron and translation packs"]
+    fn replay_hinglish() -> Result<()> {
+        use std::{
+            io::Write,
+            path::PathBuf,
+            process::{Command, Stdio},
+        };
+        let dir = PathBuf::from(std::env::var_os("SILKSCRIBE_FIXTURE_DIR").unwrap());
+        let models = PathBuf::from(std::env::var_os("SILKSCRIBE_TEST_MODELS").unwrap());
+        let translator = PathBuf::from(std::env::var_os("SILKSCRIBE_TEST_TRANSLATOR").unwrap());
+        let core = Path::new("/Applications/SilkScribe.app/Contents/Resources/resources/local-runtime/MeetingCore/MeetingCore");
+        let run = |exe: &Path, input: Value| -> Result<Value> {
+            let mut child = Command::new("/usr/bin/sandbox-exec")
+                .args(["-p", "(version 1) (allow default) (deny network*)"])
+                .arg(exe)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::null())
+                .spawn()?;
+            writeln!(child.stdin.take().unwrap(), "{input}")?;
+            let output = child.wait_with_output()?;
+            ensure!(output.status.success(), "Worker failed");
+            let mut response: Value = serde_json::from_slice(&output.stdout)?;
+            ensure!(
+                response["protocol"] == 1 && response.get("error").is_none(),
+                "Wrong worker response"
+            );
+            Ok(response["result"].take())
+        };
+        let cancel = AtomicBool::new(false);
+        let mut vad = SileroVad::new("resources/models/silero_vad_v4.onnx", 0.55)?;
+        for stem in std::env::var("SILKSCRIBE_TEST_CASES")?.split_whitespace() {
+            let tmp = tempfile::tempdir()?;
+            let pcm = tmp.path().join("source.wav");
+            let duration =
+                super::super::decode::decode(&dir.join(format!("{stem}.wav")), &pcm, &cancel)?;
+            let copy = super::super::decode::speech_copy(&pcm, false, Some(&[]), &cancel)?;
+            let audio = copy.path();
+            let mut speakers = run(
+                core,
+                json!({"protocol":1,"task":"nemotron","model_path":models.join("nemotron-3"),"audio_path":audio}),
+            )?;
+            let turns: Vec<SpeakerTurn> = serde_json::from_value(speakers["turns"].take())?;
+            let mut clips =
+                speech_clips(audio, &turns, duration, 240000, Some(&[]), None, &cancel)?;
+            fill_uncovered(audio, &mut clips, &[], 240000, &mut vad, &cancel)?;
+            let recognize = |file: &Path, spans: &[SpeakerTurn]| {
+                run(
+                    core,
+                    json!({"protocol":1,"task":"flex","clips":spans,"audio_path":file,"model_path":models.join("indic-flex"),"decoder_path":models.join("indic-flex-kv")}),
+                )
+            };
+            let mut decoded = recognize(audio, &with_lead_in(audio, &clips, &[], &cancel)?)?;
+            println!(
+                "{stem} {:?} {}",
+                clips.iter().map(|c| (c.start, c.end)).collect::<Vec<_>>(),
+                decoded["lines"]
+            );
+            recheck::check(audio, &clips, &mut decoded, &cancel, |file, spans| {
+                let result = recognize(file, spans)?;
+                println!("Second pass {}", result["lines"]);
+                Ok(result)
+            })?;
+            let lines = checked_lines(&decoded, clips.len(), &cancel, |pending| {
+                run(
+                    &translator,
+                    json!({"protocol":1,"task":"translate","model_path":models.join("indic-mt"),"lines":pending}),
+                )
+            })?;
+            println!("{stem} {lines:?}");
+            assert_eq!(lines.len(), clips.len());
+            assert!(!lines.is_empty());
+        }
         Ok(())
     }
 

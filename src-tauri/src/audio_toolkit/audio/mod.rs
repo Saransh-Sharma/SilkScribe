@@ -1,6 +1,6 @@
 // Re-export all audio components
 mod gain;
-pub use gain::SpeechGain;
+pub use gain::MeetingGain;
 mod device;
 mod recorder;
 mod retention;

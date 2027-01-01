@@ -413,7 +413,55 @@ fn run_reusable(
     Ok(response["result"].take())
 }
 
+#[derive(Debug)]
+struct InvalidWorkerOutput;
+
+impl std::fmt::Display for InvalidWorkerOutput {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Local worker returned invalid output")
+    }
+}
+
+// A stateless stage may exit before flushing its JSON. Only retry that
+// protocol failure, after the first child and both pipes are gone. Never
+// replay notes, chat, a checkpoint writer or a reported inference error.
+fn with_output_retry(
+    request: Value,
+    cancelled: &std::sync::atomic::AtomicBool,
+    mut execute: impl FnMut(Value) -> Result<Value>,
+) -> Result<Value> {
+    if !matches!(
+        request["task"].as_str(),
+        Some("nemotron" | "flex" | "maya" | "trelis" | "translate")
+    ) {
+        return execute(request);
+    }
+    match execute(request.clone()) {
+        Err(error) if error.is::<InvalidWorkerOutput>() => {
+            if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+                bail!("Cancelled");
+            }
+            let mut retry = request;
+            // Do not rewind the document's progress or present another job.
+            retry["progress_event"] = Value::Null;
+            execute(retry)
+        }
+        other => other,
+    }
+}
+
 pub fn run(
+    app: &tauri::AppHandle,
+    request: Value,
+    child_slot: &Arc<Mutex<Option<Child>>>,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> Result<Value> {
+    with_output_retry(request, cancelled, |value| {
+        run_once(app, value, child_slot, cancelled)
+    })
+}
+
+fn run_once(
     app: &tauri::AppHandle,
     request: Value,
     child_slot: &Arc<Mutex<Option<Child>>>,
@@ -634,8 +682,7 @@ pub fn run(
         bail!("The Mac is low on memory. Your audio is safe. Close some apps, then retry this meeting.");
     }
     written.map_err(|_| anyhow::anyhow!("Worker input writer failed"))??;
-    let mut response: Value =
-        serde_json::from_str(&text).context("Local worker returned invalid output")?;
+    let mut response: Value = serde_json::from_str(&text).context(InvalidWorkerOutput)?;
     if let Some(error) = response.get("error").and_then(Value::as_str) {
         bail!("{error}");
     }
@@ -657,6 +704,50 @@ pub fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn malformed_output_retries_only_stateless_stages_once_and_respects_cancellation() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let cancel = AtomicBool::new(false);
+        for (task, expected) in [
+            ("flex", 2),
+            ("translate", 2),
+            ("nemotron", 2),
+            ("notes", 1),
+            ("ask", 1),
+            ("transcribe", 1),
+        ] {
+            let mut attempts = 0;
+            let request =
+                serde_json::json!({"task":task, "progress_event":{"offset":0.5}, "protocol":1});
+            let result = with_output_retry(request.clone(), &cancel, |value| {
+                attempts += 1;
+                if attempts == 2 {
+                    assert_eq!(value["task"], task);
+                    assert!(value["progress_event"].is_null());
+                }
+                serde_json::from_str("{").context(InvalidWorkerOutput)
+            });
+            assert!(result.is_err());
+            assert_eq!(attempts, expected);
+            let mut count = 0;
+            let err = with_output_retry(request, &cancel, |_| {
+                count += 1;
+                bail!("Model not installed")
+            });
+            assert!(err.is_err());
+            assert_eq!(count, 1);
+        }
+        let mut attempts = 0;
+        let request = serde_json::json!({"task":"flex"});
+        let result = with_output_retry(request, &cancel, |_| {
+            attempts += 1;
+            cancel.store(true, Ordering::Relaxed);
+            serde_json::from_str("").context(InvalidWorkerOutput)
+        });
+        assert_eq!(result.unwrap_err().to_string(), "Cancelled");
+        assert_eq!(attempts, 1);
+    }
 
     #[test]
     fn reuse_never_retain_under_pressure() {
