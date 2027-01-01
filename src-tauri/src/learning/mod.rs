@@ -26,50 +26,48 @@ use std::{
 use tauri::{AppHandle, Emitter, Manager};
 
 const STALE: &str = "The dictionary changed. Check the latest entries and try again.";
-const LOCKED: &str = "Suggestions need your Mac Keychain. Unlock it and try again.";
+const LOCKED: &str =
+    "Can’t read the local spelling data. Check that SilkScribe can save files on this Mac.";
 const UNAVAILABLE: &str = "Couldn’t open the dictionary. Try again.";
 type Key = [u8; 32];
 
-#[cfg(target_os = "macos")]
-fn secret(account: &str, provision: bool) -> Option<Key> {
-    use security_framework::{
-        item::{ItemClass, ItemSearchOptions, SearchResult},
-        passwords,
-    };
-    const SERVICE: &str = "app.silkscribe.spelling.v1";
-    if provision {
-        // Only an explicit switch action can create an item or request access.
-        match passwords::get_generic_password(SERVICE, account) {
-            Ok(value) => value.try_into().ok(),
-            Err(err) if err.code() == -25300 => {
-                let mut key = [0u8; 32];
-                getrandom::fill(&mut key).ok()?;
-                passwords::set_generic_password(SERVICE, account, &key).ok()?;
-                Some(key)
-            }
-            Err(_) => None,
-        }
-    } else {
-        let result = ItemSearchOptions::new()
-            .class(ItemClass::generic_password())
-            .service(SERVICE)
-            .account(account)
-            .skip_authenticated_items(true)
-            .load_data(true)
-            .search()
-            .ok()?
-            .pop()?;
-        if let SearchResult::Data(bytes) = result {
-            bytes.try_into().ok()
-        } else {
-            None
+// Keep the first correction out of the database in plaintext. This key is
+// private to the local profile, separate from database snapshots and exports.
+// A user with access to both files can still test candidate spellings.
+fn local_key(store: &Store, create: bool) -> Option<Key> {
+    use std::io::{Read, Write};
+    let dir = store.media.parent()?;
+    let path = dir.join(".spelling-key-v2");
+    if create && !path.try_exists().ok()? {
+        let mut key = [0u8; 32];
+        getrandom::fill(&mut key).ok()?;
+        let mut file = tempfile::NamedTempFile::new_in(dir).ok()?;
+        file.write_all(&key).ok()?;
+        file.as_file().sync_all().ok()?;
+        match file.persist_noclobber(&path) {
+            Ok(_) => return Some(key),
+            Err(e) if e.error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return None,
         }
     }
+    let metadata = path.symlink_metadata().ok()?;
+    if !metadata.is_file() || metadata.len() != 32 {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o077 != 0 {
+            return None;
+        }
+    }
+    let mut key = [0u8; 32];
+    std::fs::File::open(path).ok()?.read_exact(&mut key).ok()?;
+    Some(key)
 }
 
-#[cfg(not(target_os = "macos"))]
-fn secret(_: &str, _: bool) -> Option<Key> {
-    None
+fn secret(app: &AppHandle, create: bool) -> Option<Key> {
+    local_key(&app.try_state::<Arc<Workspace>>()?.store, create)
 }
 
 fn fingerprint(key: &Key, values: &[&str]) -> Vec<u8> {
@@ -124,6 +122,23 @@ fn open(store: &Store, legacy: &[String]) -> Result<Learning> {
             if let Ok(value) = validate_word(word) {
                 insert.execute(params![word_key(&value), value])?;
             }
+        }
+    }
+    // v1 used an unprefixed tag. Never access its Keychain item. Keep
+    // approved words and reviewable suggestions, but single observations
+    // and dismissals cannot be matched under a new key.
+    if tx.query_row(
+        "SELECT enabled AND length(key_tag)=32 FROM dictionary_state",
+        [],
+        |row| row.get::<_, Option<bool>>(0),
+    )? == Some(true)
+    {
+        if let Some(key) = local_key(store, true) {
+            install_key(&tx, &key)?;
+            tx.execute(
+                "UPDATE dictionary_state SET revision=revision+1, epoch=epoch+1",
+                [],
+            )?;
         }
     }
     retire(&tx)?;
@@ -226,7 +241,18 @@ pub(crate) fn expire(app: &AppHandle, store: &Store) -> Result<()> {
 }
 
 fn key_tag(key: &Key) -> Vec<u8> {
-    fingerprint(key, &["dictionary", "installation"])
+    let mut tag = vec![2];
+    tag.extend(fingerprint(key, &["dictionary", "installation"]));
+    tag
+}
+
+fn install_key(db: &Connection, key: &Key) -> Result<()> {
+    if !matches_key(db, key)? {
+        db.execute("DELETE FROM dictionary_observations WHERE pair NOT IN (SELECT pair FROM dictionary_suggestions)", [])?;
+        db.execute("DELETE FROM dictionary_dismissals", [])?;
+        db.execute("UPDATE dictionary_state SET key_tag=?1", [key_tag(key)])?;
+    }
+    Ok(())
 }
 
 fn matches_key(db: &Connection, key: &Key) -> Result<bool> {
@@ -507,10 +533,10 @@ fn review(
         .ok_or_else(|| anyhow!(UNAVAILABLE))?;
     let _guard = state.writer.lock().map_err(|_| anyhow!(UNAVAILABLE))?;
     let mut db = app.state::<Arc<Workspace>>().store.conn()?;
-    // Never prompt from a passive read or while holding a database write lock.
+    // Only opt-in can create the profile key during normal operation.
     let provision = matches!(action, Enable { enabled: true });
     let key = if provision || consent(&db, false)?.is_some() {
-        secret(&app.config().identifier, provision)
+        secret(app, provision)
     } else {
         None
     };
@@ -541,7 +567,7 @@ fn review(
     if provision {
         let key = key.as_ref().ok_or_else(|| anyhow!(LOCKED))?;
         ensure!(consent(&tx, false)?.is_none(), STALE);
-        tx.execute("UPDATE dictionary_state SET key_tag=?1", [key_tag(key)])?;
+        install_key(&tx, key)?;
     }
     apply(&tx, expected, &action, &conflicts)?;
     let mut view = read(&tx)?;
@@ -652,7 +678,7 @@ pub async fn begin_dictionary_edit(
             return None;
         }
         Some(ticket(
-            &secret(&app.config().identifier, false)?,
+            &secret(&app, false)?,
             &id,
             &segment,
             epoch,
@@ -676,7 +702,7 @@ pub async fn settle_dictionary_edit(
     receipt: PassageTicket,
 ) {
     let _ = tauri::async_runtime::spawn_blocking(move || -> Result<()> {
-        let Some(key) = secret(&app.config().identifier, false) else {
+        let Some(key) = secret(&app, false) else {
             return Ok(());
         };
         if revision <= receipt.revision
@@ -767,7 +793,7 @@ fn record_external(
     after: &str,
     generation: u64,
 ) -> Result<()> {
-    let Some(key) = secret(&app.config().identifier, false) else {
+    let Some(key) = secret(app, false) else {
         return Ok(());
     };
     let mut db = app.state::<Arc<Workspace>>().store.conn()?;

@@ -285,3 +285,41 @@ fn disabling_clears_votes_and_keeps_approved_words_and_aliases() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn profile_key_is_private_durable_and_never_created_by_a_read() -> Result<()> {
+    let (tmp, store, _) = fixture()?;
+    assert!(local_key(&store, false).is_none());
+    let key = local_key(&store, true).unwrap();
+    let path = tmp.path().join(".spelling-key-v2");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(path.metadata()?.permissions().mode() & 0o077, 0);
+    }
+    assert_eq!(local_key(&Store::new(tmp.path())?, false), Some(key));
+    let (_other, second, _) = fixture()?;
+    assert_ne!(local_key(&second, true), Some(key));
+    std::fs::write(&path, b"incomplete")?;
+    assert!(local_key(&store, true).is_none());
+    assert_eq!(std::fs::read(path)?, b"incomplete");
+    Ok(())
+}
+
+#[test]
+fn legacy_suggestions_stay_pending_without_accessing_the_old_key() -> Result<()> {
+    let (_tmp, store, db) = fixture()?;
+    let id = proposal(&db)?;
+    db.execute("UPDATE dictionary_state SET key_tag=zeroblob(32)", [])?;
+    open(&store, &[])?;
+    let key = local_key(&store, false).unwrap();
+    assert!(matches_key(&db, &key)?);
+    let view = read(&db)?;
+    assert_eq!(view.suggestions.len(), 1);
+    assert_eq!(view.words, ["OpenFGA"]);
+    act(&db, Approve { id })?;
+    open(&store, &[])?;
+    assert_eq!(read(&db)?.words, ["OpenFGA", "SilkScribe"]);
+    assert_eq!(local_key(&store, false), Some(key));
+    Ok(())
+}

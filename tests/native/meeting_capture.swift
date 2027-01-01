@@ -48,7 +48,11 @@ private func runCaptureTest() throws {
   gateTransition(true, at: recorder.started + recorder.pausedDuration + Double(recorder.micFrames) / 16000)
   for _ in 0..<30 { send(0.1) }
   precondition(!(command("status")["mic_silent"] as! Bool))
-  gateTransition(false, at: recorder.started + recorder.pausedDuration + Double(recorder.micFrames) / 16000)
+  // Use the same end-to-start conversion as the writer. Rearranging this
+  // expression can move the gate a fraction of a sample into the next
+  // buffer at long system uptimes, legitimately excluding its first frame.
+  let nextEnd = recorder.started + recorder.pausedDuration + Double(recorder.micFrames + 1600) / 16000
+  gateTransition(false, at: nextEnd - 1600.0 / 16000)
   for _ in 0..<30 { send(0) }
   precondition(command("status")["mic_silent"] as! Bool)
   send(0.001)

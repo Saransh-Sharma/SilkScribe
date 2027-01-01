@@ -94,6 +94,8 @@ private final class Target {
 // The observer lives on this operation's worker run loop. Even a transient
 // focus change or an editor closing invalidates the whole operation.
 private final class Changes {
+    let field: AXUIElement
+    init(_ field: AXUIElement) { self.field = field }
     var stopped = false
     var changed = false
 }
@@ -103,6 +105,11 @@ private func event(_ observer: AXObserver, _ element: AXUIElement, _ name: CFStr
     let changes = Unmanaged<Changes>.fromOpaque(context).takeUnretainedValue()
     if name as String == kAXValueChangedNotification as String {
         changes.changed = true
+    } else if name as String == kAXFocusedUIElementChangedNotification as String,
+              CFEqual(element, changes.field) {
+        // TextEdit can announce the already-focused field again on paste.
+        // A notification for any other element still cancels immediately.
+        return
     } else {
         changes.stopped = true
     }
@@ -159,7 +166,7 @@ private func observe(_ target: Target, _ expected: String, _ stopped: () -> Bool
     var observer: AXObserver?
     guard !stopped(), !IsSecureEventInputEnabled(), target.matches(),
           AXObserverCreate(target.pid, event, &observer) == .success, let observer else { return nil }
-    let changes = Changes()
+    let changes = Changes(target.field)
     let context = Unmanaged.passUnretained(changes).toOpaque()
     let application = AXUIElementCreateApplication(target.pid)
     let source = AXObserverGetRunLoopSource(observer)
@@ -180,6 +187,10 @@ private func observe(_ target: Target, _ expected: String, _ stopped: () -> Bool
     let started = ProcessInfo.processInfo.systemUptime
     let expectedLength = expected.utf16.count
     var caret = NSRange(location: expectedLength, length: 0)
+    // TextEdit updates the count and selection separately during paste.
+    // Track focus changes immediately, then let the AX snapshot settle
+    // before checking the exact insertion. Do not read any text meanwhile.
+    CFRunLoopRunInMode(.defaultMode, 0.12, false)
     // Paste success only means dispatch. Never read beyond the exact range of
     // the expected delivery, including a configured trailing space.
     while true {

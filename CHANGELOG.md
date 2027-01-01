@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.1] — Mac microphone and spelling fixes
+
+- Handle invalid device latency when starting voice typing.
+- Keep the native editing target alive during opt-in spelling checks.
+- Store the dictionary fingerprint key with the local profile. Suggestions no longer require Keychain access.
+- Flag dropped weekdays and conflicting future decisions during English translation.
+
+[Release notes](docs/releases/1.5.1.md)
+
 ## [1.5.0] — Quiet speech and your dictionary
 
 - Voice typing can start another take while the previous one finishes. It checks the destination before inserting and keeps the two results in order.

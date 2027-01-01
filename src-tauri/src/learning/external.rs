@@ -107,26 +107,35 @@ mod bridge {
         cancelled(generation)
     }
 
+    impl Watch {
+        // Borrow the entire owner across the FFI call. Capturing just the
+        // integer pointer can release the retained Swift target before the
+        // blocking task begins.
+        fn edited_text(&self) -> Option<String> {
+            let raw = unsafe {
+                ss_edit_observe(
+                    self.field.0 as *mut c_void,
+                    self.expected.as_ptr(),
+                    self.generation,
+                    is_cancelled,
+                )
+            };
+            if raw.is_null() {
+                return None;
+            }
+            let edited = unsafe { CStr::from_ptr(raw).to_str().ok().map(str::to_owned) };
+            unsafe { ss_context_free(raw) };
+            edited
+        }
+    }
+
     pub(crate) fn after_paste(app: AppHandle, watch: Option<Watch>, take: String) {
         let Some(watch) = watch else { return };
         tauri::async_runtime::spawn_blocking(move || {
             if cancelled(watch.generation) {
                 return;
             }
-            let raw = unsafe {
-                ss_edit_observe(
-                    watch.field.0 as *mut c_void,
-                    watch.expected.as_ptr(),
-                    watch.generation,
-                    is_cancelled,
-                )
-            };
-            if raw.is_null() {
-                return;
-            }
-            let edited = unsafe { CStr::from_ptr(raw).to_str().ok().map(str::to_owned) };
-            unsafe { ss_context_free(raw) };
-            if let Some(edited) = edited {
+            if let Some(edited) = watch.edited_text() {
                 let _ = record_external(
                     &app,
                     &take,

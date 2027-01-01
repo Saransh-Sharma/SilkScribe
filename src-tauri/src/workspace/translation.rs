@@ -11,7 +11,7 @@ static CONDITION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"\b(?:if|unless|only after|provided that|subject to|depends on|conditional|contingent|requires?|agar|tabhi|अगर|यदि|तभी|बशर्ते)\b").unwrap()
 });
 static FUTURE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:will|shall|going to|karenge|karunga|karungi|bhejunga|bhejungi|bhejenge|करेंगे|करूंगा|करूँगा|करूंगी|करूँगी|भेजेंगे|भेजूंगा|भेजूँगा|भेजूंगी|भेजूँगी|विल)\b|'ll\b").unwrap()
+    Regex::new(r"\b(?:will|won't|shall|going to|karenge|karunga|karungi|bhejunga|bhejungi|bhejenge|करेंगे|करूंगा|करूँगा|करूंगी|करूँगी|भेजेंगे|भेजूंगा|भेजूँगा|भेजूंगी|भेजूँगी|विल)\b|'ll\b").unwrap()
 });
 static ANCHOR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b[A-Z][a-zA-Z'-]+\b").unwrap());
 static LATIN: LazyLock<Regex> =
@@ -77,6 +77,27 @@ fn anchored_names(names: &[String], text: &str) -> Vec<(usize, String)> {
     anchors
 }
 
+// Compare ordered weekdays only where the recognizer supplied an explicit
+// day. Relative Hindi dates such as "kal" require context.
+fn weekdays(line: &str) -> Vec<u8> {
+    line.split(|c: char| !c.is_alphabetic() && !matches!(c, '\u{0900}'..='\u{0963}'))
+        .filter_map(|word| {
+            Some(match word {
+                "monday" | "सोमवार" | "मंडे" => 1,
+                "tuesday" | "मंगलवार" | "ट्यूजडे" => 2,
+                "wednesday" | "बुधवार" => 3,
+                "thursday" | "गुरुवार" | "बृहस्पतिवार" => 4,
+                "friday" | "शुक्रवार" | "फ्राइडे" | "फ्राईडे" => {
+                    5
+                }
+                "saturday" | "शनिवार" => 6,
+                "sunday" | "रविवार" | "संडे" => 7,
+                _ => return None,
+            })
+        })
+        .collect()
+}
+
 pub(super) fn consistent(original: &str, english: &str) -> bool {
     let source = normalized(original);
     let target = normalized(english);
@@ -86,7 +107,13 @@ pub(super) fn consistent(original: &str, english: &str) -> bool {
     if source == target {
         return true;
     }
-    if NEGATION.find_iter(&source).count() != NEGATION.find_iter(&target).count()
+    let days = weekdays(&source);
+    // A negative decision followed by a future commitment can collapse
+    // into one negative clause while still preserving all the keywords.
+    if (!days.is_empty() && days != weekdays(&target))
+        || (NEGATION.is_match(&source)
+            && FUTURE.find_iter(&source).count() > FUTURE.find_iter(&target).count())
+        || NEGATION.find_iter(&source).count() != NEGATION.find_iter(&target).count()
         || (CONDITION.is_match(&source) && !CONDITION.is_match(&target))
         || (FUTURE.is_match(&source) && !FUTURE.is_match(&target))
     {
@@ -140,6 +167,27 @@ mod tests {
         }
         assert!(unresolved("Agar approved, tabhi start."));
         assert!(!unresolved("Check with Kal."));
+    }
+
+    #[test]
+    fn keep_weekdays_and_distinct_negative_and_positive_commitments() {
+        assert!(!consistent(
+            "Tribe को launch नहीं करेंगे Monday को testing के बाद करेंगे",
+            "Tribe will not be launched after testing on Monday."
+        ));
+        assert!(!consistent(
+            "Friday को नहीं Monday को",
+            "Not on Monday, on Friday."
+        ));
+        assert!(!consistent("शुक्रवार को भेजेंगे", "We will send it on Thursday."));
+        assert!(consistent(
+            "शुक्रवार को launch नहीं करेंगे Monday को करेंगे",
+            "We won’t launch on Friday. We’ll do it on Monday."
+        ));
+        assert!(consistent(
+            "मीरा कल report भेजेगी",
+            "Mira will send the report tomorrow"
+        ));
     }
 
     #[test]

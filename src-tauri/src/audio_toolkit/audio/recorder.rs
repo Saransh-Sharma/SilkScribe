@@ -24,6 +24,18 @@ const DRAIN_TIMEOUT: Duration = Duration::from_millis(400);
 const MAX_CALLBACK_FRAMES: usize = 16_384;
 const AUDIO_QUEUE: usize = 64;
 
+// Core Audio can report a device buffer near u32::MAX frames even
+// while delivering 512 samples at a time. CPAL converts that sentinel to
+// almost 25 hours at 48 kHz. No callback older than the stop drain budget
+// can finish a take. Use the delivered buffer span in that case.
+fn input_latency(reported: Option<Duration>, frames: usize, rate: f64) -> Duration {
+    let span = Duration::from_secs_f64(frames as f64 / rate);
+    reported
+        .filter(|d| *d <= DRAIN_TIMEOUT)
+        .unwrap_or(span)
+        .max(span)
+}
+
 enum Cmd {
     Start(Instant, Sender<Result<(), String>>),
     Stop(Instant, Sender<Result<RecordedTake, String>>),
@@ -362,11 +374,7 @@ impl AudioRecorder {
             }
             let now = Instant::now();
             let ts = info.timestamp();
-            let latency = ts
-                .callback
-                .duration_since(&ts.capture)
-                .unwrap_or_default()
-                .max(Duration::from_secs_f64(frames as f64 / rate));
+            let latency = input_latency(ts.callback.duration_since(&ts.capture), frames, rate);
             let first = now.checked_sub(latency).unwrap_or(now);
             let samples = data
                 .chunks_exact(channels)
@@ -696,6 +704,37 @@ fn run_consumer(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Explicit hardware check. Never persist microphone samples.
+    #[test]
+    #[ignore = "requires a live microphone in a clear room"]
+    fn live_microphone_roundtrip() {
+        assert_eq!(std::env::var("SILKSCRIBE_TEST_MIC").as_deref(), Ok("1"));
+        let mut recorder = AudioRecorder::new().unwrap();
+        recorder.open(None).unwrap();
+        let start = Instant::now();
+        recorder.start().unwrap();
+        eprintln!("First callback in {:?}", start.elapsed());
+        std::thread::sleep(Duration::from_millis(650));
+        let samples = recorder.stop().unwrap();
+        recorder.close().unwrap();
+        eprintln!("Received {} samples", samples.len());
+        assert!(samples.len() >= 8000 && samples.iter().any(|v| *v != 0.0));
+    }
+
+    #[test]
+    fn input_clock_uses_a_real_buffer_when_device_delay_is_invalid() {
+        let span = Duration::from_secs_f64(512. / 48000.);
+        for delay in [
+            None,
+            Some(Duration::ZERO),
+            Some(Duration::new(89474, 201032703)),
+        ] {
+            assert_eq!(input_latency(delay, 512, 48000.), span);
+        }
+        let plausible = Duration::from_millis(40);
+        assert_eq!(input_latency(Some(plausible), 512, 48000.), plausible);
+    }
 
     #[test]
     fn control_wakes_without_audio_and_rejects_stalled_or_overflowed_takes() {

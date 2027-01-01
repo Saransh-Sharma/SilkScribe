@@ -106,7 +106,7 @@ test("only a settled transcript edit is observed after a successful save", async
   );
 });
 
-test("a locked Keychain pauses suggestions but leaves manual entry available", async ({
+test("unavailable local storage pauses suggestions but leaves manual entry available", async ({
   page,
 }) => {
   await dictionary(page, "&wordReview=1&wordLocked=1");

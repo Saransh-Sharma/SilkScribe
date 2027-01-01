@@ -55,9 +55,9 @@ The Mac frames and clips use React browser fixtures with fictional data, simulat
 
 [Watch the review](field-notes/dictionary-review.mp4) in the Chromium fixture. **Settings → Dictionary** keeps saved words separate from suggestions. A person can add a name directly, including punctuation. Suggestions start off. With them on, correcting the same spelling in two different saved passages opens a choice here. Edit adjusts the proposal. Approve adds it to future dictation. Dismiss hides the pair until dismissals are reset. **Always replace this phrase** requires a separate choice when adding a term from a dictation.
 
-The first correction stores a keyed fingerprint, passage reference, revision and expiry. The second matching passage lets the reviewer see the two spellings. Removing or reverting evidence withdraws its vote. Pending data expires after 30 days or sooner when cleared. Turning suggestions off preserves saved words. The Mac Keychain holds the local key. A locked or missing key pauses learning and leaves manual entry available.
+The first correction stores a keyed fingerprint, passage reference, revision and expiry. The second matching passage lets the reviewer see the two spellings. Removing or reverting evidence withdraws its vote. Pending data expires after 30 days or sooner when cleared. Turning suggestions off preserves saved words. The profile keeps a private local key separate from the database. If local storage is unavailable, suggestions pause and manual entry stays available.
 
-Edits in other apps require a second opt-in in the direct Mac build. Only an empty, supported native text area in TextEdit or Mail can qualify. Verify the focused window, field, UTF-16 range and exact insertion before considering a local change for up to ten seconds. Skip uncertain edits. The fixture uses fictional entries and simulated commands. It does not exercise Accessibility, real editor behavior or the Keychain.
+Edits in other apps require a second opt-in in the direct Mac build. Only an empty, supported native text area in TextEdit or Mail can qualify. Verify the focused window, field, UTF-16 range and exact insertion before considering a local change for up to ten seconds. Skip uncertain edits. The fixture uses fictional entries and simulated commands. It does not exercise Accessibility or real editor behavior.
 
 ### The public Welcome
 

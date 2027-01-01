@@ -965,7 +965,7 @@
       "review": {
         "saved": "Saved words",
         "heard": "Also heard as “{{heard}}”",
-        "locked": "Spelling suggestions are paused. Unlock your Mac Keychain and try again. If the key was removed, turn suggestions off and back on to start fresh.",
+        "locked": "Spelling suggestions are paused. Check that SilkScribe can read and save local files. You can still add words manually.",
         "savedDescription": "Add names and phrases with the spelling and punctuation you want.",
         "learn": "Suggest spellings from transcript edits",
         "learnDescription": "Correct the same spelling in two passages to see it here. Only approved words affect future dictation. Turning this off clears pending suggestions.",
