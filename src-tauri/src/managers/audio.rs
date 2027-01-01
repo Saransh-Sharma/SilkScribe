@@ -104,8 +104,6 @@ fn set_mute(mute: bool) {
     }
 }
 
-const WHISPER_SAMPLE_RATE: usize = 16000;
-
 /* ──────────────────────────────────────────────────────────────── */
 
 #[derive(Clone, Debug)]
@@ -437,9 +435,7 @@ impl AudioRecordingManager {
         *self.recorder.lock().unwrap() = recorder;
         self.finish_stream(result.is_err());
         let mut take = result?;
-        if !take.samples.is_empty() && take.samples.len() < WHISPER_SAMPLE_RATE {
-            take.samples.resize(WHISPER_SAMPLE_RATE * 5 / 4, 0.);
-        }
+        take.pad_for_recognition();
         Ok(take)
     }
 

@@ -24,6 +24,25 @@ pub struct RecordedTake {
 }
 
 impl RecordedTake {
+    // Isolated events can be joined by the decoder into a plausible sentence.
+    // Inspect their original spacing while we still have the source timeline.
+    fn fragmented_recovery(&self) -> bool {
+        const RATE: usize = crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE as usize;
+        self.source_samples >= 60 * RATE
+            && self.retained.len() >= 3
+            && self.samples.len() <= self.source_samples / 8
+            && self.recovered_samples >= self.samples.len().div_ceil(2)
+            && self.retained.iter().all(|part| part.len() <= 2 * RATE)
+    }
+
+    /// Some decoders need at least a second. This tail is never voice evidence.
+    pub(crate) fn pad_for_recognition(&mut self) {
+        const RATE: usize = crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE as usize;
+        if !self.samples.is_empty() && self.samples.len() < RATE {
+            self.samples.resize(RATE * 5 / 4, 0.);
+        }
+    }
+
     fn append(&mut self, start: usize, samples: &[f32], recovered: bool) {
         let end = start + samples.len();
         let start = start.max(self.retained.last().map_or(0, |r| r.end));
@@ -388,11 +407,12 @@ impl Retention {
         } else if self.detector.is_some() {
             self.gain.level_take(&mut self.take.samples);
         }
-        let review = self.room.review(
-            self.take.samples.len(),
-            self.take.source_samples,
-            self.take.retained.len(),
-        );
+        let review = self.take.fragmented_recovery()
+            || self.room.review(
+                self.take.samples.len(),
+                self.take.source_samples,
+                self.take.retained.len(),
+            );
         RecordedTake {
             samples: std::mem::take(&mut self.take.samples),
             source_samples: self.take.source_samples,
@@ -435,6 +455,36 @@ mod tests {
             15,
             2,
         )))))
+    }
+
+    #[test]
+    fn dispersed_recovery_requires_review_but_connected_speech_does_not() {
+        let mut take = Retention::new(Instant::now(), None, None).finish();
+        take.source_samples = 80 * 16000;
+        for second in [4, 30, 59, 66] {
+            take.append(second * 16000, &vec![0.001; 16000], true);
+        }
+        assert!(take.fragmented_recovery());
+        take.recovered_samples = 0;
+        assert!(!take.fragmented_recovery());
+        take.recovered_samples = take.samples.len();
+        take.append(67 * 16000, &vec![0.001; 32000], true);
+        assert!(!take.fragmented_recovery());
+    }
+
+    #[test]
+    fn recognizer_padding_does_not_change_the_source_timeline() {
+        let mut take = Retention::new(Instant::now(), None, None).finish();
+        take.pad_for_recognition();
+        assert!(take.samples.is_empty());
+        take.source_samples = 32000;
+        take.append(24000, &vec![0.001; 8000], true);
+        take.pad_for_recognition();
+        assert_eq!(take.samples.len(), 20000);
+        assert_eq!(take.retained.len(), 1);
+        assert_eq!(take.retained[0], 24000..32000);
+        assert_eq!(take.recovered_samples, 8000);
+        assert!(take.samples[8000..].iter().all(|&x| x == 0.));
     }
 
     #[test]

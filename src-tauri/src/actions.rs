@@ -529,7 +529,7 @@ impl ShortcutAction for TranscribeAction {
                 || crate::audio_toolkit::audio::quiet::sparse_recovery(
                     &transcription,
                     attempt.source,
-                    attempt.retained,
+                    &samples[..attempt.retained.min(samples.len())],
                     attempt.recovered,
                 )
             {

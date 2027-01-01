@@ -1,9 +1,10 @@
 # Changelog
 
-## [1.5.9] — Quiet phrases and clearer Hinglish
+## [1.5.10] — Quiet phrases and clearer Hinglish
 
 - Listen for quiet continuations after confirmed speech. Use a high-pass filter on a detector copy and keep source timing intact.
-- Hold isolated words from long stretches of room noise for review before insertion.
+- Check isolated words from long stretches of room noise and brief, recovered sounds from ticks or machinery before insertion.
+- Match decoder padding in replay and live recognition. Ignore that silence when checking for a real reply.
 - In Hindi–English meetings, keep clear English phrases, check disputed ordinals and flag translations that invent long sentences from brief fragments.
 - Add opt-in Whisper, memory and timing comparisons to the long-recording replay tests.
 

@@ -183,8 +183,9 @@ pub(super) fn continuation(
         return None;
     }
     remove_rumble(signal);
-    let mut levels: Vec<_> = signal
-        .chunks_exact(FRAME)
+    let (frames, _) = signal.as_chunks_mut::<FRAME>();
+    let mut levels: Vec<_> = frames
+        .iter()
         .map(|f| f.iter().map(|x| x * x).sum::<f32>() / FRAME as f32)
         .collect();
     let high = percentile(&mut levels, 90);
@@ -202,8 +203,8 @@ pub(super) fn continuation(
     let mut keep = vec![false; n];
     let mut run = 0;
     let mut hits = 0;
-    for (i, frame) in signal.chunks_exact_mut(FRAME).enumerate() {
-        for v in &mut *frame {
+    for (i, frame) in frames.iter_mut().enumerate() {
+        for v in frame.iter_mut() {
             *v *= scale;
         }
         vad.push_frame(frame).ok()?;
@@ -466,9 +467,21 @@ impl Room {
 /// but yield only scattered words. Use the decoder as a second opinion before
 /// delivering the text. A slow speaker taking long pauses should still pass
 /// when there are enough words for the *retained* audio.
-pub(crate) fn sparse_recovery(text: &str, source: usize, kept: usize, recovered: usize) -> bool {
+pub(crate) fn sparse_recovery(
+    text: &str,
+    source: usize,
+    samples: &[f32],
+    recovered: usize,
+) -> bool {
     const RATE: usize = crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE as usize;
-    if source < 60 * RATE || kept == 0 {
+    let kept = samples.len();
+    if kept == 0 || source < 4 * RATE {
+        return false;
+    }
+    // Limit the additional acoustic check to brief, mostly rescued sounds.
+    // The user may genuinely have paused before a quiet reply.
+    let brief = kept <= 3 * RATE && kept <= source * 2 / 5 && recovered >= kept - kept / 5;
+    if source < 60 * RATE && !brief {
         return false;
     }
     let words = text
@@ -486,12 +499,61 @@ pub(crate) fn sparse_recovery(text: &str, source: usize, kept: usize, recovered:
             .count()
             .div_ceil(12),
     );
+    if source < 60 * RATE {
+        return units <= 2 && !has_syllable(samples);
+    }
+    // A repeated sound can give the decoder the same short answer in each
+    // isolated burst. Preserve repetitions in an otherwise coherent sentence.
+    if kept < source / 5 && recovered >= kept.div_ceil(2) {
+        if units <= 2 {
+            return true;
+        }
+        if words >= 4 {
+            let mut tokens = text
+                .split(|c: char| !c.is_alphanumeric())
+                .filter(|s| !s.is_empty());
+            if let Some(first) = tokens.next() {
+                if tokens.all(|s| first.eq_ignore_ascii_case(s)) {
+                    return true;
+                }
+            }
+        }
+    }
     // Even the primary path should not insert an isolated interjection
     // decoded from half a minute of sustained, allegedly voiced frames.
-    (kept >= 30 * RATE && units <= 2)
+    (units <= 2 && kept >= 30 * RATE)
         || (recovered >= kept - kept / 5
-            && ((kept < source / 20 && units <= 2)
-                || (kept >= 16 * RATE && units.saturating_mul(4 * RATE) < kept)))
+            && kept >= 16 * RATE
+            && units.saturating_mul(4 * RATE) < kept)
+}
+
+// A tick can have a high peak. A motor can have sustained energy. Look for
+// both a sustained middle band and a change in level, relative to this take.
+// At most 100 frames, off the capture thread. Ignore the decoder's padding.
+fn has_syllable(samples: &[f32]) -> bool {
+    let mut energy = [0_f32; 100];
+    let frames = samples.as_chunks::<FRAME>().0;
+    let mut peak = 0_f32;
+    for (slot, frame) in energy.iter_mut().zip(frames) {
+        let spectrum = Spectrum::new(frame, HOP);
+        *slot = spectrum.bins[6..150].iter().map(|v| v.norm_sqr()).sum();
+        peak = peak.max(*slot);
+    }
+    let mut run = 0;
+    let mut longest = 0;
+    let mut quieter = 0;
+    for &power in energy.iter().take(frames.len()) {
+        if power > peak * 0.04 {
+            run += 1;
+            longest = longest.max(run);
+        } else {
+            run = 0;
+        }
+        if power < peak * 0.25 {
+            quieter += 1;
+        }
+    }
+    longest >= 5 && quieter >= frames.len().div_ceil(8)
 }
 
 /// Level a very quiet meeting interval only after corroboration. Keep the
@@ -593,7 +655,11 @@ mod tests {
     #[test]
     fn sparse_decoding_distinguishes_short_replies_from_long_false_onsets() {
         let check = |text: &str, duration: usize, retained: usize, recovered: usize| {
-            sparse_recovery(text, duration * 16000, retained * 16000, recovered * 16000)
+            let mut voice = vec![0.; retained * 16000];
+            for (i, x) in voice.iter_mut().take(6400).enumerate() {
+                *x = (0.25 * i as f32).sin();
+            }
+            sparse_recovery(text, duration * 16000, &voice, recovered * 16000)
         };
         assert!(check("Yes.", 300, 2, 2));
         assert!(check("All the way to the other side.", 300, 90, 89));
@@ -604,9 +670,36 @@ mod tests {
         assert!(!check("Please call the office at ten.", 300, 24, 22));
         assert!(!check("Please call the office.", 300, 90, 40));
         assert!(check("Oh yeah.", 91, 70, 0));
+        assert!(check("Thank you", 80, 9, 8));
+        assert!(check("OK", 80, 5, 3));
+        assert!(!check("Please hold on", 80, 5, 3));
+        assert!(check("What? WHAT. What, what! What?", 80, 6, 6));
+        assert!(!check("What? What? What happened?", 80, 6, 6));
         assert!(!check("Yes.", 91, 10, 0));
         assert!(!check("Yes.", 40, 30, 0));
         assert!(!check("", 300, 90, 90));
+    }
+
+    #[test]
+    fn short_recovered_replies_need_both_duration_and_contrast() {
+        let check = |sound: &[f32], recovered| sparse_recovery("Yes.", 80_000, sound, recovered);
+        let mut sound = vec![0.; FRAME * 50];
+        for (i, x) in sound.iter_mut().enumerate() {
+            *x = (0.3 * i as f32).sin() * 0.00002;
+        }
+        assert!(check(&sound, sound.len()));
+        assert!(!check(&sound, 0));
+        sound[12 * FRAME..].fill(0.);
+        assert!(!check(&sound, sound.len()));
+        sound[2 * FRAME..].fill(0.);
+        assert!(check(&sound, sound.len()));
+        assert!(!sparse_recovery(
+            "Thank you very much",
+            80_000,
+            &sound,
+            sound.len()
+        ));
+        assert!(!sparse_recovery("Thanks", 32_000, &sound, sound.len()));
     }
 
     #[test]

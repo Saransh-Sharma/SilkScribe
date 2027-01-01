@@ -73,7 +73,7 @@ fn replay_long_recordings() -> anyhow::Result<()> {
             capture.feed(frame);
             assert!(capture.pending.len() <= WINDOW);
         }
-        let take = capture.finish();
+        let mut take = capture.finish();
         let elapsed = start.elapsed().as_millis();
         assert_eq!(take.source_samples, samples.len());
         assert!(take.samples.iter().all(|x| x.is_finite() && x.abs() <= 1.));
@@ -83,6 +83,8 @@ fn replay_long_recordings() -> anyhow::Result<()> {
         );
         assert!(take.retained.windows(2).all(|w| w[0].end < w[1].start));
         assert!(take.retained.iter().all(|w| w.end <= samples.len()));
+        let kept = take.samples.len();
+        take.pad_for_recognition();
         let mut text = String::new();
         let decode_start = Instant::now();
         if let Some(model) = engine.as_mut().filter(|_| !take.samples.is_empty()) {
@@ -100,14 +102,14 @@ fn replay_long_recordings() -> anyhow::Result<()> {
             || crate::audio_toolkit::audio::quiet::sparse_recovery(
                 &text,
                 take.source_samples,
-                take.samples.len(),
+                &take.samples[..kept],
                 take.recovered_samples,
             );
         writeln!(
             output,
             "{}",
             serde_json::json!({
-                "name": name, "samples": samples.len(), "kept": take.samples.len(),
+                "name": name, "samples": samples.len(), "kept": kept,
                 "ranges": take.retained, "recovered": take.recovered_samples,
                 "detector_ms": elapsed, "model_load_ms": model_load_ms, "decode_ms": decode_ms,
                 "text": text, "review": review, "retry": retry
