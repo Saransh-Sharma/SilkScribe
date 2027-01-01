@@ -16,6 +16,12 @@ const choices = [
     result: "In one 115-second café, office and TV replay through the Mac speakers, Parakeet made 119 word edits against 205 reference words. The app held back 123 words from a separate background-only replay. Whispers can still go missing.",
   },
   {
+    task: "Voice typing with less memory",
+    model: "Whisper Small Q5_1",
+    detail: "Select this 190 MB download manually. Base Q5_1 is about 60 MB and suits short, clear phrases. For Hindi and English together, start with full Whisper Small.",
+    result: "On ten whisper recordings mixed with café noise, Small had 43.03% word error and Base had 90.40%. Peak worker memory was 508 and 268 MiB respectively. Both produced words on background sound alone.",
+  },
+  {
     task: "English meeting transcripts",
     model: "Parakeet v3",
     detail: "For detailed word timing, choose Qwen3 ASR and install its aligner. Voice typing supplies the live preview. The meeting engine creates the final transcript.",
@@ -24,7 +30,7 @@ const choices = [
   {
     task: "Who said what?",
     model: "Nemotron 3 Fast128",
-    detail: "Use separate audio sources when possible. In the 1.6 candidate, Offline is another speaker model and you can inspect the timing behind a suggested name.",
+    detail: "Use separate audio sources when possible. Choose Offline as a backup. Check the timing behind a suggested name before you apply it.",
     result: "Across 16 AMI meetings, Fast128 had 9.53% speaker-time error on headset mixes and 11.56% on distant audio. This measures separation of voices. It doesn’t check anyone’s name.",
   },
 ];
@@ -47,8 +53,9 @@ export function ModelGuide(){
         <p>{result}</p>
       </details>)}
       <aside>
-        <strong>1.6 candidate</strong>
-        <p>Automatic backups and saving a selected slide on your Mac are in testing. The public download is still {macVersion}. Only the voice typing replay above used the app’s microphone. The meeting scores come from recorded files.</p>
+        <strong>SilkScribe {macVersion}</strong>
+        <p>Adaptive voice typing can use an installed backup. If a take sounds uncertain, Review leaves the cursor where it is. In a file replay, the app held back all 22 background clips. Nearby voices can still get through.</p>
+        <p>Only the 115-second replay above used a microphone. The other results come from recorded files.</p>
       </aside>
     </div>
   </section>;

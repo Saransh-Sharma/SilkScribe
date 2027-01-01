@@ -181,3 +181,13 @@ Use [fresh Welcome](http://localhost:1420/playwright/workspace-fixture.html?star
 For a visual comparison, fix local time before navigation, wait for fonts and compare the same turn. Keep at least one normal-motion run to catch interrupted transitions and one still run to verify the endpoint.
 
 Record each change with the surface, state, trigger, previous behavior, new behavior, reduced-motion result, failure recovery, tests, observed performance and unverified assumptions. Keep fictional screenshots free of account data. Update this guide whenever a timing, identity rule or navigation destination changes.
+
+### Reviewing an uncertain dictation
+
+A held take uses a nonactivating Mac panel. The text cursor stays in the editor. Open **Review** for the words and available actions or choose **Discard**. The preview has no countdown, avatar or motion. A new take dismisses the previous one. An expired result or a late retry cannot replace newer text.
+
+![Compact review with Review and Discard](field-notes/voice-review.png)
+
+![Expanded fictional transcript with Discard and Copy](field-notes/voice-review-expanded.png)
+
+These native fixtures have no audio or editable destination. Listen and Retry require retained audio. Insert also requires the original eligible destination and an unchanged insertion point. Run `bash scripts/test-take-review.sh` on a logged-in Mac to exercise focus, expansion and replacement. Verify actual insertion separately.

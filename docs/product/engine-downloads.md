@@ -1,6 +1,6 @@
 # What downloads on your Mac
 
-[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.10/SilkScribe_1.5.10_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
+[Download the Apple silicon app](https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.6.0/SilkScribe_1.6.0_aarch64.dmg) · [Try a fictional meeting](local-testing.md) · [How transcription works](meeting-inference.md)
 
 On an Apple silicon Mac with macOS 15 or later, download just the **DMG**. Open it, drag SilkScribe to Applications, eject the image and launch the copy in Applications. The other files on GitHub are for the updater and meeting setup. You can leave them there. No Python installation, developer tools or model hosting account is required.
 
@@ -12,6 +12,20 @@ On an Apple silicon Mac with macOS 15 or later, download just the **DMG**. Open 
 - **Turn an existing transcript into a recap.** Choose the 2B notes model in meeting settings. Download it, then generate notes. This path skips speech recognition. Check that the budget in the sample remains pending.
 - **Transcribe a Hindi–English call.** Under **Record meeting → Recording options** or **Import audio**, choose **Hinglish · Flex**. Complete the downloads for Flex, its cached decoder, Nemotron 3 and Indic translation. Add a notes model only if you want a recap, recipes or questions. Check the selection for recordings and imports independently.
 - **See words while recording.** Configure [voice typing](../voice-typing.md) separately for live preview. The final transcription uses the meeting selection. Sampling a call window and interpreting shared material are optional.
+
+## Voice typing downloads
+
+For the models below, SilkScribe downloads public files directly from Hugging Face. The app pins revisions, checks each file’s size and SHA-256 and activates the model after verification. [Inspect the download manifest](../../src-tauri/resources/dictation-models.json). These are decimal transfer sizes. Resident memory also includes runtime and decoding buffers.
+
+| Dictation model | New download | When to choose it |
+| --- | ---: | --- |
+| [Whisper Small](https://huggingface.co/ggerganov/whisper.cpp) | 487.6 MB | Automatic or Hindi input with English output |
+| [Parakeet v3 INT8](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) | 660.2 MB | Recovered English speech |
+| Whisper Turbo | 1.62 GB | Clear English |
+| Whisper Large v3 Q5_0 | 1.08 GB | More capacity for mixed input |
+| Whisper Medium Q5_0 | 539.2 MB | An alternative translator. Existing Medium Q4_1 files stay in place |
+| Whisper Small Q5_1 | 190.1 MB | Manual compact option |
+| Whisper Base Q5_1 | 59.7 MB | Manual option for short, clear speech |
 
 ## First download by feature
 

@@ -46,7 +46,7 @@ const sections = [
     paragraphs: [
       "For English notes from a mixed Hindi and English call, open Recording options and choose Trelis Whisper Hinglish in the engine menu. Try Maya Transcribe in a noisy room, or Indic-Transcribe Flex for a smaller download. Install the speech model, Nemotron 3 and English translation. Choose a local notes model for summaries.",
       "The live preview uses the voice typing engine. The final pass separates speakers first and produces English text. Check names, amounts, deadlines and negation against the recording before sharing.",
-      "In the 1.6 candidate, SilkScribe can choose an installed backup when the preferred model is unavailable. A manual choice stays in place unless you choose Use once. Recording and import settings stay separate.",
+      "SilkScribe can choose an installed backup when the preferred model is unavailable. A manual choice stays in place unless you choose Use once. Recording and import settings stay separate.",
     ],
   },
   {
@@ -66,7 +66,7 @@ const sections = [
     title: "Speakers and screen context",
     paragraphs: [
       "Turn on screen context only with permission. If multiple call windows are visible, select the intended Zoom, Teams or Google Meet window. Check the selected target again after changing tabs or windows.",
-      "In the 1.6 candidate, Identify speakers and Understand shared content are separate controls. To review a suggestion, open Review speaker names and choose Why this name? Mic-only recordings cannot match remote speaker names. Stop screen leaves audio running.",
+      "Identify speakers and Understand shared content are separate controls. To review a suggestion, open Review speaker names and choose Why this name? Mic-only recordings cannot match remote speaker names. Stop screen leaves audio running.",
       "SilkScribe needs repeated audio and visual agreement before suggesting a name automatically. Pinned video and a calendar invitation alone are insufficient. Edit numbered speakers in the transcript. The optional SmolVLM pack adds broad descriptions of shared visuals. Verify exact figures yourself.",
     ],
   },

@@ -2,6 +2,10 @@
 
 The [tag workflow](../.github/workflows/release-macos.yml) signs and notarizes the Apple silicon app and DMG. The installer and updater each have a 50 MB limit. The unpacked app has a 100 MB limit. Only MeetingCore ships inside the application. See [Mac App Store release](mac-app-store.md) for the separate sandboxed build.
 
+## Published 1.6.0 measurements
+
+The [signed 1.6.0 release](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.6.0) has a 32,246,435-byte DMG and 32,966,749-byte updater. The [release workflow](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/53196848451) checked the draft before publication. Both public downloads passed Gatekeeper and ticket checks on the Mac. See [digests, tests and limits](releases/1.6.0-checks.md).
+
 ## Published 1.5.8 measurements
 
 The [1.5.8 release](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.8) passed [signing, notarization and draft checks](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/53159167463). The disk image is 32,076,912 bytes and the signed updater archive is 32,783,405 bytes. Both public downloads passed signature, Gatekeeper and ticket validation. This supersedes 1.5.5, which held direct TV files for review but inserted playback captured through the Mac microphone. See [verification and limitations](releases/1.5.8-checks.md).

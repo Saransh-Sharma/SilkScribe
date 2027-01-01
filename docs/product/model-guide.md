@@ -1,28 +1,38 @@
 # Choosing SilkScribe models on a Mac
 
-**Public download · [SilkScribe 1.5.10](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.10)**
+**Public download · [SilkScribe 1.6.0](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.6.0)**
 
 Start with the row that matches your task. Recording, importing a file and voice typing have separate choices. Download the files you need while online. You can then run the installed models offline.
 
-**1.6 candidate · In testing.** Adaptive voice typing can choose an installed model for each take. Meeting setup checks available models and offers **Use once** when your manual choice needs a backup. Recording and import settings remain separate. The candidate also adds the Offline speaker option, a review of the cues behind a name and optional saved slide snapshots. Measurements below come from earlier app builds or isolated model tests.
+**New in 1.6.0.** Adaptive voice typing can choose an installed model for each take. Meeting setup checks available models and offers **Use once** when your manual choice needs a backup. Recording and import settings remain separate. This release also adds the Offline speaker option, a review of the cues behind a name and optional saved slide snapshots. Each test below names the app version or the isolated engine it measured.
 
-[Download sizes and setup](engine-downloads.md) · [How to test a recording](local-testing.md) · [Public release checks](../releases/1.5.10-checks.md)
+[Download sizes and setup](engine-downloads.md) · [How to test a recording](local-testing.md) · [Public release checks](../releases/1.6.0-checks.md)
 
 ## Primary and backup choices
 
 | Task | Start with | Backup | What to check |
 | --- | --- | --- | --- |
 | English voice typing, quiet room | [Whisper Turbo](https://huggingface.co/openai/whisper-large-v3-turbo) | [Whisper Small](https://huggingface.co/openai/whisper-small) | Review unusual terms. Small uses about 488 MB for the model. |
-| Voice typing around other voices | [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) with bundled Silero v4 | Turbo with careful review | Bring the microphone closer. Nearby speech can still reach the cursor. If history is enabled, check **Voice typing → All dictations** for held text. |
+| Voice typing around other voices | [Parakeet v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) with bundled Silero v4 | Turbo with careful review | Bring the microphone closer. Nearby speech can still reach the cursor. Open **Review** within two minutes to check an uncertain take. It stays out of history. |
 | Hinglish voice typing in English | Whisper Small | [Whisper Large v3](https://huggingface.co/openai/whisper-large-v3) | Select Hindi input and translation to English. Large is useful for a second pass over difficult conversations. Turbo and Parakeet cannot translate in SilkScribe. |
 | English meeting | Parakeet v3 | [Qwen3 ASR](https://huggingface.co/Qwen/Qwen3-ASR-1.7B) and [its aligner](https://huggingface.co/Qwen/Qwen3-ForcedAligner-0.6B) | Use Qwen for detailed word timing. It needs about 6.54 GB of model files. The live preview uses your dictation engine. |
 | Hinglish meeting or import, English notes | [Trelis Whisper Hinglish](https://huggingface.co/Trelis/whisper-hinglish-preview) | [Maya Transcribe](https://huggingface.co/maya-research/maya-transcribe), then [Indic Transcribe Flex](https://huggingface.co/simple-voice/indic-transcribe-flex-coreml) | Try Maya for noisy speech. Use Flex when storage is tight. In the public version, choose the engine manually in recording or import options. All three require speaker separation and local translation. |
-| Speaker labels | [Nemotron 3 Fast128](https://huggingface.co/FluidInference/nemotron-3-diarization-coreml) | Offline preset in the 1.6 candidate | Speaker separation assigns anonymous labels. Check the audio before attaching a name or assigning work. |
+| Speaker labels | [Nemotron 3 Fast128](https://huggingface.co/FluidInference/nemotron-3-diarization-coreml) | Nemotron 3 Offline | Speaker separation assigns anonymous labels. Check the audio before attaching a name or assigning work. |
 | English translation for meetings | [Indic Chat MT Small](https://huggingface.co/altslate/indic-chat-mt-small) | Review the source at its timestamp | We validated one translation engine. Verify dates, names, amounts, negation and conditions. |
 | Quick notes | [Qwen3.5 2B](https://huggingface.co/mlx-community/Qwen3.5-2B-4bit) | [Qwen3.5 9B](https://huggingface.co/mlx-community/Qwen3.5-9B-4bit) for detailed follow-ups | Both cited six actions in three fictional meetings. The 9B run filled all six owner and due-date pairs. Review before sharing. |
 | Muting | Leave audio audible for calls | Mute Mac output during dictation if you hear your own speakers | Muting uses macOS directly. It has no model and cannot silence a nearby television. |
 | Screen context | Leave off for audio-only notes | [SmolVLM](https://huggingface.co/mlx-community/SmolVLM-256M-Instruct-4bit) for a deliberately selected window | Treat visual descriptions as cues. These tests did not score visual accuracy. |
 | Spelling | Local dictionary and approved suggestions | Correct the text manually | Suggestions need no model or Keychain access. Two independent corrections can trigger a suggestion. Review it before saving. Cross-app learning is optional. |
+
+## What changed in 1.6
+
+For adaptive voice typing, SilkScribe selects an installed model at the start of a take and checks again after capture. English prefers Turbo, Small and then Parakeet. For recovered English it prefers Parakeet, Turbo and then Small. Automatic and Hindi input use Small, Large and then Medium with English translation. At most one backup runs after an error. A quiet result alone never starts another recognition pass.
+
+The Mac keeps a short record of recent model use, load times and capture lengths in memory. One take earns about 90 seconds of warm time. Repeated use raises this to five or fifteen minutes. Switching twice can retain an extra model if the total fits within one eighth of physical memory, capped at 8 GiB. The 48 GB test Mac can retain at most two voice engines, subject to pressure and available memory. Explicit immediate unload takes priority. These are upper limits, not startup allocations.
+
+- **Busy rooms.** In [48 paired file replays](../../scripts/benchmarks/cafe-whispers.md) covering 109.53 minutes per version, 4 of 22 background files were previously eligible for insertion and none were eligible after the change. Intended takes stayed at 25 of 26. Word error on ten café mixes went from 70.09% to 69.78%. This leaves considerable uncertainty.
+- **Smaller downloads.** [Whisper Small Q5_1 and Base Q5_1](https://huggingface.co/ggerganov/whisper.cpp/tree/5359861c739e955e79d9a303bcbc70fb988958b1) use 190 MB and 60 MB on disk. Peak worker RSS on the ten café mixes was 508 and 268 MiB respectively. Small won every comparison, with 43.03% word error versus 90.40%. These raw worker tests skipped the app’s detection and review rules. Both produced words from background audio.
+- **Next English trials.** [Handy 0.10.3 file tests](../../scripts/benchmarks/handy.md) put Parakeet 110M first for speed and Canary 180M Flash first for accuracy on one fictional English café mix. Both used GGUF through Handy. Neither is available in SilkScribe 1.6. The experiment cannot establish Hinglish quality or microphone latency.
 
 ## January 2, 2027 · What we measured
 

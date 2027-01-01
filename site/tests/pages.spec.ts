@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 const installer =
-  "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.5.10/SilkScribe_1.5.10_aarch64.dmg";
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/download/v1.6.0/SilkScribe_1.6.0_aarch64.dmg";
 const releaseNotes =
-  "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.10";
+  "https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.6.0";
 for (const width of [320, 375, 768, 1024, 1440]) {
   test("Explore a meeting and draft at " + width, async ({ page }) => {
     const errors: string[] = [];
@@ -142,7 +142,7 @@ test("All three pages contain meaningful HTML without JavaScript", async ({
         "https://github.com/Saransh-Sharma/SilkScribe/blob/main/docs/product/model-guide.md",
       );
       await expect(
-        page.getByRole("link", { name: "What’s new in 1.5.10" }),
+        page.getByRole("link", { name: "What’s new in 1.6.0" }),
       ).toHaveAttribute("href", releaseNotes);
       await expect(page.locator("#get .release-line a")).toHaveAttribute(
         "href",
@@ -711,14 +711,16 @@ test("dictionary guides explain consent, review and clearing evidence", async ({
   await expect(explanation).toContainText("reset dismissals");
 });
 
-test("the model guide distinguishes static scores, candidate features and the signed download",async({page})=>{
+test("the model guide distinguishes static scores, background controls and the signed download",async({page})=>{
   await page.setViewportSize({width:340,height:795});
   await page.goto("/#models");
   const guide=page.locator("#models");
   await expect(guide.getByRole("heading",{name:"What do you hear?"})).toBeVisible();
   await expect(guide).toContainText("308 of 416");
-  await expect(guide.locator("aside")).toContainText("1.6 candidate");
-  await expect(guide.locator("aside")).toContainText("1.5.10");
+  await expect(guide.locator("aside")).toContainText("22 background clips");
+  await expect(guide.locator("aside")).toContainText("1.6.0");
+  await guide.locator("summary").filter({hasText:"Voice typing with less memory"}).click();
+  await expect(guide.getByText(/43.03% word error/)).toBeVisible();
   const speakers=guide.locator("summary").filter({hasText:"Who said what?"});
   await speakers.focus();await page.keyboard.press("Enter");
   await expect(guide.getByText(/Across 16 AMI meetings/)).toBeVisible();

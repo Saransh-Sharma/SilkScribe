@@ -13,6 +13,10 @@ Dictate a reply while your cursor is in Mail, turn a spoken shortcut into a save
 
 The [Signal indicator](product/motion-and-avatars.md#voice-typing-over-another-app) shows your mic level while you speak. A pen stroke appears during transcription. With Reduce Motion, look for a text label. When the words arrive, check them at the cursor. If the mic stays quiet, check the selected input.
 
+If **Possible background voice** appears, the field stays untouched. Choose **Review** to check the transcript without switching apps. Listen or retry when audio is available. Copy, discard or insert only into the original eligible field. A changed destination may leave only Copy available. The review is temporary and stays out of history. It expires after two minutes or when replaced by a new take.
+
+Turn on **Adaptive engine selection** in Models for installed backups. To pin a compact download or a custom engine, choose it manually. See [engine choices and measured limits](product/model-guide.md).
+
 During a meeting, **Dictate here** returns the cursor to your notes. Use the shortcut shown in Voice typing. The meeting orb shows elapsed time and warns when dictation temporarily takes the microphone away from the recording.
 
 Speech recognition can run locally. Optional post-processing may send text, selected text or context to the provider you configure. Check the provider and prompt before using it with confidential content. Leave remote cleanup off for a local-only test. Review history and retention settings before using a shared machine.

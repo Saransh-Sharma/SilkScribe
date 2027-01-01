@@ -1,9 +1,9 @@
 const github = "https://github.com/Saransh-Sharma/SilkScribe";
 const store = import.meta.env.VITE_SITE_APP_STORE_URL?.trim();
 // Pin downloads to the verified public release, even during a source preview.
-export const macVersion = "1.5.10";
+export const macVersion = "1.6.0";
 // Decimal MB. Leave this unset until the staged DMG matches the public asset.
-export const installerBytes: number | null = 32_094_239;
+export const installerBytes: number | null = 32_246_435;
 export const links = {
   github,
   issues: github + "/issues",

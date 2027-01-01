@@ -22,7 +22,7 @@ const sections = [
     paragraphs: [
       "When you enable screen context, SilkScribe samples the selected call window. It analyzes frames locally for visible names, active-speaker cues and shared material. Optional visual descriptions use a small on-device model.",
       "By default, SilkScribe discards frames after analysis. Timestamped text, speaker evidence and visual descriptions can remain with the meeting and influence notes. A visible name can be wrong. Check the speaker before sharing. Images you paste into your own notes are stored separately.",
-      "The 1.6 candidate adds optional slide snapshots. Turn on Save selected slides and choose Save current slide to keep an individual image with its timestamp on this Mac. Delete slide removes the picture and keeps extracted text. After recording, Remove screen context clears the saved slides and captured evidence. Your writing and audio stay in place. Copies in backups or exports may remain.",
+      "Slide snapshots are optional. Turn on Save selected slides and choose Save current slide to keep an individual image with its timestamp on this Mac. Delete slide removes the picture and keeps extracted text. After recording, Remove screen context clears the saved slides and captured evidence. Your writing and audio stay in place. Copies in backups or exports may remain.",
     ],
   },
   {
