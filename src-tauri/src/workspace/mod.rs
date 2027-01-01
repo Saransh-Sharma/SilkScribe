@@ -599,6 +599,7 @@ impl Workspace {
                 &normalized,
                 isolated,
                 doc.audio_breaks.as_deref(),
+                decode::quiet_detector(app),
                 &self.cancelled,
             )?;
             let audio = speech.path();
@@ -834,6 +835,7 @@ impl Workspace {
                     &audio,
                     isolated,
                     doc.audio_breaks.as_deref(),
+                    decode::quiet_detector(app),
                     &self.cancelled,
                 )?;
                 let result = worker::run(

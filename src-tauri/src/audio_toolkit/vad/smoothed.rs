@@ -96,6 +96,10 @@ impl VoiceActivityDetector for SmoothedVad {
         }
     }
 
+    fn last_probability(&self) -> Option<f32> {
+        self.inner_vad.last_probability()
+    }
+
     fn reset(&mut self) {
         self.inner_vad.reset();
         self.frame_buffer.clear();

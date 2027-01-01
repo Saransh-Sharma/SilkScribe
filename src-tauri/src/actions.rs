@@ -516,6 +516,31 @@ impl ShortcutAction for TranscribeAction {
                     return;
                 }
             };
+            // A sustained distant loudspeaker can produce perfectly fluent
+            // words. Keep uncertain dictation available under the normal
+            // history policy, without expansion, AI cleanup or insertion.
+            if audio.review_before_paste {
+                let saved = hm
+                    .save_transcription(id, samples, transcription, false, None, None, target)
+                    .await
+                    .is_ok();
+                attempt.outcome(if saved {
+                    "background_review"
+                } else {
+                    "history_failed"
+                });
+                if latest(&cancelled) {
+                    if saved {
+                        show_error_overlay_with_reason(&ah, "backgroundReview");
+                        play_feedback_sound(&ah, SoundType::Cancel);
+                        utils::hide_recording_overlay_after(&ah, 4000);
+                        change_tray_icon(&ah, TrayIconState::Idle);
+                    } else {
+                        finish_with_error(&ah, "transcriptionFailed");
+                    }
+                }
+                return;
+            }
             // Re-evaluate consent at the point of use. A setting that has
             // since been disabled cannot authorize sharing nearby text.
             let current = get_settings(&ah);

@@ -1,3 +1,4 @@
+pub(crate) mod passage;
 use crate::audio_toolkit::{filter_transcription_output, text::apply_spellings};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::model::{EngineType, ModelManager};
@@ -20,7 +21,7 @@ use transcribe_rs::{
         cohere::CohereModel,
         gigaam::GigaAMModel,
         moonshine::{MoonshineModel, MoonshineVariant, StreamingModel},
-        parakeet::{ParakeetModel, ParakeetParams, TimestampGranularity},
+        parakeet::ParakeetModel,
         sense_voice::{SenseVoiceModel, SenseVoiceParams},
         Quantization,
     },
@@ -850,17 +851,11 @@ impl TranscriptionManager {
                                 .transcribe_with(&audio, &params)
                                 .map_err(|e| anyhow::anyhow!("Whisper transcription failed: {}", e))
                         }
-                        LoadedEngine::Parakeet(parakeet_engine) => {
-                            let params = ParakeetParams {
-                                timestamp_granularity: Some(TimestampGranularity::Segment),
-                                ..Default::default()
-                            };
-                            parakeet_engine
-                                .transcribe_with(&audio, &params)
-                                .map_err(|e| {
-                                    anyhow::anyhow!("Parakeet transcription failed: {}", e)
-                                })
-                        }
+                        LoadedEngine::Parakeet(parakeet_engine) => passage::parakeet(
+                            parakeet_engine,
+                            &audio,
+                            !meeting && snapshot.is_some(),
+                        ),
                         LoadedEngine::Moonshine(moonshine_engine) => moonshine_engine
                             .transcribe(&audio, &TranscribeOptions::default())
                             .map_err(|e| anyhow::anyhow!("Moonshine transcription failed: {}", e)),

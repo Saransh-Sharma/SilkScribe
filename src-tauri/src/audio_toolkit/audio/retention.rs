@@ -20,6 +20,7 @@ pub struct RecordedTake {
     pub first_frame: Instant,
     pub retained: Vec<Range<usize>>,
     pub recovered_samples: usize,
+    pub review_before_paste: bool,
 }
 
 impl RecordedTake {
@@ -95,6 +96,7 @@ pub(super) struct Retention {
     rescue: Option<Detector>,
     gain: SpeechGain,
     impulses: ImpulseCheck,
+    room: super::quiet::Room,
     pending: VecDeque<DeferredFrame>,
 }
 
@@ -116,11 +118,13 @@ impl Retention {
                 first_frame,
                 retained: Vec::new(),
                 recovered_samples: 0,
+                review_before_paste: false,
             },
             detector,
             rescue,
             gain: SpeechGain::default(),
             impulses: ImpulseCheck::default(),
+            room: super::quiet::Room::default(),
             pending: VecDeque::new(),
         }
     }
@@ -133,6 +137,9 @@ impl Retention {
             return;
         };
         self.impulses.observe(input);
+        if self.rescue.is_some() && (start / FRAME).is_multiple_of(3) && input.len() == FRAME {
+            self.room.observe(input);
+        }
         let mut frame = [0.; FRAME];
         frame[..input.len()].copy_from_slice(input);
         let raw = frame;
@@ -197,7 +204,7 @@ impl Retention {
         (weak >= 3 && high > 4. * low && peak < 0.16).then(|| (0.2 / peak).clamp(1., 4.))
     }
 
-    /// Each unpublished interval gets at most one second pass. The independent
+    /// Evaluate only the unpublished interval, on a bounded buffer. The independent
     /// recurrent state cannot affect live detection or a later turn.
     fn recover(
         take: &mut RecordedTake,
@@ -209,12 +216,38 @@ impl Retention {
         if n == 0 {
             return;
         }
+        let Some(rescue) = rescue else {
+            pending.drain(..n);
+            return;
+        };
+        let mut vad = rescue.lock().unwrap();
+        let mut diffuse = false;
+        if n >= 40 {
+            let raw: Vec<_> = pending
+                .iter()
+                .take(n)
+                .flat_map(|p| p.samples.iter().copied())
+                .collect();
+            if let Some(decision) = super::quiet::recover(&raw, vad.as_mut()) {
+                match decision {
+                    // Filter only for detection. Passing the spectral mask on to
+                    // recognition can erase the breath sounds of a whisper.
+                    super::quiet::Decision::Speech(mask) => {
+                        for (p, voiced) in pending.drain(..n).zip(mask) {
+                            if voiced {
+                                take.append(p.start, &p.samples[..p.valid], true);
+                            }
+                        }
+                        return;
+                    }
+                    super::quiet::Decision::Background => diffuse = true,
+                }
+            }
+        }
         let scale = recovery_scale(pending.iter().take(n).map(|p| &p.samples[..p.valid]))
             .or_else(|| Self::short_reply(pending, n));
-        let mut frames = pending.drain(..n);
-        let Some(rescue) = rescue else { return };
+        let frames = pending.drain(..n);
         let mut gain = SpeechGain::with_cap(4.);
-        let mut vad = rescue.lock().unwrap();
         let mut started = false;
         if scale.is_some() {
             vad.reset();
@@ -226,8 +259,11 @@ impl Retention {
                 }
             }
         }
+        let mut frames: Vec<_> = frames.collect();
+        let mut mask = vec![false; n];
+        let mut confident = 0;
         let mut first = None;
-        for mut p in &mut frames {
+        for (i, p) in frames.iter_mut().enumerate() {
             if let Some(scale) = scale {
                 for x in &mut p.samples[..p.valid] {
                     *x *= scale;
@@ -242,21 +278,55 @@ impl Retention {
                 }
                 gain.process(&mut p.samples[..p.valid]);
             }
-            let from = *first.get_or_insert(p.start);
+            let from = *first.get_or_insert(i);
             if let Ok(VadFrame::Speech(data)) = vad.push_frame(&p.samples) {
-                let valid = data.len() - (FRAME - p.valid);
-                let end = p.start + p.valid;
-                let actual = valid.min(end - from);
-                let saved = take.samples.len();
-                take.append(end - actual, &data[valid - actual..valid], true);
-                // High detector gain beside ordinary pre-roll can bury the
-                // rest of a sentence. Undo it before leveling the whole take.
-                if let Some(scale) = scale.filter(|&s| s > 4.) {
-                    for sample in &mut take.samples[saved..] {
-                        *sample /= scale;
-                    }
+                let begin = (i + 1).saturating_sub(data.len() / FRAME).max(from);
+                mask[begin..=i].fill(true);
+                confident += usize::from(vad.last_probability().is_none_or(|p| p > 0.55));
+            }
+        }
+        // In diffuse room noise a cold onset and its hangover can look like
+        // a word. Require evidence beyond the padded ends, while allowing a
+        // sustained reply over the same crowd through the original detector.
+        // A quiet trailing syllable can share the same pattern. Keep the
+        // usual detector decision when it directly continues a sentence
+        // into a short pause. It cannot start a take on its own.
+        let continuation = n < 100
+            && mask[0]
+            && take.retained.last().is_some_and(|previous| {
+                previous.end == frames[0].start && previous.len() >= 2 * 16_000
+            });
+        if !continuation && diffuse && confident < 8 {
+            return;
+        }
+        // A machine starting up can excite the cold recurrent state for
+        // just an instant. If the only hit is at the start of a long block
+        // (shorter than pre-roll + onset + hangover), check the actual votes.
+        // Preserve brief replies in silence and short push-to-talk takes.
+        if !continuation
+            && n >= 70
+            && confident < 6
+            && mask[0]
+            && !mask[32..].contains(&true)
+            && frames[32..]
+                .iter()
+                .filter(|p| p.samples.iter().any(|x| x.abs() > 0.00002))
+                .count()
+                * 5
+                > (n - 32) * 4
+        {
+            return;
+        }
+        for (mut p, voiced) in frames.into_iter().zip(mask) {
+            if !voiced {
+                continue;
+            }
+            if let Some(scale) = scale.filter(|&s| s > 4.) {
+                for sample in &mut p.samples[..p.valid] {
+                    *sample /= scale;
                 }
             }
+            take.append(p.start, &p.samples[..p.valid], true);
         }
     }
 
@@ -269,12 +339,18 @@ impl Retention {
         } else if self.detector.is_some() {
             self.gain.level_take(&mut self.take.samples);
         }
+        let review = self.room.review(
+            self.take.samples.len(),
+            self.take.source_samples,
+            self.take.retained.len(),
+        );
         RecordedTake {
             samples: std::mem::take(&mut self.take.samples),
             source_samples: self.take.source_samples,
             first_frame: self.take.first_frame,
             retained: std::mem::take(&mut self.take.retained),
             recovered_samples: self.take.recovered_samples,
+            review_before_paste: review,
         }
     }
 }
@@ -534,3 +610,7 @@ mod tests {
         Ok(())
     }
 }
+
+#[cfg(test)]
+#[path = "long_replay.rs"]
+mod long_replay;

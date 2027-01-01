@@ -256,6 +256,33 @@ test.describe("deterministic product states", () => {
     });
   }
 
+  for (const theme of ["light", "dark"]) {
+    test(`directs uncertain speech to the dictation list (${theme})`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 320, height: 120 });
+      await page.goto(
+        fixture(
+          `view=overlay&state=error&code=backgroundReview&theme=${theme}`,
+        ),
+      );
+      const status = page.getByRole("status");
+      await expect(status).toHaveAccessibleName(
+        "Possible background voice. Review in All dictations",
+      );
+      await expect(status).not.toContainText("Didn’t work");
+      await expect(status.locator(".overlay-detail")).toBeVisible();
+      expect(
+        await status.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight,
+        ),
+      ).toBe(true);
+    });
+  }
+
   test("names the app and style while cleanup writes for it", async ({
     page,
   }) => {

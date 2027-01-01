@@ -13,6 +13,7 @@ const SILERO_FRAME_SAMPLES: usize =
 pub struct SileroVad {
     engine: Vad,
     threshold: f32,
+    last: Option<f32>,
 }
 
 impl SileroVad {
@@ -25,6 +26,7 @@ impl SileroVad {
             engine: Vad::new(&model_path, constants::WHISPER_SAMPLE_RATE as usize)
                 .map_err(|e| anyhow::anyhow!("Failed to create VAD: {e}"))?,
             threshold,
+            last: None,
         })
     }
 }
@@ -43,6 +45,7 @@ impl VoiceActivityDetector for SileroVad {
             .compute(frame)
             .map_err(|e| anyhow::anyhow!("Silero VAD error: {e}"))?;
 
+        self.last = Some(result.prob);
         if result.prob > self.threshold {
             Ok(VadFrame::Speech(frame))
         } else {
@@ -50,7 +53,12 @@ impl VoiceActivityDetector for SileroVad {
         }
     }
 
+    fn last_probability(&self) -> Option<f32> {
+        self.last
+    }
+
     fn reset(&mut self) {
+        self.last = None;
         self.engine.reset();
     }
 }

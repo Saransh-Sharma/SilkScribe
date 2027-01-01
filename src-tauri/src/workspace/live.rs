@@ -9,7 +9,7 @@
 use super::capture;
 use super::types::{LiveSegment, LiveSource, LiveTranscript};
 use super::Workspace;
-use crate::audio_toolkit::audio::MeetingGain;
+use crate::audio_toolkit::audio::{quiet, MeetingGain};
 use crate::audio_toolkit::text::needs_english_review;
 use crate::audio_toolkit::vad::{SileroVad, SmoothedVad, VadFrame, VoiceActivityDetector};
 use crate::managers::model::ModelManager;
@@ -42,11 +42,62 @@ pub(crate) struct Utterance {
     samples: Vec<f32>,
 }
 
+// Keep only the portion of the microphone stream the live detector passed
+// over. Wait out its pre-roll so one syllable cannot appear in two lines.
+struct QuietMic {
+    detector: Box<dyn VoiceActivityDetector>,
+    samples: Vec<f32>,
+    start: i64,
+}
+
+impl QuietMic {
+    const BLOCK: usize = 160 * FRAME;
+    const CONTEXT: usize = 17 * FRAME;
+
+    fn push(&mut self, start: i64, frame: &[f32], out: &mut Vec<Utterance>) {
+        if self.samples.is_empty() {
+            self.start = start;
+        }
+        self.samples.extend_from_slice(frame);
+        if self.samples.len() >= Self::BLOCK + Self::CONTEXT {
+            self.emit(Self::BLOCK, out);
+        }
+    }
+
+    fn flush(&mut self, before: Option<i64>, out: &mut Vec<Utterance>) {
+        if let Some(end) = before {
+            self.samples.truncate((end - self.start).max(0) as usize);
+        }
+        self.emit(self.samples.len(), out);
+    }
+
+    fn emit(&mut self, len: usize, out: &mut Vec<Utterance>) {
+        if len >= 40 * FRAME {
+            let block = &mut self.samples[..len];
+            if let Some(mask) = quiet::level_meeting(block, self.detector.as_mut()) {
+                // Preserve internal gaps and their timeline, trim only the edges.
+                if let (Some(a), Some(b)) =
+                    (mask.iter().position(|v| *v), mask.iter().rposition(|v| *v))
+                {
+                    out.push(Utterance {
+                        source: LiveSource::Mic,
+                        start_frame: self.start + (a * FRAME) as i64,
+                        samples: block[a * FRAME..(b + 1) * FRAME].to_vec(),
+                    });
+                }
+            }
+        }
+        self.samples.drain(..len);
+        self.start += len as i64;
+    }
+}
+
 /// Splits one source's audio into utterances.
 pub(crate) struct Segmenter {
     source: LiveSource,
     gain: MeetingGain,
     vad: Box<dyn VoiceActivityDetector>,
+    quiet_mic: Option<QuietMic>,
     /// Samples not yet making up a whole frame, starting at `pending_start`.
     pending: Vec<f32>,
     pending_start: i64,
@@ -60,6 +111,7 @@ impl Segmenter {
             source,
             gain: MeetingGain::default(),
             vad,
+            quiet_mic: None,
             pending: Vec::new(),
             pending_start: 0,
             speech: Vec::new(),
@@ -94,12 +146,23 @@ impl Segmenter {
                     // longer than one frame; it always ends at this frame.
                     if self.speech.is_empty() {
                         self.speech_start = frame_end - voiced.len() as i64;
+                        if let Some(mic) = &mut self.quiet_mic {
+                            mic.flush(Some(self.speech_start), out);
+                        }
                     }
                     self.speech.extend_from_slice(voiced);
                     self.speech.len() >= MAX_UTTERANCE
                 }
-                Ok(VadFrame::Noise) => !self.speech.is_empty(),
+                Ok(VadFrame::Noise) => {
+                    if let Some(mic) = &mut self.quiet_mic {
+                        mic.push(frame_end - FRAME as i64, frame, out);
+                    }
+                    !self.speech.is_empty()
+                }
                 Err(_) => {
+                    if let Some(mic) = &mut self.quiet_mic {
+                        mic.samples.clear();
+                    }
                     debug!("Live VAD failed on a frame");
                     !self.speech.is_empty()
                 }
@@ -116,6 +179,9 @@ impl Segmenter {
     /// End any utterance in progress, e.g. when the meeting stops.
     pub(crate) fn flush(&mut self, out: &mut Vec<Utterance>) {
         self.close(out);
+        if let Some(mic) = &mut self.quiet_mic {
+            mic.flush(None, out);
+        }
     }
 
     fn close(&mut self, out: &mut Vec<Utterance>) {
@@ -319,6 +385,13 @@ fn supervise(app: AppHandle, ws: Arc<Workspace>, shared: Arc<Shared>) {
             Vec::new()
         }
     };
+    if let Some(mic) = segmenters.first_mut() {
+        mic.quiet_mic = super::decode::quiet_detector(&app).map(|detector| QuietMic {
+            detector: Box::new(detector),
+            samples: Vec::with_capacity(QuietMic::BLOCK + QuietMic::CONTEXT),
+            start: 0,
+        });
+    }
     let mut buffer = vec![0.0f32; SAMPLE_RATE as usize * 2];
     let mut utterances = Vec::new();
     let mut last_status: Option<Instant> = None;
@@ -500,6 +573,50 @@ mod tests {
 
     fn silence(seconds: f64) -> Vec<f32> {
         vec![0.0; (seconds * SAMPLE_RATE as f64) as usize]
+    }
+
+    #[test]
+    fn quiet_mic_does_not_repeat_preroll_or_bridge_missing_samples() {
+        struct Confirm;
+        impl VoiceActivityDetector for Confirm {
+            fn push_frame<'a>(&'a mut self, _: &'a [f32]) -> anyhow::Result<VadFrame<'a>> {
+                Ok(VadFrame::Noise)
+            }
+            fn last_probability(&self) -> Option<f32> {
+                Some(0.93)
+            }
+        }
+        let mut mic = QuietMic {
+            detector: Box::new(Confirm),
+            samples: vec![],
+            start: 0,
+        };
+        let mut out = vec![];
+        for i in 0..140 {
+            let frame: [f32; FRAME] = std::array::from_fn(|j| {
+                if i % 10 < 4 {
+                    0.0003 * (j as f32 * 0.51).sin()
+                } else {
+                    0.
+                }
+            });
+            mic.push(800 + (i * FRAME) as i64, &frame, &mut out);
+        }
+        let primary_start = 800 + 125 * FRAME as i64;
+        mic.flush(Some(primary_start), &mut out);
+        assert_eq!(out.len(), 1);
+        assert!(out[0].start_frame >= 800);
+        assert!(out[0].start_frame + out[0].samples.len() as i64 <= primary_start);
+        assert!(mic.samples.is_empty());
+
+        let mut s = segmenter();
+        s.quiet_mic = Some(mic);
+        s.push(0, &silence(65.), &mut out);
+        assert!(s.quiet_mic.as_ref().unwrap().samples.len() < QuietMic::BLOCK + QuietMic::CONTEXT);
+        s.push(2_000_000, &speech(0.6), &mut out);
+        s.flush(&mut out);
+        assert_eq!(out.len(), 2);
+        assert_eq!(out[1].start_frame, 2_000_000);
     }
 
     #[test]

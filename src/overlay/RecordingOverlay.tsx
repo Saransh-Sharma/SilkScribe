@@ -342,7 +342,9 @@ const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
         ? t("overlay.command.editing")
         : state === "processing" && mode === "write"
           ? t("overlay.command.writing")
-          : ariaForState(state);
+          : state === "error" && payload.detailCode === "backgroundReview"
+            ? t("overlay.possibleBackground")
+            : ariaForState(state);
 
   // A transcript excerpt is the most useful thing we can show, so it wins over
   // the generic per-state detail line.

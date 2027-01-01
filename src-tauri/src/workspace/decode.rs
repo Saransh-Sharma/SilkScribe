@@ -1,5 +1,8 @@
 //! Incremental decoder: bounded buffers, never load an entire imported file into RAM.
-use crate::audio_toolkit::audio::MeetingGain;
+use crate::audio_toolkit::{
+    audio::{quiet, MeetingGain},
+    SileroVad,
+};
 use anyhow::{bail, Result};
 use std::{
     fs::File,
@@ -143,12 +146,32 @@ impl EchoReference {
     }
 }
 
+/// Use a separate recurrent state for confirmation. A missing or disabled
+/// detector must not prevent recording, playback or final processing.
+pub(super) fn quiet_detector(app: &tauri::AppHandle) -> Option<SileroVad> {
+    use tauri::Manager;
+    if std::env::var_os("SILKSCRIBE_DISABLE_SPEECH_GAIN").is_some()
+        || std::env::var_os("SILKSCRIBE_DISABLE_SPEECH_RESCUE").is_some()
+    {
+        return None;
+    }
+    let path = app
+        .path()
+        .resolve(
+            "resources/models/silero_vad_v4.onnx",
+            tauri::path::BaseDirectory::Resource,
+        )
+        .ok()?;
+    SileroVad::new(path, 0.3).ok()
+}
+
 /// Never replace the playable recording. Use the authorized mix if a sidecar
 /// cannot be verified, if storage is constrained, or if no frame changed.
 pub(super) fn speech_copy(
     mix: &Path,
     isolated_tracks_allowed: bool,
     breaks: Option<&[f64]>,
+    mut detector: Option<SileroVad>,
     cancelled: &AtomicBool,
 ) -> Result<SpeechCopy> {
     let mut reader = hound::WavReader::open(mix)?;
@@ -193,6 +216,8 @@ pub(super) fn speech_copy(
     let (mut changed, mut cursor) = (false, 0);
     let len = reader.duration() as usize;
     let mut stream = reader.samples::<f32>();
+    let mut block = Vec::with_capacity(160 * 480);
+    let mut echo_in_block = false;
     while cursor < len {
         if cancelled.load(Ordering::Relaxed) {
             bail!("Cancelled");
@@ -228,6 +253,7 @@ pub(super) fn speech_copy(
             left[..n].copy_from_slice(&input[..n]);
         }
         if tracks.is_some() && echo.observe(&left[..n], &right[..n]) {
+            echo_in_block = true;
             gains[0] = MeetingGain::default();
         } else {
             gains[0].process(&mut left[..n]);
@@ -242,9 +268,18 @@ pub(super) fn speech_copy(
                 left[i]
             };
             changed |= y != input[i];
-            output.write_sample(y)?;
+            block.push(y);
         }
         cursor += n;
+        if block.len() >= 160 * 480 || cursor == len || positions.peek() == Some(&cursor) {
+            if let Some(vad) = detector.as_mut().filter(|_| !echo_in_block) {
+                changed |= quiet::level_meeting(&mut block, vad).is_some();
+            }
+            for value in block.drain(..) {
+                output.write_sample(value)?;
+            }
+            echo_in_block = false;
+        }
     }
     output.finalize()?;
     Ok(if changed {
@@ -529,7 +564,7 @@ mod tests {
         let cancel = AtomicBool::new(false);
         let temp;
         {
-            let balanced = speech_copy(&mix, true, Some(&[0.12]), &cancel)?;
+            let balanced = speech_copy(&mix, true, Some(&[0.12]), None, &cancel)?;
             temp = balanced.path().to_owned();
             assert_ne!(temp, mix);
             let mut reader = hound::WavReader::open(&temp)?;
@@ -538,11 +573,11 @@ mod tests {
             assert_eq!(std::fs::read(&mix)?, bytes);
         }
         assert!(!temp.exists());
-        assert_eq!(speech_copy(&mix, false, None, &cancel)?.path(), mix);
+        assert_eq!(speech_copy(&mix, false, None, None, &cancel)?.path(), mix);
         write(&mix, 0., 0.)?;
-        assert_eq!(speech_copy(&mix, true, None, &cancel)?.path(), mix);
+        assert_eq!(speech_copy(&mix, true, None, None, &cancel)?.path(), mix);
         cancel.store(true, Ordering::Relaxed);
-        assert!(speech_copy(&mix, true, None, &cancel).is_err());
+        assert!(speech_copy(&mix, true, None, None, &cancel).is_err());
         assert_eq!(std::fs::read_dir(dir.path())?.count(), 3);
         Ok(())
     }

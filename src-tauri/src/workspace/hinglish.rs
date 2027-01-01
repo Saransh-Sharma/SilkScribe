@@ -1110,7 +1110,13 @@ mod tests {
             let pcm = tmp.path().join("source.wav");
             let duration =
                 super::super::decode::decode(&dir.join(format!("{stem}.wav")), &pcm, &cancel)?;
-            let copy = super::super::decode::speech_copy(&pcm, false, Some(&[]), &cancel)?;
+            let copy = super::super::decode::speech_copy(
+                &pcm,
+                false,
+                Some(&[]),
+                Some(SileroVad::new("resources/models/silero_vad_v4.onnx", 0.3)?),
+                &cancel,
+            )?;
             let audio = copy.path();
             let mut speakers = run(
                 core,

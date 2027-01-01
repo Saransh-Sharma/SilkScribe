@@ -1,0 +1,441 @@
+//! Look for faint, changing speech behind sustained noise. Analyze at most
+//! six seconds on the processing thread. Never run in the audio callback.
+use crate::audio_toolkit::VoiceActivityDetector;
+use rustfft::{num_complex::Complex32, Fft, FftPlanner};
+use std::sync::{Arc, LazyLock};
+
+const FRAME: usize = 480;
+const HOP: usize = FRAME / 2;
+const BINS: usize = HOP + 1;
+const EDGES: [usize; 10] = [8, 14, 21, 30, 42, 57, 76, 97, 125, 166];
+const BANDS: usize = EDGES.len() - 1;
+
+struct Plan {
+    forward: Arc<dyn Fft<f32>>,
+    inverse: Arc<dyn Fft<f32>>,
+    window: [f32; FRAME],
+}
+static PLAN: LazyLock<Plan> = LazyLock::new(|| {
+    let mut planner = FftPlanner::new();
+    Plan {
+        forward: planner.plan_fft_forward(FRAME),
+        inverse: planner.plan_fft_inverse(FRAME),
+        window: std::array::from_fn(|i| {
+            (std::f32::consts::PI * (i as f32 + 0.5) / FRAME as f32).sin()
+        }),
+    }
+});
+
+fn percentile(values: &mut [f32], percent: usize) -> f32 {
+    let i = (values.len() - 1) * percent / 100;
+    *values.select_nth_unstable_by(i, f32::total_cmp).1
+}
+
+struct Spectrum {
+    bins: [Complex32; FRAME],
+    power: [f32; BINS],
+}
+
+impl Spectrum {
+    fn new(samples: &[f32], center: usize) -> Self {
+        let mut bins = std::array::from_fn(|i| {
+            let sample = samples
+                .get((center + i).wrapping_sub(HOP))
+                .copied()
+                .unwrap_or_default();
+            Complex32::new(sample * PLAN.window[i], 0.)
+        });
+        PLAN.forward.process(&mut bins);
+        let power = std::array::from_fn(|j| {
+            (bins[j.saturating_sub(1)].norm_sqr()
+                + 2. * bins[j].norm_sqr()
+                + bins[j + 1].norm_sqr())
+                * 0.25
+        });
+        Self { bins, power }
+    }
+}
+
+struct Filtered {
+    signal: Vec<f32>,
+    bands: Vec<[f32; BANDS]>,
+    rumble: bool,
+}
+
+// Estimate each bin independently from its quieter observations. A fan can
+// overwhelm overall RMS without masking the upper bands of a whisper.
+fn filter(samples: &[f32]) -> Option<Filtered> {
+    let mut spectra: Vec<_> = (0..=samples.len())
+        .step_by(HOP)
+        .map(|center| Spectrum::new(samples, center))
+        .collect();
+    let mut room = Room::default();
+    for spectrum in spectra.iter().skip(1).step_by(2) {
+        room.add_spectrum(spectrum);
+    }
+    if room.possible_playback() {
+        return None;
+    }
+    let mut scratch = Vec::with_capacity(spectra.len());
+    let floor: [f32; BINS] = std::array::from_fn(|k| {
+        scratch.clear();
+        scratch.extend(spectra.iter().map(|s| s.power[k]));
+        2. * percentile(&mut scratch, 20) + 1e-12
+    });
+    // Check for a strong continuous low band before normalizing each bin.
+    // Fans mask pitch, while diffuse speech tends to fill the middle bands.
+    let bass = floor[1..8].iter().sum::<f32>();
+    let speech = floor[8..166].iter().sum::<f32>();
+    let rumble = bass > speech * 2.8 && bass < speech * 60.;
+    let mut bands: Vec<[f32; BANDS]> = spectra[1..]
+        .chunks_exact(2)
+        .map(|pair| {
+            std::array::from_fn(|b| {
+                (EDGES[b]..EDGES[b + 1])
+                    .map(|k| pair[0].power[k] + pair[1].power[k])
+                    .sum::<f32>()
+            })
+        })
+        .collect();
+    for b in 0..BANDS {
+        scratch.clear();
+        scratch.extend(bands.iter().map(|row| row[b]));
+        let noise = percentile(&mut scratch, 20).max(1e-10);
+        for row in &mut bands {
+            row[b] /= noise;
+        }
+    }
+    // Smooth across three neighboring windows. A soft floor avoids cutting
+    // quiet consonants to zero. Sine analysis + synthesis sums to unity.
+    for frame in &mut spectra {
+        for (p, noise) in frame.power.iter_mut().zip(floor) {
+            *p = (1. - 1.4 * noise / p.max(1e-14)).max(0.14);
+        }
+    }
+    let mut out = vec![0.; samples.len()];
+    for j in 0..spectra.len() {
+        let mut bins = spectra[j].bins;
+        for k in 0..BINS {
+            let weight = (spectra[j.saturating_sub(1)].power[k]
+                + 2. * spectra[j].power[k]
+                + spectra[(j + 1).min(spectra.len() - 1)].power[k])
+                * 0.25;
+            let rumble = [0., 0.03, 0.06, 0.17, 0.36, 0.54, 0.72, 0.9]
+                .get(k)
+                .copied()
+                .unwrap_or(1.);
+            bins[k] *= weight * rumble;
+            if k > 0 && k < HOP {
+                bins[FRAME - k] = bins[k].conj();
+            }
+        }
+        PLAN.inverse.process(&mut bins);
+        for (i, bin) in bins.iter().enumerate() {
+            if let Some(sample) = out.get_mut((j * HOP + i).wrapping_sub(HOP)) {
+                *sample += bin.re * PLAN.window[i] / FRAME as f32;
+            }
+        }
+    }
+    Some(Filtered {
+        signal: out,
+        bands,
+        rumble,
+    })
+}
+
+pub(crate) enum Decision {
+    Background,
+    Speech(Vec<bool>),
+}
+
+/// A model hit on filtered noise alone isn't evidence. Require sustained
+/// model confidence *and* several local rises and falls in speech bands.
+pub(crate) fn recover(samples: &[f32], vad: &mut dyn VoiceActivityDetector) -> Option<Decision> {
+    let n = samples.len() / FRAME;
+    if !(40..=200).contains(&n) || !samples.len().is_multiple_of(FRAME) {
+        return None;
+    }
+    let mut levels: Vec<_> = samples
+        .chunks_exact(FRAME)
+        .map(|f| f.iter().map(|v| v * v).sum::<f32>() / FRAME as f32)
+        .collect();
+    let rms = percentile(&mut levels, 90).sqrt();
+    if !(0.000_006..0.009).contains(&rms) {
+        return None;
+    }
+    let Filtered {
+        signal: mut filtered,
+        bands,
+        rumble,
+    } = filter(samples)?;
+    // Diffuse conversations and steady airflow produce plenty of weak
+    // model hits. Look for actual foreground excursions. When a bass-heavy
+    // fan dominates, use contrast above the rumble instead of overall level.
+    let excursions = |ratio| {
+        bands
+            .iter()
+            .filter(|r| r.iter().any(|&p| p > ratio))
+            .count()
+    };
+    if excursions(8.) < 3 || excursions(6.) * 10 < n && excursions(24.) < 3 {
+        return Some(Decision::Background);
+    }
+    if excursions(50.) * 8 < n && !rumble {
+        return if excursions(50.) * 18 < n {
+            Some(Decision::Background)
+        } else {
+            None
+        };
+    }
+    let mut levels: Vec<_> = filtered
+        .chunks_exact(FRAME)
+        .map(|f| f.iter().map(|v| v * v).sum::<f32>() / FRAME as f32)
+        .collect();
+    let peak = filtered.iter().map(|v| v.abs()).fold(0f32, f32::max);
+    let scale = (0.025 / percentile(&mut levels, 90).sqrt())
+        .min(0.8 / peak)
+        .clamp(1., 320.);
+    if !(1e-6..=0.8).contains(&peak) {
+        return None;
+    }
+    vad.reset();
+    for _ in 0..15 {
+        if vad.is_voice(&[0.; FRAME]).ok()? {
+            return None;
+        }
+    }
+    let mut votes = Vec::with_capacity(n);
+    for frame in filtered.chunks_exact_mut(FRAME) {
+        for v in frame.iter_mut() {
+            *v *= scale;
+        }
+        vad.push_frame(frame).ok()?;
+        votes.push(vad.last_probability()?);
+    }
+    let mut pulses = 0;
+    for i in 5..n - 5 {
+        if votes[i] > 0.4
+            && (0..BANDS).any(|b| {
+                bands[i][b] > 8. && bands[i][b] > 6.3 * bands[i - 5][b].max(bands[i + 5][b])
+            })
+        {
+            pulses += 1;
+        }
+    }
+    if votes.iter().filter(|&&p| p > 0.5).count() < 35.max(n / 3)
+        || votes.iter().filter(|&&p| p > 0.8).count() < 15.max(n / 8)
+        || pulses < 9
+    {
+        return None;
+    }
+    let mut keep = vec![false; n];
+    for (i, &p) in votes.iter().enumerate() {
+        if p > 0.30 && bands[i].iter().any(|&v| v > 3.) {
+            keep[i.saturating_sub(18)..(i + 19).min(n)].fill(true);
+        }
+    }
+    Some(Decision::Speech(keep))
+}
+
+// A small per-take level histogram. Measure the room before any gain, every
+// 90 ms. No enrollment, stored voiceprint, other app audio or idle listening.
+#[derive(Default)]
+pub(crate) struct Room {
+    bands: [Distribution; 3],
+    observations: usize,
+}
+
+struct Distribution([usize; 121]);
+
+impl Default for Distribution {
+    fn default() -> Self {
+        Self([0; 121])
+    }
+}
+
+impl Distribution {
+    fn add(&mut self, power: f32) {
+        let db = (120. + 10. * (power / (FRAME as f32 * FRAME as f32 * 0.25)).log10()).round();
+        self.0[db.clamp(0., 120.) as usize] += 1;
+    }
+    fn at(&self, rank: usize) -> i32 {
+        let mut seen = 0;
+        let index = self
+            .0
+            .iter()
+            .position(|&count| {
+                seen += count;
+                seen > rank
+            })
+            .unwrap_or(120);
+        index as i32 - 120
+    }
+}
+
+impl Room {
+    pub(crate) fn observe(&mut self, samples: &[f32]) {
+        self.add_spectrum(&Spectrum::new(samples, HOP));
+    }
+
+    fn add_spectrum(&mut self, spectrum: &Spectrum) {
+        for (bucket, range) in self.bands.iter_mut().zip([1..6, 6..166, 166..237]) {
+            bucket.add(spectrum.bins[range].iter().map(|x| x.norm_sqr()).sum());
+        }
+        self.observations += 1;
+    }
+
+    pub(crate) fn review(&self, retained: usize, total: usize, bursts: usize) -> bool {
+        // A sub-second blip or a few disconnected fragments in long, noisy
+        // input are unreliable even if a decoder finds a plausible phrase.
+        self.possible_playback()
+            || (self.observations >= 334
+                && (bursts >= 2 || (bursts == 1 && retained < 16_000))
+                && retained < total / 20
+                && self.bands[1].at(self.observations / 5) > -100)
+    }
+
+    // A distant loudspeaker can put clear words in the speech band while
+    // both sides stay at the ambient floor. Never discard on that basis.
+    // Restrict automatic insertion only for sustained, quiet, narrow speech
+    // over a measurable room floor. Very short replies stay on the usual path.
+    pub(crate) fn possible_playback(&self) -> bool {
+        if self.observations < 100 {
+            return false;
+        }
+        let [bass, speech, air] = self
+            .bands
+            .each_ref()
+            .map(|b| b.at(self.observations * 95 / 100));
+        let [low, mid, high] = self.bands.each_ref().map(|b| b.at(self.observations / 5));
+        speech < -32
+            && speech - mid >= 13
+            && speech - bass >= 8
+            && speech - air >= 28
+            && bass - low <= 15
+            && air - high <= 21
+            && low > -115
+            && high > -120
+    }
+}
+
+/// Level a very quiet meeting interval only after corroboration. Keep the
+/// original timeline, silence and unresolved portions bit for bit. Ramps
+/// prevent a sudden gain step at an edit, pause or end of the window.
+pub(crate) fn level_meeting(
+    samples: &mut [f32],
+    detector: &mut dyn VoiceActivityDetector,
+) -> Option<Vec<bool>> {
+    let full = samples.len() / FRAME * FRAME;
+    let peak = samples.iter().map(|x| x.abs()).fold(0f32, f32::max);
+    if full < 40 * FRAME || !(0.000_01..0.05).contains(&peak) {
+        return None;
+    }
+    let Decision::Speech(keep) = recover(&samples[..full], detector)? else {
+        return None;
+    };
+    let gain = (0.08 / peak).min(96.);
+    for (i, frame) in samples.chunks_exact_mut(FRAME).enumerate() {
+        if !keep[i] {
+            continue;
+        }
+        let start = if i > 0 && keep[i - 1] { gain } else { 1. };
+        let end = if keep.get(i + 1) == Some(&true) {
+            gain
+        } else {
+            1.
+        };
+        for (j, x) in frame.iter_mut().enumerate() {
+            *x *= start + (end - start) * j as f32 / (FRAME - 1) as f32;
+        }
+    }
+    Some(keep)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audio_toolkit::vad::VadFrame;
+
+    struct Vote(f32);
+    impl VoiceActivityDetector for Vote {
+        fn push_frame<'a>(&'a mut self, frame: &'a [f32]) -> anyhow::Result<VadFrame<'a>> {
+            anyhow::ensure!(self.0.is_finite(), "failed detector");
+            Ok(if frame.iter().any(|x| x.abs() > 0.) {
+                VadFrame::Speech(frame)
+            } else {
+                VadFrame::Noise
+            })
+        }
+        fn last_probability(&self) -> Option<f32> {
+            Some(self.0)
+        }
+    }
+
+    #[test]
+    fn no_rescue_for_steady_noise_silence_short_blocks_or_unsupported_sizes() {
+        let mut detector = Vote(1.);
+        for n in [0, 1, FRAME * 39, FRAME * 100, FRAME * 200 + 1] {
+            let mut audio = vec![0.; n];
+            assert!(recover(&audio, &mut detector).is_none());
+            for (i, x) in audio.iter_mut().enumerate() {
+                *x = 0.001 * (i as f32 * std::f32::consts::TAU / 32.).sin();
+            }
+            let original = audio.clone();
+            assert!(level_meeting(&mut audio, &mut detector).is_none());
+            assert_eq!(audio, original);
+        }
+    }
+
+    #[test]
+    fn band_motion_needs_model_confirmation_and_leveling_preserves_edges() {
+        let original: Vec<_> = (0..FRAME * 160 + 47)
+            .map(|i| {
+                let f = i / FRAME;
+                if (24..120).contains(&f) && f % 10 < 4 {
+                    0.0003 * (i as f32 * 0.51).sin()
+                } else {
+                    0.
+                }
+            })
+            .collect();
+        let mut audio = original.clone();
+        for p in [0.25, f32::NAN] {
+            assert!(level_meeting(&mut audio, &mut Vote(p)).is_none());
+            assert_eq!(audio, original);
+        }
+        let mask = level_meeting(&mut audio, &mut Vote(0.98)).unwrap();
+        assert_eq!(mask.len(), 160);
+        assert!(audio.iter().any(|v| v.abs() > 0.02));
+        for (i, (&x, &y)) in audio.iter().zip(&original).enumerate() {
+            assert!(x.abs() <= y.abs() * 96.);
+            if !mask.get(i / FRAME).is_some_and(|x| *x) {
+                assert_eq!(x, y);
+            }
+        }
+    }
+
+    #[test]
+    fn only_sustained_band_limited_speech_or_sparse_noise_needs_review() {
+        fn room(n: usize, highs: usize) -> Room {
+            let mut room = Room {
+                observations: n,
+                ..Room::default()
+            };
+            for (bucket, top) in room.bands.iter_mut().zip([53, 74, highs]) {
+                bucket.0[30] = n / 2;
+                bucket.0[top] = n - n / 2;
+            }
+            room.bands[0].0[45] = n / 2;
+            room.bands[0].0[30] = 0;
+            room
+        }
+        assert!(!room(50, 40).review(80, 100, 2));
+        assert!(room(110, 40).review(80, 100, 2));
+        let normal = room(600, 65);
+        assert!(!normal.review(80, 100, 2));
+        assert!(!normal.review(32_000, 960_000, 1));
+        assert!(normal.review(14_400, 960_000, 1));
+        assert!(normal.review(3, 100, 3));
+        assert!(!Room::default().review(0, 100, 0));
+    }
+}

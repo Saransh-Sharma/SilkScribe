@@ -1085,6 +1085,7 @@
     "processing": "Cleaning up",
     "success": "Done",
     "failed": "Didn’t work",
+    "possibleBackground": "Possible background voice",
     "cancelled": "Cancelled",
     "empty": "Didn’t catch that",
     "detail": {
@@ -1098,6 +1099,7 @@
       "busy": "Finishing dictation. Try again.",
       "captureInterrupted": "Microphone interrupted. Try again.",
       "targetChanged": "Insertion paused. Check Recent.",
+      "backgroundReview": "Review in All dictations",
       "commandNeedsSetup": "Set up AI cleanup first",
       "commandFailed": "Nothing changed",
       "commandTimedOut": "Timed out, nothing changed",

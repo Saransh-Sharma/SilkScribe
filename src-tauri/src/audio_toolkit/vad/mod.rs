@@ -22,6 +22,11 @@ pub trait VoiceActivityDetector: Send + Sync {
         Ok(self.push_frame(frame)?.is_speech())
     }
 
+    /// Unsmoothened probability for the last successful frame, if available.
+    fn last_probability(&self) -> Option<f32> {
+        None
+    }
+
     fn reset(&mut self) {}
 }
 

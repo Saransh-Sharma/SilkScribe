@@ -1,5 +1,6 @@
 // Re-export all audio components
 mod gain;
+pub(crate) mod quiet;
 pub use gain::MeetingGain;
 mod device;
 mod recorder;

@@ -24,6 +24,28 @@ Meetings and imports keep separate preferences. A prepared Flex stack can serve 
 
 The signed Mac app uses the existing verified MeetingCore and optional engine downloads. The host checks also work with those pinned workers. The new Python implementation in this checkout requires a newly packaged worker to execute. Qwen weight reuse stays disabled in release builds pending [the separate worker trial](../../scripts/local-models/QUALIFICATION.md). No installed packs need replacing for the app update.
 
+## Quiet voices in busy rooms in 1.5.3
+
+Voice typing checks only the microphone audio captured during a take. It samples the room level before applying gain. A separate Silero state can revisit up to six seconds of rejected audio. Overlapping 30 ms windows estimate the noise floor across frequencies. Movement in several speech bands and sustained model confidence must agree. Spectral attenuation and the extra detector gain stay out of the recognized recording. Brief machine noise at onset and isolated clicks have additional checks.
+
+Long quiet Parakeet dictations can split near low-energy pauses. The app rejoins timestamps and applies vocabulary to the whole result. This can reduce omissions when the level changes during a paragraph. A cut can still interrupt a word. Ordinary speech and short replies keep their existing decoder path.
+
+If the app hears a sustained, faint, band-limited voice over room noise, or a few disconnected bursts in a long noisy take, the warning points to **Voice typing → All dictations**. The text follows the normal history policy. Review and copy it there. The app skips paste, snippets and remote cleanup for this result. The check cannot identify who spoke. A speakerphone or a distant person can sound like a TV. A clear TV voice, a person nearby or speech overlapping your own can still reach the cursor.
+
+Meeting previews revisit only missed microphone intervals, leaving room for the primary detector’s pre-roll. The final meeting and import pass levels very quiet, confirmed intervals on a temporary recognition copy, resetting at recording breaks and skipping blocks with detected echo. These paths keep the original audio and timeline. They allow distant speakers. No model, voice enrollment or always-on listening is required for the extra check beyond the existing local speech stack.
+
+### Repeat the longer tests
+
+On a Mac with Samantha, Whisper and Daniel, use [the long replay script](../../scripts/test-long-speech.py). It synthesizes twelve fictional lines, quiet replies, pauses, a varying fan and keyboard impulses. It uses an offline Rust build. Python needs NumPy, SciPy and SoundFile. Omit the model argument to exercise retention alone. With a model, the test fails if a negative recording could insert text or a foreground take produces no usable text. It reports edit distance to the script separately.
+
+```sh
+python3 scripts/test-long-speech.py --model "$HOME/Library/Application Support/com.silkscribe.app/models/parakeet-tdt-0.6b-v3-int8"
+```
+
+For additional tests pass `--rooms path/to/rooms`. Use 16 kHz mono WAVs from [DEMAND by Thiemann, Ito and Vincent](https://zenodo.org/records/1227121) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Name channel 8 of PCAFETER, PRESTO and OOFFICE and channel 3 of DLIVING after their location codes, for example `PCAFETER.wav`. Use at least 120 seconds from the start. The script mixes speech into the room recordings and adds a fictional filtered bulletin with short reflections to the living room. Generated audio and transcripts stay in a temporary directory. The optional scenario runs do not download or redistribute recordings.
+
+For other local test files, set `SILKSCRIBE_REPLAY_DIR` to a folder of 16 kHz mono float or PCM16 WAVs and `SILKSCRIBE_REPLAY_OUTPUT` to a new private JSONL file. Set `SILKSCRIBE_TEST_PARAKEET` to a local INT8 directory to record raw recognition. Run `cargo test --lib replay_long_recordings -- --ignored` from `src-tauri`. This output includes recognized text. Delete it after scoring. Use only consented test audio.
+
 ## Quiet audio and Hinglish in 1.5.2
 
 [See 1.5.2 results for live dictation, a mic-only meeting and offline replays](../releases/1.5.2-checks.md)
