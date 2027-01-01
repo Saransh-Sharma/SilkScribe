@@ -1,6 +1,11 @@
 # Changelog
 
-## [1.5.5] — Quiet voices in busy rooms
+## [1.5.6] — Quiet voices in busy rooms
+
+- Check for a distant loudspeaker throughout a take. The microphone can change the balance of bass and treble compared with the source file. Send uncertain results to All dictations for review.
+- Buffer short bursts of small microphone callbacks while checking quiet speech. Retain the exact release boundary and report genuine gaps.
+
+## [1.5.5] — Speech preview (prerelease)
 
 - Listen again for soft syllables behind sustained noise. Require changing speech bands and independent detector confidence before recovering a missed interval.
 - Check for background playback and isolated false starts in long dictations. Keep uncertain text in All dictations for review before inserting it anywhere.

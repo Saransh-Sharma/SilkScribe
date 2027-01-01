@@ -404,10 +404,16 @@ impl ShortcutAction for TranscribeAction {
             report_attempt("cancelled");
             return;
         }
-        let Ok(audio) = captured else {
-            report_attempt("device_failed");
-            finish_with_error(app, "captureInterrupted");
-            return;
+        let audio = match captured {
+            Ok(audio) => audio,
+            Err(reason) => {
+                // Only the recorder's fixed error messages, never audio,
+                // the editor, target application or transcript.
+                log::warn!("Voice capture ended without a take: {reason}");
+                report_attempt("device_failed");
+                finish_with_error(app, "captureInterrupted");
+                return;
+            }
         };
         let retained = audio
             .retained

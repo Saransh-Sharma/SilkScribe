@@ -294,10 +294,38 @@ impl Room {
         // A sub-second blip or a few disconnected fragments in long, noisy
         // input are unreliable even if a decoder finds a plausible phrase.
         self.possible_playback()
+            || self.distant_playback()
             || (self.observations >= 334
                 && (bursts >= 2 || (bursts == 1 && retained < 16_000))
                 && retained < total / 20
                 && self.bands[1].at(self.observations / 5) > -100)
+    }
+
+    /// The speaker-to-mic path can add bass and attenuate the upper part
+    /// of speech even during the quieter parts of the take. Check both
+    /// tails of the distribution. This is a review decision for the whole
+    /// take, never a reason to discard a short word or a meeting speaker.
+    fn distant_playback(&self) -> bool {
+        if self.observations < 150 {
+            return false;
+        }
+        let [bass, speech, air] = self
+            .bands
+            .each_ref()
+            .map(|b| b.at(self.observations * 95 / 100));
+        let [low, mid, high] = self.bands.each_ref().map(|b| b.at(self.observations / 5));
+        // Require a measurable floor, sustained treble roll-off and a
+        // moving (but limited) high band. Steady fans have a nearly flat
+        // high band. A nearby whisper has much stronger breath peaks.
+        low > -115
+            && high > -120
+            && speech < -39
+            && speech - mid >= 7
+            && speech - bass >= -6
+            && mid - high >= 28
+            && speech - air >= 20
+            && bass - low <= 18
+            && (6..=26).contains(&(air - high))
     }
 
     // A distant loudspeaker can put clear words in the speech band while
@@ -417,6 +445,41 @@ mod tests {
             if !mask.get(i / FRAME).is_some_and(|x| *x) {
                 assert_eq!(x, y);
             }
+        }
+    }
+
+    #[test]
+    fn loudspeaker_through_a_mic_can_restore_bass_without_restoring_treble() {
+        // Rounded dB distributions from two independent acoustic captures.
+        // No audio or transcripts are required for this regression test.
+        let room = |floor: [i32; 3], upper: [i32; 3]| {
+            let mut r = Room {
+                observations: 800,
+                ..Room::default()
+            };
+            for (i, band) in r.bands.iter_mut().enumerate() {
+                band.0[(120 + floor[i]) as usize] = 400;
+                band.0[(120 + upper[i]) as usize] = 400;
+            }
+            r
+        };
+        for (floor, upper) in [
+            ([-67, -68, -102], [-58, -58, -84]),
+            ([-67, -67, -98], [-55, -53, -80]),
+        ] {
+            let mut r = room(floor, upper);
+            assert!(!r.possible_playback());
+            assert!(r.review(1_120_000, 1_232_000, 1));
+            r.observations = 60;
+            assert!(!r.distant_playback());
+        }
+        for (floor, upper) in [
+            ([-63, -61, -84], [-50, -42, -62]), // mixed quiet speech
+            ([-63, -60, -91], [-42, -35, -57]), // changing rooms
+            ([-77, -83, -99], [-66, -70, -96]), // voice over fan
+            ([-64, -64, -90], [-47, -49, -74]), // voice over café
+        ] {
+            assert!(!room(floor, upper).review(1_120_000, 1_232_000, 1));
         }
     }
 

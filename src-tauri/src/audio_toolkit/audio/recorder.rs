@@ -22,7 +22,10 @@ const START_TIMEOUT: Duration = Duration::from_millis(1500);
 const STOP_TIMEOUT: Duration = Duration::from_millis(1450);
 const DRAIN_TIMEOUT: Duration = Duration::from_millis(400);
 const MAX_CALLBACK_FRAMES: usize = 16_384;
-const AUDIO_QUEUE: usize = 64;
+// Small Core Audio callbacks can arrive faster than the worker drains them
+// while it checks a quiet interval. Allow one second at 256 frames / 48 kHz.
+// Stop still clips to the release timestamp. A real gap remains an error.
+const AUDIO_QUEUE: usize = 192;
 
 // Core Audio can report a device buffer near u32::MAX frames even
 // while delivering 512 samples at a time. CPAL converts that sentinel to
@@ -670,6 +673,11 @@ fn run_consumer(
                 } else if clock.failed.load(Ordering::Acquire)
                     || clock.overflow.load(Ordering::Acquire) == s.generation
                 {
+                    log::warn!(
+                        "Microphone interrupted: stream_error={} queue_overflow={}",
+                        clock.failed.load(Ordering::Acquire),
+                        clock.overflow.load(Ordering::Acquire) == s.generation
+                    );
                     Err(
                         "Audio capture was interrupted. Reconnect the microphone or try again."
                             .to_owned(),
@@ -734,6 +742,35 @@ mod tests {
         }
         let plausible = Duration::from_millis(40);
         assert_eq!(input_latency(Some(plausible), 512, 48000.), plausible);
+    }
+
+    #[test]
+    fn burst_of_small_callbacks_drains_to_release_without_losing_the_take() {
+        let (tx, rx) = bounded(AUDIO_QUEUE);
+        let (control, commands) = bounded(8);
+        let end = Instant::now();
+        let start = end - Duration::from_millis(750);
+        let (ack, ready) = bounded(1);
+        let (reply, result) = bounded(1);
+        // Simulate a temporarily delayed consumer with callbacks queued
+        // both before and after release. No sleeps or microphone required.
+        control.send(Cmd::Start(start, ack)).unwrap();
+        for i in 0..100 {
+            tx.try_send(AudioChunk {
+                generation: 1,
+                offset: i * 128,
+                first: start + Duration::from_millis(i * 8),
+                samples: vec![0.25; 128],
+            })
+            .unwrap();
+        }
+        control.send(Cmd::Stop(end, reply)).unwrap();
+        control.send(Cmd::Shutdown(bounded(1).0)).unwrap();
+        run_consumer(16000, (None, None), rx, commands, None, Arc::default());
+        ready.try_recv().unwrap().unwrap();
+        let take = result.try_recv().unwrap().unwrap();
+        assert_eq!(take.source_samples, 12_000);
+        assert_eq!(take.samples.len(), 12_000);
     }
 
     #[test]

@@ -2,9 +2,9 @@
 
 The [tag workflow](../.github/workflows/release-macos.yml) signs and notarizes the Apple silicon app and DMG. The installer and updater each have a 50 MB limit. The unpacked app has a 100 MB limit. Only MeetingCore ships inside the application. See [Mac App Store release](mac-app-store.md) for the separate sandboxed build.
 
-## Published 1.5.5 measurements
+## 1.5.5 prerelease measurements
 
-The [1.5.5 release](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.5) passed [signing, notarization and publication](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/53149288644). The disk image is 32,070,803 bytes and the signed updater archive is 32,768,017 bytes. Both public downloads passed signature, Gatekeeper and ticket validation. The unpublished 1.5.3 and 1.5.4 test builds were superseded during noisy-room checks. See [verification and limitations](releases/1.5.5-checks.md).
+The [1.5.5 prerelease](https://github.com/Saransh-Sharma/SilkScribe/releases/tag/v1.5.5) passed [signing, notarization and publication](https://github.com/Saransh-Sharma/SilkScribe/actions/runs/53149288644). The disk image is 32,070,803 bytes and the signed updater archive is 32,768,017 bytes. Both public downloads passed signature, Gatekeeper and ticket validation. The unpublished 1.5.3 and 1.5.4 test builds were superseded during noisy-room checks. See [verification and limitations](releases/1.5.5-checks.md).
 
 ## Published 1.5.2 measurements
 
@@ -166,7 +166,7 @@ git tag "$tag"
 git push origin "$tag"
 ```
 
-The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. Ordinary tags leave it unpublished. For the approved 1.5.5 release only, use an annotated tag with the exact message `Publish verified SilkScribe v1.5.5` in place of the lightweight tag above. The workflow publishes only after confirming the tag points to the verified commit on main and the draft download matches every staged file.
+The `Release macOS` workflow creates a draft in `Saransh-Sharma/SilkScribe`. For 1.5.6, use an annotated tag with the message `Stage SilkScribe v1.5.6 for signed hardware checks`. Keep the release in draft while verifying the downloaded installer, long dictation, a TV-only control and meeting imports on the Mac. Publish the verified draft manually and compare the public downloads with the tested files before changing the website. The workflow's explicit publication message bypasses the hardware step and must be avoided for this test.
 
 ## Verification
 
