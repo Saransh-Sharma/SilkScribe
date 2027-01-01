@@ -109,9 +109,15 @@ pub(super) fn plan(
 /// Keep only turn boundaries in a failed job. No ASR text, embeddings or
 /// screen observations can enter this file. The audio hash catches replacement
 /// with an equal-duration mix, including an interrupted redaction.
-fn turn_key(audio: &Path, model: &Path, runtime: &Path, cancel: &AtomicBool) -> Result<String> {
+fn turn_key(
+    audio: &Path,
+    model: &Path,
+    runtime: &Path,
+    preset: &str,
+    cancel: &AtomicBool,
+) -> Result<String> {
     let mut hash = Sha256::new();
-    hash.update(b"nemotron-fast128-leveled-v2");
+    hash.update(format!("nemotron-{preset}-leveled-v2"));
     hash.update(worker::fingerprint(runtime)?);
     hash.update(std::fs::read(model.join("installed.json"))?);
     let mut file = std::fs::File::open(audio)?;
@@ -645,7 +651,8 @@ impl Workspace {
             )?)?)?;
         }
         let translation = pack("indic-mt")?;
-        let nemotron = pack("nemotron-3")?;
+        let speaker_model = doc.options.speaker_model.unwrap_or_default();
+        let nemotron = pack(speaker_model.pack())?;
         doc.options.speakers = true;
         self.stage(app, doc, Stage::Diarizing, 0.)?;
         let checkpoint = self
@@ -656,6 +663,7 @@ impl Workspace {
             audio,
             &nemotron,
             &worker::named_binary(app, "MeetingCore")?,
+            speaker_model.preset(),
             &self.cancelled,
         )?;
         let cached = cached_turns(&checkpoint, &key, doc.duration);
@@ -663,10 +671,11 @@ impl Workspace {
         let turns = if let Some(turns) = cached {
             turns
         } else {
-            let mut result = run(
-                json!({"protocol":1,"task":"nemotron","audio_path":audio,"model_path":nemotron,"progress_event":progress(doc,0.,1.)}),
+            let result = run(
+                json!({"protocol":1,"task":"nemotron","preset":speaker_model.preset(),"audio_path":audio,
+                    "model_path":nemotron,"progress_event":progress(doc,0.,1.)}),
             )?;
-            serde_json::from_value(result["turns"].take())?
+            speaker_model.turns(result)?
         };
         let window = if flex { 240000 } else { 480000 };
         let breaks = doc
@@ -1280,7 +1289,11 @@ mod tests {
         fs::write(&runtime, "v1").unwrap();
         fs::write(root.join("installed.json"), "pack1").unwrap();
         fs::write(&audio, "1234").unwrap();
-        let key = || turn_key(&audio, root, &runtime, &AtomicBool::new(false)).unwrap();
+        let key = || turn_key(&audio, root, &runtime, "fast128", &AtomicBool::new(false)).unwrap();
+        assert_ne!(
+            key(),
+            turn_key(&audio, root, &runtime, "offline", &AtomicBool::new(false)).unwrap()
+        );
         let before = key();
         save_turns(&path, &before, &[turn(0., 1., "s1")]).unwrap();
         assert_eq!(cached_turns(&path, &key(), 1.).unwrap()[0].speaker, "s1");
@@ -1295,7 +1308,7 @@ mod tests {
         assert_ne!(before, key());
         fs::write(&path, "{").unwrap();
         assert!(cached_turns(&path, &before, 1.).is_none());
-        assert!(turn_key(&audio, root, &runtime, &AtomicBool::new(true)).is_err());
+        assert!(turn_key(&audio, root, &runtime, "fast128", &AtomicBool::new(true)).is_err());
     }
 
     #[test]

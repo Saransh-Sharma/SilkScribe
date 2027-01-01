@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "meetings": [
+    {
+      "id": "fictional-1",
+      "duration": 10,
+      "reference": {
+        "segments": [
+          {"start": 1, "end": 4, "speaker": "one", "text": "Send the estimate."},
+          {"start": 6, "end": 9, "speaker": "two", "text": "It is not approved."}
+        ],
+        "turns": [
+          {"start": 1, "end": 4, "speaker": "one"},
+          {"start": 6, "end": 9, "speaker": "two"}
+        ],
+        "actions": [{"id": "a", "owner": "one"}],
+        "facts": [{"id": "f", "critical": true}]
+      },
+      "baseline": {
+        "segments": [
+          {"start": 1, "end": 4, "speaker": "s1", "text": "Send the estimate."},
+          {"start": 6, "end": 9, "speaker": "s1", "text": "It is approved."}
+        ],
+        "overlapping_turns": [{"start": 1, "end": 9, "speaker": "s1"}],
+        "review": {
+          "actions": [{"id": "a", "owner": "two"}],
+          "facts": [{"id": "f", "status": "contradicted"}]
+        }
+      },
+      "candidate": {
+        "segments": [
+          {"start": 1, "end": 2, "speaker": "s2", "text": "Send"},
+          {"start": 2, "end": 4, "speaker": "s2", "text": "the estimate."},
+          {"start": 6, "end": 9, "speaker": "s1", "text": "It is not approved."}
+        ],
+        "overlapping_turns": [
+          {"start": 1, "end": 4, "speaker": "s2"},
+          {"start": 6, "end": 9, "speaker": "s1"}
+        ],
+        "review": {
+          "actions": [{"id": "a", "owner": "one"}],
+          "facts": [{"id": "f", "status": "preserved"}]
+        }
+      }
+    },
+    {
+      "id": "fictional-2",
+      "duration": 4,
+      "reference": {
+        "segments": [{"start": 1, "end": 3, "speaker": "one", "text": "Check again tomorrow."}],
+        "turns": [{"start": 1, "end": 3, "speaker": "one"}],
+        "actions": [{"id": "b", "owner": "one"}],
+        "facts": [{"id": "g", "critical": true}]
+      },
+      "baseline": {"failed": true},
+      "candidate": {
+        "segments": [{"start": 1, "end": 3, "speaker": "s1", "text": "Check tomorrow."}],
+        "turns": [{"start": 1, "end": 3, "speaker": "s1"}],
+        "review": {
+          "actions": [{"id": "b", "owner": "one"}],
+          "facts": [{"id": "g", "status": "preserved"}]
+        }
+      }
+    }
+  ]
+}

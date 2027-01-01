@@ -190,12 +190,24 @@ struct ScreenContextTests {
         let update = try Screen.presentation(revised, previous: previous, vision: true)
         precondition((update["text"] as? String)?.contains("251") == true && update["crop"] == nil)
         precondition(update["visual"] as? Bool == false, "Text-only changes need OCR only")
+        let safe = try Screen.presentation(old, previous: previous, vision: false)
+        precondition(safe["snapshot"] == nil)
+        let moving = try Screen.presentation(revised, previous: previous, vision: false, snapshot: true)
+        precondition(moving["snapshot"] == nil)
+        let still = try Screen.presentation(old, previous: previous, vision: false, snapshot: true)
+        let jpeg = Data(base64Encoded: still["snapshot"] as! String)!
+        precondition(jpeg.starts(with: [0xff, 0xd8]) && jpeg.count <= 1_500_000)
+        let optedOut = try Screen.inspect(surface([("Talking: Ada", 130, 505)]), platform: "Zoom",
+            browser: false, title: "Zoom Meeting", request: ["speakers":false])
+        precondition(optedOut["active"] == nil && optedOut["visible"] == nil)
+        let cropped = Screen.presentationBounds(old, platform: "Zoom", lines: [line("People", x: 0.65)])
+        precondition(cropped!.maxX < 0.65 * CGFloat(old.width))
         for marker in ["Meeting chat", "Verification code", "Password", "New notification", "Private message"] {
             let overlay = surface([(marker, 150, 415), ("Sensitive sample", 155, 315)])
             let withheld = try Screen.presentation(overlay, previous: previous, vision: true)
             precondition(withheld.isEmpty)
-            let stale = try Screen.presentation(overlay, previous: Screen.digest(overlay), vision: true)
-            precondition(stale["crop"] == nil && stale["text"] == nil)
+            let stale = try Screen.presentation(overlay, previous: Screen.digest(overlay), vision: true, snapshot: true)
+            precondition(stale["crop"] == nil && stale["text"] == nil && stale["snapshot"] == nil)
         }
     }
 

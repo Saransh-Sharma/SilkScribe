@@ -304,11 +304,70 @@ private let liveRing = LiveRing()
     return liveRing.drain(source: Int(source), into: out, capacity: capacity, startFrame: startFrame)
 }
 
+// Source attribution uses the same contiguous sample timeline as the two
+// recordings. Keep only four seconds of already computed RMS values. Never
+// infer a remote speaker from the microphone, gated audio or a missing track.
+private struct ScreenActivity {
+    struct Bin {
+        var index: Int64 = -1
+        var mic = 0, remote = 0
+        var peakMic: Float = 0, peakRemote: Float = 0
+        var uncertain = false
+    }
+    private var bins = Array(repeating: Bin(), count: 40)
+
+    mutating func record(microphone: Bool, end: Int64, count: Int, level: Float, trusted: Bool) {
+        var frame = max(0, end - Int64(count))
+        while frame < end {
+            let index = frame / 1600
+            let slot = Int(index % Int64(bins.count))
+            let next = min(end, (index + 1) * 1600)
+            let frames = Int(next - frame)
+            frame = next
+            if bins[slot].index < index { bins[slot] = Bin(index: index) }
+            guard bins[slot].index == index else { continue }
+            if !trusted { bins[slot].uncertain = true }
+            if microphone {
+                bins[slot].mic += frames
+                bins[slot].peakMic = max(bins[slot].peakMic, level)
+            } else {
+                bins[slot].remote += frames
+                bins[slot].peakRemote = max(bins[slot].peakRemote, level)
+            }
+        }
+    }
+
+    func remoteOnly(at seconds: Double) -> Bool {
+        // Ignore the latest partial bin and leave 100 ms for conversion.
+        guard seconds.isFinite, seconds >= 0.5, seconds < 1e9 else { return false }
+        let end = Int64(seconds * 10) - 1
+        var active = 0
+        for index in (end - 4)..<end {
+            let b = bins[Int(index % Int64(bins.count))]
+            guard b.index == index, !b.uncertain, b.mic >= 1440, b.remote >= 1440,
+                  b.peakMic < 0.005, b.peakMic < max(0.001, b.peakRemote * 0.35) else { return false }
+            if b.peakRemote >= 0.003 { active += 1 }
+        }
+        return active >= 2
+    }
+}
+
+private func scopedCallIndex(_ bundle: String?, candidates: [String]) throws -> Int? {
+    guard let bundle else { return nil }
+    guard !bundle.isEmpty, let index = candidates.firstIndex(of: bundle),
+          candidates.lastIndex(of: bundle) == index else {
+        throw NSError(domain: "SilkScribe", code: 4, userInfo: [NSLocalizedDescriptionKey:
+            "The selected call app is unavailable or ambiguous. Choose the app again or record with the microphone only."])
+    }
+    return index
+}
+
 @available(macOS 13.0, *)
 private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     let queue = DispatchQueue(label: "app.silkscribe.meeting.audio")
     let engine = AVAudioEngine()
     var stream: SCStream?
+    var scopedProcess: pid_t?
     var micFile: AVAudioFile?
     var systemFile: AVAudioFile?
     var started = ProcessInfo.processInfo.systemUptime
@@ -329,6 +388,7 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     var lastMicrophoneBuffer = ProcessInfo.processInfo.systemUptime
     var lastSystemBuffer = ProcessInfo.processInfo.systemUptime
     let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000, channels: 1, interleaved: false)!
+    var screenActivity = ScreenActivity()
     var micFrames: AVAudioFramePosition = 0
     var systemFrames: AVAudioFramePosition = 0
     var finished = false
@@ -338,6 +398,22 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     var elapsed: Double { max(0, (pausedAt ?? ProcessInfo.processInfo.systemUptime) - started - pausedDuration) }
     func start(system: Bool, device: AudioDeviceID?, app: String?) async throws {
         guard await AVCaptureDevice.requestAccess(for: .audio) else { throw NSError(domain:"SilkScribe",code:1,userInfo:[NSLocalizedDescriptionKey:"Allow microphone access in System Settings → Privacy & Security → Microphone."]) }
+        // Resolve the selected source before installing a tap or creating files.
+        // A vanished call app must not leave a partial microphone recording.
+        let filter: SCContentFilter?
+        if system {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let display = content.displays.first else { throw NSError(domain:"SilkScribe",code:3,userInfo:[NSLocalizedDescriptionKey:"No display found for capturing computer audio."]) }
+            if let index = try scopedCallIndex(app, candidates: content.applications.map(\.bundleIdentifier)) {
+                let target = content.applications[index]
+                scopedProcess = target.processID
+                filter = SCContentFilter(display:display,including:[target],exceptingWindows:[])
+            } else {
+                filter = SCContentFilter(display:display,excludingApplications:[],exceptingWindows:[])
+            }
+        } else {
+            filter = nil
+        }
         micFile = try AVAudioFile(forWriting: URL(fileURLWithPath: path + ".mic.wav"), settings: format.settings)
         systemFile = try AVAudioFile(forWriting: URL(fileURLWithPath: path + ".system.wav"), settings: format.settings)
         let input = engine.inputNode
@@ -377,10 +453,8 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         }
         started = ProcessInfo.processInfo.systemUptime
         try engine.start()
-        if system {
+        if let filter {
             do {
-                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-                guard let display = content.displays.first else { throw NSError(domain:"SilkScribe",code:3,userInfo:[NSLocalizedDescriptionKey:"No display found for capturing computer audio."]) }
                 let config = SCStreamConfiguration()
                 config.capturesAudio = true
                 config.excludesCurrentProcessAudio = true
@@ -388,14 +462,6 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                 config.channelCount = 1
                 config.width = 2; config.height = 2
                 config.minimumFrameInterval = CMTime(value:1,timescale:1)
-                // Capture just the call app when asked (and running), so other
-                // apps' sounds stay out; otherwise everything on the display.
-                let filter: SCContentFilter
-                if let bundle = app, let target = content.applications.first(where: { $0.bundleIdentifier == bundle }) {
-                    filter = SCContentFilter(display:display,including:[target],exceptingWindows:[])
-                } else {
-                    filter = SCContentFilter(display:display,excludingApplications:[],exceptingWindows:[])
-                }
                 let stream = SCStream(filter:filter,configuration:config,delegate:self)
                 self.stream = stream
                 try stream.addStreamOutput(self,type:.audio,sampleHandlerQueue:queue)
@@ -490,6 +556,7 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         flush(microphone:true)
         flush(microphone:false)
         pausedAt = time
+        screenActivity = ScreenActivity()
         silentMicFrames = 0
         microphoneLevel = 0
         systemLevel = 0
@@ -553,6 +620,8 @@ private final class MeetingCapture: NSObject, SCStreamOutput, SCStreamDelegate {
                 waitingForAudio = false
                 silentMicFrames = !gated && level == 0 ? silentMicFrames + Int(buffer.frameLength) : 0
             }
+            screenActivity.record(microphone: microphone, end: placement.end,
+                count: Int(buffer.frameLength), level: level, trusted: trusted && !gated)
             liveRing.append(source: microphone ? 0 : 1, frame: current, silence: Int(silence), data: data, count: Int(buffer.frameLength))
             if microphone {micFrames = placement.end} else {systemFrames = placement.end}
         } catch {
@@ -659,6 +728,7 @@ private var capture: AnyObject?
             Task { do {try await instance.start(system:request["system"] as? Bool ?? true,device:(request["device"] as? String).flatMap(UInt32.init),app:request["app"] as? String)} catch {failure=error.localizedDescription};semaphore.signal() }
             semaphore.wait()
             if let failure=failure {capture=nil;return response(["error":failure])}
+            if let pid = instance.scopedProcess { return response(["ok":true,"pid":pid]) }
             return response(["ok":true])
         }
         guard let instance=capture as? MeetingCapture else {return response(["error":"No meeting capture is running."])}
@@ -672,6 +742,16 @@ private var capture: AnyObject?
         }
         return instance.queue.sync {
             let now = ProcessInfo.processInfo.systemUptime
+            if operation == "screenTiming" {
+                guard let host = request["host"] as? Double,
+                      host >= max(instance.started, instance.eligibleSince), host <= now,
+                      now - host <= 4, !instance.waitingForAudio, instance.pausedAt == nil,
+                      instance.error == nil, !instance.finished, !isMicGated() else {
+                    return response(["valid":false])
+                }
+                let t = host - instance.started - instance.pausedDuration
+                return response(["seconds":t, "remote":instance.screenActivity.remoteOnly(at:t)])
+            }
             let paused = instance.pausedAt != nil
             let microphoneStalled = !paused && now-instance.lastMicrophoneBuffer > 3
             let microphoneLevel = paused || microphoneStalled ? 0 : instance.microphoneLevel

@@ -350,6 +350,19 @@ impl Distribution {
 }
 
 impl Room {
+    #[cfg(test)]
+    pub(super) fn measured(floors: [i32; 3], peaks: [i32; 3]) -> Self {
+        let mut room = Room {
+            observations: 800,
+            ..Room::default()
+        };
+        for (i, band) in room.bands.iter_mut().enumerate() {
+            band.0[(120 + floors[i]) as usize] += 400;
+            band.0[(120 + peaks[i]) as usize] += 400;
+        }
+        room
+    }
+
     pub(crate) fn observe(&mut self, samples: &[f32]) {
         self.add_spectrum(&Spectrum::new(samples, HOP));
     }
@@ -412,6 +425,53 @@ impl Room {
             && !self.diffuse()
     }
 
+    /// A foreground breath can rise above crowd noise in the upper band
+    /// while the speech band barely moves. Require a measurable room floor
+    /// and contrast in both bands. A loudspeaker with rolled-off treble,
+    /// a flat crowd and a clean whisper use the usual path.
+    fn whisper_in_noise(&self) -> bool {
+        if self.observations < 32 {
+            return false;
+        }
+        let [_, mid, high] = self.bands.each_ref().map(|b| b.at(self.observations / 5));
+        let [_, speech, air] = self
+            .bands
+            .each_ref()
+            .map(|b| b.at(self.observations * 95 / 100));
+        high > -119
+            && speech < -41
+            && (6..=16).contains(&(speech - mid))
+            && (4..=14).contains(&(speech - air))
+            && air - high >= 16
+            && mid - high <= 25
+            && !self.diffuse()
+            && !self.distant_playback()
+    }
+
+    pub(super) fn breath_in_gap<'a>(&self, frames: impl Iterator<Item = &'a [f32]>) -> bool {
+        if !self.whisper_in_noise() {
+            return false;
+        }
+        // Require 60 ms of upper-band activity at least 9 dB above the
+        // measured room floor. A single click cannot carry a phrase.
+        let db = self.bands[2].at(self.observations / 5) + 9;
+        let threshold = 10f32.powf(db as f32 / 10.) * (FRAME as f32 * FRAME as f32 * 0.25);
+        let mut previous = false;
+        for frame in frames {
+            let spectrum = Spectrum::new(frame, HOP);
+            let active = spectrum.bins[166..237]
+                .iter()
+                .map(|s| s.norm_sqr())
+                .sum::<f32>()
+                >= threshold;
+            if active && previous {
+                return true;
+            }
+            previous = active;
+        }
+        false
+    }
+
     /// The speaker-to-mic path can add bass and attenuate the upper part
     /// of speech even during the quieter parts of the take. Check both
     /// tails of the distribution. This is a review decision for the whole
@@ -425,6 +485,23 @@ impl Room {
             .each_ref()
             .map(|b| b.at(self.observations * 95 / 100));
         let [low, mid, high] = self.bands.each_ref().map(|b| b.at(self.observations / 5));
+        // Some broadcasts retain more treble than a distant loudspeaker.
+        // Require at least 30 s of quiet speech with a narrow bass envelope
+        // and treble roll-off at both levels. At very low input levels the
+        // high-band floor can be censored by the histogram's -120 dB limit.
+        // The peaks must still rise well above it. This only holds delivery.
+        if self.observations >= 334
+            && low > -110
+            && speech < -46
+            && speech - mid >= 11
+            && speech - bass >= -3
+            && mid - high >= 24
+            && speech - air >= 15
+            && bass - low <= 15
+            && (12..=28).contains(&(air - high))
+        {
+            return true;
+        }
         // Require a measurable floor, sustained treble roll-off and a
         // moving (but limited) high band. Steady fans have a nearly flat
         // high band. A nearby whisper has much stronger breath peaks.
@@ -730,6 +807,31 @@ mod tests {
     }
 
     #[test]
+    fn moving_treble_needs_both_a_room_floor_and_a_foreground_voice() {
+        // Rounded 20th and 95th percentile dBFS from the same 138-second
+        // café, restaurant and TV controls with and without a real whisper.
+        let qualifies = |floors: [i32; 3], peaks: [i32; 3], shift: i32| {
+            Room::measured(floors.map(|x| x + shift), peaks.map(|x| x + shift)).whisper_in_noise()
+        };
+        for shift in [0, -16] {
+            assert!(qualifies([-73, -71, -95], [-56, -60, -71], shift));
+            assert!(qualifies([-77, -69, -88], [-56, -60, -70], shift));
+            assert!(!qualifies([-74, -73, -97], [-66, -65, -84], shift));
+            assert!(!qualifies([-79, -70, -89], [-72, -63, -79], shift));
+            assert!(!qualifies([-77, -78, -104], [-65, -65, -81], shift));
+        }
+        assert!(!qualifies([-73, -71, -95], [-56, -60, -71], 20));
+        assert!(!qualifies([-89, -82, -109], [-56, -61, -71], 0));
+        let room = Room::measured([-73, -71, -95], [-56, -60, -71]);
+        let treble: [f32; FRAME] = std::array::from_fn(|i| {
+            (std::f32::consts::TAU * 6400. * i as f32 / 16000.).sin() * 0.0005
+        });
+        let quiet = [0.; FRAME];
+        assert!(!room.breath_in_gap([&treble[..], &quiet, &treble].into_iter()));
+        assert!(room.breath_in_gap([&quiet[..], &treble, &treble].into_iter()));
+    }
+
+    #[test]
     fn high_pass_rejects_rumble_and_continuations_require_an_early_run() {
         let tone = |hz: f32| {
             (0..FRAME * 60)
@@ -772,22 +874,14 @@ mod tests {
     fn loudspeaker_through_a_mic_can_restore_bass_without_restoring_treble() {
         // Rounded dB distributions from two independent acoustic captures.
         // No audio or transcripts are required for this regression test.
-        let room = |floor: [i32; 3], upper: [i32; 3]| {
-            let mut r = Room {
-                observations: 800,
-                ..Room::default()
-            };
-            for (i, band) in r.bands.iter_mut().enumerate() {
-                band.0[(120 + floor[i]) as usize] = 400;
-                band.0[(120 + upper[i]) as usize] = 400;
-            }
-            r
-        };
         for (floor, upper) in [
             ([-67, -68, -102], [-58, -58, -84]),
             ([-67, -67, -98], [-55, -53, -80]),
+            // A wider-band bulletin over the living room at two levels.
+            ([-76, -78, -104], [-65, -65, -81]),
+            ([-92, -94, -120], [-81, -81, -97]),
         ] {
-            let mut r = room(floor, upper);
+            let mut r = Room::measured(floor, upper);
             assert!(!r.possible_playback());
             assert!(r.review(1_120_000, 1_232_000, 1));
             r.observations = 60;
@@ -799,7 +893,7 @@ mod tests {
             ([-77, -83, -99], [-66, -70, -96]), // voice over fan
             ([-64, -64, -90], [-47, -49, -74]), // voice over café
         ] {
-            assert!(!room(floor, upper).review(1_120_000, 1_232_000, 1));
+            assert!(!Room::measured(floor, upper).review(1_120_000, 1_232_000, 1));
         }
     }
 

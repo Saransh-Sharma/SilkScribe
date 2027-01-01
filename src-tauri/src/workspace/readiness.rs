@@ -163,12 +163,13 @@ pub fn assess_steps(
         check("qwen3-aligner", "transcription");
     }
     let hinglish = super::hinglish::supported(speech_model);
+    let speaker_pack = options.speaker_model.unwrap_or_default().pack();
     if hinglish && transcription {
         check(speech_model, "transcription");
         check("indic-mt", "transcription");
-        check("nemotron-3", "speakers");
-    } else if speakers && !hinglish {
-        check("nemotron-3", "speakers");
+    }
+    if speakers || (hinglish && transcription) {
+        check(speaker_pack, "speakers");
     }
     if notes {
         if let Some(id) = &options.notes_model {
@@ -274,7 +275,7 @@ pub fn assess_steps(
         }
     };
     if speakers || (transcription && hinglish) {
-        budget("nemotron-3", "MeetingCore", None, "speakers");
+        budget(speaker_pack, "MeetingCore", None, "speakers");
     }
     if transcription && hinglish {
         if speech_model == "indic-flex" {
@@ -343,6 +344,34 @@ pub fn assess_steps(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn speaker_preset_survives_round_trip_and_requires_a_matching_runtime() {
+        use super::super::types::SpeakerModel;
+        use serde_json::json;
+        let mut legacy =
+            json!({"model":"indic-flex","language":"auto","speakers":true,"notes_model":null});
+        let options: JobOptions = serde_json::from_value(legacy.clone()).unwrap();
+        let fast = options.speaker_model.unwrap_or_default();
+        assert_eq!(fast.pack(), "nemotron-3");
+        assert_eq!(fast.preset(), "fast128");
+        assert!(fast.turns(json!({"turns":[]})).is_ok());
+        legacy["speaker_model"] = json!("nemotron-3-offline");
+        let options: JobOptions = serde_json::from_value(legacy.clone()).unwrap();
+        let model = options.speaker_model.unwrap();
+        assert_eq!(model, SpeakerModel::Offline);
+        assert_eq!(model.pack(), "nemotron-3-offline");
+        assert_eq!(model.preset(), "offline");
+        assert_eq!(
+            serde_json::to_value(options).unwrap()["speaker_model"],
+            legacy["speaker_model"]
+        );
+        assert!(model.turns(json!({"turns":[]})).is_err());
+        assert!(model.turns(json!({"turns":[],"preset":"fast128"})).is_err());
+        assert!(model.turns(json!({"turns":[],"preset":"offline"})).is_ok());
+        legacy["speaker_model"] = json!("unverified");
+        assert!(serde_json::from_value::<JobOptions>(legacy).is_err());
+    }
+
     #[test]
     fn native_imports_do_not_require_premium_speech_runtime() {
         let mut options = JobOptions {

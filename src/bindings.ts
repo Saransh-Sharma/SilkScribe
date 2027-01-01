@@ -1075,6 +1075,9 @@ async getClamshellMicrophone() : Promise<Result<string, string>> {
 async isRecording() : Promise<boolean> {
     return await TAURI_INVOKE("is_recording");
 },
+async setAdaptiveModels(enabled: boolean) : Promise<void> {
+    await TAURI_INVOKE("set_adaptive_models", { enabled });
+},
 async setModelUnloadTimeout(timeout: ModelUnloadTimeout) : Promise<void> {
     await TAURI_INVOKE("set_model_unload_timeout", { timeout });
 },
@@ -1758,7 +1761,11 @@ tap_to_lock?: boolean;
 /**
  * Experimental: show text in the recording indicator while dictating.
  */
-live_text_preview?: boolean; audio_feedback?: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; has_completed_onboarding?: boolean; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; overlay_appearance?: OverlayAppearance; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; 
+live_text_preview?: boolean; audio_feedback?: boolean; audio_feedback_volume?: number; sound_theme?: SoundTheme; start_hidden?: boolean; autostart_enabled?: boolean; update_checks_enabled?: boolean; selected_model?: string; 
+/**
+ * Old profiles retain explicit selections. Fresh Mac profiles opt into routing.
+ */
+adaptive_models?: boolean; has_completed_onboarding?: boolean; always_on_microphone?: boolean; selected_microphone?: string | null; clamshell_microphone?: string | null; selected_output_device?: string | null; translate_to_english?: boolean; selected_language?: string; overlay_position?: OverlayPosition; overlay_appearance?: OverlayAppearance; debug_mode?: boolean; log_level?: LogLevel; custom_words?: string[]; 
 /**
  * The person connected their calendar (macOS access is checked too).
  */
@@ -2008,7 +2015,11 @@ export type ImportResult = { documents: Document[]; errors: string[]; remaining_
  * How many entries an import added or changed.
  */
 export type ImportSummary = { words: number; replacements: number; snippets: number }
-export type JobOptions = { model: string; language: string; speakers: boolean; notes_model: string | null; 
+export type JobOptions = { 
+/**
+ * Older jobs use Fast128. Only explicit choices need to be persisted.
+ */
+speaker_model?: SpeakerModel | null; model: string; language: string; speakers: boolean; notes_model: string | null; 
 /**
  * The notes template ("standup", "one_on_one", …); none is General.
  */
@@ -2073,6 +2084,11 @@ app: FocusedApp | null;
  * The calendar meeting's title, when there is one.
  */
 title: string | null; event_id?: string | null; choices?: PromptChoice[] }
+export type MeetingScreenOptions = { enabled: boolean; speakers: boolean; presentations: boolean; snapshots: boolean; 
+/**
+ * Selected call for this capture only. Never persisted with a document.
+ */
+token?: string | null }
 /**
  * Observations from this machine, not a quality benchmark or guaranteed bound.
  */
@@ -2150,7 +2166,7 @@ export type ReadinessIssue = { capability: string; model: string; code: string }
  * An app dictated into, for choosing per-app styles.
  */
 export type RecentApp = { bundle_id: string; name: string; last_used: number; dictations: number }
-export type RecordingOptions = { prepared_id?: string | null; title: string; microphone_id: string | null; system_audio: boolean; options: JobOptions; 
+export type RecordingOptions = { screen?: MeetingScreenOptions | null; prepared_id?: string | null; title: string; microphone_id: string | null; system_audio: boolean; options: JobOptions; 
 /**
  * Capture computer audio from just this app (e.g. the call app), by
  * bundle identifier; None captures every app.
@@ -2182,6 +2198,10 @@ export type Snippet = { trigger: string; text: string }
 export type SoundTheme = "silk" | "marimba" | "pop" | "custom"
 export type Source = "dictation" | "meeting" | "file"
 export type Speaker = { id: string; name: string }
+/**
+ * Keep the installed pack and MeetingCore configuration inseparable.
+ */
+export type SpeakerModel = "nemotron-3" | "nemotron-3-offline"
 export type SpeakerTurn = { start: number; end: number; speaker: string }
 export type SpellingSuggestion = { id: string; heard: string; spelling: string; count: number }
 export type Stage = "recording" | "paused" | "queued" | "preparing" | "transcribing" | "diarizing" | "notes" | "complete" | "failed" | "cancelled" | "interrupted"

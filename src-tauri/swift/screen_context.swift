@@ -230,6 +230,7 @@ enum MeetingScreen {
     struct Call {
         var visible: [String]
         var active: String?
+        var cue = "border"
         var presentation: Bool
         var localSharing = false
         var blocked = false
@@ -268,11 +269,13 @@ enum MeetingScreen {
         let roster = lines.contains { $0.box.minX > 0.72 && !onToolbar($0) &&
             ($0.text.lowercased().hasPrefix("participants") || $0.text.lowercased() == "people") }
         let pin = ["pinned", "unpin", "remove pin", "spotlight"].contains(where: text.contains)
-        var active = Set<String>(), visible = [String]()
+        var active = Set<String>(), visible = [String](), explicit = Set<String>()
         var occurrences: [String: Int] = [:]
         for line in lines {
             if (sharing || local) && line.box.minX < 0.79 && line.box.minY < 0.82 { continue }
-            if let cue = explicitCue(line.text) {
+            if let cue = explicitCue(line.text), line.box.height < 0.065 {
+                if roster && line.box.minX > 0.72 { continue }
+                explicit.insert(cue)
                 active.insert(cue)
                 continue
             }
@@ -290,7 +293,7 @@ enum MeetingScreen {
             return candidate
         }
         return Call(visible: Array(Set(visible)).sorted(), active: speaker,
-                    presentation: sharing && !roster && !local, localSharing: local)
+                    cue: explicit.isEmpty ? "border" : "label", presentation: sharing && !roster && !local, localSharing: local)
     }
 
     static func recognize(_ image: CGImage, precise: Bool = false) throws -> [Line] {
@@ -388,13 +391,14 @@ enum MeetingScreen {
     }
 
     @available(macOS 14, *)
-    static func presentation(_ image: CGImage, previous: String?, vision: Bool) throws -> [String: Any] {
+    static func presentation(_ image: CGImage, previous: String?, vision: Bool,
+                             snapshot: Bool = false) throws -> [String: Any] {
         guard let hash = digest(image) else { return [:] }
         var output: [String: Any] = ["hash":hash]
         let eligible = !ProcessInfo.processInfo.isLowPowerModeEnabled &&
             ProcessInfo.processInfo.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
         if !eligible { output["throttled"] = true }
-        if hash != previous || (vision && eligible) {
+        if hash != previous || snapshot || (vision && eligible) {
             let lines = try recognize(image)
             let visible = lines.map(\.text).joined(separator: " ")
             guard !sensitive(visible) else { return [:] }
@@ -403,7 +407,19 @@ enum MeetingScreen {
                 output["visual"] = needsVision(image, lines: lines)
                 return output
             }
-            guard needsVision(image, lines: lines) else { return output }
+            // The snapshot is a single sanitized, unchanged presentation crop.
+            // Never encode the enclosing window, controls, title or address.
+            let visual = needsVision(image, lines: lines)
+            if snapshot, !lines.isEmpty || visual {
+                let data = NSMutableData()
+                if let destination = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) {
+                    CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality:0.84] as CFDictionary)
+                    if CGImageDestinationFinalize(destination), data.length <= 1_500_000 {
+                        output["snapshot"] = data.base64EncodedString()
+                    }
+                }
+            }
+            guard vision && eligible && visual else { return output }
             // The worker consumes at most 512 px. Resize before JPEG, base64
             // and IPC. Only a previously inspected, unchanged crop is eligible.
             let scale = min(1.0, 512.0 / Double(max(image.width, image.height)))
@@ -430,6 +446,32 @@ enum MeetingScreen {
                     "Call window changed. Select the call again."]
         }
         return ["issue": tokens.isEmpty ? "Waiting for a visible call window." : "Choose a call window."]
+    }
+
+    // Layout in normalized, top-left coordinates. Vision boxes use a
+    // bottom-left origin. Shrink at observed control and participant edges,
+    // never expand into the far-right strip or the banner and footer bands.
+    static func presentationBounds(_ image: CGImage, platform: String, lines: [Line]) -> CGRect? {
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        var top: CGFloat = platform == "Teams" ? 0.23 : 0.21
+        var right: CGFloat = platform == "Meet" ? 0.73 : 0.75
+        var bottom: CGFloat = 0.84
+        for line in lines {
+            let text = line.text.lowercased()
+            let box = line.box
+            if ["leave", "end meeting", "stop sharing"].contains(text) {
+                if box.midY >= 0.7 { top = max(top, 1 - box.minY + 0.03) }
+                if box.midY <= 0.3 { bottom = min(bottom, 1 - box.maxY - 0.03) }
+            }
+            if box.minX > 0.55 && (explicitCue(text) != nil || text.hasPrefix("participants")
+                || ["people", "chat", "messages", "notifications", "q&a"].contains(text)) {
+                right = min(right, box.minX - 0.03)
+            }
+        }
+        let rect = CGRect(x: 0.075 * width, y: top * height, width: (right - 0.075) * width,
+                          height: (bottom - top) * height).integral
+        guard rect.width >= 240, rect.height >= 120 else { return nil }
+        return rect
     }
 
     @available(macOS 14, *)
@@ -469,6 +511,7 @@ enum MeetingScreen {
         }
         let previous = request["previous"] as? String
         let vision = request["vision"] as? Bool == true
+        let snapshot = request["snapshot"] as? Bool == true
         if let platform {
             let lines = try recognize(content)
             guard let call = analyze(lines, border: { bordered(content, $0, platform) }) else {
@@ -476,15 +519,20 @@ enum MeetingScreen {
             }
             if call.blocked { return ["issue": "Screen context paused while private content is visible."] }
             result["localSharing"] = call.localSharing
-            result["visible"] = call.visible
-            if let speaker = call.active { result["active"] = speaker }
+            if request["speakers"] as? Bool != false {
+                result["visible"] = call.visible
+                if let speaker = call.active {
+                    result["active"] = speaker
+                    result["cue"] = call.cue
+                }
+            }
             if request["skipPresentation"] as? Bool != true, call.presentation,
-               let crop = content.cropping(to: CGRect(x: 0.075 * CGFloat(content.width), y: 0.21 * CGFloat(content.height),
-                                                    width: 0.68 * CGFloat(content.width), height: 0.63 * CGFloat(content.height))) {
-                result["presentation"] = try presentation(crop, previous: previous, vision: vision)
+               let bounds = presentationBounds(content, platform: platform, lines: lines),
+               let crop = content.cropping(to: bounds) {
+                result["presentation"] = try presentation(crop, previous: previous, vision: vision, snapshot: snapshot)
             }
         } else if request["share"] as? Bool == true {
-            let slide = try presentation(content, previous: previous, vision: vision)
+            let slide = try presentation(content, previous: previous, vision: vision, snapshot: snapshot)
             guard !slide.isEmpty else { return ["issue": "Shared window analysis paused while private content is visible."] }
             result["presentation"] = slide
         }
@@ -498,7 +546,14 @@ enum MeetingScreen {
         guard available else { return accessIssue }
         if op == "check" { return ["allowed":true] }
         let share = request["share"] as? Bool == true
-        let candidates = try await targets().filter { share ? $0.platform == nil : $0.platform != nil }
+        let bundle = request["bundle"] as? String
+        let pid = (request["pid"] as? NSNumber)?.int32Value
+        func eligible(_ target: Target) -> Bool {
+            if share { return target.platform == nil }
+            guard target.platform != nil, let owner = target.window.owningApplication else { return false }
+            return (bundle == nil || owner.bundleIdentifier == bundle) && (pid == nil || owner.processID == pid)
+        }
+        let candidates = try await targets().filter(eligible)
         guard available, !Task.isCancelled else { return accessIssue }
         if op == "windows" { return ["windows":candidates.map { ["token":$0.token,"label":$0.label] }] }
         let token = request["token"] as? String
@@ -515,17 +570,25 @@ enum MeetingScreen {
         configuration.showsCursor = false
         configuration.ignoreShadowsSingleWindow = true
         guard op == "sample", current(epoch), !Task.isCancelled else { return accessIssue }
+        let before = ProcessInfo.processInfo.systemUptime
         let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: target.window), configuration: configuration)
+        let after = ProcessInfo.processInfo.systemUptime
         guard current(epoch), available, !Task.isCancelled else { return accessIssue }
-        let updated = try await targets().filter { share ? $0.platform == nil : $0.platform != nil }
+        let updated = try await targets().filter(eligible)
         guard current(epoch), available, !Task.isCancelled else { return accessIssue }
         guard select(tokens: updated.map(\.token), requested: target.token, automatic: automatic, share: share) == target.token else {
             return selectionIssue(updated.map(\.token), requested: target.token, share: share)
         }
-        var result = try inspect(image, platform: target.platform, browser: target.browser,
-                                 title: target.window.title ?? "", request: request)
+        // Drain Vision and JPEG temporaries after every frame, even in a
+        // multi-hour call. Never carry an autorelease pool across an await.
+        var result = try autoreleasepool {
+            try inspect(image, platform: target.platform, browser: target.browser,
+                        title: target.window.title ?? "", request: request)
+        }
         guard current(epoch), available, !Task.isCancelled else { return accessIssue }
         if result["issue"] == nil {
+            result["host"] = (before + after) / 2
+            result["latency"] = after - before
             result["token"] = target.token
             result["target"] = target.label
             result["platform"] = target.platform ?? "Presentation"
@@ -536,21 +599,24 @@ enum MeetingScreen {
 
 @_cdecl("ss_screen_call")
 public func ssScreenCall(_ raw: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
-    guard #available(macOS 14, *),
-          let input = try? JSONSerialization.jsonObject(with:Data(String(cString:raw).utf8)) as? [String: Any] else {
-        return strdup("{\"issue\":\"Screen context needs macOS 14 or later.\"}")
+    // The Rust sampler thread has no run loop to drain Foundation objects.
+    return autoreleasepool { () -> UnsafeMutablePointer<CChar>? in
+        guard #available(macOS 14, *),
+              let input = try? JSONSerialization.jsonObject(with:Data(String(cString:raw).utf8)) as? [String: Any] else {
+            return strdup("{\"issue\":\"Screen context needs macOS 14 or later.\"}")
+        }
+        let semaphore = DispatchSemaphore(value:0)
+        var output = [String: Any]()
+        let task = Task.detached(priority:.utility) {
+            output = (try? await MeetingScreen.run(input)) ?? ["issue":"Window unavailable. Select it again."]
+            semaphore.signal()
+        }
+        guard semaphore.wait(timeout:.now() + 8) == .success, let data = try? JSONSerialization.data(withJSONObject:output) else {
+            task.cancel()
+            return strdup("{\"issue\":\"Screen analysis timed out.\"}")
+        }
+        return strdup(String(decoding:data,as:UTF8.self))
     }
-    let semaphore = DispatchSemaphore(value:0)
-    var output = [String: Any]()
-    let task = Task.detached(priority:.utility) {
-        output = (try? await MeetingScreen.run(input)) ?? ["issue":"Window unavailable. Select it again."]
-        semaphore.signal()
-    }
-    guard semaphore.wait(timeout:.now() + 8) == .success, let data = try? JSONSerialization.data(withJSONObject:output) else {
-        task.cancel()
-        return strdup("{\"issue\":\"Screen analysis timed out.\"}")
-    }
-    return strdup(String(decoding:data,as:UTF8.self))
 }
 
 // System signals only. No process list or user data crosses the bridge.

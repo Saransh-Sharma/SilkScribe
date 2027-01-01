@@ -6,6 +6,7 @@ import arabic from "@/i18n/locales/ar/translation.json";
 import translation from "@/i18n/locales/en/translation.json";
 import App from "@/App";
 import { emit } from "@tauri-apps/api/event";
+import { mockMeetingScreen } from "./meetingScreenFixture";
 import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
 import Workspace from "@/components/workspace/Workspace";
 import { reviewApi } from "@/components/workspace/reviewApi";
@@ -173,6 +174,7 @@ if (
 ) {
   docs[0].audio_path = `/tests/fixtures/audio/tone.${audioFixture}`;
   Object.defineProperty(window, "__TAURI_INTERNALS__", {
+    writable: true,
     configurable: true,
     value: { convertFileSrc: (path: string) => path },
   });
@@ -650,8 +652,20 @@ api.remove = async (id, audioOnly) => {
   return null;
 };
 api.packs = async () =>
-  params.has("resuming")
-    ? ["indic-flex", "nemotron-3", "indic-mt"].map((id, index) => ({
+  params.has("meetingModels")
+    ? [
+        "trelis",
+        "maya",
+        "indic-flex",
+        "indic-flex-kv",
+        "nemotron-3",
+        "nemotron-3-offline",
+        "indic-mt",
+        "qwen3-asr",
+        "qwen3-aligner",
+        "qwen3.5-2b",
+        "qwen3.5-9b",
+      ].map((id) => ({
         id,
         name: id,
         purpose: "asr",
@@ -659,11 +673,26 @@ api.packs = async () =>
         license: "fixture",
         languages: ["hi"],
         minimum_memory_gb: 1,
-        installed: index === 2,
-        staged_bytes: index === 0 ? 100000000 : 0,
-        artifacts: [{ path: "fixture", url: "", sha256: "", bytes: 500000000 }],
+        installed: true,
+        staged_bytes: 0,
+        artifacts: [{ path: "fixture", url: "", sha256: "", bytes: 1 }],
       }))
-    : [];
+    : params.has("resuming")
+      ? ["indic-flex", "nemotron-3", "indic-mt"].map((id, index) => ({
+          id,
+          name: id,
+          purpose: "asr",
+          revision: "1",
+          license: "fixture",
+          languages: ["hi"],
+          minimum_memory_gb: 1,
+          installed: index === 2,
+          staged_bytes: index === 0 ? 100000000 : 0,
+          artifacts: [
+            { path: "fixture", url: "", sha256: "", bytes: 500000000 },
+          ],
+        }))
+      : [];
 api.runtime = async () => {
   if (new URLSearchParams(location.search).has("runtimeFailure")) {
     await new Promise((resolve) => setTimeout(resolve, 500));
@@ -671,8 +700,10 @@ api.runtime = async () => {
   }
   return true;
 };
-api.assess = async () => ({
-  can_process: !sessionStorage.getItem("fixture-memory"),
+api.assess = async (options) => ({
+  can_process:
+    options.model !== params.get("blocked") &&
+    !sessionStorage.getItem("fixture-memory"),
   issues: sessionStorage.getItem("fixture-memory")
     ? [{ capability: "transcription", code: "memory", model: "Maya" }]
     : [],
@@ -690,6 +721,14 @@ api.storage = async () => ({
 });
 let recordingId: string | null = null;
 let recordingPaused = false;
+const screenMode = params.get("screen");
+const startScreen = screenMode
+  ? mockMeetingScreen(
+      screenMode,
+      () => docs,
+      () => recordingPaused,
+    )
+  : undefined;
 let microphoneOnly = false;
 api.status = async () => ({
   document_id: recordingId,
@@ -771,6 +810,7 @@ commands.workspaceLiveTranscript = async () =>
 api.start = async (options) => {
   if (params.has("startFails")) throw new Error("Microphone disconnected");
   microphoneOnly = !options.system_audio;
+  startScreen?.(options.screen);
   localStorage.setItem("fixture-start", JSON.stringify(options));
   recordingPaused = false;
   recordingId = options.prepared_id || "live-meeting";

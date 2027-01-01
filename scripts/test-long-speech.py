@@ -10,7 +10,6 @@ import argparse
 import csv
 import json
 import os
-import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -18,6 +17,8 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 from scipy.signal import butter, fftconvolve, lfilter, sosfilt
+
+from replay_score import errors, tokens
 
 RATE = 16_000
 PROJECT = Path(__file__).resolve().parent.parent
@@ -209,20 +210,6 @@ def generate(folder, rooms):
                 if len(segment) != len(x):
                     raise ValueError("Room audio too short for this voice")
                 save(name + "_" + kind, scale(x, -70) + scale(segment, -78))
-
-
-def tokens(text):
-    return re.findall("[a-z0-9]+", text.lower().replace("’", "").replace("'", ""))
-
-
-def errors(a, b):
-    row = list(range(len(b) + 1))
-    for i, x in enumerate(a, 1):
-        new = [i]
-        for j, y in enumerate(b):
-            new.append(min(row[j] + (x != y), new[-1] + 1, row[j + 1] + 1))
-        row = new
-    return row[-1]
 
 
 def main():

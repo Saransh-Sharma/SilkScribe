@@ -321,6 +321,7 @@ fn build_text_context_bridge() {
     use std::{env, path::PathBuf, process::Command};
     println!("cargo:rerun-if-changed=swift/text_context.swift");
     println!("cargo:rerun-if-changed=swift/edit_observation.swift");
+    println!("cargo:rerun-if-changed=swift/take_review.swift");
     let out = PathBuf::from(env::var("OUT_DIR").unwrap());
     let arch = "arm64";
     let object = out.join("text_context.o");
@@ -337,6 +338,7 @@ fn build_text_context_bridge() {
             "-whole-module-optimization",
             "swift/text_context.swift",
             "swift/edit_observation.swift",
+            "swift/take_review.swift",
             "-o",
         ])
         .arg(&object)

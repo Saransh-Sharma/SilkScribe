@@ -838,14 +838,16 @@ impl Workspace {
                     decode::quiet_detector(app),
                     &self.cancelled,
                 )?;
+                let speaker_model = doc.options.speaker_model.unwrap_or_default();
                 let result = worker::run(
                     app,
-                    serde_json::json!({"protocol":1,"task":"nemotron","audio_path":speech.path(),"model_path":packs::model_path(app,"nemotron-3")?,
+                    serde_json::json!({"protocol":1,"task":"nemotron","preset":speaker_model.preset(),
+                        "audio_path":speech.path(),"model_path":packs::model_path(app,speaker_model.pack())?,
                         "progress_event":hinglish::progress(&doc,0.,1.)}),
                     &self.child,
                     &self.cancelled,
                 )?;
-                let turns: Vec<SpeakerTurn> = serde_json::from_value(result["turns"].clone())?;
+                let turns = speaker_model.turns(result)?;
                 let exclusive: Vec<_> = hinglish::plan(&turns, doc.duration, 480000)?
                     .into_iter()
                     .filter(|turn| !turn.speaker.is_empty())

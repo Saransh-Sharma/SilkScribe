@@ -682,6 +682,7 @@ const ORB_STATES: Record<string, Omit<MeetingOrbPreview, "mode">> = {
 // native window, recording audio or requesting device permissions.
 const interactiveOrb = view === "meeting-orb" && params.has("interactive");
 if (interactiveOrb) {
+  let screenOn = params.has("screen");
   const snapshot = {
     document_id: "fixture",
     phase: "recording",
@@ -692,6 +693,11 @@ if (interactiveOrb) {
     (cmd, args) => {
       const data = args as Record<string, unknown>;
       switch (cmd) {
+        case "workspace_screen": {
+          const request = JSON.parse(data.request as string);
+          if (request.action === "stop") screenOn = false;
+          return JSON.stringify({ enabled: screenOn, platform: "Meet" });
+        }
         case "meeting_orb_snapshot":
           return snapshot;
         case "workspace_live_transcript":

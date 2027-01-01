@@ -3,7 +3,10 @@ import {
   hasFlex,
   localPreset,
   installPlan,
-  flexible,
+  mixedPacks,
+  availableModels,
+  fastEnglish,
+  readyBackups,
   notesChoice,
   type Download,
 } from "./setupPlan";
@@ -41,6 +44,7 @@ import { WorkProgress } from "./WorkProgress";
 import {
   Fragment,
   useCallback,
+  useMemo,
   useLayoutEffect,
   useEffect,
   useRef,
@@ -139,11 +143,20 @@ import "./capture.css";
 import { bounds, LibraryTools, noDates } from "./LibraryTools";
 import { Agenda, Avatar, Directory, categories, day, clock } from "./Personal";
 import { RecipesPage } from "./RecipesPage";
-import { ScreenSetup, ScreenContext, screenPreference } from "./ScreenContext";
+import { ScreenContext } from "./ScreenContext";
+import { ScreenSetup, useScreenDefaults } from "./ScreenSetup";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { play, stopAll } from "./meetingCues";
 import { toastError } from "@/lib/utils/toastError";
-import { speechEngines, mixed, selectEngine } from "./meetingModels";
+import {
+  speechEngines,
+  mixed,
+  selectEngine,
+  modelLabel,
+  parakeet,
+  speakerEngines,
+  speakerModel,
+} from "./meetingModels";
 /** Settings sections, in the order they're listed. */
 const SETTINGS_PAGES = [
   { id: "general", icon: SlidersHorizontal },
@@ -431,7 +444,7 @@ export default function Workspace({
     ),
   );
   const [workflowOptions, setWorkflowOptions] = useState(readWorkflowOptions);
-  const workflow = create ?? returnToSetup ?? "import";
+  const workflow = create ?? returnToSetup ?? "meeting";
   const options = workflowOptions[workflow];
   const setOptions = (next: JobOptions) => {
     explicit.current[workflow] = true;
@@ -440,13 +453,15 @@ export default function Workspace({
   };
   // Which preset the current options match, so it can show as chosen.
   const activePreset =
-    options.model === "native" && !options.speakers && !options.notes_model
+    [parakeet, "native"].includes(options.model) &&
+    !options.speakers &&
+    !options.notes_model
       ? "fast"
       : options.model === "qwen3-asr" &&
           !options.speakers &&
           !options.notes_model
         ? "detailed"
-        : !!options.notes_model && options.model === "qwen3-asr"
+        : !!options.notes_model
           ? "notes"
           : null;
   useEffect(() => {
@@ -489,7 +504,10 @@ export default function Workspace({
     !selected.segments.length
       ? selected.id
       : null;
-  const [screenEnabled, setScreenEnabled] = useState(false);
+  const screenSession = useScreenDefaults(
+    create === "meeting" ? "setup" : checkingNote,
+  );
+  const screenEnabled = screenSession.options.enabled;
   const [fromNote, setFromNote] = useState<string | null>(null);
 
   const missingInput =
@@ -525,16 +543,12 @@ export default function Workspace({
     const check = async () => {
       const request = ++generation;
       try {
-        const [readiness, context] = await Promise.all([
-          api.captureReadiness(system),
-          isTauri() ? screenPreference() : Promise.resolve(false),
-        ]);
+        const readiness = await api.captureReadiness(system);
         const audioDevices =
           readiness.supported && readiness.microphone
             ? await api.devices()
             : [];
         if (request === generation) {
-          setScreenEnabled(context);
           setCaptureReadiness(readiness);
           setDevices(audioDevices);
           setCaptureCheckError("");
@@ -603,20 +617,86 @@ export default function Workspace({
         .catch(() => {});
   }, [page, settingsPage, packs, create]);
   const [readinessCheck, setReadinessCheck] = useState(0);
+  const parakeetReady = useModelStore((store) =>
+    store.models.some(
+      (model) =>
+        model.id === parakeet && model.is_downloaded && !model.is_downloading,
+    ),
+  );
+  useEffect(() => {
+    // Metadata only. Recording setup never loads weights or starts downloads.
+    const store = useModelStore.getState();
+    if (
+      isTauri() &&
+      osType === "macos" &&
+      !store.initialized &&
+      !store.models.length
+    )
+      void store.loadModels();
+  }, [osType]);
+  const installed = useMemo(
+    () => [
+      ...packs
+        .filter((p) => p.installed && verification[p.id] !== false)
+        .map((p) => p.id),
+      ...(parakeetReady ? [parakeet] : []),
+    ],
+    [packs, verification, parakeetReady],
+  );
+  const [backup, setBackup] = useState<{
+    workflow: "meeting" | "import";
+    base: JobOptions;
+    next: JobOptions;
+    assessment: import("@/bindings").WorkflowAssessment;
+    useOnce: boolean;
+  }>();
+  const proposed =
+    backup?.base === options && backup.workflow === workflow
+      ? backup
+      : undefined;
+  const resumedImport =
+    workflow === "import" &&
+    importBatches.some((batch) => batch.request_id === importRequest.current);
+  const enginePinned = !!explicit.current[workflow] || resumedImport;
+  const usingBackup = !!proposed && (!enginePinned || proposed.useOnce);
+  const runOptions = usingBackup ? proposed.next : options;
+  const ready = usingBackup ? proposed.assessment : assessment;
+  const recordingOptions =
+    workflow === "meeting" ? runOptions : workflowOptions.meeting;
   useEffect(() => {
     let current = true;
     setAssessment(null);
-    if (!create) return;
+    setBackup(undefined);
+    if (!create && !(checkingNote && workflow === "meeting")) return;
     void api
       .assess(options)
-      .then((result) => {
-        if (current) setAssessment(result);
+      .then(async (result) => {
+        if (!current) return;
+        setAssessment(result);
+        if (result.can_process) return;
+        // Check alternatives serially only when the selected stack failed.
+        // A pin always requires a deliberate, single-use override.
+        for (const next of readyBackups(options, installed)) {
+          if (!current) return;
+          const candidate = await api.assess(next).catch(() => null);
+          if (!current) return;
+          if (candidate?.can_process) {
+            setBackup({
+              workflow,
+              base: options,
+              next,
+              assessment: candidate,
+              useOnce: false,
+            });
+            break;
+          }
+        }
       })
       .catch(() => {});
     return () => {
       current = false;
     };
-  }, [options, packs, readinessCheck, create]);
+  }, [options, installed, readinessCheck, create, checkingNote, workflow]);
   const [download, setDownload] = useState<Download | null>(null);
   const transfer = useRef<{ plan: ModelPack[]; primary?: string } | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -688,7 +768,9 @@ export default function Workspace({
           title: callTitle,
           microphone_id: device || null,
           system_audio: true,
-          options: workflowOptions.meeting,
+          options: proposed?.useOnce
+            ? workflowOptions.meeting
+            : recordingOptions,
           target_bundle_id: call?.bundle_id ?? null,
         }),
       );
@@ -789,30 +871,37 @@ export default function Workspace({
     ),
   );
   useEffect(() => {
-    if (!packs.length) return;
-    const ready = packs
-      .filter((m) => m.installed && verification[m.id] !== false)
-      .map((m) => m.id);
+    if (!packs.length && !parakeetReady) return;
+    const offered = packs
+      .filter((p) => p.artifacts.length > 0)
+      .map((p) => p.id);
     const mac =
       osType === "macos"
         ? {
             bilingualDictation,
-            offersFlex:
+            offersFlex: !isMacAppStoreBuild && hasFlex(offered),
+            offersTrelis:
               !isMacAppStoreBuild &&
-              hasFlex(
-                packs.filter((p) => p.artifacts.length > 0).map((p) => p.id),
-              ),
+              mixedPacks("trelis").every((id) => offered.includes(id)),
           }
         : undefined;
     setWorkflowOptions((previous) => ({
       meeting: explicit.current.meeting
         ? previous.meeting
-        : localPreset(previous.meeting, ready, mac),
-      import: explicit.current.import
-        ? previous.import
-        : localPreset(previous.import, ready, mac),
+        : localPreset(previous.meeting, installed, mac),
+      import:
+        explicit.current.import || resumedImport
+          ? previous.import
+          : localPreset(previous.import, installed, mac),
     }));
-  }, [packs, verification, bilingualDictation, osType]);
+  }, [
+    packs,
+    installed,
+    parakeetReady,
+    bilingualDictation,
+    osType,
+    resumedImport,
+  ]);
   useEffect(() => {
     void loadPacks();
     let disposed = false;
@@ -1163,7 +1252,8 @@ export default function Workspace({
             (fromNote && selected?.id === fromNote ? "" : title),
           microphone_id: device || null,
           system_audio: useMac,
-          options: workflowOptions.meeting,
+          screen: screenSession.options,
+          options: recordingOptions,
           target_bundle_id: !draft && useMac && targetApp ? targetApp : null,
         });
         if (!started.document_id)
@@ -1193,7 +1283,11 @@ export default function Workspace({
         });
         // Persist before IPC so a process exit cannot lose the retry identity.
         writeSetup("import-request", importRequest.current);
-        const result = await api.import(files, options, importRequest.current);
+        const result = await api.import(
+          files,
+          runOptions,
+          importRequest.current,
+        );
         if (timing?.imported(result.documents))
           measuredImport = result.documents[0].id;
         setImportErrors(result.errors);
@@ -1324,16 +1418,20 @@ export default function Workspace({
   const remaining = (pack: ModelPack) =>
     Math.max(0, packBytes(pack) - (pack.staged_bytes || 0));
   const displayBytes = useDisplayBytes(meetingI18n.language);
-  const installed = packs
-    .filter((p) => p.installed && verification[p.id] !== false)
-    .map((p) => p.id);
-  const flexReady = hasFlex(installed);
+  const preferredMixed =
+    availableModels(installed, "mixed").models[0]?.value ??
+    (packs.some((p) => p.id === "trelis") ? "trelis" : "indic-flex");
+  const preferredLabel =
+    preferredMixed === "trelis"
+      ? "Trelis"
+      : preferredMixed === "maya"
+        ? "Maya"
+        : "Flex";
   const missingPacks = packs.filter(
     (p) =>
-      (options.model === "indic-flex"
-        ? flexible
-        : [options.model, "nemotron-3", "indic-mt"]
-      ).includes(p.id) && !installed.includes(p.id),
+      mixedPacks(options.model, options.speaker_model ?? undefined).includes(
+        p.id,
+      ) && !installed.includes(p.id),
   );
   async function installGroup(plan: ModelPack[], primary?: string) {
     const steps = plan.map((p) => ({ ...p }));
@@ -1789,7 +1887,11 @@ export default function Workspace({
         value={options.model}
         onChange={chooseEngine}
         options={[
-          ...speechEngines,
+          // Keep the preferred Hinglish path adjacent to Maya for keyboard
+          // navigation when an older local installation offers Flex first.
+          ...(preferredMixed === "indic-flex"
+            ? [...speechEngines].reverse()
+            : speechEngines),
           { value: "small", label: "Whisper Small" },
           { value: "medium", label: "Whisper Medium" },
           { value: "qwen3-asr", label: t("workspace.meetingEngines.accurate") },
@@ -1835,6 +1937,17 @@ export default function Workspace({
           />
         </>
       )}
+      {(options.speakers || mixed(options.model)) && (
+        <ModelPicker
+          {...pickerState}
+          label={t("meetingModels.speakers")}
+          value={options.speaker_model ?? "nemotron-3"}
+          onChange={(id) =>
+            setOptions({ ...options, speaker_model: speakerModel(id) })
+          }
+          options={[...speakerEngines]}
+        />
+      )}
       <ModelPicker
         {...pickerState}
         label={t("workspace.localNotes")}
@@ -1844,8 +1957,8 @@ export default function Workspace({
         }
         options={[
           { value: "", label: t("workspace.noAutomaticNotes") },
-          compactNotes,
-          { value: "qwen3.5-9b", label: t("workspace.notesModel9") },
+          { ...compactNotes, label: t("meetingModels.quick") },
+          { value: "qwen3.5-9b", label: t("meetingModels.detailed") },
           { value: "qwen3.6-27b", label: t("workspace.notesModel27") },
         ]}
       />
@@ -1877,17 +1990,18 @@ export default function Workspace({
       >
         <button
           className="ws-secondary"
-          aria-pressed={options.model === "indic-flex"}
-          onClick={() => chooseEngine("indic-flex")}
+          aria-pressed={options.model === preferredMixed}
+          onClick={() => chooseEngine(preferredMixed)}
         >
-          {meetingI18n.t("workspace.personal.hinglishFlex")}
+          {t("meetingModels.hinglish", { model: preferredLabel })}
         </button>
         <button
           className="ws-secondary"
           aria-pressed={activePreset === "fast"}
           onClick={() =>
             setOptions({
-              ...selectEngine(options, "native"),
+              ...selectEngine(options, fastEnglish(installed)),
+              language: fastEnglish(installed) === "native" ? "auto" : "en",
               speakers: false,
               notes_model: null,
             })
@@ -1901,6 +2015,7 @@ export default function Workspace({
           onClick={() =>
             setOptions({
               ...selectEngine(options, "qwen3-asr"),
+              language: "en",
               speakers: false,
               notes_model: null,
             })
@@ -1913,26 +2028,59 @@ export default function Workspace({
           aria-pressed={activePreset === "notes"}
           onClick={() =>
             setOptions({
-              ...selectEngine(options, flexReady ? "indic-flex" : "qwen3-asr"),
-              notes_model: notesChoice(installed),
+              ...options,
+              notes_model: notesChoice(installed, options.notes_model),
             })
           }
         >
           {t("workspace.presetNotes")}
         </button>
       </div>
-      {flexReady && options.model !== "indic-flex" && (
-        <button
-          type="button"
-          className="ws-text-button"
-          onClick={() => chooseEngine("indic-flex")}
-        >
+      <div className="ws-capability-note ws-engine-route">
+        <span>
           {t(
-            "setupFix.ready",
-            "Ready on this Mac · Use Flex for Hindi and English",
+            enginePinned ? "meetingModels.pinned" : "meetingModels.automatic",
+            {
+              model: modelLabel(options.model),
+            },
           )}
-        </button>
-      )}
+        </span>
+        {proposed && (
+          <div role="status">
+            {t(usingBackup ? "meetingModels.using" : "meetingModels.backup", {
+              model: [
+                modelLabel(proposed.next.model),
+                proposed.next.speakers &&
+                  modelLabel(proposed.next.speaker_model ?? "nemotron-3"),
+                proposed.next.notes_model,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            })}
+            {enginePinned && (
+              <button
+                type="button"
+                className="ws-text-button"
+                onClick={() =>
+                  setBackup({ ...proposed, useOnce: !proposed.useOnce })
+                }
+              >
+                {t(
+                  proposed.useOnce
+                    ? "meetingModels.cancel"
+                    : "meetingModels.useOnce",
+                )}
+              </button>
+            )}
+          </div>
+        )}
+        <details>
+          <summary>{t("meetingModels.guide")}</summary>
+          <p>{t("meetingModels.mixedOrder")}</p>
+          <p>{t("meetingModels.englishOrder")}</p>
+          <p>{t("meetingModels.notesOrder")}</p>
+        </details>
+      </div>
       {mixed(options.model) && (
         <section className="mixed-setup">
           <strong>
@@ -2014,10 +2162,10 @@ export default function Workspace({
         </p>
         {modelOptions}
       </details>
-      {assessment && (
+      {ready && (
         <p className="ws-capability-note">
-          {t(`workspace.timing.${assessment.timing}`, {
-            model: assessment.transcription_model,
+          {t(`workspace.timing.${ready.timing}`, {
+            model: ready.transcription_model,
           })}
         </p>
       )}
@@ -2037,7 +2185,7 @@ export default function Workspace({
             : t("workspace.memoryUnmeasured")}
         </p>
       )}
-      {assessment && !assessment.can_process && (
+      {ready && !ready.can_process && (
         <div className="ws-alert" role="status">
           <p>
             {create === "import"
@@ -2048,7 +2196,7 @@ export default function Workspace({
               : t("workspace.setupNeeded")}
           </p>
           <ul>
-            {assessment.issues.map((issue, i) => (
+            {ready.issues.map((issue, i) => (
               <li key={i}>
                 {t(`workspace.readiness.${issue.code}`, {
                   model: issue.model,
@@ -2056,7 +2204,7 @@ export default function Workspace({
               </li>
             ))}
           </ul>
-          {assessment.issues.some((issue) => issue.code === "memory") && (
+          {ready.issues.some((issue) => issue.code === "memory") && (
             <button
               type="button"
               onClick={() => setReadinessCheck((v) => v + 1)}
@@ -2076,12 +2224,13 @@ export default function Workspace({
           >
             {t("workspace.modelSetup")}
           </button>
-          {(options.speakers || options.notes_model) && (
+          {((options.speakers && !mixed(options.model)) ||
+            options.notes_model) && (
             <button
               onClick={() =>
                 setOptions({
                   ...options,
-                  speakers: false,
+                  speakers: mixed(options.model),
                   notes_model: null,
                 })
               }
@@ -2270,25 +2419,47 @@ export default function Workspace({
                 <Mic size={17} aria-hidden />
                 {micReady && !useMac
                   ? t("capture.only", "Record mic only")
-                  : assessment && !assessment.can_process
+                  : ready && !ready.can_process
                     ? t("workspace.recordForLater")
                     : t("workspace.startRecording")}
               </>
             )}
           </button>
           <span>
-            {assessment && !assessment.can_process
-              ? t("workspace.setupNeeded")
-              : t("capture.after", "Transcribes when you stop.")}
+            {screenEnabled && (
+              <strong>{t("capture.context", "Screen context on")} · </strong>
+            )}
+            {usingBackup ? (
+              <span>
+                {t("meetingModels.using", {
+                  model: modelLabel(runOptions.model),
+                })}
+              </span>
+            ) : ready && !ready.can_process ? (
+              t("workspace.setupNeeded")
+            ) : (
+              t("capture.after", "Transcribes when you stop.")
+            )}
           </span>
         </div>
         {captureError && <p role="alert">{captureError}</p>}
+        <ScreenSetup
+          session={screenSession}
+          disabled={working}
+          bundle={useMac ? targetApp : ""}
+          computerAudio={useMac}
+          speakerSeparation={recordingOptions.speakers}
+        />
         <details className="capture-options">
           <summary>
             <SlidersHorizontal size={15} />
-            {t("capture.options", "Recording options")}{" "}
-            {screenEnabled && (
-              <span>{t("capture.context", "Screen context on")}</span>
+            {t("capture.options", "Recording options")}
+            {proposed && !usingBackup && (
+              <span>
+                {t("meetingModels.backup", {
+                  model: modelLabel(proposed.next.model),
+                })}
+              </span>
             )}
           </summary>
           {!preparedId && agenda.length > 0 && (
@@ -2309,7 +2480,6 @@ export default function Workspace({
               ]}
             />
           )}
-          <ScreenSetup onEnabled={setScreenEnabled} />
           <button className="ws-text-button" onClick={copyConsentMessage}>
             {t("workspace.consent.copy")}
           </button>
@@ -2997,7 +3167,7 @@ export default function Workspace({
                   inspecting ||
                   !!inspectionError ||
                   inspections.some((item) => !!item.error) ||
-                  !assessment?.can_process
+                  !ready?.can_process
                 }
                 onClick={() => void submit()}
               >

@@ -40,7 +40,7 @@ The [catalog](../../src-tauri/resources/local-models.json) pins revisions, licen
 | `qwen3.5-9b` or `qwen3.6-27b`   | 5.98 GB or 16.08 GB | Larger notes engines                                               |
 | `smolvlm`                       |              150 MB | Optional 256M, 4-bit local interpretation of a shared screen       |
 | `qwen3-asr` and `qwen3-aligner` |    6.54 GB combined | Separate transcription path with alignment for supported languages |
-| `nemotron-3-offline`            |              199 MB | Benchmark-only alternative to fast128                              |
+| `nemotron-3-offline`            |              199 MB | Selectable Offline alternative to the default Fast128 preset       |
 
 Including the corresponding engines, the three base packs download **1.71 GB**, or **3.66 GB** with the 2B notes pack. The [pack installer](../../src-tauri/src/workspace/packs.rs) stages files and verifies them before activation. Meeting weights come directly from pinned Hugging Face sources. The community [Flex Core ML conversion](https://huggingface.co/simple-voice/indic-transcribe-flex-coreml) uses [Indic-Transcribe Flex](https://huggingface.co/bodhan-ai/indic-transcribe-flex). Review the Indic Open Model License, notices and the terms of each model before distributing it. The application license covers the app code.
 

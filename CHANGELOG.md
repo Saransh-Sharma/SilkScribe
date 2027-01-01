@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.6.0] — Adaptive dictation and meeting context
+
+- Pick an installed engine per take, retry a compatible backup on failure and expire idle engines with a memory budget. Explicit model choices remain available.
+- Review uncertain dictation without changing focus. Keep the original clipboard through back-to-back dictation. Run Whisper in a separate process.
+- Add compact Base and Small downloads, with pinned Hugging Face files and integrity checks. Preserve existing models.
+- Review the evidence behind speaker suggestions, use an alternate speaker model and optionally save chosen slide snapshots on this Mac.
+- See the [release notes](docs/releases/1.6.0.md) and [whisper test limits](scripts/benchmarks/cafe-whispers.md).
+
 ## [1.5.10] — Quiet phrases and clearer Hinglish
 
 - Listen for quiet continuations after confirmed speech. Use a high-pass filter on a detector copy and keep source timing intact.

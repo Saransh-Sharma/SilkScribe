@@ -1,114 +1,23 @@
-import meetingI18n from "i18next";
 import { useEffect, useId, useRef, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+import { useTranslation } from "react-i18next";
 import { Monitor, ScanEye } from "lucide-react";
+import type { Speaker } from "@/bindings";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { duration } from "./api";
+import {
+  screen,
+  screenLabel,
+  screenOptions,
+  useScreenStatus,
+  type ScreenEvidence,
+  type Selection,
+} from "./meetingScreen";
+import { ScreenChoices } from "./ScreenSetup";
+import { ScreenReview, SavedSlides } from "./ScreenReview";
+import type { ReviewControls } from "./TranscriptVersions";
 import "./ScreenContext.css";
 
-export type ScreenEvidence = {
-  start: number;
-  end: number;
-  kind: "active" | "visible" | "slide" | "visual";
-  platform: string;
-  text: string;
-};
-type Selection = { token: string; label: string };
-type State = {
-  enabled: boolean;
-  paused?: boolean;
-  consent?: boolean;
-  share?: boolean;
-  shareNotice?: string;
-  visionSeconds?: number;
-  platform?: string;
-  target?: string;
-  issue?: string;
-  vision?: string;
-  evidence?: ScreenEvidence[];
-  matches?: Record<string, string>;
-  defaults?: Record<string, string>;
-  windows?: Selection[];
-};
-async function screen(
-  action: string,
-  fields: Record<string, unknown> = {},
-): Promise<State> {
-  return JSON.parse(
-    await invoke<string>("workspace_screen", {
-      request: JSON.stringify({ action, ...fields }),
-    }),
-  );
-}
-
-export const screenPreference = async () => (await screen("prefs")).enabled;
-
-export function ScreenSetup({
-  onEnabled,
-}: { onEnabled?: (enabled: boolean) => void } = {}) {
-  const [enabled, setEnabled] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [issue, setIssue] = useState("");
-  useEffect(() => {
-    let mounted = true;
-    void screen("prefs")
-      .then((s) => {
-        if (mounted) {
-          setEnabled(s.enabled);
-          onEnabled?.(s.enabled);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      mounted = false;
-    };
-  }, [onEnabled]);
-  const update = async () => {
-    setBusy(true);
-    setIssue("");
-    try {
-      const next = (await screen("enable", { enabled: !enabled })).enabled;
-      setEnabled(next);
-      onEnabled?.(next);
-    } catch (e) {
-      setIssue(String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="ws-screen">
-      <label className="ws-screen-line">
-        <input
-          type="checkbox"
-          checked={enabled}
-          disabled={busy}
-          onChange={() => void update()}
-        />
-        <strong>
-          {meetingI18n.t("workspace.personal.useScreenContextInMeetings")}
-        </strong>
-      </label>
-      <p className="ws-meta">
-        {meetingI18n.t(
-          "workspace.personal.whileRecordingSilkScribeSamplesOneZoomMeet",
-        )}
-      </p>
-      <p className="ws-meta">
-        {meetingI18n.t(
-          "workspace.personal.letParticipantsKnowFirstYouCanChange",
-        )}
-      </p>
-      {issue && <span role="alert">{issue}</span>}
-    </div>
-  );
-}
-
-const labels = {
-  active: "Speaking cue",
-  visible: "Visible names",
-  slide: "Shared text",
-  visual: "Possible visual",
-};
+export type { ScreenEvidence } from "./meetingScreen";
 export type ScreenSnapshot = {
   id: string;
   revision?: number;
@@ -118,142 +27,193 @@ type Props = {
   onSources?: (sources: ScreenSnapshot) => void;
   documentId: string;
   live: boolean;
+  paused?: boolean;
   revision?: number;
   onSeek?: (seconds: number) => void;
   onRename?: (id: string, name: string) => void;
+  onReview?: ReviewControls["run"];
+  speakers?: Speaker[];
+  locked?: boolean;
 };
-export function ScreenContext({
+
+export function ScreenContext(props: Props) {
+  // Window tokens, image previews and pending approvals belong to one meeting.
+  return (
+    <MeetingScreen key={props.documentId + String(props.live)} {...props} />
+  );
+}
+
+function MeetingScreen({
   documentId: id,
   live,
+  paused,
   revision,
   onSeek,
   onRename,
   onSources,
+  onReview,
+  speakers = [],
+  locked = false,
 }: Props) {
-  const [state, setState] = useState<State>();
+  const { t } = useTranslation();
+  const { state, offline, update, reload } = useScreenStatus(
+    id,
+    live,
+    live ? undefined : revision,
+  );
   const [selection, setSelection] = useState<{
     share: boolean;
     windows: Selection[];
   }>();
   const [failure, setFailure] = useState("");
   const [expanded, setExpanded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [remove, setRemove] = useState(false);
+  const [saved, setSaved] = useState<string>();
+  const [rename, setRename] = useState<{
+    speaker: string;
+    previous: string;
+    next: string;
+  }>();
   const pickerId = useId();
   const picker = useRef<HTMLDivElement>(null);
   const callTrigger = useRef<HTMLButtonElement>(null);
   const shareTrigger = useRef<HTMLButtonElement>(null);
+  const pending = useRef(false);
+  const action = useRef(0);
+  const isPaused = !!(paused || state?.paused);
+  useEffect(() => {
+    if (!live && state)
+      onSources?.({ id, revision, evidence: state.evidence ?? [] });
+  }, [live, state, id, onSources, revision]);
+  useEffect(() => {
+    if (!state?.enabled || isPaused || offline) setSelection(undefined);
+  }, [state?.enabled, isPaused, offline]);
   useEffect(() => {
     if (selection) picker.current?.querySelector("button")?.focus();
   }, [selection]);
+  useEffect(
+    () => () => {
+      action.current++;
+    },
+    [],
+  );
   const dismissPicker = () => {
     if (selection) {
       (selection.share ? shareTrigger : callTrigger).current?.focus();
       setSelection(undefined);
     }
   };
-  const sequence = useRef(0);
-  const pending = useRef(false);
-  useEffect(() => {
-    let mounted = true;
-    setState(undefined);
-    setFailure("");
-    setSelection(undefined);
-    setExpanded(false);
-    let polling = false;
-    const poll = async () => {
-      if (pending.current || polling || (live && document.hidden)) return;
-      polling = true;
-      const ticket = ++sequence.current;
-      try {
-        const data = await screen("status", { id });
-        if (mounted && ticket === sequence.current) {
-          setState(data);
-          if (!live)
-            onSources?.({ id, revision, evidence: data.evidence ?? [] });
-          if (!data.enabled || data.paused) setSelection(undefined);
-        }
-      } catch {
-        // Don't leave a stale "Reading" signal when the call window vanished.
-        if (mounted && ticket === sequence.current && live) {
-          setState(
-            (previous) =>
-              previous && {
-                ...previous,
-                issue: meetingI18n.t(
-                  "workspace.contextUnavailable",
-                  "Screen analysis unavailable",
-                ),
-              },
-          );
-          setSelection(undefined);
-        }
-      } finally {
-        polling = false;
-      }
-    };
-    let timer: number | undefined;
-    const sync = () => {
-      window.clearInterval(timer);
-      if (!live || !document.hidden) void poll();
-      if (live && !document.hidden)
-        timer = window.setInterval(() => void poll(), 1250);
-    };
-    sync();
-    if (live) document.addEventListener("visibilitychange", sync);
-    return () => {
-      mounted = false;
-      sequence.current++;
-      pending.current = false;
-      document.removeEventListener("visibilitychange", sync);
-      window.clearInterval(timer);
-    };
-  }, [id, live, revision, onSources]);
-  const act = async (action: string, share = false, token?: string) => {
+  const act = async (request: Parameters<typeof screen>[0]) => {
+    // Stopping is always available, including during a stalled window query.
+    if (pending.current && request.action !== "stop") return;
     setFailure("");
     dismissPicker();
-    const ticket = ++sequence.current;
+    const ticket = ++action.current;
     pending.current = true;
+    setBusy(true);
     try {
-      const response = await screen(action, { id, share, token });
-      if (ticket !== sequence.current) return;
-      if (action === "windows") {
-        if (response.issue) {
-          setFailure(response.issue);
-          return;
-        }
-        setSelection({ share, windows: response.windows ?? [] });
-      } else {
-        setState(response);
-        setSelection(undefined);
+      if (request.action === "config" && !state?.enabled) {
+        const permission = await screen({ action: "request" });
+        if (ticket !== action.current) return;
+        if (!permission.authorized) throw new Error(t("meetingScreen.denied"));
       }
-    } catch (e) {
-      if (ticket === sequence.current) setFailure(String(e));
+      const result = await screen(request);
+      if (ticket !== action.current) return;
+      if (request.action === "windows") {
+        if (result.issue) setFailure(result.issue);
+        else
+          setSelection({
+            share: !!request.share,
+            windows: result.windows ?? [],
+          });
+      } else {
+        update(result);
+        setSelection(undefined);
+        if (request.action === "saveSlide") {
+          setSaved(request.slideToken);
+          setExpanded(true);
+        } else if (request.action === "deleteSlide") setSaved(undefined);
+      }
+    } catch (error) {
+      if (ticket === action.current) {
+        setFailure(String(error));
+        reload();
+      }
     } finally {
-      if (ticket === sequence.current) pending.current = false;
+      if (ticket === action.current) {
+        pending.current = false;
+        setBusy(false);
+      }
     }
   };
-  if (!state || (!live && !state.evidence?.length) || (live && !state.consent))
-    return null;
+  const review = (
+    decision?: "accept" | "dismiss" | "restore",
+    speaker?: string,
+  ) => {
+    if (!onReview || locked) return;
+    void onReview(async (nextRevision) => {
+      if (nextRevision !== revision)
+        throw new Error(t("meetingScreen.changed"));
+      const next = await screen(
+        decision && speaker
+          ? { action: "speaker", id, revision: nextRevision, speaker, decision }
+          : { action: "clear", id, revision: nextRevision },
+      );
+      update(next);
+      setRemove(false);
+    });
+  };
+  if (!state) {
+    if (!offline || !live) return null;
+    return (
+      <div className="ws-screen ws-screen-line">
+        <span role="status">{t("meetingScreen.unavailable")}</span>
+        <button
+          className="ws-text-button"
+          type="button"
+          onClick={() => void act({ action: "stop", id })}
+        >
+          {t("workspace.personal.stopScreen")}
+        </button>
+        <button type="button" className="ws-text-button" onClick={reload}>
+          {t("workspace.retry")}
+        </button>
+        {failure && <span role="alert">{failure}</span>}
+      </div>
+    );
+  }
+  const options = screenOptions(state);
   const reading =
-    live && state.enabled && !state.paused && !state.issue && !!state.platform;
-  const rows = live && !reading ? [] : (state.evidence ?? []);
-  const status = !state.enabled
-    ? state.issue || "Screen context off"
-    : state.paused
-      ? "Screen context paused"
-      : state.issue ||
-        (selection
-          ? meetingI18n.t("workspace.choosingWindow", "Choosing a window…")
-          : "");
+    live &&
+    state.enabled &&
+    !isPaused &&
+    !offline &&
+    !state.issue &&
+    !!state.platform;
+  const rows = state.evidence ?? [];
+  const slides = state.slides ?? [];
+  const names = Object.keys({
+    ...state.matches,
+    ...state.automaticNames,
+    ...state.confirmed,
+    ...state.dismissed,
+  });
+  if (!live && !rows.length && !slides.length && !names.length) return null;
+  const status = offline
+    ? t("meetingScreen.unavailable")
+    : screenLabel({ ...state, paused: isPaused }, t);
+  const token = state.slideToken;
   return (
     <div className="ws-screen">
       <div className="ws-screen-line">
         <span
-          aria-hidden="true"
+          aria-hidden
           className="ss-source-signal"
           data-state={
-            state.issue
+            offline || state.issue
               ? "issue"
-              : state.paused
+              : isPaused
                 ? "paused"
                 : selection
                   ? "choosing"
@@ -270,23 +230,24 @@ export function ScreenContext({
         </span>
         <button
           type="button"
-          className="ws-text-button"
-          title={state.target}
+          className="ws-text-button ws-screen-status"
+          title={reading ? state.target : undefined}
           aria-expanded={expanded}
           aria-live={live ? "polite" : undefined}
           onClick={() => setExpanded(!expanded)}
         >
-          {live
-            ? status ||
-              (state.share
-                ? "Reading call + your shared window"
-                : state.platform
-                  ? "Reading " + state.platform
-                  : "Finding call window…")
-            : "Screen evidence (" + rows.length + ")"}
+          {live ? status : t("meetingScreen.evidence", { total: rows.length })}
         </button>
         {live && state.enabled && (
           <>
+            <button
+              type="button"
+              className="ws-text-button"
+              title={t("meetingScreen.audioContinues")}
+              onClick={() => void act({ action: "stop", id })}
+            >
+              {t("workspace.personal.stopScreen")}
+            </button>
             <button
               type="button"
               className="ws-text-button"
@@ -295,46 +256,86 @@ export function ScreenContext({
               aria-controls={
                 selection && !selection.share ? pickerId : undefined
               }
-              disabled={state.paused}
+              disabled={busy || isPaused || offline}
               onClick={() =>
                 selection && !selection.share
                   ? dismissPicker()
-                  : void act("windows")
+                  : void act({ action: "windows", id, share: false })
               }
             >
-              {meetingI18n.t("workspace.personal.callWindow")}
+              {t("workspace.personal.callWindow")}
             </button>
-            <button
-              type="button"
-              className="ws-text-button"
-              ref={shareTrigger}
-              aria-expanded={state.share ? undefined : !!selection?.share}
-              aria-controls={selection?.share ? pickerId : undefined}
-              disabled={!state.share && (state.paused || !state.platform)}
-              onClick={() =>
-                selection?.share
-                  ? dismissPicker()
-                  : void act(state.share ? "switch" : "windows", true)
-              }
-            >
-              {state.share ? "Stop shared window" : "My shared window"}
-            </button>
-            <button
-              type="button"
-              className="ws-text-button"
-              onClick={() => void act("stop")}
-            >
-              {meetingI18n.t("workspace.personal.stopScreen")}
-            </button>
+            {(state.share || options.presentations) && (
+              <button
+                type="button"
+                className="ws-text-button"
+                ref={shareTrigger}
+                aria-expanded={state.share ? undefined : !!selection?.share}
+                aria-controls={selection?.share ? pickerId : undefined}
+                disabled={busy || offline || (!state.share && !reading)}
+                onClick={() =>
+                  selection?.share
+                    ? dismissPicker()
+                    : void act(
+                        state.share
+                          ? { action: "switch", id, share: true }
+                          : { action: "windows", id, share: true },
+                      )
+                }
+              >
+                {state.share
+                  ? t("meetingScreen.stopShared")
+                  : t("meetingScreen.sharedWindow")}
+              </button>
+            )}
+            {options.snapshots && (
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={
+                  !reading || busy || !token || !!selection || saved === token
+                }
+                title={t("meetingScreen.saveHint")}
+                onClick={() =>
+                  token &&
+                  void act({ action: "saveSlide", id, slideToken: token })
+                }
+              >
+                {token && saved === token
+                  ? t("meetingScreen.saved")
+                  : t("meetingScreen.saveSlide")}
+              </button>
+            )}
           </>
         )}
-        {live && !state.enabled && (
+        {live && !state.enabled && state.consent && (
+          <button
+            type="button"
+            disabled={busy || isPaused || offline}
+            className="ws-text-button"
+            onClick={() => void act({ action: "resume", id })}
+          >
+            {t("workspace.personal.resumeScreen")}
+          </button>
+        )}
+        {!live && names.length > 0 && (
           <button
             type="button"
             className="ws-text-button"
-            onClick={() => void act("resume")}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
           >
-            {meetingI18n.t("workspace.personal.resumeScreen")}
+            {t("meetingScreen.reviewNames")}
+          </button>
+        )}
+        {!!slides.length && (
+          <button
+            type="button"
+            className="ws-text-button"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {t("meetingScreen.savedCount", { total: slides.length })}
           </button>
         )}
       </div>
@@ -343,14 +344,13 @@ export function ScreenContext({
         <div className="ws-screen-line ws-meta">
           {state.vision.endsWith("…") && <progress aria-label={state.vision} />}
           <span role="status">{state.vision}</span>
-          {typeof state.visionSeconds === "number" &&
-            state.visionSeconds > 0 && (
-              <span aria-live="off">{duration(state.visionSeconds)}</span>
-            )}
+          {state.visionSeconds !== undefined && state.visionSeconds > 0 && (
+            <span aria-live="off">{duration(state.visionSeconds)}</span>
+          )}
         </div>
       )}
       {failure && <span role="alert">{failure}</span>}
-      {selection && state.enabled && !state.paused && (
+      {selection && state.enabled && !isPaused && (
         <div
           ref={picker}
           id={pickerId}
@@ -367,18 +367,16 @@ export function ScreenContext({
         >
           <p id={pickerId + "-prompt"}>
             {selection.share
-              ? "Only select the window you’re presenting. The call window stays active for speaker clues. Stop shared window analysis when you finish."
-              : "Choose your current meeting window."}
+              ? t("meetingScreen.chooseShared")
+              : t("meetingScreen.chooseCall")}
           </p>
           {!selection.share && (
             <button
               type="button"
               className="ws-text-button"
-              onClick={() => void act("switch")}
+              onClick={() => void act({ action: "switch", id, share: false })}
             >
-              {meetingI18n.t(
-                "workspace.personal.automaticWhenOneCallIsVisible",
-              )}
+              {t("workspace.personal.automaticWhenOneCallIsVisible")}
             </button>
           )}
           {selection.windows.map((w) => (
@@ -386,14 +384,21 @@ export function ScreenContext({
               type="button"
               key={w.token}
               className="ws-text-button"
-              onClick={() => void act("switch", selection.share, w.token)}
+              onClick={() =>
+                void act({
+                  action: "switch",
+                  id,
+                  share: selection.share,
+                  token: w.token,
+                })
+              }
             >
               {w.label}
             </button>
           ))}
           {!selection.windows.length && (
             <p className="ws-meta">
-              {meetingI18n.t("workspace.personal.noEligibleWindowVisible")}
+              {t("workspace.personal.noEligibleWindowVisible")}
             </p>
           )}
           <button
@@ -401,79 +406,128 @@ export function ScreenContext({
             className="ws-text-button"
             onClick={dismissPicker}
           >
-            {meetingI18n.t("workspace.personal.cancel")}
+            {t("workspace.personal.cancel")}
           </button>
         </div>
       )}
       {expanded && (
         <div className="ws-screen-panel">
           {reading && state.target && <p className="ws-meta">{state.target}</p>}
-          {reading && (
+          {live && state.enabled && (
+            <ScreenChoices
+              value={options}
+              disabled={busy || isPaused || offline}
+              onChange={(next) =>
+                void act(
+                  next.enabled
+                    ? { action: "config", id, ...next }
+                    : { action: "stop", id },
+                )
+              }
+            />
+          )}
+          {live && !state.enabled && (
+            <>
+              <p className="ws-meta">{t("meetingScreen.sessionHint")}</p>
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={busy || isPaused || offline}
+                onClick={() =>
+                  void act({
+                    action: "config",
+                    id,
+                    ...screenOptions({
+                      ...options,
+                      enabled: true,
+                      speakers: options.speakers || !options.presentations,
+                    }),
+                  })
+                }
+              >
+                {t("meetingScreen.startScreen")}
+              </button>
+            </>
+          )}
+          {slides.length > 0 && (
+            <SavedSlides
+              key={id}
+              id={id}
+              slides={slides}
+              onSeek={live ? undefined : onSeek}
+              disabled={busy || (!live && locked)}
+              onDelete={
+                live || onReview
+                  ? (slideId) => act({ action: "deleteSlide", id, slideId })
+                  : undefined
+              }
+            />
+          )}
+          {!rows.length && reading && (
             <p className="ws-meta">
-              {meetingI18n.t(
-                "workspace.contextDetail",
-                "Text is read on this Mac. SmolVLM can interpret shared slides and diagrams when installed.",
-              )}
+              {t("workspace.personal.waitingForClearSpeakerOrPresentationCues")}
             </p>
           )}
-          {!rows.length && (!live || reading) && (
-            <p className="ws-meta">
-              {meetingI18n.t(
-                "workspace.personal.waitingForClearSpeakerOrPresentationCues",
-              )}
-            </p>
+          {(!live || reading) && (
+            <ScreenReview
+              state={state}
+              speakers={speakers}
+              onRename={
+                live || !onRename
+                  ? undefined
+                  : (speaker, next) => {
+                      const previous = speakers.find(
+                        (item) => item.id === speaker,
+                      )?.name;
+                      if (previous) setRename({ speaker, previous, next });
+                      onRename(speaker, next);
+                    }
+              }
+              onSeek={live ? undefined : onSeek}
+              disabled={locked || busy}
+              onDecision={(speaker, decision) => review(decision, speaker)}
+            />
           )}
-          {!live &&
+          {rename &&
             onRename &&
-            Object.entries(state.matches ?? {}).map(([speaker, name]) => (
-              <div key={speaker} className="ws-screen-line">
-                <span>
-                  {meetingI18n.t("workspace.personal.repeatedCuesFor")} {name}
-                </span>
-                <button
-                  type="button"
-                  className="ws-text-button"
-                  aria-label={
-                    meetingI18n.t("workspace.personal.useName") + " " + name
-                  }
-                  onClick={() => onRename(speaker, name)}
-                >
-                  {meetingI18n.t("workspace.personal.useName")}
-                </button>
-                {state.defaults?.[speaker] && (
-                  <button
-                    type="button"
-                    className="ws-text-button"
-                    onClick={() => onRename(speaker, state.defaults![speaker])}
-                  >
-                    {meetingI18n.t("workspace.personal.restore")}{" "}
-                    {state.defaults[speaker]}
-                  </button>
-                )}
-              </div>
-            ))}
-          {rows.map((row, index) => (
-            <div key={index}>
-              {onSeek && !live ? (
-                <button
-                  className="ws-text-button"
-                  type="button"
-                  onClick={() => onSeek(row.start)}
-                >
-                  {duration(row.start)}
-                </button>
-              ) : (
-                duration(row.start)
-              )}
-              <span className="ws-meta">
-                {" "}
-                · {row.platform} · {labels[row.kind]} ·{" "}
-              </span>
-              {row.text}
-            </div>
-          ))}
+            speakers.some(
+              (s) => s.id === rename.speaker && s.name === rename.next,
+            ) && (
+              <button
+                type="button"
+                className="ws-text-button"
+                disabled={locked || busy}
+                onClick={() => {
+                  onRename(rename.speaker, rename.previous);
+                  setRename(undefined);
+                }}
+              >
+                {t("meetingScreen.undoRename")}
+              </button>
+            )}
+          {!live && onReview && (
+            <button
+              className="ws-text-button"
+              type="button"
+              disabled={locked || busy}
+              onClick={() => setRemove(true)}
+            >
+              {t("meetingScreen.remove")}
+            </button>
+          )}
         </div>
       )}
+      <ConfirmDialog
+        open={remove}
+        title={t("meetingScreen.remove")}
+        description={t("meetingScreen.removeHint")}
+        confirmLabel={t("meetingScreen.removePermanently")}
+        cancelLabel={t("workspace.personal.cancel")}
+        destructive
+        confirmDisabled={locked || busy}
+        onCancel={() => setRemove(false)}
+        onConfirm={() => review()}
+      />
     </div>
   );
 }

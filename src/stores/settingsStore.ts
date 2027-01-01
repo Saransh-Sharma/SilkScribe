@@ -87,6 +87,7 @@ let pending = 0;
 const settingUpdaters: {
   [K in keyof Settings]?: (value: Settings[K]) => Promise<unknown>;
 } = {
+  adaptive_models: (value) => commands.setAdaptiveModels(!!value),
   always_on_microphone: (value) =>
     commands.updateMicrophoneMode(value as boolean),
   audio_feedback: (value) =>

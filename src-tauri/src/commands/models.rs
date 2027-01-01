@@ -67,6 +67,12 @@ pub async fn delete_model(
 ) -> Result<(), String> {
     // If deleting the active model, unload it and clear the setting
     let settings = get_settings(&app_handle);
+    if settings.adaptive_models && settings.selected_model != model_id {
+        // The file can be open in an inactive worker as well as in the foreground.
+        transcription_manager
+            .unload_model()
+            .map_err(|e| e.to_string())?;
+    }
     if settings.selected_model == model_id {
         transcription_manager
             .unload_model()
@@ -110,12 +116,19 @@ pub fn switch_active_model(app: &AppHandle, model_id: &str) -> Result<(), String
 
     let settings = get_settings(app);
     let unload_timeout = settings.model_unload_timeout;
+    let old_adaptive = settings.adaptive_models;
     let old_model = settings.selected_model.clone();
     let old_language = settings.selected_language.clone();
 
     // Persist the new selection early so the frontend sees the correct model
     // when it reacts to events emitted by load_model.
     let mut settings = settings;
+    if (!old_model.is_empty() && old_model != model_id)
+        || matches!(model_id, "small-q5" | "base-q5")
+        || model_info.is_custom
+    {
+        settings.adaptive_models = false;
+    }
     settings.selected_model = model_id.to_string();
 
     // Reset language to auto if the new model doesn't support the currently selected language.
@@ -161,6 +174,7 @@ pub fn switch_active_model(app: &AppHandle, model_id: &str) -> Result<(), String
     // Load the model. On failure, revert the persisted selection.
     if let Err(e) = transcription_manager.load_model(model_id) {
         let mut settings = get_settings(app);
+        settings.adaptive_models = old_adaptive;
         settings.selected_model = old_model;
         settings.selected_language = old_language;
         write_settings(app, settings);

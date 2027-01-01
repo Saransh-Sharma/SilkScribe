@@ -9,8 +9,8 @@ from urllib.request import urlopen
 SOURCES = [
     ("indic-flex", "Indic-Transcribe Flex · Hinglish", "asr", "simple-voice/indic-transcribe-flex-coreml", "9fd3d003b999fad572aeb1d54c5f954118d9c63d", "Indic Open Model License v1", 8),
     ("indic-flex-kv", "Indic-Transcribe Flex · Optional cached decoder", "decoder", "simple-voice/indic-transcribe-flex-coreml", "9fd3d003b999fad572aeb1d54c5f954118d9c63d", "Indic Open Model License v1", 8),
-    ("nemotron-3-offline", "Nemotron 3 · Offline benchmark", "benchmark", "FluidInference/nemotron-3-diarization-coreml", "25a90f97f254428d4b30374b76af9c74fdee8327", "OpenMDW-1.1", 8),
-    ("nemotron-3", "Nemotron 3 · Speaker separation", "speakers", "FluidInference/nemotron-3-diarization-coreml", "25a90f97f254428d4b30374b76af9c74fdee8327", "OpenMDW-1.1", 8),
+    ("nemotron-3-offline", "Nemotron 3 · Offline", "speakers", "FluidInference/nemotron-3-diarization-coreml", "25a90f97f254428d4b30374b76af9c74fdee8327", "OpenMDW-1.1", 8),
+    ("nemotron-3", "Nemotron 3 · Fast128", "speakers", "FluidInference/nemotron-3-diarization-coreml", "25a90f97f254428d4b30374b76af9c74fdee8327", "OpenMDW-1.1", 8),
     ("indic-mt", "Indic Chat Translator · English", "translation", "altslate/indic-chat-mt-small", "958254078041", "MIT", 8),
     ("maya", "Maya Transcribe · Hinglish", "asr", "maya-research/maya-transcribe", "a7acd1a9e0a2", "Apache-2.0", 8),
     ("trelis", "Trelis Whisper Hinglish", "asr", "Trelis/whisper-hinglish-preview", "eab1188fd2d0", "Apache-2.0", 16),

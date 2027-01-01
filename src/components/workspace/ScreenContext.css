@@ -53,3 +53,100 @@
 .ss-source-signal[data-state="choosing"] {
   outline: 1px dashed currentColor;
 }
+
+.ws-screen-setup {
+  margin-block: 12px;
+}
+.ws-screen-setup > .ws-meta,
+.ws-screen-choices > .ws-meta {
+  margin: 3px 0;
+  line-height: 1.45;
+}
+.ws-screen-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  margin: 8px 0;
+}
+.ws-screen-choices .ws-meta {
+  flex-basis: 100%;
+}
+.ws-screen label.ws-screen-line {
+  min-height: 24px;
+  cursor: pointer;
+}
+.ws-screen label:has(input:disabled) {
+  cursor: default;
+  color: var(--ss-text-muted);
+}
+.ws-screen .ws-screen-line input[type="checkbox"] {
+  inline-size: 15px;
+  block-size: 15px;
+  margin: 0;
+  flex: none;
+}
+.ws-screen .ws-screen-status {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.ws-screen-name,
+.ws-screen-slides {
+  display: grid;
+  gap: 5px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ss-border-subtle);
+}
+.ws-screen-name summary {
+  cursor: pointer;
+  color: var(--ss-brand-primary);
+}
+.ws-screen-name input {
+  max-width: 100%;
+  background: var(--ss-bg-surface);
+  border: 1px solid var(--ss-border-subtle);
+  border-radius: var(--ss-radius-sm);
+  padding: 4px 8px;
+  color: inherit;
+}
+.ws-screen-slide {
+  width: auto;
+  max-width: 100%;
+  margin-top: 4px;
+  border-radius: var(--ss-radius-sm);
+}
+.ws-screen-cue,
+.ws-screen-cue .ws-text-button,
+.ws-screen-slides time {
+  font-variant-numeric: tabular-nums;
+}
+.ws-screen-cue .ws-text-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ws-screen .ws-screen-panel p.ws-meta,
+.ws-transcript .ws-screen-setup p.ws-meta {
+  margin: 0;
+}
+.ws-slide-preview {
+  margin: auto;
+  padding: 15px;
+  border: 1px solid var(--ss-border-subtle);
+  border-radius: var(--ss-radius-sm);
+  background: var(--ss-bg-surface);
+  color: var(--ss-text-primary);
+  max-width: min(90vw, 1200px);
+}
+.ws-slide-preview::backdrop {
+  background: rgb(10 15 20 / 55%);
+}
+.ws-slide-preview .ws-screen-line {
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.ws-slide-preview img {
+  display: block;
+  max-height: 80vh;
+  object-fit: contain;
+}

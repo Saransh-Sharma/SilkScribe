@@ -179,13 +179,20 @@ fn ttl(task: &str, available: u64) -> u64 {
     } else if available < 6 * 1024 * 1024 * 1024 {
         8
     } else if task == "notes" {
-        20
-    } else {
         45
+    } else {
+        60
     }
 }
-fn retain(child: Child, key: String, task: &str) {
-    let seconds = ttl(task, super::memory::available());
+fn retain(child: Child, key: String, task: &str, reused: bool) {
+    let retention = |available| {
+        if task == "notes" && reused && available >= 8 * 1024 * 1024 * 1024 {
+            180
+        } else {
+            ttl(task, available)
+        }
+    };
+    let seconds = retention(super::memory::available());
     if seconds == 0 || !super::memory::optional_allowed() {
         return terminate(child);
     }
@@ -202,7 +209,12 @@ fn retain(child: Child, key: String, task: &str) {
     thread::spawn(move || loop {
         thread::sleep(Duration::from_secs(2));
         let remaining = if super::memory::optional_allowed() {
-            seconds.min(ttl(&task, super::memory::available()))
+            let available = super::memory::available();
+            if seconds == 180 && available >= 8 * 1024 * 1024 * 1024 {
+                180
+            } else {
+                seconds.min(ttl(&task, available))
+            }
         } else {
             0
         };
@@ -408,7 +420,12 @@ fn run_reusable(
     {
         terminate(child);
     } else {
-        retain(child, key, request["task"].as_str().unwrap_or_default());
+        retain(
+            child,
+            key,
+            request["task"].as_str().unwrap_or_default(),
+            reusable,
+        );
     }
     Ok(response["result"].take())
 }

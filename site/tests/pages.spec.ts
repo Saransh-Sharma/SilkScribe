@@ -710,3 +710,24 @@ test("dictionary guides explain consent, review and clearing evidence", async ({
   await expect(explanation).toContainText("up to 30 days");
   await expect(explanation).toContainText("reset dismissals");
 });
+
+test("the model guide distinguishes static scores, candidate features and the signed download",async({page})=>{
+  await page.setViewportSize({width:340,height:795});
+  await page.goto("/#models");
+  const guide=page.locator("#models");
+  await expect(guide.getByRole("heading",{name:"What do you hear?"})).toBeVisible();
+  await expect(guide).toContainText("308 of 416");
+  await expect(guide.locator("aside")).toContainText("1.6 candidate");
+  await expect(guide.locator("aside")).toContainText("1.5.10");
+  const speakers=guide.locator("summary").filter({hasText:"Who said what?"});
+  await speakers.focus();await page.keyboard.press("Enter");
+  await expect(guide.getByText(/Across 16 AMI meetings/)).toBeVisible();
+  await expect(guide).toContainText("9.53%");
+  await expect(guide).toContainText("11.56%");
+  await guide.locator("summary").filter({hasText:"Voice typing around other voices"}).click();
+  await expect(guide.getByText(/119 word edits/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(340);
+  await expect(page.getByRole("link",{name:"Download for Mac"}).first()).toHaveAttribute("href",installer);
+  await page.goto("/privacy/#screen");
+  await expect(page.locator("#screen")).toContainText("Save current slide");
+});

@@ -62,3 +62,88 @@ test("fresh Mac recommendations use installed bilingual paths before setup", () 
   ).toBe(previous);
   expect(localPreset(previous, [])).toBe(previous);
 });
+
+import {
+  availableModels,
+  readyBackups,
+  mixedPacks,
+} from "../../src/components/workspace/setupPlan";
+import { parakeet } from "../../src/components/workspace/meetingModels";
+const base = {
+  model: "qwen3-asr",
+  language: "auto",
+  speakers: false,
+  notes_model: null,
+};
+const mac = { bilingualDictation: false, offersFlex: true, offersTrelis: true };
+test("Mac selects complete installed mixed routes before recommendations", () => {
+  const packs = [
+    "trelis",
+    "maya",
+    "indic-flex",
+    "indic-mt",
+    "nemotron-3-offline",
+    parakeet,
+  ];
+  expect(localPreset(base, packs, mac)).toMatchObject({
+    model: "trelis",
+    language: "hi",
+    speakers: true,
+    speaker_model: "nemotron-3-offline",
+  });
+  expect(localPreset(base, packs.slice(1), mac).model).toBe("maya");
+  expect(localPreset(base, packs.slice(2), mac).model).toBe("indic-flex");
+  expect(localPreset(base, ["trelis", "indic-mt", parakeet], mac).model).toBe(
+    parakeet,
+  );
+  expect(localPreset(base, [], mac).model).toBe("trelis");
+  expect(availableModels(["trelis", "nemotron-3"], "mixed").models).toEqual([]);
+  expect(mixedPacks("indic-flex", "nemotron-3-offline")).toEqual([
+    "indic-flex",
+    "indic-flex-kv",
+    "nemotron-3-offline",
+    "indic-mt",
+  ]);
+});
+test("English backup requires the aligner and never changes a different language", () => {
+  const ids = [parakeet, "qwen3-asr"];
+  const primary = localPreset(base, ids, mac);
+  expect(primary).toMatchObject({ language: "en", model: parakeet });
+  expect(readyBackups(primary, ids)).toEqual([]);
+  expect(readyBackups(primary, [...ids, "qwen3-aligner"])).toEqual([
+    { ...primary, model: "qwen3-asr" },
+  ]);
+  expect(
+    readyBackups({ ...primary, language: "fr" }, [...ids, "qwen3-aligner"]),
+  ).toEqual([]);
+});
+test("ready alternative retains the workflow, speaker requirements and notes", () => {
+  const ids = [
+    "trelis",
+    "maya",
+    "indic-flex",
+    "indic-mt",
+    "nemotron-3",
+    "qwen3.5-2b",
+  ];
+  const primary = { ...localPreset(base, ids, mac), notes_model: "qwen3.5-9b" };
+  expect(
+    readyBackups(primary, ids).map((o) => [o.model, o.notes_model, o.speakers]),
+  ).toEqual([
+    ["trelis", "qwen3.5-2b", true],
+    ["maya", "qwen3.5-2b", true],
+    ["indic-flex", "qwen3.5-2b", true],
+  ]);
+  expect(
+    readyBackups(
+      primary,
+      ids.filter((id) => id !== "nemotron-3"),
+    ),
+  ).toEqual([]);
+  expect(
+    readyBackups(
+      primary,
+      ids.filter((id) => id !== "qwen3.5-2b"),
+    ),
+  ).toEqual([]);
+});

@@ -185,3 +185,31 @@ private func testConvertedTail() throws {
 }
 try testClockAndPrivacy()
 try testConvertedTail()
+
+// Source attribution uses post-gate levels and contiguous capture time.
+do {
+    let unscoped = try scopedCallIndex(nil, candidates: ["a", "b"])
+    let scoped = try scopedCallIndex("b", candidates: ["a", "b"])
+    precondition(unscoped == nil && scoped == 1)
+    for missing in ["", "missing", "duplicated"] {
+        do {
+            _ = try scopedCallIndex(missing, candidates: ["duplicated", "duplicated"])
+            preconditionFailure("Ambiguous app must not fall back to all audio.")
+        } catch {}
+    }
+    func activity(mic: Float, remote: Float, trusted: Bool = true) -> Bool {
+        var levels = ScreenActivity()
+        for i in 0..<10 {
+            let end = Int64((i + 1) * 1600)
+            levels.record(microphone: false, end: end, count: 1600, level: remote, trusted: true)
+            levels.record(microphone: true, end: end, count: 1600, level: mic, trusted: trusted)
+        }
+        precondition(!levels.remoteOnly(at: 0.4) && !levels.remoteOnly(at: 9))
+        return levels.remoteOnly(at: 1)
+    }
+    precondition(activity(mic: 0.0001, remote: 0.045))
+    precondition(!activity(mic: 0.012, remote: 0.045))
+    precondition(!activity(mic: 0, remote: 0))
+    precondition(!activity(mic: 0, remote: 0.045, trusted: false))
+    print("PASS scoped app capture and source evidence")
+}

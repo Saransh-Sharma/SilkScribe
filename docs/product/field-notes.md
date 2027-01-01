@@ -96,6 +96,20 @@ In this simulated failure the question is saved. The microphone disconnected bef
 | After capture | Distinguish saved writing, saved audio and the final transcript. If processing fails, show which work survived and what can be retried. |
 | Checking a promise | Show the [speaker and passage beside the editable draft](field-notes/a1-source.jpg). Check the current transcript before quoting, copying or keeping the draft. If the source has changed, ask the writer to review it again. |
 
+#### Screen context and speaker review
+
+![In the fictional product review, three Meet cues support the name Sam. The recording has no playback file, so the times are plain text.](field-notes/screen-speaker-review.png)
+
+The [short silent walkthrough](field-notes/screen-review.mp4) uses fictional browser fixtures. The notebook stays editable throughout setup. Screen access is optional. A slow check or denied permission leaves **Record mic only** available when the mic is ready. **Stop screen** in the notebook or floating panel leaves audio running.
+
+The call window can supply speaker cues and shared content independently. Mic-only recording cannot match remote voices. All-computer audio gives suggestions for review. A matching app and call window can support automatic labels. **Why this name?** shows the source and matching times. Play the corresponding audio where available, confirm or correct the name, or restore the numbered speaker. A manual correction takes priority.
+
+A presenter can select a separate shared window. **Save selected slides** enables a button for an individual stable slide. **Save current slide** stores that image on this Mac with its timestamp. **View slide** is the first action that loads the image. Close it with Escape. Deleting one snapshot leaves extracted text intact. After recording, **Remove screen context** asks for confirmation and keeps personal writing and audio.
+
+#### Choosing a model
+
+Recording and file imports keep separate choices. Prefer a complete installed stack. For mixed Hindi and English speech, check Trelis, Maya and Flex in order with local translation and speaker separation. For English, check Parakeet v3 and then Qwen3 ASR with its aligner. Fast128 and Offline are distinct speaker model choices. Quick notes use Qwen3.5 2B and detailed notes use 9B. Keep automatic notes off until selected. Show the active model and explain a ready backup. A manual choice requires **Use once** to switch for the current job. Downloads require an explicit action.
+
 ### One valley, four crops
 
 The Mac theme chooses [daylight](../../src/assets/field/a1-valley.webp) or [dusk](../../src/assets/field/a1-dusk.webp). Keep the artwork local. Each screen reserves a different part of the same illustration for reading.

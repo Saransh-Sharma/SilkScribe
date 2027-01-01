@@ -41,7 +41,7 @@ pub fn valid_relative(path: &str) -> bool {
 // an interrupted swap, recover the old installation before exposing the pack.
 static ACTIVATION: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-pub(super) fn checked_child(root: &Path, relative: &str) -> Result<PathBuf> {
+pub(crate) fn checked_child(root: &Path, relative: &str) -> Result<PathBuf> {
     if !valid_relative(relative) {
         bail!("Invalid model artifact path");
     }
@@ -69,7 +69,7 @@ fn recover(root: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn activate(root: &Path, id: &str, temp: &Path) -> Result<()> {
+pub(crate) fn activate(root: &Path, id: &str, temp: &Path) -> Result<()> {
     let _lock = ACTIVATION
         .lock()
         .map_err(|_| anyhow::anyhow!("Model storage is unavailable. Restart SilkScribe."))?;
@@ -128,7 +128,7 @@ fn resume_response(
     }
 }
 
-pub(super) fn staged_bytes(temp: &Path, files: &[Artifact]) -> u64 {
+pub(crate) fn staged_bytes(temp: &Path, files: &[Artifact]) -> u64 {
     if !temp.is_dir() {
         return 0;
     }
@@ -350,15 +350,34 @@ pub(super) async fn download(
     stage: TransferStage,
     cancelled: &std::sync::atomic::AtomicBool,
 ) -> Result<()> {
-    let client = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(1800))
-        .build()?;
-    let total = files.iter().map(|a| a.bytes).sum::<u64>();
-    let existing = prepare_staging(temp, files)?;
     let extra_space = match &stage {
         TransferStage::Engine { reserve, .. } => *reserve,
         TransferStage::Model { .. } => 0,
     };
+    download_artifacts(temp, files, extra_space, cancelled, |downloaded, total, verifying| {
+        let (downloaded, total, phase) = stage.combined(downloaded, total);
+        let _ = app.emit(
+            "workspace-download",
+            serde_json::json!({"id":id,"downloaded":downloaded,"total":total,"verifying":verifying,"phase":phase}),
+        );
+    }).await
+}
+
+// Dictation and meeting packs use the same range checks and file verification.
+// Callers own progress events and only promote the staging area after success.
+pub(crate) async fn download_artifacts(
+    temp: &Path,
+    files: &[Artifact],
+    extra_space: u64,
+    cancelled: &std::sync::atomic::AtomicBool,
+    report: impl Fn(u64, u64, bool),
+) -> Result<()> {
+    let client = reqwest::Client::builder()
+        .https_only(true)
+        .timeout(std::time::Duration::from_secs(1800))
+        .build()?;
+    let total = files.iter().map(|a| a.bytes).sum::<u64>();
+    let existing = prepare_staging(temp, files)?;
     if fs4::available_space(temp)?
         < total.saturating_sub(existing) + extra_space + 512 * 1024 * 1024
     {
@@ -370,14 +389,7 @@ pub(super) async fn download(
     // gets a separate status so a long hash pass doesn't look stalled.
     let mut downloaded = existing;
     let mut last_progress: Option<std::time::Instant> = None;
-    let report = |downloaded: u64, verifying: bool| {
-        let (downloaded, total, phase) = stage.combined(downloaded, total);
-        let _ = app.emit(
-            "workspace-download",
-            serde_json::json!({"id":id,"downloaded":downloaded,"total":total,"verifying":verifying,"phase":phase}),
-        );
-    };
-    report(existing, false);
+    report(existing, total, false);
     for (index, artifact) in files.iter().enumerate() {
         if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
             bail!("Download paused. Resume anytime.");
@@ -431,19 +443,23 @@ pub(super) async fn download(
                     && last_progress
                         .is_none_or(|time| time.elapsed() >= std::time::Duration::from_millis(125))
                 {
-                    report(downloaded, false);
+                    report(downloaded, total, false);
                     last_progress = Some(std::time::Instant::now());
                 }
             }
             file.sync_all()?;
         }
         if artifact.bytes >= 8 * 1024 * 1024 || index + 1 == files.len() {
-            report(downloaded, true);
+            report(downloaded, total, true);
             last_progress = None;
+        }
+        if offset < artifact.bytes {
+            bail!("The download ended early. Resume to finish downloading.");
         }
         let mut file = std::fs::File::open(&path)?;
         let mut hash = Sha256::new();
-        let mut buffer = [0u8; 65536];
+        let mut buffer = vec![0u8; 65536];
+        let mut verified = 0u64;
         loop {
             if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
                 bail!("Download paused. Resume anytime.");
@@ -453,8 +469,12 @@ pub(super) async fn download(
                 break;
             }
             hash.update(&buffer[..n]);
+            verified += n as u64;
+            if verified.is_multiple_of(4 * 1024 * 1024) {
+                tokio::task::yield_now().await;
+            }
         }
-        if offset != artifact.bytes
+        if verified != artifact.bytes
             || format!("{:x}", hash.finalize()) != artifact.sha256.to_lowercase()
         {
             std::fs::remove_file(&path)?;
@@ -467,6 +487,40 @@ pub(super) async fn download(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fully_staged_artifacts_are_reverified_offline_and_cancellable() -> Result<()> {
+        use std::sync::atomic::AtomicBool;
+        let temp = tempfile::tempdir()?;
+        let path = temp.path().join("weights");
+        let files = [Artifact {
+            path: "weights".into(),
+            bytes: 4,
+            url: "https://example.invalid/weights".into(),
+            sha256: format!("{:x}", Sha256::digest(b"good")),
+        }];
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        let verify = |paused| {
+            runtime.block_on(download_artifacts(
+                temp.path(),
+                &files,
+                0,
+                &AtomicBool::new(paused),
+                |n, total, _| {
+                    assert_eq!((n, total), (4, 4));
+                },
+            ))
+        };
+        std::fs::write(&path, b"good")?;
+        assert!(verify(true).unwrap_err().to_string().contains("paused"));
+        verify(false)?;
+        std::fs::write(&path, b"fail")?;
+        assert!(verify(false).unwrap_err().to_string().contains("damaged"));
+        assert!(!path.exists());
+        Ok(())
+    }
 
     #[test]
     fn staged_progress_counts_only_resumable_regular_files() {

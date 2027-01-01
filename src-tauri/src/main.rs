@@ -5,6 +5,12 @@ use clap::Parser;
 use silkscribe_app_lib::CliArgs;
 
 fn main() {
+    #[cfg(target_os = "macos")]
+    if std::env::args_os().nth(1).as_deref()
+        == Some(std::ffi::OsStr::new("--silkscribe-whisper-worker"))
+    {
+        std::process::exit(silkscribe_app_lib::serve_whisper_worker());
+    }
     let cli_args = CliArgs::parse();
 
     // An AI app starts `silkscribe --mcp` to read the library; it never

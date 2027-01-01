@@ -44,8 +44,9 @@ const sections = [
     id: "hinglish",
     title: "Hindi and English together",
     paragraphs: [
-      "In recording or import setup, choose Indic-Transcribe Flex for mixed Hindi and English speech. Install Nemotron 3, the speech model and English translation when prompted. Add a local notes model for summaries.",
-      "The final pass separates speakers first and produces English text. The live preview uses the voice typing engine. Names, numbers, overlapping speech and long stretches of English deserve another listen. Try Maya Transcribe or Trelis Whisper Hinglish for comparison.",
+      "For English notes from a mixed Hindi and English call, open Recording options and choose Trelis Whisper Hinglish in the engine menu. Try Maya Transcribe in a noisy room, or Indic-Transcribe Flex for a smaller download. Install the speech model, Nemotron 3 and English translation. Choose a local notes model for summaries.",
+      "The live preview uses the voice typing engine. The final pass separates speakers first and produces English text. Check names, amounts, deadlines and negation against the recording before sharing.",
+      "In the 1.6 candidate, SilkScribe can choose an installed backup when the preferred model is unavailable. A manual choice stays in place unless you choose Use once. Recording and import settings stay separate.",
     ],
   },
   {
@@ -54,6 +55,7 @@ const sections = [
     paragraphs: [
       "In System Settings → Privacy & Security, check Microphone and Screen & System Audio Recording. The wording varies by macOS version. Restart SilkScribe if prompted.",
       "If you have version 1.3.6, update before your next mic-only recording. Make a ten-second test note, speak and play it back. A No mic signal warning means the microphone has sent only zeros for three seconds. Check that it’s unmuted and that the right input is selected.",
+      "Parakeet v3 is a useful first choice around nearby speech. TV dialogue can sound like dictation. Muting Mac output won’t silence another device. Check a background-only recording before using voice typing in a busy room.",
       "For a soft voice, try a short dictation at your usual distance from the mic. SilkScribe can boost quiet speech for recognition without changing the input meter. If words still drop out, move closer and check which microphone is selected.",
       "If access stays off after you click Allow, use the settings button to open the right privacy pane. Return to SilkScribe to recheck. Mic only lets you record the room while computer audio is off.",
       "If you only hear yourself, check that computer audio is on and the selected app is carrying the call. Speak to test the mic meter, then check the computer meter while someone else speaks. A saved note alone does not confirm audio capture.",
@@ -64,6 +66,7 @@ const sections = [
     title: "Speakers and screen context",
     paragraphs: [
       "Turn on screen context only with permission. If multiple call windows are visible, select the intended Zoom, Teams or Google Meet window. Check the selected target again after changing tabs or windows.",
+      "In the 1.6 candidate, Identify speakers and Understand shared content are separate controls. To review a suggestion, open Review speaker names and choose Why this name? Mic-only recordings cannot match remote speaker names. Stop screen leaves audio running.",
       "SilkScribe needs repeated audio and visual agreement before suggesting a name automatically. Pinned video and a calendar invitation alone are insufficient. Edit numbered speakers in the transcript. The optional SmolVLM pack adds broad descriptions of shared visuals. Verify exact figures yourself.",
     ],
   },

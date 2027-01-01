@@ -289,6 +289,15 @@ impl AudioRecordingManager {
         }
     }
 
+    /// Prepare detector sessions only. Never open an input or request access here.
+    pub(crate) fn prepare_detectors(&self) {
+        if let Ok(_guard) = self.control.try_lock() {
+            if self.prepare_recorder().is_err() {
+                log::debug!("Detector preparation deferred until the next take");
+            }
+        }
+    }
+
     fn prepare_recorder(&self) -> anyhow::Result<()> {
         if self.recorder.lock().unwrap().is_none() {
             let vad_path = self.app_handle.path().resolve(

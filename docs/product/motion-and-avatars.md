@@ -116,6 +116,8 @@ The lesson is a short, local script. After a deliberate invitation, play once. A
 | Dictation borrows the mic | Explain the gap. Exclude the gated mic from the glow. Computer audio may still contribute if enabled. |
 | Pause confirmed | Hold elapsed time, zero the meters, show Paused and offer Resume. Exclude audio received during the pause. |
 | No status update for 3.1 seconds | Show Checking recording and reconcile with native status. A mic stall detected by the writer or a failed write needs an explicit warning. |
+| Screen context active | Keep a stationary monitor mark inside the floating panel’s bounds. Its label and **Stop screen** action sit above the transcript. Stopping screen analysis leaves the audio indicator, elapsed time and pause control unchanged. |
+| Screen source unavailable or paused | Retire the reading label and disable saving a slide. Restore the live signal only after native status confirms the source. The still mark and text carry the same information with reduced motion. |
 | Stop in flight | Show Saving audio. Leave note autosave independent of the audio and transcription result. |
 
 Test with reduced motion and a silent room. The label, elapsed time, source and controls should still explain what happened. Check [physical Fn and the floating panel](local-testing.md#check-recording-and-push-to-talk-separately) separately from the fixture.

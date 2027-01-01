@@ -442,6 +442,7 @@ pub async fn workspace_transcript_version(
                 model: requested.into(),
                 language: language(requested),
                 speakers: hinglish::supported(requested),
+                speaker_model: current.options.speaker_model,
                 notes_model: None,
                 notes_template: None,
             };

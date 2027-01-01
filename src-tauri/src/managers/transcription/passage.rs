@@ -53,25 +53,76 @@ fn has_normal_level(input: &[f32]) -> bool {
     false
 }
 
+#[derive(Default)]
+pub(crate) struct Prefix {
+    samples: Vec<f32>,
+    blocks: Vec<TranscriptionResult>,
+}
+impl Prefix {
+    pub(crate) fn len(&self) -> usize {
+        self.samples.len()
+    }
+    // The look-ahead is strictly larger than the split search window.
+    // Do not speculate on a mutable recovery tail or an incomplete block.
+    pub(super) fn prepare(&mut self, tail: &[f32], model: &mut ParakeetModel) -> Result<()> {
+        if tail.len() < LIMIT + 6 * RATE {
+            return Ok(());
+        }
+        let block = &tail[..break_at(tail)];
+        let params = ParakeetParams {
+            timestamp_granularity: Some(TimestampGranularity::Segment),
+            ..Default::default()
+        };
+        let result = run_block(block, &mut |samples| {
+            model
+                .transcribe_with(samples, &params)
+                .map_err(|e| anyhow::anyhow!("{e}"))
+        })?;
+        self.samples.extend_from_slice(block);
+        self.blocks.push(result);
+        Ok(())
+    }
+}
+fn run_block(
+    part: &[f32],
+    transcribe: &mut impl FnMut(&[f32]) -> Result<TranscriptionResult>,
+) -> Result<TranscriptionResult> {
+    let peak = part.iter().map(|v| v.abs()).fold(0f32, f32::max);
+    if peak > 0. && peak < 0.08 {
+        let scale = (0.18 / peak).min(96.);
+        transcribe(&part.iter().map(|v| v * scale).collect::<Vec<_>>())
+    } else {
+        transcribe(part)
+    }
+}
+#[cfg(test)]
 fn decode(
     input: &[f32],
+    transcribe: impl FnMut(&[f32]) -> Result<TranscriptionResult>,
+) -> Result<TranscriptionResult> {
+    finish(input, None, transcribe)
+}
+fn finish(
+    input: &[f32],
+    prefix: Option<&Prefix>,
     mut transcribe: impl FnMut(&[f32]) -> Result<TranscriptionResult>,
 ) -> Result<TranscriptionResult> {
     if input.len() <= LIMIT || (input.len() <= SINGLE_PASS_LIMIT && has_normal_level(input)) {
         return transcribe(input);
     }
+    let mut ready = prefix
+        .filter(|p| input.starts_with(&p.samples))
+        .into_iter()
+        .flat_map(|p| p.blocks.iter());
     let mut text = Vec::new();
     let mut segments = Vec::new();
     let mut offset = 0;
     while offset < input.len() {
         let end = offset + break_at(&input[offset..]);
         let part = &input[offset..end];
-        let peak = part.iter().map(|v| v.abs()).fold(0f32, f32::max);
-        let mut result = if peak > 0. && peak < 0.08 {
-            let scale = (0.18 / peak).min(96.);
-            transcribe(&part.iter().map(|v| v * scale).collect::<Vec<_>>())?
-        } else {
-            transcribe(part)?
+        let mut result = match ready.next() {
+            Some(block) => block.clone(),
+            None => run_block(part, &mut transcribe)?,
         };
         result.offset_timestamps(offset as f32 / RATE as f32);
         if !result.text.trim().is_empty() {
@@ -86,10 +137,19 @@ fn decode(
     })
 }
 
+#[allow(dead_code)]
 pub(crate) fn parakeet(
     model: &mut ParakeetModel,
     input: &[f32],
     dictation: bool,
+) -> Result<TranscriptionResult> {
+    parakeet_with_prefix(model, input, dictation, None)
+}
+pub(super) fn parakeet_with_prefix(
+    model: &mut ParakeetModel,
+    input: &[f32],
+    dictation: bool,
+    prefix: Option<&Prefix>,
 ) -> Result<TranscriptionResult> {
     let params = ParakeetParams {
         timestamp_granularity: Some(TimestampGranularity::Segment),
@@ -101,7 +161,7 @@ pub(crate) fn parakeet(
             .map_err(|e| anyhow::anyhow!("Parakeet transcription failed: {}", e))
     };
     if dictation && std::env::var_os("SILKSCRIBE_DISABLE_SPEECH_GAIN").is_none() {
-        decode(input, run)
+        finish(input, prefix, run)
     } else {
         run(input)
     }
@@ -121,6 +181,35 @@ mod tests {
                 text: word.into(),
             }]),
         }
+    }
+
+    #[test]
+    fn reuse_requires_the_exact_audio_and_unchanged_split() {
+        let mut samples = vec![0.0001; 32 * RATE];
+        let split = break_at(&samples);
+        let prepared = Prefix {
+            samples: samples[..split].to_vec(),
+            blocks: vec![response("early")],
+        };
+        assert!(finish(&samples, Some(&prepared), |_| Ok(response("final")))
+            .unwrap()
+            .text
+            .starts_with("early "));
+        samples[8] = 0.01;
+        assert!(
+            !finish(&samples, Some(&prepared), |_| Ok(response("final")))
+                .unwrap()
+                .text
+                .contains("early")
+        );
+        let clear = vec![0.4; 32 * RATE];
+        assert_eq!(
+            finish(&clear, Some(&prepared), |_| Ok(response("once")))
+                .unwrap()
+                .text
+                .trim(),
+            "once"
+        );
     }
 
     #[test]

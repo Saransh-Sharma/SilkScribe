@@ -6,7 +6,7 @@ The [opening scene](./src/Welcome.tsx) offers two silent samples. **Explore a me
 
 Replay the sample meeting to write a private reminder. It stays visible during recording and review. The editable follow-up uses separate state. **Reset example** clears both edits. Download [the sample transcript](../docs/product/examples/launch-review.vtt) for the [Mac trial](../docs/product/local-testing.md).
 
-The public site lives at [saransh-sharma.github.io/SilkScribe](https://saransh-sharma.github.io/SilkScribe/). Keep `macVersion` in `site/src/content.ts` pinned to the published DMG. Verify the download and the release notes before changing it. Update the URL checks in `site/tests/pages.spec.ts` with each installer release.
+The public site lives at [saransh-sharma.github.io/SilkScribe](https://saransh-sharma.github.io/SilkScribe/). Keep `macVersion` in `site/src/content.ts` pinned to the published DMG. Verify the download and the release notes before changing it. Update `installerBytes` and the URL and version checks in `site/tests/pages.spec.ts` with each installer release. Review the candidate labels in [the model guide](src/ModelGuide.tsx), Support, Privacy and [the testing notes](../docs/product/model-guide.md) at the same time. Keep historical scores tied to the tested version.
 
 The six desktop previews in `site/public` use the app’s fictional fixture at 1160 × 740 in both themes. Set the clock to September 23, 2026, at 9:26 am for light and 6:32 pm for dark. Capture each screen with reduced motion after the fonts load. Keep real calendar data out of screenshots.
 

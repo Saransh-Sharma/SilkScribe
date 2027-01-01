@@ -203,8 +203,15 @@ def plan_chunks(request, tokenizer):
 
 def source_line(segment):
     source = {'id':segment['id'], 'text':recap_text(segment['text']), 'speaker':segment.get('speaker')}
-    if segment.get('screen'):
-        source['screen'] = segment['screen']
+    # Only bounded extracted observations may enter prompts. Drop images,
+    # titles, identities, window references and other unexpected metadata.
+    screen = segment.get('screen')
+    if isinstance(screen, dict) and source['text'].strip():
+        hints = {key: screen[key][:limit] for key, limit in (('visible_text', 480), ('possible_visual', 80))
+                 if isinstance(screen.get(key), str) and screen[key].strip()
+                 and not screen[key].lstrip().lower().startswith('data:')}
+        if hints:
+            source['screen'] = hints
     return json.dumps(source, ensure_ascii=False)
 
 def merge_offset(chunks, remaining):

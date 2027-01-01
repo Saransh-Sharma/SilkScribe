@@ -2,7 +2,24 @@ use crate::managers::transcription::TranscriptionManager;
 use crate::settings::{get_settings, write_settings, ModelUnloadTimeout};
 use serde::Serialize;
 use specta::Type;
+use std::sync::Arc;
 use tauri::{AppHandle, State};
+
+#[tauri::command]
+#[specta::specta]
+pub fn set_adaptive_models(
+    app: AppHandle,
+    manager: State<'_, Arc<TranscriptionManager>>,
+    enabled: bool,
+) {
+    let mut settings = get_settings(&app);
+    settings.adaptive_models = enabled;
+    write_settings(&app, settings);
+    if !enabled {
+        let manager = manager.inner().clone();
+        tauri::async_runtime::spawn_blocking(move || manager.clear_standby());
+    }
+}
 
 #[derive(Serialize, Type)]
 pub struct ModelLoadStatus {
@@ -21,7 +38,7 @@ pub fn set_model_unload_timeout(app: AppHandle, timeout: ModelUnloadTimeout) {
 #[tauri::command]
 #[specta::specta]
 pub fn get_model_load_status(
-    transcription_manager: State<TranscriptionManager>,
+    transcription_manager: State<'_, Arc<TranscriptionManager>>,
 ) -> Result<ModelLoadStatus, String> {
     Ok(ModelLoadStatus {
         is_loaded: transcription_manager.is_model_loaded(),
@@ -32,7 +49,7 @@ pub fn get_model_load_status(
 #[tauri::command]
 #[specta::specta]
 pub fn unload_model_manually(
-    transcription_manager: State<TranscriptionManager>,
+    transcription_manager: State<'_, Arc<TranscriptionManager>>,
 ) -> Result<(), String> {
     transcription_manager
         .unload_model()

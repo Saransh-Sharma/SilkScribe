@@ -13,6 +13,7 @@ import { Story, Languages, Questions } from "./story";
 import { Scenery } from "./scenery";
 import { Cast } from "./cast";
 import { Welcome, MacDownload } from "./Welcome";
+import { ModelGuide } from "./ModelGuide";
 import { VoiceTryout } from "./VoiceTryout";
 import "./first-light.css";
 
@@ -41,6 +42,7 @@ export function MarketingPage() {
       <VoiceTryout />
       <Examples />
       <Languages />
+      <ModelGuide />
       <Questions demo={demo} />
       <Recipes demo={demo} />
       <section className="privacy wrap section" id="privacy">

@@ -7,7 +7,9 @@ use std::path::{Path, PathBuf};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
 
 fn resident_bytes() -> Option<u64> {
-    let pid = sysinfo::get_current_pid().ok()?;
+    resident_for(sysinfo::get_current_pid().ok()?)
+}
+pub(super) fn resident_for(pid: sysinfo::Pid) -> Option<u64> {
     let mut system = System::new();
     system.refresh_processes_specifics(
         ProcessesToUpdate::Some(&[pid]),

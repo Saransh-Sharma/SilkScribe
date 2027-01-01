@@ -172,6 +172,26 @@ impl Retention {
                 while self.pending.back().is_some_and(|p| p.start >= from) {
                     self.pending.pop_back();
                 }
+                // Silero just confirmed the next phrase. Only connect a short
+                // gap to a full second of preceding speech when the original
+                // microphone signal also has sustained breath in that gap.
+                // Recovered material cannot become the dominant evidence.
+                if (2..=25).contains(&self.pending.len())
+                    && self.take.recovered_samples * 2 + self.pending.len() * FRAME
+                        < self.take.samples.len()
+                    && self
+                        .take
+                        .retained
+                        .last()
+                        .is_some_and(|r| r.len() >= 16_000 && r.end == self.pending[0].start)
+                    && self
+                        .room
+                        .breath_in_gap(self.pending.iter().map(|p| &p.samples[..p.valid]))
+                {
+                    for p in self.pending.drain(..) {
+                        self.take.append(p.start, &p.samples[..p.valid], true);
+                    }
+                }
                 Self::recover(
                     &mut self.take,
                     &self.rescue,
@@ -455,6 +475,38 @@ mod tests {
             15,
             2,
         )))))
+    }
+
+    #[test]
+    fn a_breath_can_bridge_confirmed_phrases_but_not_start_or_extend_a_take() {
+        let run = |preceding: usize, rescued: bool, gap: usize, following: bool| {
+            let detector: Detector = Arc::new(Mutex::new(Box::new(Threshold(0.01))));
+            let mut capture = Retention::new(Instant::now(), Some(detector), threshold(1.));
+            capture.room = super::super::quiet::Room::measured([-73, -71, -95], [-56, -60, -71]);
+            let start = preceding * FRAME;
+            capture.take.append(0, &vec![0.02; start], rescued);
+            capture.take.source_samples = start;
+            let breath: [f32; FRAME] = std::array::from_fn(|i| {
+                (std::f32::consts::TAU * 6400. * i as f32 / 16000.).sin() * 0.0005
+            });
+            for _ in 0..gap {
+                capture.feed(&breath);
+            }
+            if following {
+                capture.feed(&[0.02; FRAME]);
+            }
+            capture.finish()
+        };
+        let full = run(40, false, 8, true);
+        assert_eq!(full.retained.len(), 1);
+        assert_eq!(full.retained[0], 0..49 * FRAME);
+        assert_eq!(full.samples.len(), full.source_samples);
+        assert_eq!(full.recovered_samples, 8 * FRAME);
+        assert_eq!(run(0, false, 8, true).recovered_samples, 0);
+        assert_eq!(run(20, false, 8, true).recovered_samples, 0);
+        assert_eq!(run(40, true, 8, true).recovered_samples, 40 * FRAME);
+        assert_eq!(run(40, false, 26, true).recovered_samples, 0);
+        assert_eq!(run(40, false, 8, false).recovered_samples, 0);
     }
 
     #[test]

@@ -214,7 +214,14 @@ pub fn start(
         ws.store.put(prepared.as_ref().unwrap_or(&doc))?;
         return Err(e);
     }
-    super::screen::begin(app, ws, &doc.id);
+    super::screen::begin(
+        app,
+        ws,
+        &doc.id,
+        options.screen,
+        options.target_bundle_id.filter(|_| options.system_audio),
+        result.ok().and_then(|v| v["pid"].as_i64()),
+    );
     drop(recording);
     begin_meeting(app, ws, &doc);
     ws.emit(app);
@@ -265,6 +272,18 @@ pub fn try_status(ws: &Workspace) -> Option<Result<RecordingStatus>> {
         Err(TryLockError::Poisoned(e)) => Some(status_locked(&mut e.into_inner())),
         Err(TryLockError::WouldBlock) => None,
     }
+}
+/// Convert the frame's host-clock time on the same queue that places audio
+/// samples. A concurrent pause, stop or new take invalidates the observation.
+pub(super) fn screen_timing(ws: &Workspace, id: &str, host: f64) -> Option<(f64, bool)> {
+    let recording = ws.recording.try_lock().ok()?;
+    let r = recording.as_ref().filter(|r| r.document_id == id)?;
+    let timing = call(json!({"operation":"screenTiming", "host":host})).ok()?;
+    let t = timing["seconds"].as_f64()?;
+    Some((
+        t,
+        !r.last_status.microphone_only && timing["remote"] == true,
+    ))
 }
 fn status_locked(recording: &mut Option<Recording>) -> Result<RecordingStatus> {
     let Some(r) = recording.as_mut() else {
@@ -335,11 +354,18 @@ pub fn control(
             return Err(e);
         }
     };
-    if operation != "resume" {
-        super::screen::transition(ws, operation);
-    }
+    // Invalidate new screenshots immediately, but never keep capturing
+    // microphone audio while a screen-evidence transaction waits for SQLite.
+    let pending = if operation != "resume" {
+        super::screen::transition(operation)
+    } else {
+        None
+    };
     // Capture has stopped once this returns, so the live ring holds every sample.
     let stopped = call(json!({"operation":if operation=="save" {"stop"} else {operation}}));
+    if let Some(batch) = pending {
+        batch.flush(ws);
+    }
     if stopping {
         doc.live_segments = live
             .map(|session| session.finish(LIVE_FLUSH_DEADLINE))
@@ -375,7 +401,9 @@ pub fn control(
         }
     }
     if operation == "resume" {
-        super::screen::transition(ws, operation);
+        if let Some(batch) = super::screen::transition(operation) {
+            batch.flush(ws);
+        }
     }
     let can_process = operation == "stop"
         && super::readiness::assess(app, &doc.options)

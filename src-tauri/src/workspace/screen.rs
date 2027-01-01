@@ -1,6 +1,9 @@
-//! Opt-in, meeting-scoped screen context. Only Evidence can cross the persistence
-//! boundary. Window tokens, frame digests and crops live in the sampler only.
+//! Opt-in, meeting-scoped screen context. Only extracted evidence and individually
+//! saved slides cross the persistence boundary. Target tokens and frame digests
+//! live in the sampler only.
+mod actions;
 use super::{capture, memory, packs, types::*, worker, Workspace};
+use actions::{command, preferences, Snapshot};
 use anyhow::{bail, Context, Result};
 use rusqlite::OptionalExtension;
 use serde::{Deserialize, Serialize};
@@ -12,7 +15,7 @@ use std::{
     sync::{mpsc, Arc, Mutex},
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 #[derive(Clone, Serialize, Deserialize, Debug)]
 pub struct Evidence {
@@ -23,10 +26,19 @@ pub struct Evidence {
     text: String,
     #[serde(default)]
     epoch: u64,
+    /// Absent for old recordings, untrusted clock positions or mixed audio.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    source: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    cue: String,
 }
 
 fn database(ws: &Workspace) -> Result<rusqlite::Connection> {
     let db = ws.store.conn()?;
+    schema(&db)?;
+    Ok(db)
+}
+fn schema(db: &rusqlite::Connection) -> Result<()> {
     db.execute_batch(
         "CREATE TABLE IF NOT EXISTS workspace_screen_context (
         document_id TEXT PRIMARY KEY, evidence TEXT NOT NULL);
@@ -35,13 +47,27 @@ fn database(ws: &Workspace) -> Result<rusqlite::Connection> {
           PRIMARY KEY(document_id,position));
         CREATE TRIGGER IF NOT EXISTS workspace_screen_purge AFTER DELETE ON workspace_screen_context
         BEGIN DELETE FROM workspace_screen_samples WHERE document_id=old.document_id; END;
+        CREATE TABLE IF NOT EXISTS workspace_screen_slides (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, document_id TEXT NOT NULL,
+          start REAL NOT NULL, platform TEXT NOT NULL, jpeg BLOB NOT NULL);
+        CREATE INDEX IF NOT EXISTS workspace_screen_slides_by_note ON workspace_screen_slides(document_id,start);
+        CREATE TABLE IF NOT EXISTS workspace_screen_decisions (
+          document_id TEXT NOT NULL,speaker TEXT NOT NULL,name TEXT NOT NULL,decision TEXT NOT NULL,
+          PRIMARY KEY(document_id,speaker));
+        CREATE TRIGGER IF NOT EXISTS workspace_screen_extras AFTER DELETE ON workspace_screen_context
+        BEGIN
+          DELETE FROM workspace_screen_slides WHERE document_id=old.document_id;
+          DELETE FROM workspace_screen_decisions WHERE document_id=old.document_id;
+        END;
         CREATE TRIGGER IF NOT EXISTS workspace_screen_cleanup AFTER DELETE ON workspace_documents
         BEGIN DELETE FROM workspace_screen_context WHERE document_id=old.id; END;",
     )?;
-    Ok(db)
+    Ok(())
 }
 fn read(ws: &Workspace, id: &str) -> Result<Vec<Evidence>> {
-    let db = database(ws)?;
+    read_from(&database(ws)?, id)
+}
+fn read_from(db: &rusqlite::Connection, id: &str) -> Result<Vec<Evidence>> {
     let body: Option<String> = db
         .query_row(
             "SELECT evidence FROM workspace_screen_context WHERE document_id=?1",
@@ -66,6 +92,14 @@ fn read(ws: &Workspace, id: &str) -> Result<Vec<Evidence>> {
 struct Session {
     id: String,
     enabled: bool,
+    consent: bool,
+    speakers: bool,
+    presentations: bool,
+    snapshots: bool,
+    snapshot: Option<Snapshot>,
+    bundle: Option<String>,
+    pid: Option<i64>,
+    has_slides: bool,
     paused: bool,
     epoch: u64,
     automatic: bool,
@@ -91,6 +125,7 @@ impl Session {
         self.epoch = next_epoch();
         self.model = None;
         self.slide = Slide::default();
+        self.snapshot = None;
         self.retry_after = None;
         self.last_inference = None;
         self.target.clear();
@@ -102,7 +137,7 @@ impl Session {
         self.invalidate();
         self.enabled = false;
         // An interrupted meeting must never drift to another visible call.
-        if !issue.is_empty() && self.token.is_some() {
+        if self.token.is_some() {
             self.automatic = false;
         }
         self.token = None;
@@ -138,47 +173,29 @@ impl Session {
         self.issue = issue.into();
     }
 
-    fn persist(&mut self, ws: &Workspace) -> Result<()> {
-        if self.dirty.is_empty() {
-            return Ok(());
-        }
-        let mut db = database(ws)?;
-        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        // Keep the legacy row as the deletion/redaction boundary. Never recreate
-        // evidence after the call has been closed or explicitly redacted.
-        let active: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM workspace_documents
-            WHERE id=?1 AND json_extract(body,'$.stage') IN ('recording','paused')
-            AND NOT EXISTS (SELECT 1 FROM privacy_revision WHERE document_id=?1))",
-            [&self.id],
-            |r| r.get(0),
-        )?;
-        if !active {
-            bail!("Meeting is no longer capturing screen context.");
-        }
-        tx.execute(
-            "INSERT OR IGNORE INTO workspace_screen_context VALUES(?1,'[]')",
-            [&self.id],
-        )?;
-        {
-            let mut statement =
-                tx.prepare("INSERT OR REPLACE INTO workspace_screen_samples VALUES(?1, ?2, ?3)")?;
-            for &index in &self.dirty {
-                statement.execute(rusqlite::params![
-                    self.id,
-                    index,
-                    serde_json::to_string(&self.evidence[index])?
-                ])?;
-            }
-        }
-        tx.commit()?;
-        self.dirty.clear();
-        Ok(())
+    fn pending(&self) -> Option<PendingEvidence> {
+        (!self.dirty.is_empty()).then(|| PendingEvidence {
+            id: self.id.clone(),
+            epoch: self.epoch,
+            items: self
+                .dirty
+                .iter()
+                .map(|&i| (i, self.evidence[i].clone()))
+                .collect(),
+        })
     }
+
     fn push(&mut self, t: f64, kind: &str, text: &str) {
-        if text.is_empty() {
+        self.record(t, kind, text, "", "");
+    }
+    fn record(&mut self, t: f64, kind: &str, text: &str, source: &str, cue: &str) {
+        if text.is_empty() || !t.is_finite() || t < 0. {
             return;
         }
+        // Treat a speaker sample as only the 400 ms of inspected source
+        // audio. Never fill gaps between samples with inferred activity.
+        let timed = kind == "active" && !source.is_empty();
+        let duration = if timed { 0.4 } else { 1.0 };
         if let Some((index, last)) = self
             .evidence
             .iter_mut()
@@ -186,20 +203,28 @@ impl Session {
             .rev()
             .find(|(_, e)| e.kind == kind)
         {
-            if last.epoch == self.epoch && last.text == text && t <= last.end + 0.65 {
+            if last.epoch == self.epoch
+                && last.text == text
+                && last.source == source
+                && last.cue == cue
+                && t >= last.start
+                && t <= last.end + if timed { 0.001 } else { 0.65 }
+            {
                 self.dirty.insert(index);
-                last.end = t + 1.;
+                last.end = last.end.max(t + duration);
                 return;
             }
         }
         self.dirty.insert(self.evidence.len());
         self.evidence.push(Evidence {
             start: t,
-            end: t + 1.,
+            end: t + duration,
             platform: self.platform.clone(),
             kind: kind.to_string(),
             text: text.to_string(),
             epoch: self.epoch,
+            source: source.into(),
+            cue: cue.into(),
         });
     }
 }
@@ -221,12 +246,27 @@ fn next_epoch() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
-pub fn begin(app: &AppHandle, ws: &Arc<Workspace>, id: &str) {
-    let enabled = ws.root.join("meeting-screen.enabled").is_file();
+pub fn begin(
+    app: &AppHandle,
+    ws: &Arc<Workspace>,
+    id: &str,
+    options: Option<MeetingScreenOptions>,
+    bundle: Option<String>,
+    pid: Option<i64>,
+) {
+    let config = options.unwrap_or_else(|| preferences(ws));
+    let enabled = config.enabled && (config.speakers || config.presentations);
     *SESSION.lock().unwrap() = Some(Session {
         id: id.to_owned(),
         enabled,
-        automatic: true,
+        consent: enabled,
+        bundle,
+        pid,
+        speakers: config.speakers,
+        presentations: config.presentations,
+        snapshots: config.presentations && config.snapshots,
+        automatic: config.token.is_none(),
+        token: config.token.filter(|_| enabled),
         epoch: next_epoch(),
         ..Default::default()
     });
@@ -234,18 +274,85 @@ pub fn begin(app: &AppHandle, ws: &Arc<Workspace>, id: &str) {
     std::thread::spawn(move || sample(&app, &ws, &id));
 }
 
-pub fn transition(ws: &Workspace, operation: &str) {
-    let mut guard = SESSION.lock().unwrap();
-    if let Some(s) = guard.as_mut() {
-        s.invalidate();
-        s.paused = operation == "pause";
-        if let Err(e) = s.persist(ws) {
-            log::warn!("Could not save screen context: {e}")
+/// Snapshot only modified rows. SQLite may be busy with processing another
+/// meeting, so never wait for a transaction while holding the sampler lock.
+pub(super) struct PendingEvidence {
+    id: String,
+    epoch: u64,
+    items: Vec<(usize, Evidence)>,
+}
+impl PendingEvidence {
+    fn persist(&self, ws: &Workspace) -> Result<()> {
+        let mut db = database(ws)?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        // Keep the legacy row as the deletion/redaction boundary. Never recreate
+        // evidence after the call has been closed or explicitly redacted.
+        let active: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM workspace_documents
+            WHERE id=?1 AND json_extract(body,'$.stage') IN ('recording','paused')
+            AND NOT EXISTS (SELECT 1 FROM privacy_revision WHERE document_id=?1))",
+            [&self.id],
+            |r| r.get(0),
+        )?;
+        if !active {
+            bail!("Meeting is no longer capturing screen context.");
         }
-        if matches!(operation, "stop" | "save") {
-            *guard = None;
+        tx.execute(
+            "INSERT OR IGNORE INTO workspace_screen_context VALUES(?1,'[]')",
+            [&self.id],
+        )?;
+        {
+            let mut statement =
+                tx.prepare("INSERT OR REPLACE INTO workspace_screen_samples VALUES(?1, ?2, ?3)")?;
+            for (index, item) in &self.items {
+                statement.execute(rusqlite::params![
+                    self.id,
+                    index,
+                    serde_json::to_string(item)?
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub(super) fn flush(self, ws: &Workspace) {
+        let saved = self.persist(ws).is_ok();
+        let mut guard = SESSION.lock().unwrap();
+        let Some(s) = guard
+            .as_mut()
+            .filter(|s| s.id == self.id && s.epoch == self.epoch)
+        else {
+            if !saved {
+                log::warn!("Could not finish saving screen context.");
+            }
+            return;
+        };
+        if saved {
+            for (index, item) in self.items {
+                if s.evidence
+                    .get(index)
+                    .is_some_and(|e| e.epoch == item.epoch && e.end == item.end)
+                {
+                    s.dirty.remove(&index);
+                }
+            }
+        } else {
+            s.issue = "Screen evidence could not be saved.".into();
         }
     }
+}
+
+pub(super) fn transition(operation: &str) -> Option<PendingEvidence> {
+    let mut guard = SESSION.lock().unwrap();
+    let s = guard.as_mut()?;
+    s.invalidate();
+    s.paused = operation == "pause";
+    let batch = s.pending();
+    if matches!(operation, "stop" | "save") {
+        *guard = None;
+    }
+    batch
 }
 
 #[cfg(target_os = "macos")]
@@ -487,6 +594,7 @@ impl Session {
     /// filesystem and process work outside the recording and session locks.
     fn visual(&mut self, presentation: &Value, t: f64, pressure: bool) -> bool {
         let stable = self.slide.observe(presentation);
+        self.observe_snapshot(presentation, t, stable.pixels);
         if stable.text {
             let text = self.slide.text.clone();
             self.push(t, "slide", &text);
@@ -551,10 +659,37 @@ impl Session {
 fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
     let mut saved = Instant::now();
     let mut tick = Instant::now();
+    let mut previous_signal = None;
     loop {
         std::thread::sleep(Duration::from_secs(1).saturating_sub(tick.elapsed()));
         tick = Instant::now();
-        let (token, page, automatic, share, share_page, ready, epoch, previous) = {
+        // Keep the orb current without sending titles, OCR, names or images
+        // over the event bus and without polling the document database.
+        let signal = SESSION
+            .lock()
+            .unwrap()
+            .as_ref()
+            .filter(|s| s.id == id)
+            .map(Session::signal);
+        if previous_signal != signal {
+            previous_signal = signal;
+            let _ = app.emit("meeting-screen-changed", json!({"id":id}));
+        }
+        let (
+            token,
+            page,
+            automatic,
+            share,
+            share_page,
+            ready,
+            epoch,
+            previous,
+            bundle,
+            pid,
+            speakers,
+            presentations,
+            snapshot,
+        ) = {
             let guard = SESSION.lock().unwrap();
             let Some(s) = guard.as_ref().filter(|s| s.id == id) else {
                 break;
@@ -571,15 +706,20 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
                 s.wants_crop(tick),
                 s.epoch,
                 s.slide.hash.clone(),
+                s.bundle.clone(),
+                s.pid,
+                s.speakers,
+                s.presentations,
+                s.snapshots && !s.slide.hash.is_empty() && s.snapshot.is_none(),
             )
         };
         let Some(Ok(status)) = capture::try_status(ws) else {
             continue;
         };
-        if status.document_id.as_deref() != Some(id) || status.paused {
+        if status.document_id.as_deref() != Some(id) {
             continue;
         }
-        if status.error.is_some() {
+        if status.error.is_some() || status.paused {
             if let Some(s) = SESSION
                 .lock()
                 .unwrap()
@@ -590,11 +730,35 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
             }
             continue;
         }
-        let t = status.seconds;
-        let pressure = !memory::optional_allowed() || memory::available() < 2 * 1024 * 1024 * 1024;
+        let dictating = status.mic_gated
+            || app
+                .try_state::<Arc<crate::managers::transcription::TranscriptionManager>>()
+                .is_some_and(|tm| tm.dictation_active());
+        if status.waiting_for_audio || dictating {
+            if let Some(s) = SESSION
+                .lock()
+                .unwrap()
+                .as_mut()
+                .filter(|s| s.id == id && s.epoch == epoch)
+            {
+                if s.issue.is_empty() {
+                    s.invalidate();
+                    s.issue = if dictating {
+                        "Screen context paused for voice typing."
+                    } else {
+                        "Waiting for recording to start."
+                    }
+                    .into();
+                }
+            }
+            continue;
+        }
+        let pressure = presentations
+            && (!memory::optional_allowed() || memory::available() < 2 * 1024 * 1024 * 1024);
         let mut frame = native(
             json!({"operation":"sample","token":token,"page":page,"epoch":epoch,"automatic":automatic,
-            "skipPresentation":share.is_some(),"previous":previous,"vision":ready && !pressure}),
+            "skipPresentation":!presentations || share.is_some(),"previous":previous,"vision":ready && !pressure,
+            "bundle":bundle,"pid":pid,"speakers":speakers,"snapshot":snapshot}),
         )
         .unwrap_or_else(|_| json!({"issue":"Window unavailable."}));
         if let Some(selected) = share.filter(|_| frame["issue"].is_null()) {
@@ -618,17 +782,18 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
                 continue;
             }
             let mut source = native(json!({"operation":"sample","token":selected,"page":share_page,"epoch":epoch,"share":true,
-                "previous":previous,"vision":ready && !pressure}))
+                "previous":previous,"vision":ready && !pressure,"snapshot":snapshot}))
             .unwrap_or_default();
             let validation = native(
-                json!({"operation":"validate","token":frame["token"],"automatic":automatic}),
+                json!({"operation":"sample","token":frame["token"],"page":frame["page"],"automatic":automatic,
+                    "epoch":epoch,"bundle":bundle,"pid":pid,"skipPresentation":true,"speakers":false}),
             )
             .unwrap_or_default();
-            if validation["valid"] != true {
+            if validation["token"] != frame["token"] || validation["localSharing"] != true {
                 frame = if validation["issue"].is_string() {
                     validation
                 } else {
-                    json!({"issue":"Choose a call window."})
+                    json!({"issue":"Sharing changed. Select your shared window again.","lost":true,"shareLost":true})
                 };
             } else if source["issue"].is_string() {
                 source["shareLost"] = source["lost"].clone();
@@ -642,9 +807,19 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
                     frame["target"].as_str().unwrap_or_default(),
                     source["target"].as_str().unwrap_or_default()
                 ));
+                frame["slideHost"] = source["host"].take();
                 frame["presentation"] = source["presentation"].take();
             }
         }
+        // Resolve against the committed audio timeline outside SESSION. Capture
+        // commands lock audio first, so the reverse order would deadlock.
+        let timing = frame["host"]
+            .as_f64()
+            .and_then(|host| capture::screen_timing(ws, id, host));
+        let slide_time = frame["slideHost"]
+            .as_f64()
+            .and_then(|host| capture::screen_timing(ws, id, host))
+            .map(|(t, _)| t);
         let mut guard = SESSION.lock().unwrap();
         let Some(s) = guard.as_mut().filter(|s| s.id == id) else {
             break;
@@ -656,16 +831,39 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
             s.wait_for_window(&frame);
             continue;
         }
+        let Some((t, remote)) = timing else {
+            s.snapshot = None;
+            s.slide = Slide::default();
+            continue;
+        };
         s.token = frame["token"].as_str().map(str::to_owned);
         s.page = frame["page"].as_str().map(str::to_owned);
         s.share_page = frame["sharePage"].as_str().map(str::to_owned);
         s.target = frame["target"].as_str().unwrap_or_default().to_owned();
         s.platform = frame["platform"].as_str().unwrap_or_default().to_owned();
         s.issue.clear();
-        if let Some(name) = frame["active"].as_str() {
-            s.push(t, "active", name);
+        if let Some(name) = frame["active"].as_str().filter(|_| {
+            speakers
+                && remote
+                && frame["latency"]
+                    .as_f64()
+                    .is_some_and(|latency| (0.0..=0.25).contains(&latency))
+        }) {
+            // The source activity mask covers the preceding 400 ms with 100
+            // ms converter delay. Place the cue around that evidenced time.
+            s.record(
+                ((t * 10.).floor() / 10. - 0.5).max(0.),
+                "active",
+                name,
+                if bundle.is_some() && pid.is_some() {
+                    "app"
+                } else {
+                    "system"
+                },
+                frame["cue"].as_str().unwrap_or_default(),
+            );
         }
-        if let Some(names) = frame["visible"].as_array() {
+        if let Some(names) = frame["visible"].as_array().filter(|_| speakers) {
             s.push(
                 t,
                 "visible",
@@ -676,16 +874,34 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
                     .join(", "),
             );
         }
-        let launch = s.visual(&frame["presentation"], t, pressure);
+        let launch = if presentations && (s.share.is_none() || slide_time.is_some()) {
+            s.visual(&frame["presentation"], slide_time.unwrap_or(t), pressure)
+        } else {
+            s.visual(&Value::Null, t, pressure)
+        };
         drop(frame);
-        if saved.elapsed() >= Duration::from_secs(5) {
+        let batch = if saved.elapsed() >= Duration::from_secs(5) {
             saved = Instant::now();
-            if s.persist(ws).is_err() {
-                s.issue = "Screen evidence could not be saved.".into();
-            }
+            s.pending()
+        } else {
+            None
+        };
+        drop(guard);
+        if let Some(batch) = batch {
+            batch.flush(ws);
         }
-        if launch {
-            drop(guard);
+        if launch
+            && memory::optional_allowed()
+            && memory::available() >= 2 * 1024 * 1024 * 1024
+            && !app
+                .try_state::<Arc<crate::managers::transcription::TranscriptionManager>>()
+                .is_some_and(|tm| tm.dictation_active())
+            && SESSION
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|s| s.id == id && s.epoch == epoch && s.enabled && !s.paused)
+        {
             let model = Vision::load(app);
             let mut guard = SESSION.lock().unwrap();
             if let Some(s) = guard
@@ -703,16 +919,34 @@ fn sample(app: &AppHandle, ws: &Workspace, id: &str) {
     }
 }
 
+#[derive(Default, Serialize)]
+struct Support {
+    label: String,
+    episodes: usize,
+    seconds: f64,
+    platform: String,
+    cues: Vec<Value>,
+}
+
 fn matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, String> {
+    supported(turns, evidence)
+        .into_iter()
+        .map(|(id, s)| (id, s.label))
+        .collect()
+}
+
+fn supported(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, Support> {
     // Count episodes within one continuous capture lease. Switching calls,
     // pausing or losing a window cannot manufacture a majority.
-    let mut groups = HashMap::<(&str, u64, &str), HashMap<String, (usize, f64, &str)>>::new();
+    let mut groups = HashMap::<(&str, u64, &str), HashMap<String, Support>>::new();
     let mut associations = HashMap::<String, std::collections::HashSet<&str>>::new();
     let mut previous = HashMap::<(&str, u64, &str), f64>::new();
     let mut cues = evidence
         .iter()
         .filter(|e| {
             e.kind == "active"
+                && matches!(e.source.as_str(), "system" | "app")
+                && matches!(e.cue.as_str(), "label" | "border")
                 && e.epoch != 0
                 && !e.platform.is_empty()
                 && e.end > e.start
@@ -721,7 +955,17 @@ fn matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, Stri
         })
         .collect::<Vec<_>>();
     cues.sort_by(|a, b| a.start.total_cmp(&b.start));
+    // Avoid a full transcript scan per cue during long calls.
+    let mut timeline = turns
+        .iter()
+        .filter(|t| t.start.is_finite() && t.end.is_finite() && t.end > t.start)
+        .collect::<Vec<_>>();
+    timeline.sort_by(|a, b| a.start.total_cmp(&b.start));
+    let mut first = 0;
     for e in cues {
+        while first < timeline.len() && timeline[first].end <= e.start {
+            first += 1;
+        }
         let name = e
             .text
             .split_whitespace()
@@ -733,7 +977,7 @@ fn matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, Stri
         }
         let mut speakers = HashMap::<&str, f64>::new();
         let mut audio_end = e.end;
-        for t in turns {
+        for t in timeline[first..].iter().take_while(|t| t.start < e.end) {
             let overlap = e.end.min(t.end) - e.start.max(t.start);
             if overlap > 0. {
                 *speakers.entry(&t.speaker).or_default() += overlap;
@@ -757,24 +1001,40 @@ fn matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, Stri
             .entry(key)
             .or_default()
             .entry(name)
-            .or_insert((0, 0., &e.text));
+            .or_insert_with(|| Support {
+                label: e.text.clone(),
+                platform: e.platform.clone(),
+                ..Default::default()
+            });
         if e.start - *prior >= 1.5 {
-            score.0 += 1;
+            score.episodes += 1;
+            if score.cues.len() < 12 {
+                score
+                    .cues
+                    .push(json!({"start":e.start,"end":e.end,"cue":e.cue,"source":e.source}));
+            }
         }
-        score.1 += seconds.min(e.end - e.start);
+        score.seconds += seconds.min(e.end - e.start);
         *prior = prior.max(audio_end);
     }
-    let mut candidates = HashMap::<&str, HashMap<String, &str>>::new();
+    let mut candidates = HashMap::<&str, HashMap<String, Support>>::new();
     for ((speaker, _, _), names) in groups {
-        let count = names.values().map(|v| v.0).sum::<usize>();
-        let total = names.values().map(|v| v.1).sum::<f64>();
-        for (name, (votes, secs, label)) in names {
-            if votes >= 3
-                && votes * 5 >= count * 4
-                && secs >= total * 0.8
+        let count = names.values().map(|v| v.episodes).sum::<usize>();
+        let total = names.values().map(|v| v.seconds).sum::<f64>();
+        for (name, support) in names {
+            if support.episodes >= 3
+                && support.episodes * 5 >= count * 4
+                && support.seconds >= total * 0.8
                 && associations[&name].len() == 1
             {
-                candidates.entry(speaker).or_default().insert(name, label);
+                let candidate = candidates
+                    .entry(speaker)
+                    .or_default()
+                    .entry(name)
+                    .or_default();
+                if candidate.seconds < support.seconds {
+                    *candidate = support;
+                }
             }
         }
     }
@@ -784,8 +1044,18 @@ fn matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, Stri
             if names.len() != 1 {
                 return None;
             }
-            Some((id.to_owned(), names.into_values().next()?.to_owned()))
+            Some((id.to_owned(), names.into_values().next()?))
         })
+        .collect()
+}
+
+/// An unscoped recording may contain another application's speech. Its
+/// suggestions require confirmation even if the remote track was isolated.
+fn automatic_matches(turns: &[SpeakerTurn], evidence: &[Evidence]) -> HashMap<String, String> {
+    supported(turns, evidence)
+        .into_iter()
+        .filter(|(_, support)| support.cues.iter().all(|cue| cue["source"] == "app"))
+        .map(|(id, support)| (id, support.label))
         .collect()
 }
 
@@ -796,8 +1066,12 @@ pub fn apply(ws: &Workspace, doc: &mut Document, first_pass: bool) -> Vec<Eviden
         return vec![];
     }
     let evidence = read(ws, &doc.id).unwrap_or_default();
-    if first_pass && doc.diarized && doc.revision <= 1 && doc.speakers.len() <= 8 {
-        let names = matches(&doc.turns, &evidence);
+    let app_scoped = doc
+        .consent
+        .as_ref()
+        .is_some_and(|record| matches!(record.capture, CaptureScope::App { .. }));
+    if first_pass && app_scoped && doc.diarized && doc.revision <= 1 && doc.speakers.len() <= 8 {
+        let names = automatic_matches(&doc.turns, &evidence);
         for (index, speaker) in doc.speakers.iter_mut().enumerate() {
             if speaker.name == format!("Speaker {}", index + 1) {
                 if let Some(name) = names.get(&speaker.id) {
@@ -815,12 +1089,20 @@ pub fn annotate(evidence: &[Evidence], segments: &[Segment], lines: &mut [Value]
         .filter(|e| matches!(e.kind.as_str(), "visual" | "slide"))
     {
         // Link once, only where there is an overlapping, citable spoken line.
-        let Some(index) = segments.iter().position(|s| {
-            s.end > item.start
-                && s.start < item.end
-                && !s.text.contains(super::hinglish::REVIEW)
-                && s.original_text != "[Redacted]"
-        }) else {
+        let Some((index, _)) = segments
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| {
+                let overlap = s.end.min(item.end) - s.start.max(item.start);
+                (overlap > 0.
+                    && !s.text.trim().is_empty()
+                    && !s.text.contains(super::hinglish::REVIEW)
+                    && s.text != "[Redacted]"
+                    && s.original_text != "[Redacted]")
+                    .then_some((i, overlap))
+            })
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+        else {
             continue;
         };
         let Some(line) = lines.get_mut(index) else {
@@ -833,112 +1115,6 @@ pub fn annotate(evidence: &[Evidence], segments: &[Segment], lines: &mut [Value]
         };
         line["screen"][key] = json!(item.text);
     }
-}
-
-fn command(app: &AppHandle, request: Value) -> Result<Value> {
-    let ws = app.state::<Arc<Workspace>>();
-    let preference = ws.root.join("meeting-screen.enabled");
-    let id = request["id"].as_str().unwrap_or_default();
-    let action = request["action"].as_str().unwrap_or_default();
-    let enabled = request["enabled"].as_bool() == Some(true);
-    if action == "prefs" {
-        return Ok(json!({"enabled":preference.is_file()}));
-    }
-    if action == "enable" {
-        if enabled {
-            if native(json!({"operation":"request"}))?["allowed"] != true {
-                bail!("Allow Screen Recording in System Settings → Privacy & Security, then try again.")
-            }
-            std::fs::write(&preference, b"1")?;
-        } else if preference.exists() {
-            std::fs::remove_file(&preference)?;
-        }
-        if let Some(s) = SESSION.lock().unwrap().as_mut() {
-            if enabled {
-                s.invalidate();
-                s.enabled = true;
-            } else {
-                s.suspend("");
-            }
-        }
-        return Ok(json!({"enabled":enabled}));
-    }
-    if action == "resume" && native(json!({"operation":"check"}))?["allowed"] != true {
-        bail!("Allow Screen Recording in System Settings → Privacy & Security, then try again.")
-    }
-    let mut guard = SESSION.lock().unwrap();
-    if let Some(s) = guard.as_mut().filter(|s| s.id == id) {
-        match action {
-            "windows" if s.enabled && !s.paused => {
-                let epoch = s.epoch;
-                drop(guard);
-                let response = native(json!({"operation":"windows","share":request["share"]}))?;
-                let mut guard = SESSION.lock().unwrap();
-                let Some(s) = guard
-                    .as_mut()
-                    .filter(|s| s.id == id && s.enabled && s.epoch == epoch)
-                else {
-                    bail!("Screen context changed. Choose a window again.")
-                };
-                if response["suspended"] == true {
-                    s.suspend(response["issue"].as_str().unwrap_or_default());
-                }
-                return Ok(response);
-            }
-            "switch" if s.enabled => {
-                let token = request["token"].as_str().map(str::to_owned);
-                if token.is_some() && s.paused {
-                    bail!("Resume recording before selecting a window.")
-                }
-                if request["share"] == true && token.is_some() && s.token.is_none() {
-                    bail!("Choose a call window first.")
-                }
-                s.invalidate();
-                s.share_notice.clear();
-                s.share_page = None;
-                if request["share"] == true {
-                    s.share = token;
-                } else {
-                    s.token = token;
-                    s.page = None;
-                    s.automatic = s.token.is_none();
-                    s.share = None;
-                    s.platform.clear();
-                }
-            }
-            "stop" => s.suspend(""),
-            "resume" if preference.is_file() => {
-                s.invalidate();
-                s.enabled = true;
-            }
-            "status" => {}
-            _ => bail!("Enable screen context before choosing a window."),
-        }
-        return Ok(
-            json!({"enabled":s.enabled,"paused":s.paused,"consent":preference.is_file(),
-            "issue":if s.issue.is_empty() && s.enabled && !s.automatic && s.token.is_none() { "Choose a call window." } else { &s.issue },
-            "target":s.target,"platform":s.platform,"vision":s.vision,"share":s.share.is_some(),
-            "shareNotice":s.share_notice,
-            "visionSeconds":s.model.as_ref().filter(|m| m.pending.is_some()).map(|m| m.activity.elapsed().as_secs()),
-            "evidence":s.evidence.iter().rev().take(12).collect::<Vec<_>>() }),
-        );
-    }
-    drop(guard);
-    if action != "status" {
-        bail!("This meeting is no longer recording.")
-    }
-    let evidence = read(&ws, id)?;
-    let mut defaults = HashMap::new();
-    let names = if evidence.is_empty() {
-        HashMap::new()
-    } else {
-        let document = ws.store.get(id)?;
-        for (index, speaker) in document.speakers.iter().enumerate() {
-            defaults.insert(speaker.id.clone(), format!("Speaker {}", index + 1));
-        }
-        matches(&document.turns, &evidence)
-    };
-    Ok(json!({"evidence":evidence,"matches":names,"defaults":defaults}))
 }
 
 #[tauri::command]
@@ -977,6 +1153,8 @@ mod tests {
             kind: "active".into(),
             text: name.into(),
             epoch: 1,
+            source: "system".into(),
+            cue: "label".into(),
         }
     }
     fn cues() -> Vec<Evidence> {
@@ -1039,6 +1217,46 @@ mod tests {
         session.dirty.clear();
         session.push(2., "active", "Éva");
         assert_eq!(session.dirty.into_iter().collect::<Vec<_>>(), vec![0]);
+    }
+
+    #[test]
+    fn speaker_samples_cannot_claim_unobserved_audio() {
+        let mut s = Session {
+            epoch: 1,
+            platform: "Meet".into(),
+            ..Default::default()
+        };
+        for t in [0., 1., 2.] {
+            s.record(t, "active", "Asha", "app", "label");
+        }
+        assert_eq!(s.evidence.len(), 3);
+        assert_eq!(s.evidence[0].end, 0.4);
+        assert_eq!(s.evidence[1].start, 1.);
+        assert!(automatic_matches(&[audio("a", 0., 3.)], &s.evidence).is_empty());
+    }
+
+    #[test]
+    fn support_requires_source_and_time_provenance() {
+        let mut mixed = cues();
+        let support = supported(&turns(), &mixed);
+        assert_eq!(support["a"].episodes, 3);
+        assert!(automatic_matches(&turns(), &mixed).is_empty());
+        for cue in &mut mixed {
+            cue.source = "app".into();
+        }
+        assert_eq!(automatic_matches(&turns(), &mixed)["a"], "Asha");
+        assert_eq!(support["a"].seconds, 3.);
+        assert_eq!(support["a"].cues[1]["start"], 4.);
+        for source in ["", "mic", "overlap", "unknown"] {
+            mixed[1].source = source.to_owned();
+            assert!(matches(&turns(), &mixed).is_empty());
+        }
+        mixed[1].source = "system".into();
+        mixed[2].cue = "roster".into();
+        assert!(matches(&turns(), &mixed).is_empty());
+        let mut reversed = turns();
+        reversed.reverse();
+        assert_eq!(matches(&reversed, &cues())["a"], "Asha");
     }
 
     #[test]

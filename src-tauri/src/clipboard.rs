@@ -1124,3 +1124,145 @@ mod tests {
         ));
     }
 }
+
+// Only the main queue writes or restores staged dictation. A second take may
+// arrive before the first timer fires. Hand the original snapshot to the new
+// owner only while the pasteboard still contains our previous generation.
+#[cfg(target_os = "macos")]
+thread_local! {
+    static STAGED_RESTORE: std::cell::RefCell<Option<(isize, pasteboard::Snapshot)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(target_os = "macos")]
+fn take_restore(generation: isize) -> Option<pasteboard::Snapshot> {
+    STAGED_RESTORE.with_borrow_mut(|slot| {
+        slot.take_if(|(owner, _)| *owner == generation)
+            .map(|(_, original)| original)
+    })
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn clipboard_original_moves_once_and_stale_timers_do_nothing() {
+    STAGED_RESTORE.set(Some((10, pasteboard::Snapshot::Items(vec![]))));
+    assert!(take_restore(11).is_none());
+    let original = take_restore(10).unwrap();
+    STAGED_RESTORE.set(Some((12, original)));
+    assert!(take_restore(10).is_none());
+    assert!(take_restore(12).unwrap().restorable());
+    assert!(take_restore(12).is_none());
+}
+
+/// Nonblocking delivery for the standard Mac shortcut. Keep the temporary
+/// pasteboard generation and original destination together across each wait.
+#[cfg(target_os = "macos")]
+pub(crate) fn stage_dictation(
+    app: &AppHandle,
+    text: &str,
+    settings: &crate::settings::AppSettings,
+    verify: impl Fn() -> bool + Send + 'static,
+    finish: impl FnOnce(Result<(), String>) + Send + 'static,
+) {
+    let text = if settings.append_trailing_space {
+        format!("{text} ")
+    } else {
+        text.to_owned()
+    };
+    let saved = match crate::app_context::frontmost_app() {
+        Some(target) if skips_restore(&target.bundle_id) => pasteboard::Snapshot::Skip,
+        _ => take_restore(pasteboard::change_count()).unwrap_or_else(pasteboard::snapshot),
+    };
+    let written = pasteboard::write_transient_text(&text);
+    let delay = settings.paste_delay_ms;
+    let submit = settings.auto_submit.then_some(settings.auto_submit_key);
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(delay)).await;
+        let target = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if !verify()
+                || input::modifiers_held()
+                || pasteboard::change_count() != written
+                || pasteboard::read_string().as_deref() != Some(text.as_str())
+            {
+                if saved.restorable() {
+                    pasteboard::restore(saved, written);
+                }
+                finish(Err("target_changed".into()));
+                return;
+            }
+            let press = (|| {
+                let state = target.try_state::<EnigoState>().ok_or(())?;
+                let mut keys = state.0.lock().map_err(|_| ())?;
+                keys.key(Key::Meta, Direction::Press).map_err(|_| ())?;
+                if keys.key(Key::Other(9), Direction::Click).is_err() {
+                    let _ = keys.key(Key::Meta, Direction::Release);
+                    return Err(());
+                }
+                Ok(())
+            })();
+            if press.is_err() {
+                if saved.restorable() {
+                    pasteboard::restore(saved, written);
+                }
+                finish(Err("paste_failed".into()));
+                return;
+            }
+            // Restore only our own write. User copies take precedence.
+            if saved.restorable() {
+                STAGED_RESTORE.set(Some((written, saved)));
+                let restore = target.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(RESTORE_DELAY).await;
+                    let _ = restore.run_on_main_thread(move || {
+                        if let Some(original) = take_restore(written) {
+                            pasteboard::restore(original, written);
+                        }
+                    });
+                });
+            }
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                let submit_target = target.clone();
+                let _ = target.run_on_main_thread(move || {
+                    // Release even if a different app gained focus during the hold.
+                    let released = submit_target.try_state::<EnigoState>().is_some_and(|s| {
+                        s.0.lock()
+                            .is_ok_and(|mut keys| keys.key(Key::Meta, Direction::Release).is_ok())
+                    });
+                    if !released {
+                        finish(Err("paste_failed".into()));
+                        return;
+                    }
+                    let Some(key) = submit else {
+                        finish(Ok(()));
+                        return;
+                    };
+                    tauri::async_runtime::spawn(async move {
+                        tokio::time::sleep(Duration::from_millis(50)).await;
+                        let final_app = submit_target.clone();
+                        let _ = submit_target.run_on_main_thread(move || {
+                            if !verify()
+                                || input::modifiers_held()
+                                || pasteboard::change_count() != written
+                            {
+                                finish(Err("target_changed".into()));
+                                return;
+                            }
+                            let sent = final_app.try_state::<EnigoState>().is_some_and(|s| {
+                                s.0.lock()
+                                    .is_ok_and(|mut keys| send_return_key(&mut keys, key).is_ok())
+                            });
+                            if sent {
+                                finish(Ok(()))
+                            } else {
+                                finish(Err("paste_failed".into()))
+                            }
+                        });
+                    });
+                });
+            });
+        });
+    });
+}

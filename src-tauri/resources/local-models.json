@@ -527,8 +527,8 @@
   },
   {
     "id": "nemotron-3-offline",
-    "name": "Nemotron 3 · Offline benchmark",
-    "purpose": "benchmark",
+    "name": "Nemotron 3 · Offline",
+    "purpose": "speakers",
     "revision": "25a90f97f254428d4b30374b76af9c74fdee8327",
     "license": "OpenMDW-1.1",
     "languages": [],
@@ -568,7 +568,7 @@
   },
   {
     "id": "nemotron-3",
-    "name": "Nemotron 3 · Speaker separation",
+    "name": "Nemotron 3 · Fast128",
     "purpose": "speakers",
     "revision": "25a90f97f254428d4b30374b76af9c74fdee8327",
     "license": "OpenMDW-1.1",

@@ -187,8 +187,46 @@ impl Notes {
             .chain(self.actions.iter().flat_map(|item| &item.evidence))
     }
 }
+/// Keep the installed pack and MeetingCore configuration inseparable.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub enum SpeakerModel {
+    #[default]
+    #[serde(rename = "nemotron-3")]
+    Fast128,
+    #[serde(rename = "nemotron-3-offline")]
+    Offline,
+}
+impl SpeakerModel {
+    pub fn pack(self) -> &'static str {
+        match self {
+            Self::Fast128 => "nemotron-3",
+            Self::Offline => "nemotron-3-offline",
+        }
+    }
+    pub fn preset(self) -> &'static str {
+        match self {
+            Self::Fast128 => "fast128",
+            Self::Offline => "offline",
+        }
+    }
+
+    pub(super) fn turns(self, mut response: serde_json::Value) -> anyhow::Result<Vec<SpeakerTurn>> {
+        // Early Fast128-only workers omitted preset. Offline always requires
+        // an explicit acknowledgement to avoid mislabelling a fallback.
+        anyhow::ensure!(
+            response["preset"] == self.preset()
+                || (self == Self::Fast128 && response.get("preset").is_none()),
+            "The speaker engine does not support this preset. Update SilkScribe or choose Fast128."
+        );
+        Ok(serde_json::from_value(response["turns"].take())?)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct JobOptions {
+    /// Older jobs use Fast128. Only explicit choices need to be persisted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaker_model: Option<SpeakerModel>,
     pub model: String,
     pub language: String,
     pub speakers: bool,
@@ -201,6 +239,7 @@ impl Default for JobOptions {
     fn default() -> Self {
         Self {
             model: "qwen3-asr".into(),
+            speaker_model: None,
             language: "auto".into(),
             // Opt in to speaker labels. Mixed speech presets enable them automatically.
             speakers: false,
@@ -429,7 +468,19 @@ impl Default for RecordingStatus {
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
+pub struct MeetingScreenOptions {
+    pub enabled: bool,
+    pub speakers: bool,
+    pub presentations: bool,
+    pub snapshots: bool,
+    /// Selected call for this capture only. Never persisted with a document.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct RecordingOptions {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub screen: Option<MeetingScreenOptions>,
     #[serde(default)]
     pub prepared_id: Option<String>,
     pub title: String,

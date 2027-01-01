@@ -413,3 +413,16 @@
     margin: 10px 0;
   }
 }
+.ws-engine-route details {
+  margin: 5px 0;
+}
+.ws-engine-route summary {
+  cursor: pointer;
+}
+.ws-engine-route [role="status"] {
+  color: var(--ss-text-primary);
+  margin: 5px 0;
+}
+.ws-engine-route button {
+  margin-inline-start: 8px;
+}

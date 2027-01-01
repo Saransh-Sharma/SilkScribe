@@ -71,7 +71,14 @@ import { LiveTranscript } from "./LiveTranscript";
 import type { useRecordingFeed } from "./RecordingBar";
 import { UserNotes, flushPrivateNotes } from "./UserNotes";
 import { RecipePanel } from "./RecipePanel";
-import { speechEngines, mixed, selectEngine } from "./meetingModels";
+import {
+  speechEngines,
+  mixed,
+  selectEngine,
+  speakerEngines,
+  speakerModel,
+  parakeet,
+} from "./meetingModels";
 import { MeetingPrivacy } from "./MeetingPrivacy";
 import { MeetingSeries } from "./MeetingSeries";
 import { Avatar, Organizer } from "./Personal";
@@ -1272,28 +1279,6 @@ export function Transcript({
             )}
           </details>
         )}
-        {doc.source === "meeting" && !notebook && (
-          <ScreenContext
-            onSources={setScreenSnapshot}
-            revision={doc.revision}
-            documentId={doc.id}
-            live={doc.stage === "recording" || doc.stage === "paused"}
-            onSeek={seek}
-            onRename={
-              locked
-                ? undefined
-                : (id, name) => {
-                    if (!locked)
-                      change({
-                        ...doc,
-                        speakers: doc.speakers.map((s) =>
-                          s.id === id ? { ...s, name } : s,
-                        ),
-                      });
-                  }
-            }
-          />
-        )}
         {!writing && !inTrash && doc.source !== "dictation" && (
           <Organizer id={doc.id} filing={filing} onUpdated={onUpdated} />
         )}
@@ -1312,6 +1297,32 @@ export function Transcript({
           <MeetingSeries id={doc.id} onUpdated={filing.refresh} />
         )}
       </div>
+      {doc.source === "meeting" && !notebook && (
+        <ScreenContext
+          onSources={setScreenSnapshot}
+          revision={doc.revision}
+          documentId={doc.id}
+          live={doc.stage === "recording" || doc.stage === "paused"}
+          paused={doc.stage === "paused"}
+          speakers={doc.speakers}
+          locked={locked || !!conflict || inTrash}
+          onReview={inTrash || capturing ? undefined : runReview}
+          onSeek={playbackPath ? seek : undefined}
+          onRename={
+            locked || conflict || inTrash
+              ? undefined
+              : (id, name) => {
+                  if (!locked)
+                    change({
+                      ...doc,
+                      speakers: doc.speakers.map((s) =>
+                        s.id === id ? { ...s, name } : s,
+                      ),
+                    });
+                }
+          }
+        />
+      )}
       {doc.source === "dictation" && (
         <div className="ws-original">
           <div className="ws-review-controls">
@@ -1450,6 +1461,7 @@ export function Transcript({
                 selectedValue={jobOptions.model}
                 options={[
                   ...speechEngines,
+                  { value: parakeet, label: "Parakeet v3" },
                   { value: "qwen3-asr", label: "Qwen3 ASR · 1.7B" },
                   { value: "large", label: "Whisper large-v3" },
                   {
@@ -1475,13 +1487,26 @@ export function Transcript({
                 />
                 {t("workspace.detectSpeakers")}
               </label>
+              {jobOptions.speakers && (
+                <Dropdown
+                  ariaLabel={t("meetingModels.speakers")}
+                  selectedValue={jobOptions.speaker_model ?? "nemotron-3"}
+                  options={[...speakerEngines]}
+                  onSelect={(id) =>
+                    setJobOptions({
+                      ...jobOptions,
+                      speaker_model: speakerModel(id),
+                    })
+                  }
+                />
+              )}
               <Dropdown
                 ariaLabel={t("workspace.localNotes")}
                 selectedValue={jobOptions.notes_model ?? ""}
                 options={[
                   { value: "", label: t("workspace.noAutomaticNotes") },
-                  compactNotes,
-                  { value: "qwen3.5-9b", label: t("workspace.notesModel9") },
+                  { ...compactNotes, label: t("meetingModels.quick") },
+                  { value: "qwen3.5-9b", label: t("meetingModels.detailed") },
                   { value: "qwen3.6-27b", label: t("workspace.notesModel27") },
                 ]}
                 onSelect={(model) =>

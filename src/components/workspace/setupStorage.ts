@@ -36,6 +36,10 @@ export function readWorkflowOptions(): Record<
     language:
       typeof value?.language === "string" ? value.language : defaults.language,
     speakers: value?.speakers === true,
+    ...(value?.speaker_model === "nemotron-3-offline" ||
+    value?.speaker_model === "nemotron-3"
+      ? { speaker_model: value.speaker_model }
+      : {}),
     notes_model:
       typeof value?.notes_model === "string" ? value.notes_model : null,
     notes_template:

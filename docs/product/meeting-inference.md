@@ -1,6 +1,6 @@
 # From two voices to an English transcript
 
-Try a short conversation where someone switches languages in the middle of a sentence. Include a change of plan, an amount and a named owner. Use **Hinglish · Flex** with speaker labels and open the finished transcript. Play the moment where the decision changed, correct any words or labels, then generate a recap. An import uses its own model preference. Live text during a recording comes from the dictation engine and can differ from the final transcript.
+Try a short conversation where someone switches languages in the middle of a sentence. Include a change of plan, an amount and a named owner. Use a Hinglish model with speaker labels and open the finished transcript. Play the moment where the decision changed, correct any words or labels, then generate a recap. An import uses its own model preference. Live text during a recording comes from the dictation engine and can differ from the final transcript.
 
 [Local walkthrough](./local-testing.md) · [Build the workers](../../scripts/local-models/README.md) · [Quiet speech and spelling](transcription-quality.md) · [Evidence and limits](./implementation-todos.md)
 
@@ -10,14 +10,16 @@ The full pipeline targets the direct desktop build on Apple silicon with macOS 1
 
 | Use | What runs | Model files only |
 | --- | --- | ---: |
-| Recommended Hindi-English setup | Indic-Transcribe Flex via Core ML with cached decoder, Nemotron 3 fast128 and Indic translation | 1.90 GB together |
+| Smaller Hindi-English setup | Indic-Transcribe Flex via Core ML with cached decoder, Nemotron 3 Fast128 and Indic translation | 1.90 GB together |
 | Add caching to an older installation | Additional stateful decoder, used with Flex | 224 MB |
 | Compare another transcript | Maya or Trelis Whisper Hinglish, reusing the speaker and translation packs | 1.58 or 6.18 GB |
 | Write notes, ask questions, run recipes | Qwen3.5 2B, Qwen3.5 9B or Qwen3.6 27B via MLX | 1.75, 5.98 or 16.08 GB |
 | Interpret shared visuals | SmolVLM 256M, 4-bit | 150 MB |
 | Use the separate Qwen speech path | Qwen3 ASR and aligner | 6.54 GB together |
 
-For a first trial with generated notes, budget **3.88 GB** for Flex, speakers, translation and the 2B notes pack including both engines. Download size measures transfer. Model memory, working buffers, other apps and meeting length all affect whether a job fits. The larger options need substantially more headroom. Flex is the recommended first trial. No comparative accuracy ranking has been established on personal meetings.
+For Hindi and English speech with English output, setup considers complete installed routes in this order — Trelis, Maya and Flex. For English, it offers Parakeet v3 followed by Qwen3 ASR with its aligner. Choose Qwen3.5 2B for quick notes or 9B for more detail when enough memory is available. These are starting points. Verify the choices on your own recordings with the [private paired scorecard](../../scripts/benchmarks/README.md).
+
+For a smaller trial with generated notes, budget **3.88 GB** for Flex, speakers, translation and the 2B notes pack including both engines. Download size measures transfer. Model memory, working buffers, other apps and meeting length all affect whether a job fits. The larger options need substantially more headroom. No comparative accuracy ranking has been established on personal meetings.
 
 ## Follow one turn
 
@@ -28,15 +30,17 @@ For a first trial with generated notes, budget **3.88 GB** for Flex, speakers, t
 5. **Translate locally.** Raw recognition passes through local translation in memory. The saved mixed-language transcript targets English. Guards check quantities, negation, conditional language, future commitments and some request-to-assignment errors. If the translation is unclear, play the marked passage, edit it and confirm it before using it in answers. The pipeline does not preserve an intermediate Hindi-script transcript. Other paths, imported text and your own writing can retain their original language.
 6. **Build the recap.** The notes worker reads eligible excerpts and reduces longer meetings in order. [Source checks](../../src-tauri/src/workspace/grounding.rs) can withhold questionable claims and point to turns for review. Correct a passage or confirm the transcript, then regenerate the affected notes. Listen to dates, ownership, numbers, English-only stretches and crosstalk. A real source can still be misinterpreted.
 
-Qwen speech recognition has separate language and alignment requirements. Depending on the language selection, Whisper large-v3 may be required. See [readiness checks](../../src-tauri/src/workspace/readiness.rs). The separate offline Nemotron variant is reserved for benchmarks.
+Qwen speech recognition has separate language and alignment requirements. Depending on the language selection, Whisper large-v3 may be required. See [readiness checks](../../src-tauri/src/workspace/readiness.rs). Nemotron 3 Fast128 remains the default for new and existing jobs without a selection. Choose Nemotron 3 Offline to compare a second local speaker model. Each pack is about 199 MB. The saved meeting retains that choice for retries, and a preset change invalidates the speaker checkpoint.
 
 ## When names can appear
 
-With permission, the [window sampler](../../src-tauri/swift/screen_context.swift) checks a chosen Zoom, Google Meet or Teams window roughly once per second. One clear call can be selected automatically. Pick a window if the choice is ambiguous. Frames are discarded after local analysis. Timestamped text and speaker evidence can persist. Changing the window invalidates late results from the previous selection.
+With permission, the [window sampler](../../src-tauri/swift/screen_context.swift) checks a chosen Zoom, Google Meet or Teams window roughly once per second. One clear call can be selected automatically. Pick a window if the choice is ambiguous. Choose speaker identification and presentation understanding independently. Frames are discarded after local analysis by default. Timestamped text and speaker evidence can persist. Changing the window invalidates late results from the previous selection. Stopping screen analysis leaves audio running.
 
-A visible name alone gives no speaking credit. The [matcher](../../src-tauri/src/workspace/screen.rs) checks repeated active cues against an unambiguous audio speaker. It requires at least three distinct observations separated by at least 1.5 seconds, with strong agreement by count and duration within a consistent capture context. Conflicting evidence can leave Speaker 1 and Speaker 2 intact. Manual corrections take priority. There is no cross-meeting voice enrollment.
+A visible name alone gives no speaking credit. The [matcher](../../src-tauri/src/workspace/screen.rs) checks repeated active cues against an unambiguous audio speaker. It requires at least three distinct observations separated by at least 1.5 seconds, with strong agreement by count and duration within a consistent capture context. An automatic assignment also requires the call window to match the selected audio app and process. With all computer audio, suggestions require confirmation. Microphone-only recordings, overlapping sources, paused intervals and untrusted clocks cannot supply an automatic name. Each timing check covers 400 ms of the separate audio tracks and uses the recorded timeline with pauses removed. Listen to the supporting cues before confirming or dismissing a suggestion. Manual corrections take priority. There is no cross-meeting voice enrollment.
 
 A sharing indicator gates shared content. Local OCR supplies visible text. The optional vision worker can classify a chart, diagram, spreadsheet or demo and suggest limited visual details. Visual requests are spaced at least five seconds apart and may be skipped under pressure. Supported context can enrich associated speech. Check the actual source before quoting a figure or attributing a decision. Screen access is optional throughout.
+
+**Saving a slide is a separate choice.** With selected slide saving enabled, one unchanged presentation crop can wait in memory. Saving rechecks the window, current slide and active recording. Only an explicit save writes that crop to this meeting’s local database. Saved slides are excluded from model prompts, search, exports and MCP. Deleting one slide keeps the extracted text. Removing screen context clears saved slides, extracted observations and unconfirmed automatic names. Manual edits and confirmed names remain, as do any earlier notes. Review those notes separately.
 
 ## What stays loaded
 

@@ -1,3 +1,5 @@
+mod pinned;
+
 use crate::settings::{get_settings, write_settings};
 use anyhow::Result;
 use flate2::read::GzDecoder;
@@ -89,7 +91,9 @@ struct DownloadBrokerResponse {
 // Check all four files on first launch, after extraction and before loading.
 fn model_present(path: &Path, id: &str, directory: bool) -> bool {
     let nonempty = |p: &Path| p.metadata().is_ok_and(|m| m.is_file() && m.len() > 0);
-    if matches!(id, "small" | "medium" | "large" | "turbo") {
+    let imported_compact =
+        pinned::manual_only(id) && path.file_stem().and_then(|s| s.to_str()) == Some(id);
+    if !imported_compact && pinned::files(id).is_some_and(|files| files.len() == 1) {
         // Same first check as whisper.cpp. Catch an empty file, failed broker
         // response or wrong format without hashing gigabytes on every focus.
         let mut magic = [0; 4];
@@ -133,7 +137,7 @@ fn preferred_installed<'a>(
         &["parakeet-tdt-0.6b-v3", "small", "medium", "large"]
     };
     models
-        .filter(|m| m.is_downloaded && !m.is_downloading)
+        .filter(|m| m.is_downloaded && !m.is_downloading && !pinned::manual_only(&m.id))
         .filter(|m| {
             if mixed {
                 !m.is_custom
@@ -155,6 +159,17 @@ fn preferred_installed<'a>(
                 m.id.as_str(),
             )
         })
+}
+
+fn download_sizes(root: &Path, model: &ModelInfo) -> (u64, u64, u64) {
+    if let Some(files) = pinned::files_for(model) {
+        // Direct files are promoted with a rename. No second archive copy.
+        return (pinned::bytes(files), pinned::partial(root, model, files), 0);
+    }
+    let size = model.size_mb.saturating_mul(1024 * 1024);
+    let partial = root.join(format!("{}.partial", model.filename));
+    let staged = partial.metadata().map(|m| m.len()).unwrap_or(0);
+    (size, staged, if model.is_directory { size } else { 0 })
 }
 
 pub struct ModelManager {
@@ -222,108 +237,6 @@ impl ModelManager {
         .map(String::from)
         .collect();
 
-        // TODO this should be read from a JSON file or something..
-        available_models.insert(
-            "small".to_string(),
-            ModelInfo {
-                id: "small".to_string(),
-                name: "Whisper Small".to_string(),
-                description: "Fast and fairly accurate.".to_string(),
-                filename: "ggml-small.bin".to_string(),
-                url: Some(format!("{}?model_id=small", DEFAULT_MODEL_BROKER_URL)),
-                sha256: None,
-                size_mb: 487,
-                is_downloaded: false,
-                is_downloading: false,
-                partial_size: 0,
-                is_directory: false,
-                engine_type: EngineType::Whisper,
-                accuracy_score: 0.60,
-                speed_score: 0.85,
-                supports_translation: true,
-                is_recommended: false,
-                supported_languages: whisper_languages.clone(),
-                supports_language_selection: true,
-                is_custom: false,
-            },
-        );
-
-        // Add downloadable models
-        available_models.insert(
-            "medium".to_string(),
-            ModelInfo {
-                id: "medium".to_string(),
-                name: "Whisper Medium".to_string(),
-                description: "Good accuracy, medium speed".to_string(),
-                filename: "whisper-medium-q4_1.bin".to_string(),
-                url: Some(format!("{}?model_id=medium", DEFAULT_MODEL_BROKER_URL)),
-                sha256: None,
-                size_mb: 492, // Approximate size
-                is_downloaded: false,
-                is_downloading: false,
-                partial_size: 0,
-                is_directory: false,
-                engine_type: EngineType::Whisper,
-                accuracy_score: 0.75,
-                speed_score: 0.60,
-                supports_translation: true,
-                is_recommended: false,
-                supported_languages: whisper_languages.clone(),
-                supports_language_selection: true,
-                is_custom: false,
-            },
-        );
-
-        available_models.insert(
-            "turbo".to_string(),
-            ModelInfo {
-                id: "turbo".to_string(),
-                name: "Whisper Turbo".to_string(),
-                description: "Balanced accuracy and speed.".to_string(),
-                filename: "ggml-large-v3-turbo.bin".to_string(),
-                url: Some(format!("{}?model_id=turbo", DEFAULT_MODEL_BROKER_URL)),
-                sha256: None,
-                size_mb: 1600, // Approximate size
-                is_downloaded: false,
-                is_downloading: false,
-                partial_size: 0,
-                is_directory: false,
-                engine_type: EngineType::Whisper,
-                accuracy_score: 0.80,
-                speed_score: 0.40,
-                supports_translation: false, // Turbo doesn't support translation
-                is_recommended: false,
-                supported_languages: whisper_languages.clone(),
-                supports_language_selection: true,
-                is_custom: false,
-            },
-        );
-
-        available_models.insert(
-            "large".to_string(),
-            ModelInfo {
-                id: "large".to_string(),
-                name: "Whisper Large".to_string(),
-                description: "Good accuracy, but slow.".to_string(),
-                filename: "ggml-large-v3-q5_0.bin".to_string(),
-                url: Some(format!("{}?model_id=large", DEFAULT_MODEL_BROKER_URL)),
-                sha256: None,
-                size_mb: 1100, // Approximate size
-                is_downloaded: false,
-                is_downloading: false,
-                partial_size: 0,
-                is_directory: false,
-                engine_type: EngineType::Whisper,
-                accuracy_score: 0.85,
-                speed_score: 0.30,
-                supports_translation: true,
-                is_recommended: false,
-                supported_languages: whisper_languages.clone(),
-                supports_language_selection: true,
-                is_custom: false,
-            },
-        );
-
         available_models.insert(
             "breeze-asr".to_string(),
             ModelInfo {
@@ -344,7 +257,7 @@ impl ModelManager {
                 speed_score: 0.35,
                 supports_translation: false,
                 is_recommended: false,
-                supported_languages: whisper_languages,
+                supported_languages: whisper_languages.clone(),
                 supports_language_selection: true,
                 is_custom: false,
             },
@@ -389,33 +302,12 @@ impl ModelManager {
         .map(String::from)
         .collect();
 
-        available_models.insert(
-            "parakeet-tdt-0.6b-v3".to_string(),
-            ModelInfo {
-                id: "parakeet-tdt-0.6b-v3".to_string(),
-                name: "Parakeet V3".to_string(),
-                description: "Fast and accurate. Supports 25 European languages.".to_string(),
-                filename: "parakeet-tdt-0.6b-v3-int8".to_string(), // Directory name
-                url: Some(format!(
-                    "{}?model_id=parakeet-tdt-0.6b-v3",
-                    DEFAULT_MODEL_BROKER_URL
-                )),
-                sha256: None,
-                size_mb: 478, // Approximate size for int8 quantized model
-                is_downloaded: false,
-                is_downloading: false,
-                partial_size: 0,
-                is_directory: true,
-                engine_type: EngineType::Parakeet,
-                accuracy_score: 0.80,
-                speed_score: 0.85,
-                supports_translation: false,
-                is_recommended: true,
-                supported_languages: parakeet_v3_languages,
-                supports_language_selection: false,
-                is_custom: false,
-            },
-        );
+        pinned::register(
+            &mut available_models,
+            &models_dir,
+            &whisper_languages,
+            &parakeet_v3_languages,
+        )?;
 
         available_models.insert(
             "moonshine-base".to_string(),
@@ -596,10 +488,11 @@ impl ModelManager {
         fs::create_dir_all(&self.models_dir)?;
         let mut models = self.available_models.lock().unwrap();
         for model in models.values_mut().filter(|m| !m.is_downloading) {
+            pinned::select_medium_file(&self.models_dir, model);
             let path = self.models_dir.join(&model.filename);
             let partial = self.models_dir.join(format!("{}.partial", model.filename));
-            model.is_downloaded =
-                !partial.exists() && model_present(&path, &model.id, model.is_directory);
+            model.is_downloaded = (pinned::files_for(model).is_some() || !partial.exists())
+                && model_present(&path, &model.id, model.is_directory);
         }
         Ok(())
     }
@@ -661,6 +554,16 @@ impl ModelManager {
         let mut models = self.available_models.lock().unwrap();
 
         for model in models.values_mut() {
+            if model.is_downloading {
+                continue;
+            }
+            if let Some(files) = pinned::files_for(model) {
+                pinned::select_medium_file(&self.models_dir, model);
+                let path = self.models_dir.join(&model.filename);
+                model.is_downloaded = model_present(&path, &model.id, model.is_directory);
+                model.partial_size = pinned::partial(&self.models_dir, model, files);
+                continue;
+            }
             if model.is_directory {
                 // For directory-based models, check if the directory exists
                 let model_path = self.models_dir.join(&model.filename);
@@ -941,6 +844,9 @@ impl ModelManager {
             let mut models = self.available_models.lock().unwrap();
             if let Some(model) = models.get_mut(model_id) {
                 model.is_downloading = false;
+                if let Some(files) = pinned::files_for(model) {
+                    model.partial_size = pinned::partial(&self.models_dir, model, files);
+                }
             }
         }
 
@@ -1063,13 +969,13 @@ impl ModelManager {
 
     pub async fn download_model(&self, model_id: &str) -> Result<()> {
         let model_info = {
-            let models = self.available_models.lock().unwrap();
-            models.get(model_id).cloned()
+            let mut models = self.available_models.lock().unwrap();
+            let model = models
+                .get_mut(model_id)
+                .ok_or_else(|| anyhow::anyhow!("Model not found: {}", model_id))?;
+            pinned::select_medium_file(&self.models_dir, model);
+            model.clone()
         };
-
-        let model_info =
-            model_info.ok_or_else(|| anyhow::anyhow!("Model not found: {}", model_id))?;
-
         model_info
             .url
             .as_ref()
@@ -1079,42 +985,51 @@ impl ModelManager {
             .models_dir
             .join(format!("{}.partial", model_info.filename));
 
-        // Don't download if complete version already exists
+        // Only one writer may own a model's resumable files, including during
+        // cancellation while the previous task releases its handles.
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        {
+            let mut flags = self.cancel_flags.lock().unwrap();
+            if flags.contains_key(model_id) {
+                anyhow::bail!("This model is already downloading. Please wait.");
+            }
+            flags.insert(model_id.to_string(), cancel_flag.clone());
+        }
+        let mut download_guard = DownloadStateGuard::new(self, model_id);
+
         if model_present(&model_path, &model_info.id, model_info.is_directory) {
-            // Clean up any partial file that might exist
-            if partial_path.exists() {
+            if pinned::files_for(&model_info).is_none() && partial_path.exists() {
                 let _ = fs::remove_file(&partial_path);
             }
             self.update_download_status()?;
             return Ok(());
         }
+        if let Some(model) = self.available_models.lock().unwrap().get_mut(model_id) {
+            model.is_downloading = true;
+        }
 
-        // Check if we have a partial download to resume
+        if let Some(files) = pinned::files_for(&model_info) {
+            let result = pinned::install(
+                &self.app_handle,
+                &self.models_dir,
+                &model_info,
+                files,
+                &cancel_flag,
+            )
+            .await;
+            if result.is_err() && cancel_flag.load(Ordering::Relaxed) {
+                return Ok(());
+            }
+            result?;
+            self.complete_download(model_id, &mut download_guard);
+            return Ok(());
+        }
+
         let mut resume_from = if partial_path.exists() {
-            let size = partial_path.metadata()?.len();
-            info!("Resuming download of model {} from byte {}", model_id, size);
-            size
+            partial_path.metadata()?.len()
         } else {
-            info!("Starting fresh download of model {}", model_id);
             0
         };
-
-        // Mark as downloading
-        {
-            let mut models = self.available_models.lock().unwrap();
-            if let Some(model) = models.get_mut(model_id) {
-                model.is_downloading = true;
-            }
-        }
-
-        // Create cancellation flag for this download
-        let cancel_flag = Arc::new(AtomicBool::new(false));
-        {
-            let mut flags = self.cancel_flags.lock().unwrap();
-            flags.insert(model_id.to_string(), cancel_flag.clone());
-        }
-
-        let mut download_guard = DownloadStateGuard::new(self, model_id);
 
         // Create HTTP client and fetch an authenticated download contract
         let client = reqwest::Client::new();
@@ -1216,20 +1131,6 @@ impl ModelManager {
                 // Close the file before returning
                 drop(file);
                 info!("Download cancelled for: {}", model_id);
-
-                // Update state to mark as not downloading
-                {
-                    let mut models = self.available_models.lock().unwrap();
-                    if let Some(model) = models.get_mut(model_id) {
-                        model.is_downloading = false;
-                    }
-                }
-
-                // Remove cancel flag
-                {
-                    let mut flags = self.cancel_flags.lock().unwrap();
-                    flags.remove(model_id);
-                }
 
                 // Keep partial file for resume functionality
                 return Ok(());
@@ -1427,33 +1328,20 @@ impl ModelManager {
             fs::rename(&partial_path, &model_path)?;
         }
 
-        // Update download status
-        {
-            let mut models = self.available_models.lock().unwrap();
-            if let Some(model) = models.get_mut(model_id) {
-                model.is_downloading = false;
-                model.is_downloaded = true;
-                model.partial_size = 0;
-            }
-        }
-
-        // Remove cancel flag on successful completion
-        {
-            let mut flags = self.cancel_flags.lock().unwrap();
-            flags.remove(model_id);
-        }
-
-        // Emit completion event
-        let _ = self.app_handle.emit("model-download-complete", model_id);
-
-        info!(
-            "Successfully downloaded model {} to {:?}",
-            model_id, model_path
-        );
-
-        download_guard.disarm();
-
+        self.complete_download(model_id, &mut download_guard);
         Ok(())
+    }
+
+    fn complete_download(&self, model_id: &str, guard: &mut DownloadStateGuard<'_>) {
+        if let Some(model) = self.available_models.lock().unwrap().get_mut(model_id) {
+            model.is_downloading = false;
+            model.is_downloaded = true;
+            model.partial_size = 0;
+        }
+        self.cancel_flags.lock().unwrap().remove(model_id);
+        guard.disarm();
+        let _ = self.app_handle.emit("model-download-complete", model_id);
+        info!("Successfully downloaded model {}", model_id);
     }
 
     pub fn get_download_preflight(&self, model_id: &str) -> Result<ModelDownloadPreflight> {
@@ -1465,18 +1353,10 @@ impl ModelManager {
         let model_info =
             model_info.ok_or_else(|| anyhow::anyhow!("Model not found: {}", model_id))?;
 
-        let model_size_bytes = model_info.size_mb.saturating_mul(1024 * 1024);
-        let partial_path = self
-            .models_dir
-            .join(format!("{}.partial", model_info.filename));
-        let partial_bytes = partial_path.metadata().map(|m| m.len()).unwrap_or(0);
+        let (model_size_bytes, partial_bytes, extraction_bytes) =
+            download_sizes(&self.models_dir, &model_info);
         let remaining_download_bytes = model_size_bytes.saturating_sub(partial_bytes);
         let recommended_headroom_bytes = RECOMMENDED_DOWNLOAD_HEADROOM_BYTES;
-        let extraction_bytes = if model_info.is_directory {
-            model_size_bytes
-        } else {
-            0
-        };
         let required_bytes = remaining_download_bytes
             .saturating_add(extraction_bytes)
             .saturating_add(recommended_headroom_bytes);
@@ -1514,7 +1394,18 @@ impl ModelManager {
         debug!("ModelManager: Model path: {:?}", model_path);
         debug!("ModelManager: Partial path: {:?}", partial_path);
 
+        let flags = self.cancel_flags.lock().unwrap();
+        if flags.contains_key(model_id) {
+            anyhow::bail!("Pause the download before deleting this model.");
+        }
         let mut deleted_something = false;
+        if pinned::files_for(&model_info).is_some() {
+            let temp = pinned::staging(&self.models_dir, &model_info)?;
+            if temp.is_dir() {
+                fs::remove_dir_all(temp)?;
+                deleted_something = true;
+            }
+        }
 
         if model_info.is_directory {
             // Delete complete model directory if it exists
@@ -1542,6 +1433,7 @@ impl ModelManager {
             deleted_something = true;
         }
 
+        drop(flags);
         if !deleted_something {
             return Err(anyhow::anyhow!("No model files found to delete"));
         }
@@ -1586,7 +1478,7 @@ impl ModelManager {
             .models_dir
             .join(format!("{}.partial", model_info.filename));
 
-        if !partial_path.exists()
+        if (pinned::files_for(&model_info).is_some() || !partial_path.exists())
             && model_present(&model_path, &model_info.id, model_info.is_directory)
         {
             Ok(model_path)
@@ -1633,6 +1525,123 @@ mod tests {
     use super::*;
     use std::io::Write;
     use tempfile::TempDir;
+
+    fn sources(root: &Path) -> HashMap<String, ModelInfo> {
+        let mut models = HashMap::new();
+        pinned::register(
+            &mut models,
+            root,
+            &["hi".into(), "en".into()],
+            &["en".into()],
+        )
+        .unwrap();
+        models
+    }
+
+    #[test]
+    fn direct_sources_pin_a_revision_and_hash_every_file() {
+        let temp = TempDir::new().unwrap();
+        let models = sources(temp.path());
+        for (id, size) in [
+            ("small", 487_601_967u64),
+            ("medium", 539_212_467),
+            ("turbo", 1_624_555_275),
+            ("large", 1_081_140_203),
+            ("base-q5", 59_707_625),
+            ("small-q5", 190_085_487),
+            ("parakeet-tdt-0.6b-v3", 660_162_990),
+        ] {
+            let model = &models[id];
+            let files = pinned::files_for(model).unwrap();
+            let prefix = if model.is_directory {
+                "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/"
+            } else {
+                "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/"
+            };
+            assert_eq!(download_sizes(temp.path(), model), (size, 0, 0));
+            assert_eq!(model.size_mb, size.div_ceil(1_000_000));
+            assert_eq!(files.len(), if model.is_directory { 4 } else { 1 });
+            for file in files {
+                assert_eq!(file.url, format!("{prefix}{}", file.path));
+                assert_eq!(file.sha256.len(), 64);
+                assert!(file.sha256.bytes().all(|c| c.is_ascii_hexdigit()));
+                if !model.is_directory {
+                    assert_eq!(model.url.as_ref(), Some(&file.url));
+                    assert_eq!(model.sha256.as_ref(), Some(&file.sha256));
+                }
+            }
+        }
+        assert!(!models["turbo"].supports_translation);
+        assert!(pinned::files("moonshine-base").is_none());
+    }
+
+    #[test]
+    fn compact_engines_are_multilingual_manual_choices_only() {
+        let temp = TempDir::new().unwrap();
+        let mut models = sources(temp.path());
+        for id in ["small-q5", "base-q5"] {
+            let model = models.get_mut(id).unwrap();
+            assert!(model.supports_translation && !model.is_recommended);
+            assert!(model.supported_languages.iter().any(|l| l == "hi"));
+            model.is_downloaded = true;
+        }
+        for language in ["en", "auto", "hi"] {
+            assert!(preferred_installed(models.values(), language, true).is_none());
+        }
+    }
+
+    #[test]
+    fn old_medium_and_custom_compact_imports_keep_their_identity() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        let legacy = root.join("whisper-medium-q4_1.bin");
+        let mut file = File::create(&legacy)?;
+        file.write_all(&0x67676d6cu32.to_le_bytes())?;
+        file.set_len(1024 * 1024)?;
+        drop(file);
+        fs::write(root.join("ggml-base-q5_1.bin"), "custom")?;
+        fs::write(root.join("small-q5.bin"), "custom")?;
+        let mut models = sources(root);
+        ModelManager::discover_custom_whisper_models(root, &mut models)?;
+        for id in ["ggml-base-q5_1", "small-q5"] {
+            assert!(models[id].is_custom);
+            assert!(pinned::files_for(&models[id]).is_none());
+        }
+        let medium = models.get_mut("medium").unwrap();
+        assert_eq!(medium.filename, "whisper-medium-q4_1.bin");
+        assert!(medium.sha256.is_none());
+        fs::remove_file(legacy)?;
+        pinned::select_medium_file(root, medium);
+        assert_eq!(medium.filename, "silkscribe-ggml-medium-q5_0.bin");
+        assert!(medium.sha256.is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn parakeet_resumes_only_its_four_graph_and_vocabulary_files() -> Result<()> {
+        let temp = TempDir::new()?;
+        let root = temp.path();
+        let models = sources(root);
+        let model = &models["parakeet-tdt-0.6b-v3"];
+        let staging = pinned::staging(root, model)?;
+        fs::create_dir(&staging)?;
+        fs::write(
+            root.join(format!("{}.partial", model.filename)),
+            "legacy archive",
+        )?;
+        for name in [
+            "encoder-model.int8.onnx",
+            "decoder_joint-model.int8.onnx",
+            "nemo128.onnx",
+            "vocab.txt",
+        ] {
+            fs::write(staging.join(name), "123")?;
+        }
+        fs::write(staging.join("unrelated"), "ignored")?;
+        assert_eq!(download_sizes(root, model), (660_162_990, 12, 0));
+        assert!(!model_present(&root.join(&model.filename), &model.id, true));
+        Ok(())
+    }
 
     #[test]
     fn managed_whisper_rejects_invalid_headers_and_leaves_custom_files_alone() {

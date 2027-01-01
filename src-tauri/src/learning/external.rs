@@ -34,7 +34,7 @@ mod bridge {
 
     // Retained immutable Swift object. Calls only compare AX identity or read
     // attributes. Each reference is released once, after the final borrow.
-    pub(crate) struct FieldIdentity(usize);
+    pub(crate) struct FieldIdentity(pub(crate) usize);
     impl Drop for FieldIdentity {
         fn drop(&mut self) {
             unsafe { ss_edit_release(self.0 as *mut c_void) }

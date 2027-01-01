@@ -21,6 +21,8 @@ mod mcp;
 mod meeting_orb;
 mod overlay;
 pub mod portable;
+#[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+mod review;
 mod settings;
 mod share;
 mod shortcut;
@@ -33,6 +35,11 @@ mod utils;
 mod workspace;
 
 pub use cli::CliArgs;
+
+#[cfg(target_os = "macos")]
+pub fn serve_whisper_worker() -> i32 {
+    i32::from(managers::transcription::whisper_worker::serve().is_err())
+}
 #[cfg(debug_assertions)]
 use specta_typescript::{BigIntExportBehavior, Typescript};
 use tauri_specta::{collect_commands, collect_events, Builder};
@@ -186,6 +193,11 @@ fn preload_dictation_engine(
         return;
     }
     log::info!("Preloading dictation engine '{}'", model.id);
+    let audio = app_handle
+        .state::<Arc<AudioRecordingManager>>()
+        .inner()
+        .clone();
+    std::thread::spawn(move || audio.prepare_detectors());
     transcription_manager.initiate_model_load();
 }
 
@@ -626,6 +638,14 @@ pub fn run(cli_args: CliArgs) {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
+            if matches!(
+                &event,
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+            ) {
+                if let Some(manager) = app.try_state::<Arc<TranscriptionManager>>() {
+                    manager.shutdown();
+                }
+            }
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = &event {
                 show_main_window(app);
@@ -768,6 +788,7 @@ fn command_builder() -> Builder<tauri::Wry> {
             commands::audio::set_clamshell_microphone,
             commands::audio::get_clamshell_microphone,
             commands::audio::is_recording,
+            commands::transcription::set_adaptive_models,
             commands::transcription::set_model_unload_timeout,
             commands::transcription::get_model_load_status,
             commands::transcription::unload_model_manually,

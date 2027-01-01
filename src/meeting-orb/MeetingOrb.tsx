@@ -1,4 +1,9 @@
-import { MicOff } from "lucide-react";
+import { MicOff, Monitor, MonitorPause } from "lucide-react";
+import {
+  screen,
+  screenLabel,
+  useScreenStatus,
+} from "../components/workspace/meetingScreen";
 import { GlowOrb } from "../ui/rare/GlowOrb";
 import type { CaptureAction } from "./recordingSignal";
 import { useRecordingSignal } from "./useRecordingSignal";
@@ -273,6 +278,13 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
     preview?.phase ?? (preview ? "recording" : "hidden"),
   );
   const [documentId, setDocumentId] = useState<string | null>(null);
+  const screenId = !preview && phase === "recording" ? documentId : null;
+  const {
+    state: screenState,
+    offline: screenOffline,
+    update: updateScreen,
+  } = useScreenStatus(screenId, true, undefined, true);
+  const [stoppingScreen, setStoppingScreen] = useState(false);
   const [title, setTitle] = useState(preview?.title ?? "");
   const [prompt, setPrompt] = useState<MeetingPrompt | null>(
     preview?.prompt
@@ -627,6 +639,30 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
     preview || phase !== "recording" ? undefined : recoverStatus,
     preview?.stale,
   );
+  const showScreen =
+    !!screenId &&
+    !!(screenState?.enabled || screenState?.issue || screenOffline);
+  const screenStatus =
+    screenState && !screenOffline
+      ? screenLabel(
+          { ...screenState, paused: status.paused || screenState.paused },
+          t,
+        )
+      : t("meetingScreen.unavailable");
+  const stopScreen = async () => {
+    if (!screenId || screenId !== documentIdRef.current || stoppingScreen)
+      return;
+    setStoppingScreen(true);
+    setActionError(null);
+    try {
+      const result = await screen({ action: "stop", id: screenId });
+      if (screenId === documentIdRef.current) updateScreen(result);
+    } catch (error) {
+      if (screenId === documentIdRef.current) setActionError(String(error));
+    } finally {
+      setStoppingScreen(false);
+    }
+  };
   const stateLabel = signal.label;
   const gated = status.mic_gated && !status.paused;
   if (phase === "hidden") return null;
@@ -777,6 +813,25 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
             )}
           </div>
 
+          {showScreen && (
+            <div className="orb-screen">
+              <Monitor size={14} aria-hidden />
+              <span role="status" title={screenStatus}>
+                {screenStatus}
+              </span>
+              {(screenState?.enabled || screenOffline) && (
+                <button
+                  className="orb-button orb-button-quiet"
+                  type="button"
+                  title={t("meetingScreen.audioContinues")}
+                  disabled={stoppingScreen}
+                  onClick={() => void stopScreen()}
+                >
+                  {t("workspace.personal.stopScreen")}
+                </button>
+              )}
+            </div>
+          )}
           {gated && (
             <p className="orb-notice" aria-hidden="true">
               {t("meetingOrb.micGated")}
@@ -893,7 +948,10 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
       <button
         type="button"
         className="orb"
-        aria-label={t("meetingOrb.orbLabel", { state: stateLabel })}
+        aria-label={
+          t("meetingOrb.orbLabel", { state: stateLabel }) +
+          (showScreen ? " · " + screenStatus : "")
+        }
         aria-pressed={expanded ? pinned : undefined}
         aria-expanded={expanded}
         title={expanded ? t("meetingOrb.pinHint") : undefined}
@@ -917,6 +975,18 @@ const MeetingOrb: React.FC<{ preview?: MeetingOrbPreview }> = ({ preview }) => {
         }}
       >
         <GlowOrb state={signal.state} level={signal.level} size={40} />
+        {showScreen && (
+          <span className="orb-screen-mark" aria-hidden>
+            {status.paused ||
+            screenState?.paused ||
+            screenState?.issue ||
+            screenOffline ? (
+              <MonitorPause size={12} />
+            ) : (
+              <Monitor size={12} />
+            )}
+          </span>
+        )}
         {pinned && expanded && <span className="orb-pin" aria-hidden="true" />}
       </button>
     </div>

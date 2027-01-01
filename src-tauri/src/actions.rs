@@ -13,7 +13,7 @@ use crate::utils::{
     show_transcribing_overlay,
 };
 use crate::TranscriptionCoordinator;
-use log::{debug, error};
+use log::error;
 use once_cell::sync::Lazy;
 use std::collections::HashMap;
 use std::sync::{
@@ -102,6 +102,11 @@ fn target_style_code(target: &crate::app_context::DictationTarget) -> &'static s
     }
 }
 
+type FocusTask = std::thread::JoinHandle<(
+    Option<crate::learning::FieldIdentity>,
+    Option<crate::text_context::FocusedText>,
+)>;
+
 /// A capture owns its settings, destination and cancellation flag. An older
 /// result can still land in its own field, but never controls a newer overlay.
 struct Take {
@@ -109,6 +114,7 @@ struct Take {
     id: String,
     settings: crate::settings::AppSettings,
     field: Option<crate::learning::FieldIdentity>,
+    focus: Option<FocusTask>,
     cancelled: Arc<AtomicBool>,
 }
 
@@ -147,6 +153,8 @@ fn unchanged_insertion(before: &AppSettings, now: &AppSettings) -> bool {
 }
 
 fn begin_take(app: &AppHandle, pressed: Instant) -> anyhow::Result<Take> {
+    #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+    crate::review::hide();
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)
         .map_err(|_| anyhow::anyhow!("Could not reserve a recording name"))?;
@@ -159,6 +167,7 @@ fn begin_take(app: &AppHandle, pressed: Instant) -> anyhow::Result<Take> {
         pressed,
         settings,
         field: None,
+        focus: None,
         cancelled,
     })
 }
@@ -292,6 +301,24 @@ fn report_paste_failure(app: &AppHandle, text: &str) {
 
 /// Ends a shortcut with an error the overlay explains. `code` is a key suffix
 /// under `overlay.detail.*`.
+fn offer_review(
+    app: &AppHandle,
+    settings: &AppSettings,
+    text: String,
+    samples: Vec<f32>,
+    field: Option<&crate::learning::FieldIdentity>,
+) {
+    crate::overlay::hide_recording_overlay(app);
+    change_tray_icon(app, TrayIconState::Idle);
+    #[cfg(all(target_os = "macos", not(feature = "mac-app-store")))]
+    crate::review::offer(app, settings, text, samples, field);
+    #[cfg(not(all(target_os = "macos", not(feature = "mac-app-store"))))]
+    {
+        let _ = (settings, text, samples, field);
+        finish_with_error(app, "captureInterrupted");
+    }
+}
+
 fn finish_with_error(app: &AppHandle, code: &str) {
     show_error_overlay_with_reason(app, code);
     play_feedback_sound(app, SoundType::Error);
@@ -343,7 +370,18 @@ impl ShortcutAction for TranscribeAction {
         crate::app_context::remember_target_app();
         // Capture AX identity alongside microphone startup. A slow editor
         // must not delay the first sample or redirect a cold start.
-        let focus = std::thread::spawn(crate::learning::focused_field);
+        let wants_context = take.settings.post_process_enabled
+            && crate::text_context::context_allowed(&take.settings);
+        take.focus = Some(std::thread::spawn(move || {
+            let field = crate::learning::focused_field();
+            let context =
+                if wants_context && field.as_ref().is_some_and(crate::learning::still_focused) {
+                    crate::text_context::read_focused_text()
+                } else {
+                    None
+                };
+            (field, context)
+        }));
         app.state::<Arc<TranscriptionManager>>()
             .initiate_model_load();
         if !begin_recording(app, binding_id) {
@@ -352,7 +390,6 @@ impl ShortcutAction for TranscribeAction {
         }
         change_tray_icon(app, TrayIconState::Recording);
         show_recording_overlay(app);
-        take.field = focus.join().ok().flatten();
         if !take.settings.custom_words.is_empty() {
             let words = take.settings.custom_words.clone();
             let aliases = take.settings.word_aliases.clone();
@@ -364,28 +401,18 @@ impl ShortcutAction for TranscribeAction {
             report_attempt("cancelled");
             return;
         }
-        let wants_context = take.settings.post_process_enabled
-            && crate::text_context::context_allowed(&take.settings);
         crate::live_preview::start(app, &take.settings);
         *RECORDING.lock().unwrap_or_else(|e| e.into_inner()) = Some(take);
-        // Read the text around the cursor now that recording is under way, so
-        // a slow app can't delay the mic. Only when cleanup could use it.
-        crate::text_context::remember_focused_text(if wants_context {
-            crate::text_context::read_focused_text()
-        } else {
-            None
-        });
     }
 
     fn stop(&self, app: &AppHandle, binding_id: &str, _shortcut_str: &str, release: Instant) {
         let finish = FinishGuard(app.clone());
         shortcut::unregister_cancel_shortcut(app);
-        let preview = crate::live_preview::stop();
+        let (preview, prefix) = crate::live_preview::stop();
         let rm = app.state::<Arc<AudioRecordingManager>>();
         let tm = Arc::clone(&app.state::<Arc<TranscriptionManager>>());
         let hm = Arc::clone(&app.state::<Arc<HistoryManager>>());
         let target = crate::app_context::take_target_app();
-        let focused = crate::text_context::take_focused_text();
         rm.remove_mute();
         // This is the coordinator thread. Detach the audio here, before
         // accepting another press. Inference and insertion stay asynchronous.
@@ -397,7 +424,8 @@ impl ShortcutAction for TranscribeAction {
             id,
             settings,
             pressed,
-            field,
+            focus,
+            field: _,
             cancelled,
         } = take;
         if cancelled.load(Ordering::Acquire) {
@@ -455,6 +483,50 @@ impl ShortcutAction for TranscribeAction {
         let ah = app.clone();
         tauri::async_runtime::spawn(async move {
             let gate = (finish, done);
+            if cancelled.load(Ordering::Acquire) {
+                attempt.outcome("cancelled");
+                return;
+            }
+            let start = Instant::now();
+            let noisy = audio.review_before_paste
+                || (attempt.recovered > 0 && attempt.recovered * 3 >= attempt.retained);
+            let samples = audio.samples;
+            let job = tauri::async_runtime::spawn_blocking(move || {
+                let mut decoder_settings = settings;
+                let original = decoder_settings.selected_model.clone();
+                let route = tm.route(&decoder_settings, noisy);
+                let mut result = Err(anyhow::anyhow!("Install an English translation engine."));
+                let mut hold = false;
+                for (index, id) in route.into_iter().enumerate() {
+                    decoder_settings.selected_model = id.clone();
+                    if decoder_settings.adaptive_models
+                        && matches!(
+                            decoder_settings.selected_language.as_str(),
+                            "hi" | "auto" | ""
+                        )
+                    {
+                        decoder_settings.translate_to_english = true;
+                    }
+                    hold =
+                        decoder_settings.adaptive_models && noisy && id != "parakeet-tdt-0.6b-v3";
+                    if index == 0 && id == original && !decoder_settings.adaptive_models {
+                        if let Some(text) = preview.as_ref().and_then(|p| p.reuse(&samples)) {
+                            result = Ok(text);
+                            break;
+                        }
+                    }
+                    result = tm.finish_take(samples.clone(), &decoder_settings, prefix.as_ref());
+                    // Silence is conclusive. Never run a model race to find words in noise.
+                    if result.is_ok() {
+                        break;
+                    }
+                }
+                (result, samples, decoder_settings, hold)
+            })
+            .await;
+            attempt.asr_ms = start.elapsed().as_millis();
+            // Only delivery and cleanup wait for an earlier take. Recognition
+            // can proceed while the first take is waiting on a text provider.
             let started = Instant::now();
             if let Some(previous) = previous {
                 let _ = previous.await;
@@ -464,27 +536,22 @@ impl ShortcutAction for TranscribeAction {
                 attempt.outcome("cancelled");
                 return;
             }
-            let start = Instant::now();
-            let samples = audio.samples;
-            let decoder_settings = settings;
-            let job = tauri::async_runtime::spawn_blocking(move || {
-                let result = match preview.and_then(|p| p.reuse(&samples)) {
-                    Some(text) => Ok(text),
-                    None => tm.transcribe_take(samples.clone(), &decoder_settings),
-                };
-                (result, samples, decoder_settings)
-            })
-            .await;
-            attempt.asr_ms = start.elapsed().as_millis();
-            if cancelled.load(Ordering::Acquire) {
-                attempt.outcome("cancelled");
-                return;
-            }
-            let Ok((result, samples, settings)) = job else {
+            let Ok((result, samples, settings, hold)) = job else {
                 if latest(&cancelled) {
                     finish_with_error(&ah, "transcriptionFailed");
                 }
                 return;
+            };
+            if settings.adaptive_models && attempt.engine != "custom" {
+                attempt.engine = settings.selected_model.clone();
+            }
+            let (field, focused) = match focus {
+                Some(task) => tauri::async_runtime::spawn_blocking(move || task.join().ok())
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+                None => (None, None),
             };
             let transcription = match result {
                 Ok(t) if !t.trim().is_empty() => t,
@@ -500,7 +567,9 @@ impl ShortcutAction for TranscribeAction {
                 }
                 Err(_) => {
                     attempt.outcome("asr_failed");
-                    if !samples.is_empty()
+                    if !audio.review_before_paste
+                        && !hold
+                        && !samples.is_empty()
                         && hm
                             .save_transcription(
                                 id,
@@ -522,10 +591,8 @@ impl ShortcutAction for TranscribeAction {
                     return;
                 }
             };
-            // A sustained distant loudspeaker can produce perfectly fluent
-            // words. Keep uncertain dictation available under the normal
-            // history policy, without expansion, AI cleanup or insertion.
-            if audio.review_before_paste
+            if hold
+                || audio.review_before_paste
                 || crate::audio_toolkit::audio::quiet::sparse_recovery(
                     &transcription,
                     attempt.source,
@@ -533,24 +600,9 @@ impl ShortcutAction for TranscribeAction {
                     attempt.recovered,
                 )
             {
-                let saved = hm
-                    .save_transcription(id, samples, transcription, false, None, None, target)
-                    .await
-                    .is_ok();
-                attempt.outcome(if saved {
-                    "background_review"
-                } else {
-                    "history_failed"
-                });
+                attempt.outcome("background_review");
                 if latest(&cancelled) {
-                    if saved {
-                        show_error_overlay_with_reason(&ah, "backgroundReview");
-                        play_feedback_sound(&ah, SoundType::Cancel);
-                        utils::hide_recording_overlay_after(&ah, 4000);
-                        change_tray_icon(&ah, TrayIconState::Idle);
-                    } else {
-                        finish_with_error(&ah, "transcriptionFailed");
-                    }
+                    offer_review(&ah, &settings, transcription, samples, field.as_ref());
                 }
                 return;
             }
@@ -642,7 +694,6 @@ impl ShortcutAction for TranscribeAction {
             let fallback_flag = cancelled.clone();
             if ah
                 .run_on_main_thread(move || {
-                    let _gate = gate;
                     // Hold the complete timing record until the dispatch ends.
                     let mut timing = attempt;
                     if cancelled.load(Ordering::Acquire) {
@@ -674,39 +725,76 @@ impl ShortcutAction for TranscribeAction {
                     } else {
                         None
                     };
-                    match utils::paste(text.clone(), app.clone()) {
-                        Ok(()) => {
-                            timing.outcome = if clipboard_only
-                                && settings.clipboard_handling
-                                    == crate::settings::ClipboardHandling::CopyToClipboard
-                            {
-                                "clipboard"
-                            } else if clipboard_only {
-                                "history_only"
-                            } else {
-                                "dispatched"
-                            };
-                            if visible {
-                                crate::learning::after_paste(app.clone(), watch, id);
-                                show_success_overlay_with_preview(
-                                    &app,
-                                    &text,
-                                    skipped.then_some("cleanupSkipped"),
-                                );
-                                play_feedback_sound(&app, SoundType::Done);
+                    let delivery_app = app.clone();
+                    let delivery_text = text.clone();
+                    #[cfg(target_os = "macos")]
+                    let before = settings.clone();
+                    #[cfg(target_os = "macos")]
+                    let check_flag = cancelled.clone();
+                    let deliver = move |result: Result<(), String>| {
+                        let mut timing = timing;
+                        let _gate = gate;
+                        let visible = latest(&cancelled);
+                        match result {
+                            Ok(()) => {
+                                timing.outcome = if clipboard_only
+                                    && settings.clipboard_handling
+                                        == crate::settings::ClipboardHandling::CopyToClipboard
+                                {
+                                    "clipboard"
+                                } else if clipboard_only {
+                                    "history_only"
+                                } else {
+                                    "dispatched"
+                                };
+                                if visible {
+                                    crate::learning::after_paste(app.clone(), watch, id);
+                                    show_success_overlay_with_preview(
+                                        &app,
+                                        &text,
+                                        skipped.then_some("cleanupSkipped"),
+                                    );
+                                    play_feedback_sound(&app, SoundType::Done);
+                                }
+                            }
+                            Err(error) if error == "target_changed" => {
+                                timing.outcome = "target_changed";
+                                if visible {
+                                    finish_with_error(&app, "targetChanged");
+                                }
+                            }
+                            Err(_) => {
+                                timing.outcome = "paste_failed";
+                                if visible {
+                                    report_paste_failure(&app, &text);
+                                }
                             }
                         }
-                        Err(_) => {
-                            timing.outcome = "paste_failed";
-                            if visible {
-                                report_paste_failure(&app, &text);
-                            }
+                        timing.paste_ms = started.elapsed().as_millis();
+                        if visible {
+                            change_tray_icon(&app, TrayIconState::Idle);
                         }
+                    };
+                    #[cfg(target_os = "macos")]
+                    if before.paste_method == crate::settings::PasteMethod::CtrlV
+                        && before.clipboard_handling
+                            == crate::settings::ClipboardHandling::DontModify
+                    {
+                        let verify_app = delivery_app.clone();
+                        let snapshot = before.clone();
+                        return crate::clipboard::stage_dictation(
+                            &delivery_app,
+                            &delivery_text,
+                            &before,
+                            move || {
+                                !check_flag.load(Ordering::Acquire)
+                                    && unchanged_insertion(&snapshot, &get_settings(&verify_app))
+                                    && same_target(target.as_ref(), field.as_ref())
+                            },
+                            deliver,
+                        );
                     }
-                    timing.paste_ms = started.elapsed().as_millis();
-                    if visible {
-                        change_tray_icon(&app, TrayIconState::Idle);
-                    }
+                    deliver(utils::paste(delivery_text, delivery_app));
                 })
                 .is_err()
                 && latest(&fallback_flag)
@@ -850,15 +938,39 @@ impl ShortcutAction for CommandAction {
             if cancelled.load(Ordering::Acquire) {
                 return;
             }
-            let instruction = match tm.transcribe_take(audio.samples, &settings) {
+            let kept = audio.retained.iter().map(|r| r.len()).sum::<usize>();
+            let mut settings = settings;
+            let noisy = audio.review_before_paste
+                || (audio.recovered_samples > 0 && audio.recovered_samples * 3 >= kept);
+            let Some(id) = tm.route(&settings, noisy).into_iter().next() else {
+                finish_with_error(&ah, "transcriptionFailed");
+                return;
+            };
+            settings.selected_model = id;
+            let instruction = match tm.transcribe_take(audio.samples.clone(), &settings) {
                 Ok(text) => text.trim().to_string(),
                 Err(_) => {
-                    debug!("Command transcription failed");
                     finish_with_error(&ah, "transcriptionFailed");
                     return;
                 }
             };
             if cancelled.load(Ordering::Acquire) {
+                return;
+            }
+            if !instruction.is_empty()
+                && (audio.review_before_paste
+                    || (noisy
+                        && settings.adaptive_models
+                        && settings.selected_model != "parakeet-tdt-0.6b-v3")
+                    || crate::audio_toolkit::audio::quiet::sparse_recovery(
+                        &instruction,
+                        audio.source_samples,
+                        &audio.samples[..kept.min(audio.samples.len())],
+                        audio.recovered_samples,
+                    ))
+            {
+                // Never execute an uncertain instruction, even after a manual retry.
+                offer_review(&ah, &settings, instruction, audio.samples, None);
                 return;
             }
             if instruction.is_empty() {

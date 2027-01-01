@@ -111,7 +111,7 @@ test("screen consent loss clears the picker and requires explicit recovery", asy
   await trigger.focus();
   await trigger.press("Enter");
   const picker = page.getByRole("group", {
-    name: "Choose your current meeting window.",
+    name: "Choose your current call window.",
   });
   await expect(picker.getByRole("button").first()).toBeFocused();
   await page.keyboard.press("Escape");

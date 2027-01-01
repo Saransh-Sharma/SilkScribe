@@ -374,7 +374,7 @@ export function Languages() {
           </div>
           {sample.label === "Hindi + English" ? (
             <a className="text-link" href="support/#hinglish">
-              Set up Hinglish with Indic-Transcribe Flex{" "}
+              Set up a Hinglish meeting{" "}
               <ArrowRight size={17} />
             </a>
           ) : (

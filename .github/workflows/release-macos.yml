@@ -255,6 +255,7 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == v1.5.8 ]]; then RELEASE_SUFFIX=" · Quiet voices in busy rooms"; fi
           if [[ "$GITHUB_REF_NAME" == v1.5.10 ]]; then RELEASE_SUFFIX=" · Quiet phrases and clearer Hinglish"; fi
           notes=(--generate-notes)
+          if [[ "$GITHUB_REF_NAME" == v1.6.0 ]]; then RELEASE_SUFFIX=" · Adaptive dictation and meeting context"; fi
           if [[ -f "docs/releases/${GITHUB_REF_NAME#v}.md" ]]; then
             notes=(--notes-file "docs/releases/${GITHUB_REF_NAME#v}.md")
           fi
@@ -280,7 +281,7 @@ jobs:
             --downloaded "$RUNNER_TEMP/downloaded" --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME"
 
       - name: Publish only when explicitly requested by the annotated release tag
-        if: github.ref_name == 'v1.5.10'
+        if: github.ref_name == 'v1.6.0'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

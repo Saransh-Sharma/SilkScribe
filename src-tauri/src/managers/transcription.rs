@@ -1,4 +1,7 @@
+mod adaptive;
 pub(crate) mod passage;
+#[cfg(target_os = "macos")]
+pub(crate) mod whisper_worker;
 use crate::audio_toolkit::{filter_transcription_output, text::apply_spellings};
 use crate::managers::audio::AudioRecordingManager;
 use crate::managers::model::{EngineType, ModelManager};
@@ -15,6 +18,8 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::{Duration, SystemTime};
 use tauri::{AppHandle, Emitter, Manager};
+#[cfg(not(target_os = "macos"))]
+use transcribe_rs::whisper_cpp::WhisperEngine;
 use transcribe_rs::{
     onnx::{
         canary::CanaryModel,
@@ -25,9 +30,11 @@ use transcribe_rs::{
         sense_voice::{SenseVoiceModel, SenseVoiceParams},
         Quantization,
     },
-    whisper_cpp::{WhisperEngine, WhisperInferenceParams},
+    whisper_cpp::WhisperInferenceParams,
     SpeechModel, TranscribeOptions,
 };
+#[cfg(target_os = "macos")]
+use whisper_worker::Worker as WhisperEngine;
 
 #[derive(Clone, Debug, Serialize)]
 pub struct ModelStateEvent {
@@ -75,6 +82,8 @@ impl Drop for DictationPriority {
 #[derive(Clone)]
 pub struct TranscriptionManager {
     engine: Arc<Mutex<Option<LoadedEngine>>>,
+    pool: Arc<Mutex<adaptive::Pool>>,
+    ram: u64,
     inference_lock: Arc<Mutex<()>>,
     dictation_waiters: Arc<AtomicUsize>,
     /// Serialises out-of-process background jobs (meeting ASR, speakers, notes).
@@ -98,6 +107,12 @@ impl TranscriptionManager {
     pub fn new(app_handle: &AppHandle, model_manager: Arc<ModelManager>) -> Result<Self> {
         let manager = Self {
             engine: Arc::new(Mutex::new(None)),
+            pool: Default::default(),
+            ram: {
+                let mut system = sysinfo::System::new();
+                system.refresh_memory_specifics(sysinfo::MemoryRefreshKind::nothing().with_ram());
+                system.total_memory()
+            },
             inference_lock: Arc::new(Mutex::new(())),
             dictation_waiters: Arc::new(AtomicUsize::new(0)),
             background_lock: Arc::new(Mutex::new(())),
@@ -122,7 +137,7 @@ impl TranscriptionManager {
             let handle = thread::spawn(move || {
                 debug!("Idle watcher thread started");
                 while !shutdown_signal.load(Ordering::Relaxed) {
-                    thread::sleep(Duration::from_secs(10)); // Check every 10 seconds
+                    thread::park_timeout(Duration::from_secs(10));
 
                     // Check shutdown signal again after sleep
                     if shutdown_signal.load(Ordering::Relaxed) {
@@ -149,6 +164,11 @@ impl TranscriptionManager {
                         continue;
                     }
 
+                    #[cfg(target_os = "macos")]
+                    if settings.adaptive_models {
+                        manager_cloned.expire_idle();
+                        continue;
+                    }
                     if let Some(limit_seconds) = timeout.to_seconds() {
                         let last = manager_cloned.last_activity.load(Ordering::Relaxed);
                         let now_ms = TranscriptionManager::now_ms();
@@ -217,6 +237,10 @@ impl TranscriptionManager {
         })
     }
 
+    pub(crate) fn clear_standby(&self) {
+        self.pool.lock().unwrap().clear();
+    }
+
     pub fn unload_model(&self) -> Result<()> {
         let _inference = self
             .inference_lock
@@ -232,7 +256,7 @@ impl TranscriptionManager {
     }
 
     /// Dictation is recording or waiting for the engine.
-    fn dictation_active(&self) -> bool {
+    pub(crate) fn dictation_active(&self) -> bool {
         self.dictation_waiters.load(Ordering::SeqCst) > 0
             || self
                 .app_handle
@@ -278,6 +302,7 @@ impl TranscriptionManager {
     fn unload_model_inner(&self) -> Result<()> {
         let unload_start = std::time::Instant::now();
         debug!("Starting to unload model");
+        self.pool.lock().unwrap().clear();
 
         {
             let mut engine = self.lock_engine();
@@ -361,6 +386,10 @@ impl TranscriptionManager {
     }
 
     fn load_model_inner(&self, model_id: &str) -> Result<()> {
+        anyhow::ensure!(
+            !self.shutdown_signal.load(Ordering::Acquire),
+            "Speech is stopping"
+        );
         let load_start = std::time::Instant::now();
         debug!("Starting to load model: {}", model_id);
 
@@ -396,6 +425,29 @@ impl TranscriptionManager {
 
         let model_path = self.model_manager.get_model_path(model_id)?;
 
+        let reserve = adaptive::floor(model_id, model_info.size_mb);
+        #[cfg(target_os = "macos")]
+        let free = if get_settings(&self.app_handle).adaptive_models
+            && !self.engine_evicted.load(Ordering::Acquire)
+            && crate::workspace::allow_optional_inference()
+        {
+            crate::workspace::inference_headroom()
+        } else {
+            0
+        };
+        #[cfg(not(target_os = "macos"))]
+        let free = 0;
+        let current = self
+            .current_model_id
+            .lock()
+            .unwrap()
+            .take()
+            .zip(self.lock_engine().take());
+        let cached = self
+            .pool
+            .lock()
+            .unwrap()
+            .switch(current, model_id, reserve, self.ram, free);
         // Create appropriate engine based on model type
         let emit_loading_failed = |error_msg: &str| {
             let _ = self.app_handle.emit(
@@ -411,89 +463,110 @@ impl TranscriptionManager {
 
         #[cfg(target_os = "macos")]
         let probe = super::model_budget::Probe::begin(&model_info, &model_path, &self.app_handle);
-        let loaded_engine = match model_info.engine_type {
-            EngineType::Whisper => {
-                let engine = WhisperEngine::load(&model_path).map_err(|e| {
-                    let error_msg = format!("Failed to load whisper model {}: {}", model_id, e);
-                    emit_loading_failed(&error_msg);
-                    anyhow::anyhow!(error_msg)
-                })?;
-                LoadedEngine::Whisper(engine)
-            }
-            EngineType::Parakeet => {
-                let engine =
-                    ParakeetModel::load(&model_path, &Quantization::Int8).map_err(|e| {
-                        let error_msg =
-                            format!("Failed to load parakeet model {}: {}", model_id, e);
+        let cold = cached.is_none();
+        let loaded_engine = if let Some(engine) = cached {
+            engine
+        } else {
+            match model_info.engine_type {
+                EngineType::Whisper => {
+                    let engine = WhisperEngine::load(&model_path).map_err(|e| {
+                        let error_msg = format!("Failed to load whisper model {}: {}", model_id, e);
                         emit_loading_failed(&error_msg);
                         anyhow::anyhow!(error_msg)
                     })?;
-                LoadedEngine::Parakeet(engine)
-            }
-            EngineType::Moonshine => {
-                let engine = MoonshineModel::load(
-                    &model_path,
-                    MoonshineVariant::Base,
-                    &Quantization::default(),
-                )
-                .map_err(|e| {
-                    let error_msg = format!("Failed to load moonshine model {}: {}", model_id, e);
-                    emit_loading_failed(&error_msg);
-                    anyhow::anyhow!(error_msg)
-                })?;
-                LoadedEngine::Moonshine(engine)
-            }
-            EngineType::MoonshineStreaming => {
-                let engine = StreamingModel::load(&model_path, 0, &Quantization::default())
+                    LoadedEngine::Whisper(engine)
+                }
+                EngineType::Parakeet => {
+                    let engine =
+                        ParakeetModel::load(&model_path, &Quantization::Int8).map_err(|e| {
+                            let error_msg =
+                                format!("Failed to load parakeet model {}: {}", model_id, e);
+                            emit_loading_failed(&error_msg);
+                            anyhow::anyhow!(error_msg)
+                        })?;
+                    LoadedEngine::Parakeet(engine)
+                }
+                EngineType::Moonshine => {
+                    let engine = MoonshineModel::load(
+                        &model_path,
+                        MoonshineVariant::Base,
+                        &Quantization::default(),
+                    )
                     .map_err(|e| {
-                        let error_msg = format!(
-                            "Failed to load moonshine streaming model {}: {}",
-                            model_id, e
-                        );
-                        emit_loading_failed(&error_msg);
-                        anyhow::anyhow!(error_msg)
-                    })?;
-                LoadedEngine::MoonshineStreaming(engine)
-            }
-            EngineType::SenseVoice => {
-                let engine =
-                    SenseVoiceModel::load(&model_path, &Quantization::Int8).map_err(|e| {
                         let error_msg =
-                            format!("Failed to load SenseVoice model {}: {}", model_id, e);
+                            format!("Failed to load moonshine model {}: {}", model_id, e);
                         emit_loading_failed(&error_msg);
                         anyhow::anyhow!(error_msg)
                     })?;
-                LoadedEngine::SenseVoice(engine)
-            }
-            EngineType::GigaAM => {
-                let engine = GigaAMModel::load(&model_path, &Quantization::Int8).map_err(|e| {
-                    let error_msg = format!("Failed to load gigaam model {}: {}", model_id, e);
-                    emit_loading_failed(&error_msg);
-                    anyhow::anyhow!(error_msg)
-                })?;
-                LoadedEngine::GigaAM(engine)
-            }
-            EngineType::Canary => {
-                let engine = CanaryModel::load(&model_path, &Quantization::Int8).map_err(|e| {
-                    let error_msg = format!("Failed to load canary model {}: {}", model_id, e);
-                    emit_loading_failed(&error_msg);
-                    anyhow::anyhow!(error_msg)
-                })?;
-                LoadedEngine::Canary(engine)
-            }
-            EngineType::Cohere => {
-                let engine = CohereModel::load(&model_path, &Quantization::Int8).map_err(|e| {
-                    let error_msg = format!("Failed to load cohere model {}: {}", model_id, e);
-                    emit_loading_failed(&error_msg);
-                    anyhow::anyhow!(error_msg)
-                })?;
-                LoadedEngine::Cohere(engine)
+                    LoadedEngine::Moonshine(engine)
+                }
+                EngineType::MoonshineStreaming => {
+                    let engine = StreamingModel::load(&model_path, 0, &Quantization::default())
+                        .map_err(|e| {
+                            let error_msg = format!(
+                                "Failed to load moonshine streaming model {}: {}",
+                                model_id, e
+                            );
+                            emit_loading_failed(&error_msg);
+                            anyhow::anyhow!(error_msg)
+                        })?;
+                    LoadedEngine::MoonshineStreaming(engine)
+                }
+                EngineType::SenseVoice => {
+                    let engine =
+                        SenseVoiceModel::load(&model_path, &Quantization::Int8).map_err(|e| {
+                            let error_msg =
+                                format!("Failed to load SenseVoice model {}: {}", model_id, e);
+                            emit_loading_failed(&error_msg);
+                            anyhow::anyhow!(error_msg)
+                        })?;
+                    LoadedEngine::SenseVoice(engine)
+                }
+                EngineType::GigaAM => {
+                    let engine =
+                        GigaAMModel::load(&model_path, &Quantization::Int8).map_err(|e| {
+                            let error_msg =
+                                format!("Failed to load gigaam model {}: {}", model_id, e);
+                            emit_loading_failed(&error_msg);
+                            anyhow::anyhow!(error_msg)
+                        })?;
+                    LoadedEngine::GigaAM(engine)
+                }
+                EngineType::Canary => {
+                    let engine =
+                        CanaryModel::load(&model_path, &Quantization::Int8).map_err(|e| {
+                            let error_msg =
+                                format!("Failed to load canary model {}: {}", model_id, e);
+                            emit_loading_failed(&error_msg);
+                            anyhow::anyhow!(error_msg)
+                        })?;
+                    LoadedEngine::Canary(engine)
+                }
+                EngineType::Cohere => {
+                    let engine =
+                        CohereModel::load(&model_path, &Quantization::Int8).map_err(|e| {
+                            let error_msg =
+                                format!("Failed to load cohere model {}: {}", model_id, e);
+                            emit_loading_failed(&error_msg);
+                            anyhow::anyhow!(error_msg)
+                        })?;
+                    LoadedEngine::Cohere(engine)
+                }
             }
         };
+        if cold {
+            self.pool.lock().unwrap().loaded(
+                model_id,
+                reserve,
+                load_start.elapsed().as_millis() as u64,
+            );
+        }
 
         #[cfg(target_os = "macos")]
         if let Ok(mut pending) = self.memory_probe.lock() {
-            *pending = probe.map(super::model_budget::Probe::loaded);
+            *pending = probe
+                .filter(|_| cold)
+                .map(super::model_budget::Probe::loaded);
         }
 
         // Update the current engine and model ID
@@ -536,7 +609,10 @@ impl TranscriptionManager {
         let Some(loading_guard) = self.try_start_loading() else {
             return;
         };
-        let selected = get_settings(&self.app_handle).selected_model;
+        let settings = get_settings(&self.app_handle);
+        let Some(selected) = self.route(&settings, false).into_iter().next() else {
+            return;
+        };
         if self.is_model_loaded() && self.get_current_model().as_deref() == Some(selected.as_str())
         {
             return;
@@ -545,11 +621,84 @@ impl TranscriptionManager {
         let self_clone = self.clone();
         thread::spawn(move || {
             let _loading_guard = loading_guard;
-            let settings = get_settings(&self_clone.app_handle);
-            if let Err(e) = self_clone.load_model_if_needed(&settings.selected_model) {
+            if let Err(e) = self_clone.load_model_if_needed(&selected) {
                 error!("Failed to load model: {}", e);
             }
         });
+    }
+
+    #[cfg(target_os = "macos")]
+    fn expire_idle(&self) {
+        let Ok(_guard) = self.inference_lock.try_lock() else {
+            return;
+        };
+        if self.dictation_active() || self.meeting_active() {
+            return;
+        }
+        let free = if crate::workspace::allow_optional_inference() {
+            crate::workspace::inference_headroom()
+        } else {
+            0
+        };
+        let id = self.get_current_model().unwrap_or_default();
+        let mut pool = self.pool.lock().unwrap();
+        let age = Self::now_ms().saturating_sub(self.last_activity.load(Ordering::Relaxed));
+        let expired = age >= pool.ttl(&id).as_millis() as u64;
+        let fits = pool.sweep(&id, self.ram, free);
+        drop(pool);
+        if !id.is_empty() && (!fits || expired) {
+            let _ = self.unload_model_inner();
+        }
+    }
+
+    pub(crate) fn route(
+        &self,
+        settings: &crate::settings::AppSettings,
+        noisy: bool,
+    ) -> Vec<String> {
+        let pinned = || vec![settings.selected_model.clone()];
+        if !cfg!(target_os = "macos") || !settings.adaptive_models {
+            return pinned();
+        }
+        let priority = adaptive::candidates(&settings.selected_language, noisy);
+        if priority.is_empty() {
+            return pinned();
+        }
+        let selected = self.model_manager.get_model_info(&settings.selected_model);
+        if selected.as_ref().is_some_and(|m| m.is_custom) {
+            return pinned();
+        }
+        let mut options = Vec::new();
+        for id in priority {
+            if let Some(model) = self.model_manager.get_model_info(id) {
+                if !model.is_downloaded
+                    || model.is_downloading
+                    || (settings.selected_language != "en" && !model.supports_translation)
+                {
+                    continue;
+                }
+                #[cfg(target_os = "macos")]
+                if !options.is_empty() || *id != settings.selected_model {
+                    let needed = adaptive::floor(id, model.size_mb).saturating_mul(6) / 5;
+                    if self.get_current_model().as_deref() != Some(id)
+                        && crate::workspace::inference_headroom() < needed
+                    {
+                        continue;
+                    }
+                }
+                options.push(id.to_string());
+                if options.len() == 2 {
+                    break;
+                }
+            }
+        }
+        if options.is_empty()
+            && !settings.translate_to_english
+            && settings.selected_language != "hi"
+        {
+            return pinned();
+        }
+        options
     }
 
     pub fn get_current_model(&self) -> Option<String> {
@@ -573,7 +722,7 @@ impl TranscriptionManager {
         model: Option<&str>,
         language: Option<&str>,
     ) -> Result<transcribe_rs::TranscriptionResult> {
-        self.infer(audio, model, language, None)
+        self.infer(audio, model, language, None, None)
     }
 
     pub fn transcribe_take(
@@ -581,7 +730,30 @@ impl TranscriptionManager {
         audio: Vec<f32>,
         settings: &crate::settings::AppSettings,
     ) -> Result<String> {
-        Ok(self.infer(audio, None, None, Some(settings))?.text)
+        self.finish_take(audio, settings, None)
+    }
+    pub(crate) fn finish_take(
+        &self,
+        audio: Vec<f32>,
+        settings: &crate::settings::AppSettings,
+        prefix: Option<&passage::Prefix>,
+    ) -> Result<String> {
+        Ok(self.infer(audio, None, None, Some(settings), prefix)?.text)
+    }
+
+    pub(crate) fn prepare_block(&self, tail: &[f32], prefix: &mut passage::Prefix) {
+        let Ok(_guard) = self.inference_lock.try_lock() else {
+            return;
+        };
+        if self.engine_evicted.load(Ordering::Acquire)
+            || self.dictation_waiters.load(Ordering::Acquire) > 0
+            || self.get_current_model().as_deref() != Some(adaptive::PARA)
+        {
+            return;
+        }
+        if let Some(LoadedEngine::Parakeet(model)) = self.lock_engine().as_mut() {
+            let _ = prefix.prepare(tail, model);
+        }
     }
 
     fn infer(
@@ -590,6 +762,7 @@ impl TranscriptionManager {
         model: Option<&str>,
         language: Option<&str>,
         snapshot: Option<&crate::settings::AppSettings>,
+        prefix: Option<&passage::Prefix>,
     ) -> Result<transcribe_rs::TranscriptionResult> {
         let _priority = if model.is_none() {
             self.dictation_waiters.fetch_add(1, Ordering::SeqCst);
@@ -614,7 +787,14 @@ impl TranscriptionManager {
         if model.is_none() && waited > Duration::from_millis(100) {
             debug!("Dictation waited {}ms for the engine", waited.as_millis());
         }
-        let result = self.transcribe_locked(&inference, audio, model, language, false, snapshot);
+        if let Some(s) = snapshot.filter(|s| s.adaptive_models) {
+            self.pool
+                .lock()
+                .unwrap()
+                .record(&s.selected_model, (audio.len() / 16) as u64);
+        }
+        let result =
+            self.transcribe_locked(&inference, audio, model, language, false, snapshot, prefix);
         drop(inference);
         if result.is_ok() {
             self.maybe_unload_immediately("transcription");
@@ -644,7 +824,7 @@ impl TranscriptionManager {
         if self.get_current_model().as_deref() != Some(selected.as_str()) {
             return None;
         }
-        match self.transcribe_locked(&guard, audio, None, None, false, Some(settings)) {
+        match self.transcribe_locked(&guard, audio, None, None, false, Some(settings), None) {
             Ok(result) => Some(result.text),
             Err(_) => {
                 debug!("Live preview transcription failed");
@@ -698,13 +878,13 @@ impl TranscriptionManager {
             match self.inference_lock.try_lock() {
                 Ok(guard) => {
                     return self
-                        .transcribe_locked(&guard, audio, model, language, true, snapshot)
+                        .transcribe_locked(&guard, audio, model, language, true, snapshot, None)
                         .map(Some)
                 }
                 Err(std::sync::TryLockError::Poisoned(error)) => {
                     let guard = error.into_inner();
                     return self
-                        .transcribe_locked(&guard, audio, model, language, true, snapshot)
+                        .transcribe_locked(&guard, audio, model, language, true, snapshot, None)
                         .map(Some);
                 }
                 Err(std::sync::TryLockError::WouldBlock) => {
@@ -715,6 +895,7 @@ impl TranscriptionManager {
     }
 
     /// The transcription itself. The caller holds the inference lock.
+    #[allow(clippy::too_many_arguments)]
     fn transcribe_locked(
         &self,
         _inference: &MutexGuard<'_, ()>,
@@ -723,6 +904,7 @@ impl TranscriptionManager {
         language: Option<&str>,
         meeting: bool,
         snapshot: Option<&crate::settings::AppSettings>,
+        prefix: Option<&passage::Prefix>,
     ) -> Result<transcribe_rs::TranscriptionResult> {
         #[cfg(debug_assertions)]
         if std::env::var("HANDY_FORCE_TRANSCRIPTION_FAILURE").is_ok() {
@@ -852,10 +1034,11 @@ impl TranscriptionManager {
                                 .transcribe_with(&audio, &params)
                                 .map_err(|e| anyhow::anyhow!("Whisper transcription failed: {}", e))
                         }
-                        LoadedEngine::Parakeet(parakeet_engine) => passage::parakeet(
+                        LoadedEngine::Parakeet(parakeet_engine) => passage::parakeet_with_prefix(
                             parakeet_engine,
                             &audio,
                             !meeting && snapshot.is_some(),
+                            prefix,
                         ),
                         LoadedEngine::Moonshine(moonshine_engine) => moonshine_engine
                             .transcribe(&audio, &TranscribeOptions::default())
@@ -928,6 +1111,22 @@ impl TranscriptionManager {
                 Ok(inner_result) => {
                     // Success or normal error — put the engine back
                     let mut engine_guard = self.lock_engine();
+                    #[cfg(target_os = "macos")]
+                    if matches!(&engine, LoadedEngine::Whisper(worker) if !worker.healthy()) {
+                        *self.current_model_id.lock().unwrap() = None;
+                        drop(engine_guard);
+                        drop(engine);
+                        let _ = self.app_handle.emit(
+                            "model-state-changed",
+                            ModelStateEvent {
+                                event_type: "unloaded".into(),
+                                model_id: None,
+                                model_name: None,
+                                error: Some("The speech worker stopped.".into()),
+                            },
+                        );
+                        anyhow::bail!("The speech worker stopped. Retry this take.");
+                    }
                     *engine_guard = Some(engine);
                     inner_result?
                 }
@@ -964,6 +1163,22 @@ impl TranscriptionManager {
         #[cfg(target_os = "macos")]
         if let Some(probe) = self.memory_probe.lock().ok().and_then(|mut p| p.take()) {
             probe.finish();
+        }
+        #[cfg(target_os = "macos")]
+        if settings.adaptive_models {
+            let pid = match self.lock_engine().as_ref() {
+                Some(LoadedEngine::Whisper(w)) => Some(w.pid()),
+                _ => None,
+            };
+            if let Some(pid) = pid {
+                if let Some(bytes) = super::model_budget::resident_for(sysinfo::Pid::from_u32(pid))
+                {
+                    self.pool
+                        .lock()
+                        .unwrap()
+                        .observe(&settings.selected_model, bytes);
+                }
+            }
         }
         let mut result = result;
         check_model_output(&mut result, duration, meeting)?;
@@ -1285,28 +1500,15 @@ pub fn get_available_accelerators() -> AvailableAccelerators {
     }
 }
 
-impl Drop for TranscriptionManager {
-    fn drop(&mut self) {
-        // Skip shutdown unless this is the very last clone. TranscriptionManager
-        // is cloned by initiate_model_load() and the watcher thread — those
-        // clones dropping must not kill the watcher. The watcher thread holds
-        // its own clone, so engine's strong_count is always >= 2 while the
-        // watcher is alive. When it reaches 1, only this instance remains
-        // and we can safely shut down.
-        if Arc::strong_count(&self.engine) > 1 {
+impl TranscriptionManager {
+    pub fn shutdown(&self) {
+        if self.shutdown_signal.swap(true, Ordering::AcqRel) {
             return;
         }
-
-        // Signal the watcher thread to shutdown
-        self.shutdown_signal.store(true, Ordering::Relaxed);
-
-        // Wait for the thread to finish gracefully
         if let Some(handle) = self.watcher_handle.lock().unwrap().take() {
-            if let Err(e) = handle.join() {
-                warn!("Failed to join idle watcher thread: {:?}", e);
-            } else {
-                debug!("Idle watcher thread joined successfully");
-            }
+            handle.thread().unpark();
+            let _ = handle.join();
         }
+        let _ = self.unload_model();
     }
 }

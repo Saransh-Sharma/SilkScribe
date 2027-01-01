@@ -451,6 +451,9 @@ pub struct AppSettings {
     pub update_checks_enabled: bool,
     #[serde(default = "default_model")]
     pub selected_model: String,
+    /// Old profiles retain explicit selections. Fresh Mac profiles opt into routing.
+    #[serde(default)]
+    pub adaptive_models: bool,
     #[serde(default = "default_has_completed_onboarding")]
     pub has_completed_onboarding: bool,
     #[serde(default = "default_always_on_microphone")]
@@ -1152,6 +1155,7 @@ pub fn get_default_settings() -> AppSettings {
         autostart_enabled: default_autostart_enabled(),
         update_checks_enabled: default_update_checks_enabled(),
         selected_model: "".to_string(),
+        adaptive_models: cfg!(target_os = "macos"),
         has_completed_onboarding: default_has_completed_onboarding(),
         always_on_microphone: false,
         selected_microphone: None,

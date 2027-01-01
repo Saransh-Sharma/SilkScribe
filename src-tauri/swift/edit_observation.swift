@@ -15,7 +15,26 @@ private func reference(_ element: AXUIElement, _ name: String) -> AXUIElement? {
     return (value as! AXUIElement)
 }
 
-private final class Target {
+final class Target {
+    private let originalRange: CFRange?
+    private static func selection(_ field:AXUIElement) -> CFRange? {
+        guard !IsSecureEventInputEnabled(),
+              (attribute(field,kAXSubroleAttribute) as? String) != kAXSecureTextFieldSubrole as String,
+              let value=attribute(field,kAXSelectedTextRangeAttribute),
+              CFGetTypeID(value)==AXValueGetTypeID() else {return nil}
+        var range=CFRange()
+        guard AXValueGetValue(value as! AXValue,.cfRange,&range), range.location>=0,range.length==0 else {return nil}
+        return range
+    }
+    func canInsertReview() -> Bool {
+        guard let before=originalRange, matches(), let now=Self.selection(field),
+              before.location==now.location else {return false}
+        var writable=DarwinBoolean(false)
+        return AXUIElementIsAttributeSettable(field,kAXSelectedTextAttribute as CFString,&writable) == .success && writable.boolValue
+    }
+    func insertReview(_ text:String) -> Bool {
+        canInsertReview() && AXUIElementSetAttributeValue(field,kAXSelectedTextAttribute as CFString,text as CFString) == .success
+    }
     let pid: pid_t
     let window: AXUIElement
     let field: AXUIElement
@@ -28,6 +47,7 @@ private final class Target {
         guard let field = reference(process, kAXFocusedUIElementAttribute),
               let window = reference(process, kAXFocusedWindowAttribute) else { return nil }
         AXUIElementSetMessagingTimeout(field, 0.035)
+        self.originalRange=Self.selection(field)
         self.pid = pid
         self.field = field
         self.window = window

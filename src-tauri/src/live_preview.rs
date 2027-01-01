@@ -7,7 +7,7 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::managers::audio::AudioRecordingManager;
-use crate::managers::transcription::TranscriptionManager;
+use crate::managers::transcription::{passage::Prefix, TranscriptionManager};
 use crate::settings::{AppSettings, OverlayPosition};
 
 const SECOND: usize = 16_000;
@@ -18,6 +18,7 @@ const POLL: Duration = Duration::from_millis(240);
 struct Session {
     stopped: AtomicBool,
     complete: Mutex<Option<Preview>>,
+    prefix: Mutex<Prefix>,
 }
 
 pub(crate) struct Preview {
@@ -26,13 +27,13 @@ pub(crate) struct Preview {
 }
 
 impl Preview {
-    pub(crate) fn reuse(self, final_audio: &[f32]) -> Option<String> {
+    pub(crate) fn reuse(&self, final_audio: &[f32]) -> Option<String> {
         // A partial block, rescued audio, trailing negation, or changed seam
         // invalidates every provisional word. Never splice model text.
         (self.audio == final_audio
             && !self.text.is_empty()
             && std::env::var_os("SILKSCRIBE_DISABLE_PREVIEW_REUSE").is_none())
-        .then_some(self.text)
+        .then(|| self.text.clone())
     }
 }
 
@@ -44,7 +45,9 @@ pub fn wanted(settings: &AppSettings) -> bool {
 
 pub fn start(app: &AppHandle, settings: &AppSettings) {
     stop();
-    if !wanted(settings) {
+    let background = settings.selected_model == "parakeet-tdt-0.6b-v3"
+        && std::env::var_os("SILKSCRIBE_DISABLE_PREVIEW_REUSE").is_none();
+    if !wanted(settings) && !background {
         return;
     }
     let settings = settings.clone();
@@ -78,6 +81,37 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
             let Some((total, _)) = audio.snapshot(0) else {
                 continue;
             };
+            if background {
+                // Only copy the trailing slice. Prefer dropping speculative
+                // work over extending a recorder lock or queueing inference.
+                let start = session
+                    .prefix
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .len();
+                if total >= start + 22 * SECOND
+                    && total <= start + 40 * SECOND
+                    && start < 1200 * SECOND
+                {
+                    if let Some((end, raw)) = audio.snapshot(total - start) {
+                        if end == total
+                            && raw.len() == end - start
+                            && !session.stopped.load(Ordering::Acquire)
+                        {
+                            let mut temp = std::mem::take(
+                                &mut *session.prefix.lock().unwrap_or_else(|e| e.into_inner()),
+                            );
+                            engine.prepare_block(&raw, &mut temp);
+                            if !session.stopped.load(Ordering::Acquire) {
+                                *session.prefix.lock().unwrap_or_else(|e| e.into_inner()) = temp;
+                            }
+                        }
+                    }
+                }
+            }
+            if !wanted(&settings) {
+                continue;
+            }
             if total != seen {
                 seen = total;
                 continue;
@@ -123,15 +157,18 @@ pub fn start(app: &AppHandle, settings: &AppSettings) {
     });
 }
 
-pub fn stop() -> Option<Preview> {
-    let session = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+pub fn stop() -> (Option<Preview>, Option<Prefix>) {
+    let Some(session) = RUNNING.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        return (None, None);
+    };
     session.stopped.store(true, Ordering::Release);
     let completed = session
         .complete
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .take();
-    completed
+    let prefix = std::mem::take(&mut *session.prefix.lock().unwrap_or_else(|e| e.into_inner()));
+    (completed, (prefix.len() > 0).then_some(prefix))
 }
 
 #[cfg(test)]

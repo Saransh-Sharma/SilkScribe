@@ -13,6 +13,8 @@ import {
   Skeleton,
 } from "@/components/ui";
 import { SettingsGroup } from "@/components/ui/SettingsGroup";
+import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
+import { useSettings } from "@/hooks/useSettings";
 import { LanguageSelector } from "../LanguageSelector";
 import { TranslateToEnglish } from "../TranslateToEnglish";
 
@@ -23,6 +25,9 @@ const modelSupportsLanguage = (model: ModelInfo, langCode: string): boolean => {
 
 export const ModelsSettings: React.FC = () => {
   const { t } = useTranslation();
+  const { settings, updateSetting, isUpdating, refreshSettings } =
+    useSettings();
+  const adaptive = !!settings?.adaptive_models;
   const [switchingModelId, setSwitchingModelId] = useState<string | null>(null);
   const [modelPendingDelete, setModelPendingDelete] = useState<{
     id: string;
@@ -96,7 +101,7 @@ export const ModelsSettings: React.FC = () => {
   const handleModelSelect = async (modelId: string) => {
     setSwitchingModelId(modelId);
     try {
-      await selectModel(modelId);
+      if (await selectModel(modelId)) await refreshSettings();
     } finally {
       setSwitchingModelId(null);
     }
@@ -210,9 +215,45 @@ export const ModelsSettings: React.FC = () => {
     <AppPage>
       <div className="space-y-6">
         <div className="space-y-3">
+          <SettingsGroup title={t("settings.models.routing")}>
+            <ToggleSwitch
+              checked={adaptive}
+              onChange={(enabled) => updateSetting("adaptive_models", enabled)}
+              isUpdating={isUpdating("adaptive_models")}
+              label={t("settings.models.adaptive")}
+              description={t(
+                adaptive
+                  ? "settings.models.adaptiveOn"
+                  : "settings.models.adaptiveOff",
+              )}
+              descriptionMode="inline"
+              grouped
+            />
+          </SettingsGroup>
+          {adaptive && (
+            <details className="px-1 text-sm text-ss-text-secondary">
+              <summary className="cursor-pointer font-medium text-ss-text-primary">
+                {t("settings.models.why")}
+              </summary>
+              <p className="mt-2 leading-relaxed">
+                {t(
+                  settings?.selected_language === "en"
+                    ? "settings.models.englishRoute"
+                    : "settings.models.mixedRoute",
+                )}
+              </p>
+              <p className="mt-1 leading-relaxed">
+                {t("settings.models.warm")}
+              </p>
+            </details>
+          )}
           <div className="px-1">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-ss-text-tertiary">
-              {t("settings.models.currentModel")}
+              {t(
+                adaptive
+                  ? "settings.models.manualChoice"
+                  : "settings.models.currentModel",
+              )}
             </h2>
           </div>
           {currentModelInfo ? (
