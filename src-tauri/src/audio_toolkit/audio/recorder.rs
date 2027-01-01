@@ -22,10 +22,10 @@ const START_TIMEOUT: Duration = Duration::from_millis(1500);
 const STOP_TIMEOUT: Duration = Duration::from_millis(1450);
 const DRAIN_TIMEOUT: Duration = Duration::from_millis(400);
 const MAX_CALLBACK_FRAMES: usize = 16_384;
-// Small Core Audio callbacks can arrive faster than the worker drains them
-// while it checks a quiet interval. Allow one second at 256 frames / 48 kHz.
-// Stop still clips to the release timestamp. A real gap remains an error.
-const AUDIO_QUEUE: usize = 192;
+// 5.46 s of slack for 256-frame callbacks at 48 kHz, about 1 MiB of mono
+// samples in that case. This is capacity, never a delay before processing.
+// The generation, stop boundary and gap checks apply even with a backlog.
+const AUDIO_QUEUE: usize = 1024;
 
 // Core Audio can report a device buffer near u32::MAX frames even
 // while delivering 512 samples at a time. CPAL converts that sentinel to
@@ -544,7 +544,7 @@ impl Session {
         end: Option<Instant>,
         converter: &mut FrameResampler,
         visualizer: &mut AudioVisualiser,
-        level_cb: &Option<LevelCallback>,
+        meter: &Option<Meter>,
     ) -> bool {
         if chunk.generation != self.generation {
             return false;
@@ -568,10 +568,8 @@ impl Session {
                 self.capture.take.first_frame = Instant::now();
                 let _ = ack.send(Ok(()));
             }
-            if let Some(cb) = level_cb {
-                if let Some(buckets) = visualizer.feed(eligible) {
-                    cb(buckets);
-                }
+            if let Some(meter) = meter.as_ref().filter(|_| end.is_none()) {
+                meter.offer(self.generation, chunk.first, visualizer, eligible);
             }
             if converter
                 .push(eligible, |frame| self.capture.feed(frame))
@@ -587,6 +585,56 @@ impl Session {
 
 type LevelCallback = Arc<dyn Fn(Vec<f32>) + Send + Sync + 'static>;
 
+// Rendering the overlay may wait for a busy webview. Only measured levels
+// cross this channel. Never wait for an event, a window or its destruction
+// on the consumer that drains the microphone.
+struct Meter(Sender<(u64, Instant, Vec<f32>)>);
+
+impl Meter {
+    const MAX_AGE: Duration = Duration::from_millis(150);
+
+    fn start(callback: LevelCallback, clock: Arc<CaptureClock>) -> Option<Self> {
+        let (tx, rx) = bounded::<(u64, Instant, Vec<f32>)>(1);
+        let worker = std::thread::Builder::new()
+            .name("voice-meter".into())
+            .spawn(move || {
+                let mut last = None;
+                while let Ok((generation, at, levels)) = rx.recv() {
+                    if generation != clock.generation.load(Ordering::Acquire)
+                        || at.elapsed() > Self::MAX_AGE
+                    {
+                        continue;
+                    }
+                    if let Some((previous, when)) = last {
+                        if previous == generation
+                            && at.saturating_duration_since(when) < Duration::from_millis(33)
+                        {
+                            continue;
+                        }
+                    }
+                    last = Some((generation, at));
+                    callback(levels);
+                }
+            });
+        match worker {
+            Ok(_) => Some(Self(tx)),
+            Err(_) => {
+                log::warn!("Could not start the microphone level display");
+                None
+            }
+        }
+    }
+
+    fn offer(&self, generation: u64, at: Instant, visualizer: &mut AudioVisualiser, audio: &[f32]) {
+        if self.0.is_full() || at.elapsed() > Self::MAX_AGE {
+            return;
+        }
+        if let Some(levels) = visualizer.feed(audio) {
+            let _ = self.0.try_send((generation, at, levels));
+        }
+    }
+}
+
 fn run_consumer(
     rate: u32,
     detectors: (Option<Detector>, Option<Detector>),
@@ -597,6 +645,7 @@ fn run_consumer(
 ) {
     let mut converter = FrameResampler::new(rate as usize, 16000, Duration::from_millis(30));
     let mut visualizer = AudioVisualiser::new(rate, 512, 16, 400., 4000.);
+    let meter = level_cb.and_then(|cb| Meter::start(cb, clock.clone()));
     let mut generation = 0;
     let mut session: Option<Session> = None;
     loop {
@@ -607,7 +656,7 @@ fn run_consumer(
                 let Ok(chunk) = sample else { break; };
                 if let Some(s) = session.as_mut() {
                     if s.fault.is_none() {
-                        s.consume(chunk,rate,None,&mut converter,&mut visualizer,&level_cb);
+                        s.consume(chunk,rate,None,&mut converter,&mut visualizer,&meter);
                     }
                     if s.fault.is_some() {
                         clock.generation.store(0,Ordering::Release);
@@ -662,13 +711,17 @@ fn run_consumer(
                         Some(end),
                         &mut converter,
                         &mut visualizer,
-                        &level_cb,
+                        &meter,
                     ) {
                         break;
                     }
                 }
                 clock.generation.store(0, Ordering::Release);
                 let result = if let Some(message) = s.fault {
+                    log::warn!(
+                        "Microphone discontinuity: queue_overflow={}",
+                        clock.overflow.load(Ordering::Acquire) == s.generation
+                    );
                     Err(message.to_owned())
                 } else if clock.failed.load(Ordering::Acquire)
                     || clock.overflow.load(Ordering::Acquire) == s.generation
@@ -771,6 +824,59 @@ mod tests {
         let take = result.try_recv().unwrap().unwrap();
         assert_eq!(take.source_samples, 12_000);
         assert_eq!(take.samples.len(), 12_000);
+    }
+
+    #[test]
+    fn blocked_meter_never_stalls_the_microphone_or_replays_a_cancelled_generation() {
+        let clock = Arc::new(CaptureClock::default());
+        clock.generation.store(1, Ordering::Release);
+        let (notice, started) = bounded(4);
+        let (release, wait) = bounded(1);
+        let meter = Meter::start(
+            Arc::new(move |levels| {
+                notice.send(levels.len()).unwrap();
+                // The renderer is blocked until capture has finished.
+                let _ = wait.recv_timeout(Duration::from_secs(5));
+            }),
+            clock.clone(),
+        )
+        .unwrap();
+        let mut viz = AudioVisualiser::new(16000, 512, 16, 400., 4000.);
+        meter.offer(1, Instant::now(), &mut viz, &[0.2; 512]);
+        assert_eq!(started.recv_timeout(Duration::from_secs(2)).unwrap(), 16);
+        let meter = Some(meter);
+        let start = Instant::now();
+        let mut session = Session {
+            generation: 1,
+            start,
+            ack: None,
+            expected: None,
+            fault: None,
+            capture: Retention::new(start, None, None),
+        };
+        let mut converter = FrameResampler::new(16000, 16000, Duration::from_millis(30));
+        for i in 0..240 {
+            let chunk = AudioChunk {
+                generation: 1,
+                offset: 512 * i,
+                first: Instant::now(),
+                samples: vec![0.15; 512],
+            };
+            assert!(!session.consume(chunk, 16000, None, &mut converter, &mut viz, &meter));
+        }
+        assert!(session.fault.is_none());
+        converter
+            .finish(|frame| session.capture.feed(frame))
+            .unwrap();
+        assert_eq!(session.capture.finish().source_samples, 240 * 512);
+        assert_eq!(meter.as_ref().unwrap().0.len(), 1);
+        clock.generation.store(2, Ordering::Release);
+        drop(meter);
+        release.send(()).unwrap();
+        assert_eq!(
+            started.recv_timeout(Duration::from_secs(2)),
+            Err(crossbeam_channel::RecvTimeoutError::Disconnected)
+        );
     }
 
     #[test]

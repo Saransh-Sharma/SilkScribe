@@ -24,7 +24,7 @@ Meetings and imports keep separate preferences. A prepared Flex stack can serve 
 
 The signed Mac app uses the existing verified MeetingCore and optional engine downloads. The host checks also work with those pinned workers. The new Python implementation in this checkout requires a newly packaged worker to execute. Qwen weight reuse stays disabled in release builds pending [the separate worker trial](../../scripts/local-models/QUALIFICATION.md). No installed packs need replacing for the app update.
 
-## Quiet voices in busy rooms in 1.5.6
+## Quiet voices in busy rooms in 1.5.8
 
 Voice typing checks only the microphone audio captured during a take. It samples the room level before applying gain. A separate Silero state can revisit up to six seconds of rejected audio. Overlapping 30 ms windows estimate the noise floor across frequencies. Movement in several speech bands and sustained model confidence must agree. Spectral attenuation and the extra detector gain stay out of the recognized recording. Brief machine noise at onset and isolated clicks have additional checks.
 
@@ -47,6 +47,19 @@ python3 scripts/test-long-speech.py --model "$HOME/Library/Application Support/c
 For additional tests pass `--rooms path/to/rooms`. Use 16 kHz mono WAVs from [DEMAND by Thiemann, Ito and Vincent](https://zenodo.org/records/1227121) under [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Name channel 8 of PCAFETER, PRESTO and OOFFICE and channel 3 of DLIVING after their location codes, for example `PCAFETER.wav`. Use at least 120 seconds from the start. The script mixes speech into the room recordings and adds a fictional filtered bulletin with short reflections to the living room. Generated audio and transcripts stay in a temporary directory. The optional scenario runs do not download or redistribute recordings.
 
 For other local test files, set `SILKSCRIBE_REPLAY_DIR` to a folder of 16 kHz mono float or PCM16 WAVs and `SILKSCRIBE_REPLAY_OUTPUT` to a new private JSONL file. Set `SILKSCRIBE_TEST_PARAKEET` to a local INT8 directory to record raw recognition. Run `cargo test --lib replay_long_recordings -- --ignored` from `src-tauri`. This output includes recognized text. Delete it after scoring. Use only consented test audio.
+
+### Repeat the extended room test
+
+This separate run checks one 9 minute 44 second take and four long background controls. The voice changes eight times between ordinary speech, whispers and speech recorded near a fan. The room changes with it. The detector gets no reset between sections. The test checks whether a background result could reach the cursor. It reports word error separately because a nonempty foreground result can still be inaccurate.
+
+1. Use the full five-minute DEMAND channels named above. Put a mono 16 kHz speech-only recording named `broadcast.wav` in the same directory. The reference run used 290 seconds starting two minutes into [this archived televised speech](https://commons.wikimedia.org/wiki/File:Nixon_resignation_audio_with_buzz_removed.ogg). The script applies the TV filter, room reflections and background level.
+2. Use the `data` directory from [Hey Lemon streaming dictation ASR](https://huggingface.co/datasets/hey-lemon/streaming-dictation-asr) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Keep `metadata.csv` and the original relative paths for recordings 022, 031, 040, 042, 051, 070, 073 and 119. These clips come from the same speaker. The script adjusts levels, adds two seconds before each clip and three seconds after, and mixes the room audio at a different offset for each section.
+3. Run the following command with the local speech model. Use the same inputs across builds. The generated mixtures and decoded text are temporary.
+
+```sh
+python3 scripts/test-long-speech.py --endurance path/to/data --rooms path/to/rooms \
+  --model "$HOME/Library/Application Support/com.silkscribe.app/models/parakeet-tdt-0.6b-v3-int8"
+```
 
 ## Quiet audio and Hinglish in 1.5.2
 

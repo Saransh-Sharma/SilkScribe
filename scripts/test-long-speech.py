@@ -7,6 +7,7 @@ scores leave the temporary directory. See docs/product/transcription-quality.md.
 """
 
 import argparse
+import csv
 import json
 import os
 import re
@@ -88,6 +89,67 @@ def tv(x, room):
     return scale(sound, 0) + scale(room[: len(x)], -12)
 
 
+def endurance(folder, rooms, corpus):
+    """One uninterrupted changing-room take and four long negative controls."""
+
+    def read(path):
+        samples, rate = sf.read(path)
+        if rate != RATE or samples.ndim != 1 or not np.isfinite(samples).all():
+            raise ValueError(f"Expected finite 16 kHz mono samples in {path.name}")
+        return samples
+
+    def save(name, samples):
+        sf.write(folder / (name + ".wav"), samples, RATE, subtype="FLOAT")
+
+    room = read(rooms / "DLIVING.wav")
+    program = read(rooms / "broadcast.wav")[: 290 * RATE]
+    if min(len(room), len(program)) < 290 * RATE:
+        raise ValueError("Provide 290 seconds of room and speech-only broadcast")
+    backgrounds = {
+        "office": read(rooms / "OOFFICE.wav"),
+        "cafe": read(rooms / "PCAFETER.wav"),
+        "lunch": read(rooms / "PRESTO.wav"),
+        "tv": tv(program, room),
+    }
+    for name, audio in backgrounds.items():
+        if name != "tv" and len(audio) < 300 * RATE:
+            raise ValueError(f"Provide the full five minutes for {name}")
+        save("only_" + name, scale(audio, -56))
+
+    with (corpus / "metadata.csv").open(encoding="utf-8-sig") as source:
+        rows = {Path(row["file_name"]).stem[:3]: row for row in csv.DictReader(source)}
+    # Location, human clip, foreground dBFS, foreground advantage, room offset.
+    route = [
+        ("office", "040", -68, 6, 27),
+        ("cafe", "031", -59, 10, 71),
+        ("lunch", "042", -61, 6, 214),
+        ("tv", "051", -55, 9, 153),
+        ("office", "070", -71, 4, 250),
+        ("lunch", "022", -63, 9, 53),
+        ("cafe", "073", -69, 7, 183),
+        ("tv", "119", -58, 10, 64),
+    ]
+    parts, scripts = [], []
+    for name, clip, level, snr, offset in route:
+        row = rows[clip]
+        path = (corpus / row["file_name"]).resolve()
+        if not path.is_relative_to(corpus.resolve()) or path.suffix != ".wav":
+            raise ValueError("Expected a WAV inside the speech corpus")
+        voice = np.pad(read(path), (2 * RATE, 3 * RATE))
+        start = offset * RATE
+        bed = backgrounds[name][start : start + len(voice)]
+        if len(bed) != len(voice) or not row["script"].strip():
+            raise ValueError(f"Missing room audio or reference for {clip}")
+        mixed = scale(voice, level) + scale(bed, level - snr)
+        ramp = np.linspace(0, 1, RATE // 10)
+        mixed[: len(ramp)] *= ramp
+        mixed[-len(ramp) :] *= ramp[::-1]
+        parts.append(mixed)
+        scripts.append(row["script"])
+    save("route", np.concatenate(parts))
+    return " ".join(scripts)
+
+
 def generate(folder, rooms):
     utterance = folder.parent / "line.wav"
     voice = [
@@ -167,14 +229,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rooms", type=Path)
     parser.add_argument(
+        "--endurance",
+        type=Path,
+        help="Run the extended suite with a local Hey Lemon data directory and --rooms",
+    )
+    parser.add_argument(
         "--model", type=Path, help="Local English Parakeet v3 INT8 directory"
     )
     args = parser.parse_args()
+    if args.endurance and not args.rooms:
+        parser.error("--endurance requires --rooms")
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp) / "audio"
         folder.mkdir()
         output = folder.parent / "results.jsonl"
-        generate(folder, args.rooms)
+        if args.endurance:
+            reference = endurance(folder, args.rooms, args.endurance)
+        else:
+            generate(folder, args.rooms)
+            reference = " ".join(LINES)
         env = dict(
             os.environ,
             SILKSCRIBE_REPLAY_DIR=str(folder),
@@ -200,7 +273,7 @@ def main():
             env=env,
         )
         decoding = bool(env.get("SILKSCRIBE_TEST_PARAKEET"))
-        target = tokens(" ".join(LINES))
+        target = tokens(reference)
         failures = []
         rows = [json.loads(line) for line in output.read_text().splitlines()]
         if len(rows) != len(list(folder.glob("*.wav"))):

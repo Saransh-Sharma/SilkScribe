@@ -1,6 +1,8 @@
 # Changelog
 
-## [1.5.7] — Quiet voices in busy rooms
+## [1.5.8] — Quiet voices in busy rooms
+
+- Move meter updates off the recording thread. Drop stale visual updates when a window is busy and reserve a larger bounded buffer for audio.
 
 - Check long, faint dictations against the number of words recovered. Hold isolated words and sparse chatter for review when most audio came from the secondary detector.
 - Bound the size of each Parakeet dictation pass even when a long recording includes louder speech.

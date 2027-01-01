@@ -1,6 +1,6 @@
 [package]
 name = "silkscribe"
-version = "1.5.7"
+version = "1.5.8"
 description = "Local-first meeting notes, searchable transcripts and voice typing"
 authors = ["cjpais"]
 edition = "2021"
