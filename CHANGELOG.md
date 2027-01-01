@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.9] — Quiet phrases and clearer Hinglish
+
+- Listen for quiet continuations after confirmed speech. Use a high-pass filter on a detector copy and keep source timing intact.
+- Hold isolated words from long stretches of room noise for review before insertion.
+- In Hindi–English meetings, keep clear English phrases, check disputed ordinals and flag translations that invent long sentences from brief fragments.
+- Add opt-in Whisper, memory and timing comparisons to the long-recording replay tests.
+
 ## [1.5.8] — Quiet voices in busy rooms
 
 - Move meter updates off the recording thread. Drop stale visual updates when a window is busy and reserve a larger bounded buffer for audio.

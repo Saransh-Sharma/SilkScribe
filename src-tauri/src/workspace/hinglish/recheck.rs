@@ -2,7 +2,7 @@
 //! condition. Re-decode only bounded high-impact phrases at two different
 //! encoder offsets. Never infer a missing date from the other date alone.
 use super::{review_flags, SpeakerTurn};
-use crate::workspace::translation::{clauses, prepare, weekday};
+use crate::workspace::translation::{clauses, conditional_ordinal, prepare, weekday};
 use anyhow::{ensure, Result};
 use serde_json::Value;
 use std::{
@@ -89,6 +89,18 @@ fn reconcile(line: &str, votes: &[Value]) -> Option<String> {
         let (_, rest) = line.trim().split_once(' ')?;
         return Some(format!("{day} {rest}"));
     }
+    if conditional_ordinal(line) {
+        // A direction and an ordinal can sound alike. Preserve a digit
+        // only when both independent offsets agree on the entire clause.
+        let normalized = prepare(line).to_lowercase();
+        return votes
+            .iter()
+            .all(|v| {
+                v.as_str()
+                    .is_some_and(|s| prepare(s).to_lowercase() == normalized)
+            })
+            .then(|| line.to_owned());
+    }
     let actor = conditional_actor(line)?;
     let first = votes[0].as_str()?;
     let replacement = conditional_actor(first)?;
@@ -116,9 +128,9 @@ pub(super) fn check(
     let mut pending = Vec::new();
     for (i, line) in lines.iter().enumerate() {
         if !flags[i]
-            && line
-                .as_str()
-                .is_some_and(|s| suspect(s).is_some() || conditional_actor(s).is_some())
+            && line.as_str().is_some_and(|s| {
+                suspect(s).is_some() || conditional_actor(s).is_some() || conditional_ordinal(s)
+            })
         {
             pending.push(i);
         }
@@ -158,8 +170,7 @@ pub(super) fn check(
             );
             let (phrase, padding) = if decoded["lines"][i]
                 .as_str()
-                .and_then(conditional_actor)
-                .is_some()
+                .is_some_and(|s| conditional_actor(s).is_some() || conditional_ordinal(s))
             {
                 (samples.as_slice(), [320, 960])
             } else if let Some(phrase) = first_phrase(&samples) {
@@ -286,6 +297,31 @@ mod tests {
         ] {
             assert!(suspect(line).is_none());
         }
+    }
+
+    #[test]
+    fn ordinal_in_a_condition_needs_two_matching_full_reads() {
+        let first = "अगर permission मिली तो 3rd gate खोलेंगे";
+        let confirmed = json!(first);
+        assert!(conditional_ordinal(first));
+        assert!(!conditional_ordinal("Meet at the 3rd gate."));
+        assert_eq!(
+            reconcile(first, &[confirmed.clone(), confirmed.clone()]).as_deref(),
+            Some(first)
+        );
+        assert!(reconcile(
+            first,
+            &[
+                confirmed.clone(),
+                json!("अगर permission मिली तो east gate खोलेंगे")
+            ]
+        )
+        .is_none());
+        assert!(reconcile(
+            first,
+            &[confirmed, json!("अगर permission मिली तो 3rd gate नहीं खोलेंगे")]
+        )
+        .is_none());
     }
 
     #[test]

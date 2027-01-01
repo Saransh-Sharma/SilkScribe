@@ -2,16 +2,37 @@
 use super::*;
 use crate::audio_toolkit::{vad::SmoothedVad, SileroVad};
 use std::{io::Write, path::Path};
-use transcribe_rs::onnx::{parakeet::ParakeetModel, Quantization};
+use transcribe_rs::{
+    onnx::{parakeet::ParakeetModel, Quantization},
+    whisper_cpp::{WhisperEngine, WhisperInferenceParams},
+};
 
 #[test]
-#[ignore = "opt-in long recordings and background noise with optional Parakeet"]
+#[ignore = "opt-in long recordings and background noise with optional local inference"]
 fn replay_long_recordings() -> anyhow::Result<()> {
     let dir = std::env::var("SILKSCRIBE_REPLAY_DIR")?;
-    let mut output = std::fs::File::create(std::env::var("SILKSCRIBE_REPLAY_OUTPUT")?)?;
-    let mut engine = std::env::var_os("SILKSCRIBE_TEST_PARAKEET")
+    let parakeet = std::env::var_os("SILKSCRIBE_TEST_PARAKEET");
+    let whisper = std::env::var_os("SILKSCRIBE_TEST_WHISPER");
+    anyhow::ensure!(
+        parakeet.is_none() || whisper.is_none(),
+        "Run one model at a time"
+    );
+    let params = WhisperInferenceParams {
+        language: std::env::var("SILKSCRIBE_REPLAY_LANGUAGE")
+            .ok()
+            .filter(|v| v != "auto"),
+        translate: std::env::var("SILKSCRIBE_REPLAY_TRANSLATE").as_deref() == Ok("1"),
+        ..Default::default()
+    };
+    let loading = Instant::now();
+    let mut engine = parakeet
         .map(|p| ParakeetModel::load(Path::new(&p), &Quantization::Int8))
         .transpose()?;
+    let mut whisper = whisper
+        .map(|p| WhisperEngine::load(Path::new(&p)))
+        .transpose()?;
+    let model_load_ms = loading.elapsed().as_millis();
+    let mut output = std::fs::File::create(std::env::var("SILKSCRIBE_REPLAY_OUTPUT")?)?;
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/models/silero_vad_v4.onnx");
     let detector = || -> anyhow::Result<Detector> {
         Ok(Arc::new(Mutex::new(Box::new(SmoothedVad::new(
@@ -27,6 +48,9 @@ fn replay_long_recordings() -> anyhow::Result<()> {
     for entry in paths {
         let path = entry.path();
         if path.extension().is_none_or(|e| e != "wav") {
+            continue;
+        }
+        if entry.file_name().to_string_lossy().starts_with('.') {
             continue;
         }
         let name = path.file_stem().unwrap().to_string_lossy();
@@ -60,10 +84,14 @@ fn replay_long_recordings() -> anyhow::Result<()> {
         assert!(take.retained.windows(2).all(|w| w[0].end < w[1].start));
         assert!(take.retained.iter().all(|w| w.end <= samples.len()));
         let mut text = String::new();
+        let decode_start = Instant::now();
         if let Some(model) = engine.as_mut().filter(|_| !take.samples.is_empty()) {
             text =
                 crate::managers::transcription::passage::parakeet(model, &take.samples, true)?.text;
+        } else if let Some(model) = whisper.as_mut().filter(|_| !take.samples.is_empty()) {
+            text = model.transcribe_with(&take.samples, &params)?.text;
         }
+        let decode_ms = decode_start.elapsed().as_millis();
         let retry = crate::audio_toolkit::text::implausible_speech(
             &text,
             take.samples.len() as f64 / 16_000.,
@@ -81,7 +109,8 @@ fn replay_long_recordings() -> anyhow::Result<()> {
             serde_json::json!({
                 "name": name, "samples": samples.len(), "kept": take.samples.len(),
                 "ranges": take.retained, "recovered": take.recovered_samples,
-                "detector_ms": elapsed, "text": text, "review": review, "retry": retry
+                "detector_ms": elapsed, "model_load_ms": model_load_ms, "decode_ms": decode_ms,
+                "text": text, "review": review, "retry": retry
             })
         )?;
     }

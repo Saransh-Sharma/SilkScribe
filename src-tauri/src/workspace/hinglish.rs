@@ -484,20 +484,28 @@ fn checked_turns(
         .filter(|s| s.len() == clips.len())
         .ok_or_else(|| anyhow::anyhow!("Incomplete transcription"))?;
     let mut held = Vec::with_capacity(clips.len());
+    let mut short = Vec::with_capacity(clips.len());
     for (raw, clip) in source.iter_mut().zip(clips) {
         ensure!(!cancelled.load(Ordering::Relaxed), "Cancelled");
         let text = raw
             .as_str()
             .ok_or_else(|| anyhow::anyhow!("Invalid transcription"))?;
         let unsafe_turn = implausible_speech(text, clip.end - clip.start);
+        short.push((clip.end - clip.start < 0.7, text.split_whitespace().count()));
         held.push(unsafe_turn);
         if unsafe_turn {
             *raw = Value::String(String::new());
+        } else if let Some(english) = super::translation::english_sentence(text) {
+            *raw = Value::String(english);
         }
     }
     let mut lines = checked_lines(&decoded, clips.len(), cancelled, translate)?;
-    for ((line, clip), held) in lines.iter_mut().zip(clips).zip(held) {
-        if held || implausible_speech(&line.replace(REVIEW, ""), clip.end - clip.start) {
+    for (((line, clip), held), (brief, count)) in lines.iter_mut().zip(clips).zip(held).zip(short) {
+        let output = line.replace(REVIEW, "");
+        // Sub-second overlaps may leave just a syllable. A translator can
+        // invent a sentence even for one token. Keep the source seekable.
+        let expansion = brief && count <= 2 && output.split_whitespace().count() >= count + 4;
+        if held || expansion || implausible_speech(&output, clip.end - clip.start) {
             *line = REVIEW.into();
         }
     }
@@ -578,6 +586,7 @@ fn checked_lines(
                 text.push(' ');
             }
             if candidate.is_empty()
+                || (flagged && translation::conditional_ordinal(original))
                 || changed_fact
                 || translation::unresolved(&candidate.replace(REVIEW, " "))
             {
@@ -850,6 +859,26 @@ mod tests {
         );
         assert_eq!(clips[1].start, 1.);
         assert!(with_lead_in(&path, &clips, &[], &AtomicBool::new(true)).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn short_overlaps_cannot_become_invented_sentences() -> Result<()> {
+        let clips = [
+            turn(0., 0.46, "a"),
+            turn(0.46, 0.95, "b"),
+            turn(1., 4., "b"),
+        ];
+        let lines = checked_turns(
+            json!({"lines":["अंश","ठीक है","द team will meet in the hall"]}),
+            &clips,
+            &AtomicBool::new(false),
+            |pending| {
+                assert_eq!(pending.len(), 2);
+                Ok(json!({"lines":["A whole new sentence appears here.","Okay."]}))
+            },
+        )?;
+        assert_eq!(lines, [REVIEW, "Okay.", "The team will meet in the hall"]);
         Ok(())
     }
 

@@ -34,7 +34,84 @@ static ENGLISH: LazyLock<Regex> = LazyLock::new(|| {
 /// Avoid a translation round trip for clear English. Any mixed-script or
 /// ambiguous input still goes to the installed translator for the full turn.
 pub(super) fn clear_english(line: &str) -> bool {
-    LATIN.is_match(line) && ENGLISH.is_match(line) && !ROMAN_HINDI.is_match(line)
+    LATIN.is_match(line)
+        && !ROMAN_HINDI.is_match(line)
+        && (ENGLISH.is_match(line) || english_phrase(line))
+}
+
+// A turn boundary can leave a short English phrase without a finite verb.
+// Translating it as Hindi commonly rewrites the name or invents a predicate.
+// Restrict this shortcut to clear English function-word pairs.
+fn english_phrase(line: &str) -> bool {
+    static FRAME: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+        r"(?i)\b(?:in the|on the|of the|for the|to the|from the|with the|going to|have to|this is|that is|there is|there are|thank you|i think|i mean|we need|you know|because of)\b"
+    ).unwrap()
+    });
+    line.split_whitespace().count() <= 12
+        && FRAME.is_match(line)
+        && !line.split_whitespace().any(|word| {
+            matches!(
+                word.trim_end_matches(['.', ',', '?', '!'])
+                    .to_ascii_lowercase()
+                    .as_str(),
+                "na" | "ho"
+                    | "toh"
+                    | "jo"
+                    | "kaise"
+                    | "mein"
+                    | "main"
+                    | "mai"
+                    | "ye"
+                    | "yeh"
+                    | "tha"
+                    | "mujhe"
+                    | "bhi"
+                    | "vo"
+                    | "liye"
+                    | "kaha"
+                    | "kyun"
+                    | "kuch"
+                    | "bolo"
+                    | "de"
+                    | "haan"
+                    | "karo"
+                    | "tum"
+                    | "aap"
+            )
+        })
+}
+
+// Correct whole phonetic function words only inside otherwise English
+// sentences. A Hindi token, case ending or a mixed-script word vetoes it.
+pub(super) fn english_sentence(line: &str) -> Option<String> {
+    if line.is_ascii() || line.split_whitespace().count() < 5 {
+        return None;
+    }
+    let mut latin = 0;
+    let mut out = Vec::new();
+    for word in line.split_whitespace() {
+        out.push(match word {
+            "द" => "the",
+            "विल" => "will",
+            "दैट" => "that",
+            "वी" => "we",
+            s if s.is_ascii() => {
+                latin += 1;
+                s
+            }
+            _ => return None,
+        });
+    }
+    if latin * 4 < out.len() * 3 {
+        return None;
+    }
+    let mut result = out.join(" ");
+    if !clear_english(&result) {
+        return None;
+    }
+    result[0..1].make_ascii_uppercase();
+    Some(result)
 }
 
 pub(super) fn unresolved(line: &str) -> bool {
@@ -251,6 +328,34 @@ pub(super) fn prepare(line: &str) -> String {
 // Strip only a quote pair we supplied. An actor moved into an object
 // position or omitted altogether is not an acceptable translation.
 pub(super) fn restore_subject(original: &str, translated: &str) -> Option<String> {
+    // A simple singular third-person promise carries an explicit gender
+    // ending. Correct a swapped pronoun only for this unambiguous pattern.
+    if original.starts_with("वह ")
+        && original
+            .split_whitespace()
+            .filter(|w| finite_verb(w.trim_end_matches(['।', '.'])))
+            .count()
+            == 1
+        && !original.contains(" और ")
+        && !original.contains(" कि ")
+    {
+        let verb = original
+            .trim_end_matches(['।', '.'])
+            .split_whitespace()
+            .next_back()?;
+        let correction = match verb {
+            "करेगी" | "भेजेगी" => translated
+                .strip_prefix("He will ")
+                .map(|rest| format!("She will {rest}")),
+            "करेगा" | "भेजेगा" => translated
+                .strip_prefix("She will ")
+                .map(|rest| format!("He will {rest}")),
+            _ => None,
+        };
+        if correction.is_some() {
+            return correction;
+        }
+    }
     let Some(name) = subject(original) else {
         return Some(translated.to_string());
     };
@@ -283,6 +388,15 @@ fn condition_actor_kept(source: &[&str], target: &str) -> bool {
 
 static APPROVAL: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(?:approv(?:e[ds]?|al|ing)|unapproved|मंजू[रऱ]|मंज़ूर)\b").unwrap());
+static ORDINAL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\b[0-9]+(?:st|nd|rd|th)\b").unwrap());
+
+pub(super) fn conditional_ordinal(line: &str) -> bool {
+    CONDITION.is_match(line)
+        && ORDINAL.is_match(line)
+        && line.chars().any(|c| ('\u{0900}'..='\u{097f}').contains(&c))
+}
+
 static TIMING: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(?:before|after|पहले|बाद)\b").unwrap());
 
@@ -311,7 +425,7 @@ pub(super) fn consistent(original: &str, english: &str) -> bool {
     // also be a misheard person's name. Do not infer an owner from it.
     if source_words
         .windows(2)
-        .any(|p| weekday(p[0]).is_some() && p[1] == "कल")
+        .any(|p| weekday(p[0]).is_some() && matches!(p[1], "कल" | "आज"))
     {
         return false;
     }
@@ -329,6 +443,11 @@ pub(super) fn consistent(original: &str, english: &str) -> bool {
     // into one negative clause while still preserving all the keywords.
     if !condition_actor_kept(&source_words, &target)
         || weekdays(&source) != weekdays(&target)
+        || ORDINAL
+            .find_iter(&source)
+            .map(|m| m.as_str())
+            .ne(ORDINAL.find_iter(&target).map(|m| m.as_str()))
+        || (src("तभी") && !(dst("only") || dst("unless")))
         || (APPROVAL.is_match(&source) && !APPROVAL.is_match(&target) && !dst("pending"))
         || TIMING
             .find_iter(&source)
@@ -438,6 +557,51 @@ mod tests {
             "We will work on the option."
         ));
     }
+    #[test]
+    fn phonetic_articles_do_not_rewrite_a_whole_english_sentence() {
+        assert_eq!(
+            english_sentence("द team will meet in the office tomorrow").as_deref(),
+            Some("The team will meet in the office tomorrow")
+        );
+        assert!(english_sentence("द team will meet in the office कल").is_none());
+        assert!(english_sentence("द team will meet kal in the office").is_none());
+        assert!(english_sentence("वी विल join").is_none());
+        assert!(!clear_english("in the park mein"));
+        assert!(!clear_english("in the park है"));
+        assert!(clear_english("at the back of the park"));
+    }
+
+    #[test]
+    fn a_schedule_preserves_the_actor_date_order_and_conditional_force() {
+        assert!(!consistent(
+            "Sunday आज client को email भेजेगा।",
+            "I will email the client today on Sunday."
+        ));
+        assert!(consistent("आज Friday है", "Today is Friday."));
+        assert!(consistent("हम 3rd floor पर हैं", "We are on the 3rd floor."));
+        assert!(!consistent("हम 3rd floor पर हैं", "We are on 3 floors."));
+        assert!(!consistent(
+            "अगर client ने confirm किया तभी भेजेंगे।",
+            "We will send if the client confirms."
+        ));
+        assert_eq!(
+            restore_subject("वह कल design भेजेगी", "He will send the design tomorrow.").as_deref(),
+            Some("She will send the design tomorrow.")
+        );
+        assert_eq!(
+            restore_subject(
+                "वह माया को design भेजेगा",
+                "She will send the design to Maya."
+            )
+            .as_deref(),
+            Some("He will send the design to Maya.")
+        );
+        assert_eq!(
+            restore_subject("वह कहती है कि वह भेजेगा", "She will ask him.").as_deref(),
+            Some("She will ask him.")
+        );
+    }
+
     #[test]
     fn only_unambiguous_english_turns_can_skip_translation() {
         for text in [

@@ -153,13 +153,25 @@ impl Retention {
                 while self.pending.back().is_some_and(|p| p.start >= from) {
                     self.pending.pop_back();
                 }
-                Self::recover(&mut self.take, &self.rescue, &mut self.pending, 0);
+                Self::recover(
+                    &mut self.take,
+                    &self.rescue,
+                    &self.room,
+                    &mut self.pending,
+                    0,
+                );
                 let valid = data.len() - (FRAME - input.len());
                 self.take.append(from, &data[..valid], false);
             }
             Ok(VadFrame::Noise) => {
                 if self.pending.len() == WINDOW {
-                    Self::recover(&mut self.take, &self.rescue, &mut self.pending, CONTEXT);
+                    Self::recover(
+                        &mut self.take,
+                        &self.rescue,
+                        &self.room,
+                        &mut self.pending,
+                        CONTEXT,
+                    );
                 }
                 self.pending.push_back(DeferredFrame {
                     start,
@@ -169,7 +181,13 @@ impl Retention {
                 });
             }
             Err(_) => {
-                Self::recover(&mut self.take, &self.rescue, &mut self.pending, 0);
+                Self::recover(
+                    &mut self.take,
+                    &self.rescue,
+                    &self.room,
+                    &mut self.pending,
+                    0,
+                );
                 if input.iter().any(|s| *s != 0.) {
                     self.take.append(start, input, false);
                 }
@@ -209,6 +227,7 @@ impl Retention {
     fn recover(
         take: &mut RecordedTake,
         rescue: &Option<Detector>,
+        room: &super::quiet::Room,
         pending: &mut VecDeque<DeferredFrame>,
         keep: usize,
     ) {
@@ -246,6 +265,21 @@ impl Retention {
         }
         let scale = recovery_scale(pending.iter().take(n).map(|p| &p.samples[..p.valid]))
             .or_else(|| Self::short_reply(pending, n));
+        // Never look beyond a confirmed phrase when no near-field breath
+        // motion was measured. Keep originals for both inference passes.
+        let extra = (n >= 20
+            && room.faint_breath()
+            && take
+                .retained
+                .last()
+                .is_some_and(|r| r.end == pending[0].start && r.len() >= 16000))
+        .then(|| {
+            pending
+                .iter()
+                .take(n)
+                .flat_map(|f| f.samples)
+                .collect::<Vec<_>>()
+        });
         let frames = pending.drain(..n);
         let mut gain = SpeechGain::with_cap(4.);
         let mut started = false;
@@ -296,6 +330,15 @@ impl Retention {
             && take.retained.last().is_some_and(|previous| {
                 previous.end == frames[0].start && previous.len() >= 2 * 16_000
             });
+        let corroborated = extra
+            .filter(|_| !mask.iter().all(|&v| v))
+            .and_then(|mut input| super::quiet::continuation(&mut input, vad.as_mut()));
+        let continuation = continuation || corroborated.is_some();
+        if let Some(new) = corroborated {
+            for (old, added) in mask.iter_mut().zip(new) {
+                *old |= added;
+            }
+        }
         if !continuation && diffuse && confident < 8 {
             return;
         }
@@ -331,7 +374,13 @@ impl Retention {
     }
 
     pub(super) fn finish(mut self) -> RecordedTake {
-        Self::recover(&mut self.take, &self.rescue, &mut self.pending, 0);
+        Self::recover(
+            &mut self.take,
+            &self.rescue,
+            &self.room,
+            &mut self.pending,
+            0,
+        );
         if self.impulses.clicks_only() || self.take.samples.iter().all(|v| *v == 0.) {
             self.take.samples.clear();
             self.take.retained.clear();

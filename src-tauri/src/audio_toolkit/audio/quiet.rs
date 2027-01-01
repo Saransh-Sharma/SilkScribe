@@ -150,6 +150,76 @@ pub(crate) enum Decision {
     Speech(Vec<bool>),
 }
 
+/// A second-order 175 Hz Butterworth high pass at 16 kHz. A whisper
+/// carries little pitch energy. Use this only on a working copy so low
+/// frequency handling noise cannot set the level of the entire phrase.
+pub(super) fn remove_rumble(input: &mut [f32]) {
+    let k = (std::f32::consts::PI * 175. / 16000.).tan();
+    let q = std::f32::consts::SQRT_2 * k;
+    let b = 1. / (1. + q + k * k);
+    let a1 = 2. * (k * k - 1.) * b;
+    let a2 = (1. - q + k * k) * b;
+    let (mut z1, mut z2) = (0., 0.);
+    for x in input {
+        let v = b * *x;
+        *x = v + z1;
+        z1 = z2 - 2. * v - a1 * *x;
+        z2 = v - a2 * *x;
+    }
+}
+
+/// Confirm a possible continuation of a faint phrase. Require a stretch
+/// of consecutive confident votes, ignoring pre-roll and hangover. This
+/// pass cannot start a recording or bridge an arbitrary gap.
+pub(super) fn continuation(
+    signal: &mut [f32],
+    vad: &mut dyn VoiceActivityDetector,
+) -> Option<Vec<bool>> {
+    if !(20 * FRAME..=200 * FRAME).contains(&signal.len()) || !signal.len().is_multiple_of(FRAME) {
+        return None;
+    }
+    let peak = signal.iter().map(|v| v.abs()).fold(0f32, f32::max);
+    if !(0.000_03..0.035).contains(&peak) {
+        return None;
+    }
+    remove_rumble(signal);
+    let mut levels: Vec<_> = signal
+        .chunks_exact(FRAME)
+        .map(|f| f.iter().map(|x| x * x).sum::<f32>() / FRAME as f32)
+        .collect();
+    let high = percentile(&mut levels, 90);
+    if high < 1e-10 || high < 2.5 * percentile(&mut levels, 20) {
+        return None;
+    }
+    let scale = (0.032 / high.sqrt()).min(360.).min(0.65 / peak);
+    vad.reset();
+    for _ in 0..15 {
+        if vad.is_voice(&[0.; FRAME]).ok()? {
+            return None;
+        }
+    }
+    let n = levels.len();
+    let mut keep = vec![false; n];
+    let mut run = 0;
+    let mut hits = 0;
+    for (i, frame) in signal.chunks_exact_mut(FRAME).enumerate() {
+        for v in &mut *frame {
+            *v *= scale;
+        }
+        vad.push_frame(frame).ok()?;
+        if vad.last_probability()? > 0.60 {
+            run += 1;
+            if run >= 5 {
+                hits += 1;
+                keep[i.saturating_sub(19)..(i + 16).min(n)].fill(true);
+            }
+        } else {
+            run = 0;
+        }
+    }
+    (hits >= 4 && keep[0]).then_some(keep)
+}
+
 /// A model hit on filtered noise alone isn't evidence. Require sustained
 /// model confidence *and* several local rises and falls in speech bands.
 pub(crate) fn recover(samples: &[f32], vad: &mut dyn VoiceActivityDetector) -> Option<Decision> {
@@ -295,10 +365,50 @@ impl Room {
         // input are unreliable even if a decoder finds a plausible phrase.
         self.possible_playback()
             || self.distant_playback()
+            || (self.diffuse() && (retained < total / 2 || self.treble_rolloff()))
             || (self.observations >= 334
                 && (bursts >= 2 || (bursts == 1 && retained < 16_000))
                 && retained < total / 20
                 && self.bands[1].at(self.observations / 5) > -100)
+    }
+
+    // A nearby whisper over a fan can have very little dynamic range. Only
+    // hold a sustained, low-contrast take when the ambient high band also
+    // falls well below the speech band, as with a distant crowd.
+    fn treble_rolloff(&self) -> bool {
+        let rank = self.observations / 5;
+        self.bands[1].at(rank) - self.bands[2].at(rank) >= 20
+    }
+
+    fn diffuse(&self) -> bool {
+        if self.observations < 334 {
+            return false;
+        }
+        let [low, mid, high] = self.bands.each_ref().map(|b| b.at(self.observations / 5));
+        let [bass, speech, air] = self
+            .bands
+            .each_ref()
+            .map(|b| b.at(self.observations * 95 / 100));
+        mid > -100 && high > -119 && speech - mid <= 9 && bass - low <= 10 && air - high <= 16
+    }
+
+    // This is permission to ask the independent detector about a gap in
+    // established speech. It cannot open a take. Measure the original
+    // breath band before gain, independently of the low-frequency floor.
+    pub(super) fn faint_breath(&self) -> bool {
+        if self.observations < 32 {
+            return false;
+        }
+        let [_, mid, high] = self.bands.each_ref().map(|b| b.at(self.observations / 5));
+        let [_, speech, air] = self
+            .bands
+            .each_ref()
+            .map(|b| b.at(self.observations * 95 / 100));
+        speech < -41
+            && speech - mid >= 6
+            && (4..=18).contains(&(speech - air))
+            && air - high >= 12
+            && !self.diffuse()
     }
 
     /// The speaker-to-mic path can add bass and attenuate the upper part
@@ -352,13 +462,13 @@ impl Room {
     }
 }
 
-/// Long stretches of overlapping chatter can trigger the secondary detector
+/// Long stretches of overlapping chatter can trigger either detector
 /// but yield only scattered words. Use the decoder as a second opinion before
 /// delivering the text. A slow speaker taking long pauses should still pass
 /// when there are enough words for the *retained* audio.
 pub(crate) fn sparse_recovery(text: &str, source: usize, kept: usize, recovered: usize) -> bool {
     const RATE: usize = crate::audio_toolkit::constants::WHISPER_SAMPLE_RATE as usize;
-    if source < 60 * RATE || kept == 0 || recovered < kept - kept / 5 {
+    if source < 60 * RATE || kept == 0 {
         return false;
     }
     let words = text
@@ -376,8 +486,12 @@ pub(crate) fn sparse_recovery(text: &str, source: usize, kept: usize, recovered:
             .count()
             .div_ceil(12),
     );
-    (kept < source / 20 && units <= 2)
-        || (kept >= 16 * RATE && units.saturating_mul(4 * RATE) < kept)
+    // Even the primary path should not insert an isolated interjection
+    // decoded from half a minute of sustained, allegedly voiced frames.
+    (kept >= 30 * RATE && units <= 2)
+        || (recovered >= kept - kept / 5
+            && ((kept < source / 20 && units <= 2)
+                || (kept >= 16 * RATE && units.saturating_mul(4 * RATE) < kept)))
 }
 
 /// Level a very quiet meeting interval only after corroboration. Keep the
@@ -477,7 +591,7 @@ mod tests {
     }
 
     #[test]
-    fn sparse_decoding_checks_only_long_takes_dominated_by_recovered_audio() {
+    fn sparse_decoding_distinguishes_short_replies_from_long_false_onsets() {
         let check = |text: &str, duration: usize, retained: usize, recovered: usize| {
             sparse_recovery(text, duration * 16000, retained * 16000, recovered * 16000)
         };
@@ -489,7 +603,76 @@ mod tests {
         assert!(!check("CorrectTheTranscriptionEngine", 300, 2, 2));
         assert!(!check("Please call the office at ten.", 300, 24, 22));
         assert!(!check("Please call the office.", 300, 90, 40));
+        assert!(check("Oh yeah.", 91, 70, 0));
+        assert!(!check("Yes.", 91, 10, 0));
+        assert!(!check("Yes.", 40, 30, 0));
         assert!(!check("", 300, 90, 90));
+    }
+
+    #[test]
+    fn room_contrast_separates_crowds_from_nearby_whispers() {
+        let room = |n: usize, floor: [usize; 3], peaks: [usize; 3]| {
+            let mut r = Room {
+                observations: n,
+                ..Room::default()
+            };
+            for (i, b) in r.bands.iter_mut().enumerate() {
+                b.0[floor[i]] += n / 2;
+                b.0[peaks[i]] += n - n / 2;
+            }
+            r
+        };
+        let crowd = room(1000, [55, 56, 32], [63, 64, 45]);
+        assert!(crowd.review(240_000, 1_456_000, 2));
+        assert!(!crowd.faint_breath());
+        let breath = room(1000, [39, 40, 22], [48, 48, 35]);
+        assert!(breath.diffuse());
+        assert!(!breath.review(1_120_000, 1_456_000, 4));
+        assert!(breath.review(240_000, 1_456_000, 4));
+        assert!(!room(100, [55, 56, 32], [63, 64, 45]).diffuse());
+        let voice = room(1000, [38, 39, 15], [56, 50, 39]);
+        assert!(voice.faint_breath());
+        assert!(!voice.review(1_120_000, 1_232_000, 3));
+        assert!(!room(1000, [35, 25, 5], [54, 51, 17]).faint_breath());
+    }
+
+    #[test]
+    fn high_pass_rejects_rumble_and_continuations_require_an_early_run() {
+        let tone = |hz: f32| {
+            (0..FRAME * 60)
+                .map(|i| {
+                    (std::f32::consts::TAU * hz * i as f32 / 16000.).sin()
+                        * if (i / FRAME) % 7 < 4 { 0.002 } else { 0.0003 }
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut low = tone(45.);
+        let mut high = tone(1250.);
+        remove_rumble(&mut low);
+        remove_rumble(&mut high);
+        let power = |s: &[f32]| s.iter().map(|x| x * x).sum::<f32>();
+        assert!(power(&low) < power(&high) * 0.03);
+        struct Votes(usize, usize);
+        impl VoiceActivityDetector for Votes {
+            fn push_frame<'a>(&'a mut self, frame: &'a [f32]) -> anyhow::Result<VadFrame<'a>> {
+                if frame.iter().any(|v| v.abs() > 0.) {
+                    self.0 += 1;
+                }
+                Ok(VadFrame::Noise)
+            }
+            fn last_probability(&self) -> Option<f32> {
+                Some(if (self.1..self.1 + 12).contains(&self.0) {
+                    0.88
+                } else {
+                    0.08
+                })
+            }
+        }
+        let mask = continuation(&mut tone(1250.), &mut Votes(0, 2)).unwrap();
+        assert!(mask[0] && !mask[59]);
+        assert!(continuation(&mut tone(1250.), &mut Votes(0, 35)).is_none());
+        assert!(continuation(&mut tone(1250.), &mut Votes(0, 80)).is_none());
+        assert!(continuation(&mut [0.; FRAME * 20], &mut Votes(0, 1)).is_none());
     }
 
     #[test]
